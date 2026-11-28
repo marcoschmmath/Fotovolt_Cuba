@@ -1472,3 +1472,20 @@ body { background: #f6f5ef; }
   line-height: 1.45;
 }
 .system-data-guide__list strong { color: var(--forest-700); }
+
+
+/* Aviso persistente cuando el navegador rechaza el guardado local */
+.persistence-notice {
+  display: grid;
+  gap: .25rem;
+  width: min(100% - 2rem, 58rem);
+  margin: .75rem auto;
+  padding: .8rem 1rem;
+  border: 1px solid #b45309;
+  border-radius: 12px;
+  background: #fff7ed;
+  color: #7c2d12;
+  font-size: .85rem;
+  line-height: 1.45;
+}
+.persistence-notice strong { font-weight: 700; }
