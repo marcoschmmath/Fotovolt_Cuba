@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
 import { APPLIANCE_TEMPLATES, templateToAppliance } from '../domain/catalog/appliances';
@@ -7,11 +7,12 @@ import type { HouseholdProfile } from '../domain/household/types';
 import { DEFAULT_COOKING, defaultCookingActivities, COOKING_FUEL_LABELS } from '../domain/household/types';
 import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { uid } from '../domain/persistence/storage';
-import { Badge, Button, Field, Panel, SectionTitle, Stat, Stepper, Toast, fmtKwh, fmtW } from '../ui/components';
+import { formatHour } from '../ui/charts';
+import { Button, Field, Stepper, Toast, fmtKwh, fmtW, plural } from '../ui/components';
 import { StepAppliances } from './wizard/StepAppliances';
 import { StepHabits } from './wizard/StepHabits';
 
-const LABELS = ['Equipos', 'Hábitos', 'Resumen'];
+const LABELS = ['Equipos', 'Costumbres', 'Revisar'];
 
 /** Carga doméstica habitual que se añade como estimación editable en hogares nuevos. */
 function defaultHouseholdAppliances(): HouseholdProfile['appliances'] {
@@ -30,7 +31,9 @@ export function HouseholdWizard({
   initialStep?: number;
 }) {
   const { state, patch } = useApp();
-  const existing = householdId ? state.households.find((h) => h.id === householdId) : null;
+  // Se fija al entrar: el autoguardado crea el registro y no debe convertir
+  // una casa nueva en «edición» a mitad del recorrido.
+  const [existing] = useState(() => (householdId ? state.households.find((h) => h.id === householdId) ?? null : null));
   const [draft, setDraft] = useState<HouseholdProfile>(
     () =>
       existing ?? {
@@ -50,16 +53,15 @@ export function HouseholdWizard({
   const params = useMemo(() => state.installations[0]?.params ?? { ...DEFAULT_PARAMS }, [state.installations]);
   const energy = useMemo(() => analyzeEnergy(draft.appliances, params), [draft.appliances, params]);
   const nightKwh = useMemo(() => nightEssentialKwh(draft, params), [draft, params]);
-  const isEditing = Boolean(existing);
 
-  function save() {
+  function persist(source: HouseholdProfile) {
     const now = new Date().toISOString();
     const record: HouseholdProfile = {
-      ...draft,
-      name: draft.name.trim() || 'Mi vivienda',
-      id: draft.id || uid('hogar'),
+      ...source,
+      name: source.name.trim() || 'Mi vivienda',
+      id: source.id || uid('hogar'),
       updatedAt: now,
-      createdAt: draft.createdAt ?? now,
+      createdAt: source.createdAt ?? now,
     };
     patch((current) => {
       const exists = current.households.some((h) => h.id === record.id);
@@ -68,13 +70,34 @@ export function HouseholdWizard({
         activeHouseholdId: record.id,
       };
     });
-    setSaved(isEditing ? 'Vivienda actualizada.' : 'Vivienda guardada. Ya puedes añadir un sistema solar.');
-    window.setTimeout(() => navigate('/'), 850);
+    return record;
+  }
+
+  // Cada cambio se guarda solo: salir a mitad del recorrido no pierde nada.
+  // Una casa nueva que no se ha tocado no se crea.
+  const untouched = useRef(draft);
+  useEffect(() => {
+    if (draft !== untouched.current) persist(draft);
+    // `patch` cambia de identidad con cada estado: sólo interesa el borrador.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
+
+  function goTo(next: number) {
+    setStep(next);
+    window.scrollTo?.({ top: 0 });
+  }
+
+  const hasSystem = state.installations.some((i) => i.householdProfileId === draft.id);
+
+  function finish() {
+    const record = persist(draft);
+    setSaved(hasSystem ? 'Casa actualizada.' : 'Casa guardada. Ahora elige tu sistema.');
+    window.setTimeout(() => navigate(hasSystem ? '/' : `/instalacion?hogar=${record.id}`), 700);
   }
 
   return (
     <div className="stack wizard-page household-wizard">
-      <Stepper step={step} labels={LABELS} onStep={setStep} canGoTo={(target) => target <= step} />
+      <Stepper step={step} labels={LABELS} onStep={goTo} canGoTo={(target) => Boolean(existing) || target <= step} />
 
       {step === 1 && (
         <StepAppliances
@@ -97,7 +120,8 @@ export function HouseholdWizard({
               };
             })
           }
-          onNext={() => setStep(2)}
+          startOpen={!existing}
+          onNext={() => goTo(2)}
         />
       )}
 
@@ -106,30 +130,28 @@ export function HouseholdWizard({
           household={draft}
           params={params}
           onHousehold={(change) => setDraft((current) => ({ ...current, ...change }))}
-          onNext={() => setStep(3)}
-          onBack={() => setStep(1)}
+          onNext={() => goTo(3)}
+          onBack={() => goTo(1)}
         />
       )}
 
       {step === 3 && (
         <div className="stack">
-          <SectionTitle
-            eyebrow="Último paso"
-            title="Revisa tu vivienda"
-            description="Comprueba los equipos y hábitos antes de guardar. Esta información se podrá reutilizar en todas tus instalaciones."
-          />
+          <header className="screen-head">
+            <h1>Revisa tu casa</h1>
+            <p>Con estos datos se prueban todos los sistemas que quieras comparar.</p>
+          </header>
 
-          <Panel tone="paper" className="household-summary-card">
-            <Field label="Nombre de la vivienda" htmlFor="household-name">
+          <section className="block">
+            <Field label="Nombre de la casa" htmlFor="household-name">
               <input
                 id="household-name"
-                className="text-field"
                 value={draft.name}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                 placeholder="Ej.: Casa de Centro Habana"
               />
             </Field>
-            <Field label="Tensión de la vivienda" htmlFor="household-voltage">
+            <Field label="Corriente de la casa" htmlFor="household-voltage">
               <select
                 id="household-voltage"
                 value={draft.voltage}
@@ -140,46 +162,54 @@ export function HouseholdWizard({
                 <option value="both">110 V y 220 V</option>
               </select>
             </Field>
-          </Panel>
+          </section>
 
-          <Panel tone="green">
-            <div className="panel__head"><h3>Resumen del consumo</h3><Badge tone="storage">{draft.appliances.length} equipos</Badge></div>
-            <div className="stat-grid stat-grid--four">
-              <Stat value={fmtKwh(energy.dailyKwh)} label="Consumo diario" />
-              <Stat value={fmtW(energy.peakSimultaneousW)} label="Potencia simultánea" />
-              <Stat value={fmtKwh(nightKwh)} label="Reserva nocturna" />
-              <Stat value={String(draft.night.essentialIds.length)} label="Equipos esenciales" />
+          <dl className="figures">
+            <div><dt>Consumo al día</dt><dd>{fmtKwh(energy.dailyKwh)}</dd></div>
+            <div><dt>A la vez, como máximo</dt><dd>{fmtW(energy.peakSimultaneousW)}</dd></div>
+            <div><dt>Reserva para la noche</dt><dd>{fmtKwh(nightKwh)}</dd></div>
+          </dl>
+
+          <section className="block">
+            <div className="block__head">
+              <h2>{draft.appliances.length} {plural(draft.appliances.length, 'equipo')}</h2>
+              <button type="button" className="linkish" onClick={() => goTo(1)}>Cambiar equipos</button>
             </div>
-          </Panel>
-
-          <Panel tone="paper">
-            <div className="panel__head"><h3>Equipos seleccionados</h3><Button variant="quiet" onClick={() => setStep(1)}>Editar</Button></div>
-            <div className="review-list">
+            <ul className="plain-list">
               {draft.appliances.map((appliance) => (
-                <div className="review-list__row" key={appliance.id}>
-                  <span><strong>{appliance.name}</strong><small>×{appliance.quantity} · {fmtW(appliance.powerW * appliance.quantity)}</small></span>
-                  {draft.night.essentialIds.includes(appliance.id) && <Badge tone="storage">Noche</Badge>}
-                </div>
+                <li key={appliance.id}>
+                  <span><strong>{appliance.name}</strong><small>{appliance.quantity} × {fmtW(appliance.powerW)}</small></span>
+                  {draft.night.essentialIds.includes(appliance.id) && <span className="tag">De noche</span>}
+                </li>
               ))}
+            </ul>
+          </section>
+
+          <section className="block">
+            <div className="block__head">
+              <h2>Cocina</h2>
+              <button type="button" className="linkish" onClick={() => goTo(2)}>Cambiar costumbres</button>
             </div>
-          </Panel>
-
-          <Panel tone="paper">
-            <div className="panel__head"><h3>Hábitos de cocina</h3><Button variant="quiet" onClick={() => setStep(2)}>Editar</Button></div>
-            {draft.activities.filter((activity) => activity.enabled).map((activity) => (
-              <div className="review-list__row" key={activity.id}>
-                <span><strong>{activity.label}</strong><small>Servir a las {String(Math.floor(activity.mealHour)).padStart(2, '0')}:{String(Math.round((activity.mealHour % 1) * 60)).padStart(2, '0')} · {activity.durationMinutes} min</small></span>
-                <Badge tone="neutral">{fmtW(activity.powerW)}</Badge>
-              </div>
-            ))}
-            <p className="field__hint" style={{ margin: '.75rem 0 0' }}>
-              Combustible alternativo: {draft.cooking.fuelKind ? COOKING_FUEL_LABELS[draft.cooking.fuelKind] : 'ninguno declarado'} · Preparación flexible: {draft.cooking.allowFlexibleTiming ? 'sí' : 'no'}.
+            <ul className="plain-list">
+              {draft.activities.filter((activity) => activity.enabled).map((activity) => (
+                <li key={activity.id}>
+                  <span><strong>{activity.label}</strong><small>Se sirve a las {formatHour(activity.mealHour)}</small></span>
+                  <span className="tag">{fmtW(activity.powerW)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="field__hint">
+              Combustible: {draft.cooking.fuelKind ? COOKING_FUEL_LABELS[draft.cooking.fuelKind] : 'ninguno declarado'}. Puedes adelantar la cocción: {draft.cooking.allowFlexibleTiming ? 'sí' : 'no'}.
             </p>
-          </Panel>
+          </section>
 
-          <div className="wizard-actions">
-            <Button variant="quiet" onClick={() => setStep(2)}>Atrás</Button>
-            <Button icon="check" onClick={save} disabled={draft.appliances.length === 0}>Guardar vivienda</Button>
+          <div className="action-bar">
+            <div className="action-bar__buttons">
+              <Button variant="quiet" onClick={() => goTo(2)}>Atrás</Button>
+              <Button icon="check" onClick={finish} disabled={draft.appliances.length === 0}>
+                {hasSystem ? 'Listo' : 'Elegir mi sistema'}
+              </Button>
+            </div>
           </div>
         </div>
       )}

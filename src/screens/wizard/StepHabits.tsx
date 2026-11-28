@@ -1,11 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { CookingActivity, CookingFuelKind, CookingSubstitution, HouseholdProfile } from '../../domain/household/types';
-import { COOKING_FUEL_LABELS, SUBSTITUTION_LABELS } from '../../domain/household/types';
+import { SUBSTITUTION_LABELS } from '../../domain/household/types';
 import type { Appliance, DesignParams } from '../../domain/core/types';
-import { analyzeEnergy } from '../../domain/calculator/energy';
 import { nightEssentialKwh } from '../../domain/simulator/bridge';
 import { formatHour } from '../../ui/charts';
-import { Badge, Button, Chip, Note, NumberField, Panel, SectionTitle, Stat, fmtKwh, fmtW } from '../../ui/components';
+import { Button, Chip, Note, NumberField, fmtKwh, fmtW } from '../../ui/components';
 import { Icon } from '../../ui/icons';
 
 /**
@@ -41,8 +40,6 @@ export function StepHabits({
   onNext: () => void;
   onBack: () => void;
 }) {
-  const [advanced, setAdvanced] = useState(false);
-  const energy = useMemo(() => analyzeEnergy(household.appliances, params), [household.appliances, params]);
   const nightKwh = useMemo(() => nightEssentialKwh(household, params), [household, params]);
 
   const appliances = household.appliances;
@@ -64,129 +61,52 @@ export function StepHabits({
 
   return (
     <div className="stack">
-      <SectionTitle
-        title="Cómo cocinas y qué necesitas de noche"
-        description="Estos hábitos son de tu vivienda, no de la instalación. Se reutilizan en todos los sistemas que compares."
-      />
+      <header className="screen-head">
+        <h1>Tus costumbres</h1>
+        <p>Dos preguntas que cambian mucho el tamaño de la batería.</p>
+      </header>
 
-      <Panel tone="paper">
-        <div className="panel__head">
-          <h3>Comidas del día</h3>
-          <Badge tone={household.cooking.enabled ? 'storage' : 'neutral'}>
-            {household.cooking.enabled ? 'Cocina modelada' : 'Sin cocina'}
-          </Badge>
-        </div>
-        <p className="field__hint" style={{ marginTop: 0 }}>
-          La hora de servir la comida y la de cocinar son distintas: si hace falta, la preparación se puede adelantar dentro de la ventana para usar el sol o la red, sin cambiar la hora de comer.
-        </p>
-        <div className="stack" style={{ gap: '.9rem', marginTop: '.8rem' }}>
-          {household.activities.map((activity) => (
-            <details key={activity.id} className="meal">
-              <summary className="meal__summary">
-                <span className="list-row__icon"><Icon name={activity.id === 'breakfast' ? 'sun' : activity.id === 'lunch' ? 'rice' : 'stove'} size={17} /></span>
-                <strong>{activity.label}</strong>
-                <span className="meal__time">{formatHour(activity.mealHour)}</span>
-                <span className="field__hint">
-                  {activity.id === 'breakfast' ? 'Calentar agua, café, leche' : `Cocción (≈ ${activity.durationMinutes} min)`}
+      <section className="block" aria-labelledby="de-noche">
+        <h2 id="de-noche">¿Qué debe seguir encendido de noche?</h2>
+        <p className="field__hint">La batería guarda energía para lo que marques.</p>
+        {appliances.length === 0 && <Note level="info">Añade equipos en el paso anterior para poder marcarlos.</Note>}
+        <div className="check-list">
+          {appliances.map((appliance) => {
+            const selected = household.night.essentialIds.includes(appliance.id);
+            const suggested = NIGHT_HINTS.some((hint) => appliance.icon.includes(hint));
+            return (
+              <label key={appliance.id} className={`list-row list-row--selectable ${selected ? 'is-on' : ''}`}>
+                <input type="checkbox" checked={selected} onChange={() => toggleNight(appliance)} />
+                <span className="list-row__body">
+                  <strong>{appliance.name}</strong>
+                  <span className="field__hint">
+                    {fmtW(appliance.powerW * appliance.quantity)} · {appliance.hoursPerDay} h al día
+                    {suggested ? ' · suele usarse de noche' : ''}
+                  </span>
                 </span>
-              </summary>
-              <div className="meal__body">
-                <label className="meal__toggle">
-                  <input
-                    type="checkbox"
-                    checked={activity.enabled || !confirmedFuel}
-                    disabled={!confirmedFuel}
-                    onChange={(event) => patchActivity(activity.id, { enabled: event.target.checked })}
-                    aria-label={`Simular ${activity.label}`}
-                  />
-                  <span>{!confirmedFuel ? 'Comida obligatoria: se modela con electricidad' : 'Incluir esta comida en la simulación'}</span>
-                </label>
-                <div className="selected-item__grid">
-                  <NumberField
-                    label="Hora de servir"
-                    value={activity.mealHour}
-                    min={6}
-                    max={22}
-                    step={0.25}
-                    unit="h"
-                    onChange={(v) => patchActivity(activity.id, { mealHour: v })}
-                  />
-                  <NumberField
-                    label="Potencia de cocción"
-                    value={activity.powerW}
-                    min={100}
-                    max={5000}
-                    step={50}
-                    unit="W"
-                    hint="Estimación declarada: corrígela con la placa"
-                    onChange={(v) => patchActivity(activity.id, { powerW: v })}
-                  />
-                  <NumberField
-                    label="Duración"
-                    value={activity.durationMinutes}
-                    min={10}
-                    max={240}
-                    step={5}
-                    unit="min"
-                    onChange={(v) => patchActivity(activity.id, { durationMinutes: v })}
-                  />
-                </div>
-                <div className="selected-item__grid" style={{ marginTop: '.5rem' }}>
-                  <NumberField
-                    label="Ventana: desde"
-                    value={activity.windowStartHour}
-                    min={0}
-                    max={23.75}
-                    step={0.25}
-                    unit="h"
-                    onChange={(v) => patchActivity(activity.id, { windowStartHour: v })}
-                  />
-                  <NumberField
-                    label="Ventana: hasta"
-                    value={activity.windowEndHour}
-                    min={0.25}
-                    max={24}
-                    step={0.25}
-                    unit="h"
-                    onChange={(v) => patchActivity(activity.id, { windowEndHour: v })}
-                  />
-                </div>
-                <div className="row row--wrap" style={{ marginTop: '.5rem', gap: '.5rem' }}>
-                  <Chip
-                    active={activity.essential}
-                    onClick={() => patchActivity(activity.id, { essential: !activity.essential })}
-                    icon="warning"
-                  >
-                    {activity.essential ? 'Imprescindible' : 'Marcar como imprescindible'}
-                  </Chip>
-                </div>
-                {activity.applianceIds.length === 0 && (
-                  <Note level="info">
-                    Los {activity.powerW} W y {activity.durationMinutes} min son una estimación declarada. Añade el equipo de cocina en «Equipos» con su potencia real y aquí podrás vinculado.
-                  </Note>
-                )}
-              </div>
-            </details>
-          ))}
+                {appliance.priority === 'critical' && !selected && <span className="tag tag--warn">Imprescindible</span>}
+              </label>
+            );
+          })}
         </div>
-      </Panel>
+        {nightKwh > 0 ? (
+          <p className="inline-result" aria-live="polite">Reserva para la noche: <strong>{fmtKwh(nightKwh)}</strong></p>
+        ) : (
+          <Note level="warning" title="Sin reserva nocturna">
+            Si no marcas nada, la batería no guarda energía para la madrugada.
+          </Note>
+        )}
+      </section>
 
-      <Panel tone="paper">
-        <div className="panel__head">
-          <h3>Combustible alternativo</h3>
-          <Badge tone={confirmedFuel ? 'solar' : 'warning'}>
-            {confirmedFuel ? COOKING_FUEL_LABELS[household.cooking.fuelKind!] : household.cooking.fuelKind ? 'Por confirmar' : household.cooking.fuelConfirmed ? 'No tengo' : 'Sin declarar'}
-          </Badge>
-        </div>
-        <p className="field__hint" style={{ marginTop: 0 }}>
-          Declara aquí sólo los combustibles que realmente tienes. Si no confirmas uno, el simulador exige que el desayuno, el almuerzo y la comida se preparen eléctricamente, aunque eso reduzca la reserva disponible para la noche.
-        </p>
+      <section className="block" aria-labelledby="combustible">
+        <h2 id="combustible">¿Tienes gas o carbón para cocinar?</h2>
+        <p className="field__hint">Marca sólo lo que de verdad tienes. Sin combustible, las comidas se calculan siempre con electricidad.</p>
         {household.cooking.fuelKind !== null && !household.cooking.fuelConfirmed && (
           <Note level="warning" title="Confirma el combustible de esta vivienda">
             Una versión anterior de SolarAPP guardaba «Gas» por defecto. No lo contamos como disponible hasta que vuelvas a tocar la opción correspondiente y confirmes que realmente tienes ese combustible. Si no tienes gas ni carbón, selecciona «No tengo».
           </Note>
         )}
-        <div className="chip-grid fuel-options" style={{ marginTop: '.6rem' }}>
+        <div className="chip-grid fuel-options">
           {FUEL_OPTIONS.map((option) => (
             <Chip
               key={option.value}
@@ -268,74 +188,114 @@ export function StepHabits({
             Las comidas se mantienen como demanda eléctrica obligatoria. El simulador puede usar la batería hasta su límite físico, incluso por debajo de la reserva nocturna; si aun así faltan potencia o energía, registrará el déficit en lugar de eliminar la comida del cálculo.
           </Note>
         )}
-      </Panel>
+      </section>
 
-      <Panel tone="paper">
-        <div className="panel__head">
-          <h3>Equipos esenciales de noche</h3>
-          <Badge tone="storage">{household.night.essentialIds.length} marcados</Badge>
-        </div>
-        <p className="field__hint" style={{ marginTop: 0 }}>
-          Márcalos: la simulación reserva energía de la batería para que no se queden sin electricidad de madrugada.
-        </p>
-        {appliances.length === 0 && <Note level="info">Añade equipos en el paso anterior para poder marcarlos.</Note>}
-        <div className="stack" style={{ gap: '.5rem' }}>
-          {appliances.map((appliance) => {
-            const selected = household.night.essentialIds.includes(appliance.id);
-            const suggested = NIGHT_HINTS.some((hint) => appliance.icon.includes(hint));
-            return (
-              <label key={appliance.id} className={`list-row list-row--selectable ${selected ? 'is-on' : ''}`}>
-                <input type="checkbox" checked={selected} onChange={() => toggleNight(appliance)} />
-                <span className="list-row__icon"><Icon name={appliance.icon as 'plug'} size={17} /></span>
-                <span className="list-row__body">
-                  <strong>{appliance.name}</strong>
-                  <span className="field__hint">
-                    {fmtW(appliance.powerW * appliance.quantity)} · {appliance.hoursPerDay} h/día
-                    {suggested ? ' · suele usarse de noche' : ''}
-                  </span>
+      <section className="block" aria-labelledby="comidas">
+        <h2 id="comidas">Horarios de las comidas</h2>
+        <p className="field__hint">Ya traen horarios habituales. Toca una para cambiarla.</p>
+        <div className="check-list">
+          {household.activities.map((activity) => (
+            <details key={activity.id} className="meal">
+              <summary className="meal__summary">
+                <span className="icon-tile"><Icon name={activity.id === 'breakfast' ? 'sun' : activity.id === 'lunch' ? 'rice' : 'stove'} size={18} /></span>
+                <strong>{activity.label}</strong>
+                <span className="meal__time">{formatHour(activity.mealHour)}</span>
+                <span className="field__hint">
+                  {activity.id === 'breakfast' ? 'Calentar agua, café, leche' : `Cocción (≈ ${activity.durationMinutes} min)`}
                 </span>
-                {appliance.priority === 'critical' && !selected && <Badge tone="warning">Imprescindible</Badge>}
-              </label>
-            );
-          })}
+              </summary>
+              <div className="meal__body">
+                <label className="meal__toggle">
+                  <input
+                    type="checkbox"
+                    checked={activity.enabled || !confirmedFuel}
+                    disabled={!confirmedFuel}
+                    onChange={(event) => patchActivity(activity.id, { enabled: event.target.checked })}
+                    aria-label={`Simular ${activity.label}`}
+                  />
+                  <span>{!confirmedFuel ? 'Comida obligatoria: se modela con electricidad' : 'Incluir esta comida en la simulación'}</span>
+                </label>
+                <div className="field-grid">
+                  <NumberField
+                    label="Hora de servir"
+                    value={activity.mealHour}
+                    min={6}
+                    max={22}
+                    step={0.25}
+                    unit="h"
+                    onChange={(v) => patchActivity(activity.id, { mealHour: v })}
+                  />
+                  <NumberField
+                    label="Potencia de cocción"
+                    value={activity.powerW}
+                    min={100}
+                    max={5000}
+                    step={50}
+                    unit="W"
+                    hint="Estimación declarada: corrígela con la placa"
+                    onChange={(v) => patchActivity(activity.id, { powerW: v })}
+                  />
+                  <NumberField
+                    label="Duración"
+                    value={activity.durationMinutes}
+                    min={10}
+                    max={240}
+                    step={5}
+                    unit="min"
+                    onChange={(v) => patchActivity(activity.id, { durationMinutes: v })}
+                  />
+                </div>
+                <div className="field-grid">
+                  <NumberField
+                    label="Ventana: desde"
+                    value={activity.windowStartHour}
+                    min={0}
+                    max={23.75}
+                    step={0.25}
+                    unit="h"
+                    onChange={(v) => patchActivity(activity.id, { windowStartHour: v })}
+                  />
+                  <NumberField
+                    label="Ventana: hasta"
+                    value={activity.windowEndHour}
+                    min={0.25}
+                    max={24}
+                    step={0.25}
+                    unit="h"
+                    onChange={(v) => patchActivity(activity.id, { windowEndHour: v })}
+                  />
+                </div>
+                <div className="chip-grid">
+                  <Chip
+                    active={activity.essential}
+                    onClick={() => patchActivity(activity.id, { essential: !activity.essential })}
+                    icon="warning"
+                  >
+                    {activity.essential ? 'Imprescindible' : 'Marcar como imprescindible'}
+                  </Chip>
+                </div>
+                {activity.applianceIds.length === 0 && (
+                  <Note level="info">
+                    Los {activity.powerW} W y {activity.durationMinutes} min son una estimación declarada. Añade el equipo de cocina en «Equipos» con su potencia real para afinar este cálculo.
+                  </Note>
+                )}
+              </div>
+            </details>
+          ))}
         </div>
-        {nightKwh > 0 ? (
-          <Note level="success" title={`Reserva nocturna estimada: ${fmtKwh(nightKwh)} por noche`}>
-            Es la energía real que necesitan esos equipos según las horas que declaraste, no un porcentaje fijo.
-          </Note>
-        ) : (
-          <Note level="warning" title="Sin reserva nocturna">
-            Si no marcas equipos esenciales, la batería no guarda energía para la noche y los equipos imprescindibles pueden quedarse sin electricidad.
-          </Note>
-        )}
-      </Panel>
+        <details className="more-info">
+          <summary>Supuestos de cálculo</summary>
+          <p>Franja nocturna {params.nightStart}:00 a {params.nightEnd}:00 · paso de simulación {params.stepMinutes} min · EER de referencia {params.acEer}. La preparación puede adelantarse dentro de su ventana sin cambiar la hora de comer.</p>
+        </details>
+      </section>
 
-      <Panel tone="green">
-        <div className="panel__head">
-          <h3>Resumen de tu vivienda</h3>
+      <div className="action-bar">
+        <div className="action-bar__buttons">
+          <Button variant="quiet" onClick={onBack}>Atrás</Button>
+          <Button onClick={onNext} icon="chevron" trailing disabled={household.appliances.length === 0}>
+            Revisar
+          </Button>
         </div>
-        <div className="stat-grid stat-grid--four">
-          <Stat label="Consumo diario" value={fmtKwh(energy.dailyKwh)} />
-          <Stat label="De noche" value={fmtKwh(energy.nightKwh)} />
-          <Stat label="Potencia simultánea" value={fmtW(energy.peakSimultaneousW)} />
-          <Stat label="Reserva de noche" value={nightKwh > 0 ? fmtKwh(nightKwh) : '—'} />
-        </div>
-        <button type="button" className="topbar__back" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
-          {advanced ? 'Ocultar' : 'Ver'} supuestos de cálculo
-          <Icon name="chevron" size={14} />
-        </button>
-        {advanced && (
-          <Note level="info">
-            Franja nocturna {params.nightStart}:00 a {params.nightEnd}:00 · paso de simulación {params.stepMinutes} min · EER de referencia {params.acEer}.
-          </Note>
-        )}
-      </Panel>
-
-      <div className="wizard-actions">
-        <Button variant="quiet" onClick={onBack} icon="chevron">Atrás</Button>
-        <Button onClick={onNext} icon="check" disabled={household.appliances.length === 0}>
-          Revisar resumen
-        </Button>
       </div>
     </div>
   );

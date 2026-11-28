@@ -4,7 +4,7 @@ import type { BatterySpec, InverterSpec, PanelSpec } from '../domain/core/types'
 import { CATALOG_SOURCES } from '../domain/catalog/verifiedEquipment';
 import { SPEC_PROMPT } from '../domain/config/prompt';
 import { uid, type AppState } from '../domain/persistence/storage';
-import { Badge, Button, Field, Note, NumberField, Panel, SectionTitle, TextField, Toast, useClipboard, fmtKwh, fmtMoney, fmtW } from '../ui/components';
+import { Badge, Button, Field, Note, NumberField, Panel, TextField, Toast, useClipboard, fmtKwh, fmtMoney, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
 
 type Kind = 'panels' | 'batteries' | 'inverters';
@@ -362,12 +362,10 @@ export function Catalog() {
 
   return (
     <>
-      <SectionTitle eyebrow="Tus equipos" title="Equipos que piensas comprar" description="Yo no vendo equipos: sólo monto lo que tú elijas. Añade aquí los datos básicos que conozcas de los modelos que vas a comprar. Los detalles técnicos avanzados son opcionales y pueden completarse después. Todo se guarda en este teléfono." />
-
-      <PromptCard />
-      <Note level="info" title="Catálogo personal de este dispositivo">
-        Puedes añadir, editar o quitar modelos para adaptar tus simulaciones. Estos cambios se guardan únicamente en este navegador: no modifican el catálogo inicial, la información pública del instalador ni lo que ven otros usuarios.
-      </Note>
+      <header className="screen-head">
+        <h1>Equipos que piensas comprar</h1>
+        <p>El instalador no vende equipos. Añade los modelos que te interesan: se guardan sólo en este teléfono.</p>
+      </header>
       <Toast message={clipboard.message} tone={clipboard.error ? 'error' : 'info'} />
 
       <div className="segmented" role="group" aria-label="Tipo de equipo">
@@ -379,14 +377,14 @@ export function Catalog() {
       {editing && (
         <Panel tone="paper">
           <h3>{editingId ? 'Editar equipo' : 'Nuevo equipo'}</h3>
-          <div className="selected-item__grid">
+          <div className="field-grid">
             <TextField label="Marca" value={String(editing.brand ?? '')} onChange={(v) => setEditing({ ...editing, brand: v })} placeholder="Ej.: MUST" />
             <TextField label="Modelo" value={String(editing.model ?? '')} onChange={(v) => setEditing({ ...editing, model: v })} />
           </div>
           <div style={{ marginTop: '.65rem' }}>
             <h4 style={{ marginBottom: '.35rem' }}>Datos básicos necesarios para simular</h4>
             <p className="field__hint">Con estos datos SolarAPP puede estimar producción, almacenamiento y potencia disponible. El resto puede añadirse más adelante.</p>
-            <div className="selected-item__grid">
+            <div className="field-grid">
               {FIELDS[kind].filter((field) => field.required).map((field) => (
                 <CatalogNumberField
                   key={field.key}
@@ -399,7 +397,7 @@ export function Catalog() {
           </div>
           <details className="catalog-optional-details" style={{ marginTop: '.9rem' }}>
             <summary><strong>Datos técnicos opcionales</strong><span className="field__hint"> Puedes dejarlos vacíos si el vendedor no los facilita.</span></summary>
-            <div className="selected-item__grid" style={{ marginTop: '.65rem' }}>
+            <div className="field-grid" style={{ marginTop: '.65rem' }}>
               {FIELDS[kind].filter((field) => !field.required).map((field) => (
                 <CatalogNumberField
                   key={field.key}
@@ -418,7 +416,7 @@ export function Catalog() {
                   return (
                     <>
                       {rows.map((row, index) => (
-                        <div key={index} className="selected-item__grid" style={{ marginTop: '.4rem' }}>
+                        <div key={index} className="field-grid" style={{ marginTop: '.4rem' }}>
                           <NumberField label={`MPPT ${index + 1}: tensión máx.`} value={row.maxVoltageV} min={0} unit="V" onChange={(v) => setEditing({ ...editing, mppt: rows.map((m, i) => (i === index ? { ...m, maxVoltageV: v } : m)) })} />
                           <NumberField label={`MPPT ${index + 1}: tensión mín.`} value={row.minVoltageV} min={0} unit="V" onChange={(v) => setEditing({ ...editing, mppt: rows.map((m, i) => (i === index ? { ...m, minVoltageV: v } : m)) })} />
                           <NumberField label={`MPPT ${index + 1}: corriente máx.`} value={row.maxCurrentA} min={0} unit="A" onChange={(v) => setEditing({ ...editing, mppt: rows.map((m, i) => (i === index ? { ...m, maxCurrentA: v } : m)) })} />
@@ -490,6 +488,11 @@ export function Catalog() {
       {!editing && (
         <Button full icon="plus" onClick={() => setEditing(newDraft(kind))}>Añadir modelo manualmente</Button>
       )}
+
+      <details className="more-info">
+        <summary>¿No sabes qué valor poner?</summary>
+        <PromptCard />
+      </details>
 
       <Note level="info" title="Dónde buscar modelos">
         Algunos modelos de ejemplo ya están cargados con datos de fichas técnicas y su enlace de procedencia. La disponibilidad en Cuba cambia: confírmala antes de comprar. También puedes buscar tú mismo en Google con el prompt de arriba.

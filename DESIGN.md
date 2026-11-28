@@ -2,21 +2,21 @@
 name: Fotovolt Cuba
 description: Planificador de instalaciones fotovoltaicas para viviendas en Cuba
 colors:
-  paper: "#f7f6f0"
-  paper-2: "#eeece2"
+  paper: "#f5f4ec"
+  paper-2: "#ebe9dd"
   surface: "#ffffff"
-  forest-900: "#0c2e23"
-  forest-800: "#124536"
+  forest-900: "#08301f"
+  forest-800: "#0f4a33"
   forest-700: "#1a5a45"
   lime: "#c9f169"
-  lime-ink: "#4b7312"
+  lime-ink: "#416b16"
   sun: "#f2b83e"
   storage: "#23766c"
   demand: "#a94f2f"
   demand-on-dark: "#eba08a"
   grid: "#5c7186"
-  ink: "#132a21"
-  muted: "#55665c"
+  ink: "#0f2a1f"
+  muted: "#4f6056"
 typography:
   display:
     fontFamily: "'Instrument Serif', Georgia, serif"
@@ -152,35 +152,34 @@ Las fuentes se sirven desde `public/fonts`. Mantener alternativas del sistema y 
 
 ## Navegación y estructura implementadas
 
-La navegación principal actual tiene cuatro destinos:
+La barra inferior tiene cinco destinos que siguen el recorrido. Cada uno abre lo que ya está guardado.
 
 | Destino | Rutas relacionadas |
 | --- | --- |
-| Inicio | `/` |
-| Simular | `/hogar`, `/instalacion`, `/simulacion` |
-| Resultados | `/resultado`, `/oferta` |
-| Más | `/mas`, `/catalogo`, `/contacto` |
+| Inicio | `/`, `/oferta`, `/catalogo` |
+| Mi casa | `/hogar` |
+| Sistema | `/instalacion` |
+| Resultado | `/resultado`, `/simulacion` |
+| Instalador | `/contacto` |
 
-La aplicación utiliza navegación basada en hash. El encabezado contextual ofrece retorno a una pantalla anterior y la barra inferior permanece como navegación principal.
+La aplicación utiliza navegación basada en hash. `/mas` se conserva solo como alias de Inicio para enlaces antiguos. La acción principal de cada paso queda en una barra fija sobre la navegación.
 
-Las pantallas implementadas son:
-
-- **Inicio:** acceso a las viviendas e instalaciones guardadas y a los flujos principales.
-- **Vivienda:** selección de electrodomésticos y configuración de hábitos/actividades de cocina.
-- **Instalación:** selección de paneles, baterías, inversor y parámetros de diseño.
-- **Simulación:** acceso a la evaluación de la instalación configurada.
-- **Resultados:** indicadores, escenarios, explicación y guardado de snapshots.
-- **Comprobar oferta:** introducción manual de datos técnicos y evaluación local.
-- **Catálogo:** gestión local de paneles, baterías e inversores.
-- **Contacto:** información pública y canales de contacto.
-- **Más:** accesos secundarios a catálogo, oferta y contacto.
+- **Inicio:** los tres pasos con su estado, oferta, catálogo, sistemas de la casa, instalador y gestión de casas y resultados guardados (plegada).
+- **Mi casa:** Equipos → Costumbres → Revisar, con autoguardado.
+- **Sistema:** paneles, batería e inversor, y una sola comprobación; las hipótesis quedan plegadas.
+- **Resultado:** veredicto en lenguaje llano, las 24 horas de retorno y después el detalle.
+- **Un día con tu sistema:** reproducción animada, opcional desde el resultado.
+- **Revisar una oferta:** los mismos tres bloques de equipo y el resultado debajo.
+- **Catálogo** e **Instalador**.
 
 No documentar una recomendación automática de kits como funcionalidad integrada: no forma parte de `master`.
 
 ## Componentes y visualizaciones
 
 - Formularios con etiquetas visibles, unidades explícitas y ayudas junto al campo correspondiente.
-- Tablas de escenarios que permitan comparar ventanas horarias sin ocultar el peor caso.
+- Rejilla del día (elemento distintivo): 24 botones, uno por hora de retorno de la corriente; cada uno muestra el % cubierto, no depende solo del color y abre el detalle.
+- Veredicto: una sola frase (`src/app/verdict.ts`), igual en Inicio y Resultado, que no oculta el peor caso.
+- Detalle técnico disponible, plegado en `<details>`.
 - Indicadores que expliquen qué mide cada porcentaje o cantidad.
 - Visualizaciones SVG alimentadas por los resultados reales del simulador.
 - Avisos de estado con semántica accesible. El error de persistencia se muestra mediante un aviso con `role="alert"` y `aria-live="assertive"`.

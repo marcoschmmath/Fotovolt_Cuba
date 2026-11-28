@@ -242,7 +242,7 @@ export function ManualEquipmentForm({
         <BadgeText kind={kind} />
       </div>
       <p className="field__hint">Introduce los datos comerciales que conozcas. No hace falta tener una ficha técnica completa.</p>
-      <div className="selected-item__grid">
+      <div className="field-grid">
         <TextField label="Marca (opcional)" value={brand} onChange={setBrand} placeholder="Ej.: MUST" />
         <TextField label="Nombre o modelo · Necesario" value={model} onChange={setModel} placeholder="Ej.: MUST híbrido 6 kW" />
       </div>
@@ -252,7 +252,7 @@ export function ManualEquipmentForm({
           <RequiredNumber label="Potencia nominal" value={values.powerW ?? ''} unit="W" hint="Normalmente es el número grande de la etiqueta: 550 W, 590 W, 625 W…" onChange={(v) => setValue('powerW', v)} />
           <details className="catalog-optional-details">
             <summary><strong>Datos técnicos opcionales del panel</strong><span className="field__hint"> Puedes dejarlos vacíos.</span></summary>
-            <div className="selected-item__grid" style={{ marginTop: '.65rem' }}>
+            <div className="field-grid" style={{ marginTop: '.65rem' }}>
               <OptionalNumber label="Vmp" value={values.vmppV ?? ''} unit="V" onChange={(v) => setValue('vmppV', v)} />
               <OptionalNumber label="Imp" value={values.imppA ?? ''} unit="A" onChange={(v) => setValue('imppA', v)} />
               <OptionalNumber label="Voc" value={values.vocV ?? ''} unit="V" onChange={(v) => setValue('vocV', v)} />
@@ -267,14 +267,14 @@ export function ManualEquipmentForm({
 
       {kind === 'batteries' && (
         <>
-          <div className="selected-item__grid">
+          <div className="field-grid">
             <RequiredNumber label="Capacidad nominal" value={values.nominalKwh ?? ''} unit="kWh" hint="Energía anunciada de la batería." onChange={(v) => setValue('nominalKwh', v)} />
             <RequiredNumber label="Tensión nominal" value={values.nominalV ?? ''} unit="V" hint="Por ejemplo: 12,8 V, 25,6 V o 51,2 V." onChange={(v) => setValue('nominalV', v)} />
           </div>
           <details className="catalog-optional-details">
             <summary><strong>Datos técnicos opcionales de la batería</strong><span className="field__hint"> Si faltan, SolarAPP estima límites conservadores.</span></summary>
             <TextField label="Química (opcional)" value={chemistry} onChange={setChemistry} placeholder="Ej.: LiFePO₄" />
-            <div className="selected-item__grid" style={{ marginTop: '.65rem' }}>
+            <div className="field-grid" style={{ marginTop: '.65rem' }}>
               <OptionalNumber label="Capacidad" value={values.capacityAh ?? ''} unit="Ah" onChange={(v) => setValue('capacityAh', v)} />
               <OptionalNumber label="Potencia máxima de carga" value={values.maxChargeW ?? ''} unit="W" hint="Si falta, se estima a 0,2 C." onChange={(v) => setValue('maxChargeW', v)} />
               <OptionalNumber label="Potencia máxima de descarga" value={values.maxDischargeW ?? ''} unit="W" hint="Si falta, se estima a 0,2 C." onChange={(v) => setValue('maxDischargeW', v)} />
@@ -288,7 +288,7 @@ export function ManualEquipmentForm({
 
       {kind === 'inverters' && (
         <>
-          <div className="selected-item__grid">
+          <div className="field-grid">
             <RequiredNumber label="Potencia continua" value={values.ratedW ?? ''} unit="W" hint="La potencia nominal de salida del inversor, no la potencia pico." onChange={(v) => setValue('ratedW', v)} />
             <RequiredNumber label="Potencia PV máxima admitida" value={values.maxPvInputW ?? ''} unit="W" hint="Cuántos W de paneles permite conectar el fabricante o vendedor." onChange={(v) => setValue('maxPvInputW', v)} />
             <RequiredNumber label="Tensión del banco de baterías" value={values.batteryVoltageV ?? ''} unit="V" hint="Por ejemplo: 12, 24 o 48 V. Una batería de 51,2 V suele pertenecer a la clase de 48 V." onChange={(v) => setValue('batteryVoltageV', v)} />
@@ -311,7 +311,7 @@ export function ManualEquipmentForm({
           </fieldset>
           <details className="catalog-optional-details">
             <summary><strong>Datos técnicos opcionales del inversor</strong><span className="field__hint"> Incluye límites MPPT para comprobar automáticamente strings.</span></summary>
-            <div className="selected-item__grid" style={{ marginTop: '.65rem' }}>
+            <div className="field-grid" style={{ marginTop: '.65rem' }}>
               <OptionalNumber label="Potencia de pico / arranque" value={values.surgeW ?? ''} unit="W" onChange={(v) => setValue('surgeW', v)} />
               <OptionalNumber label="Duración del pico" value={values.surgeSeconds ?? ''} unit="s" onChange={(v) => setValue('surgeSeconds', v)} />
               <OptionalNumber label="Eficiencia" value={values.efficiency ?? ''} min={0.5} max={1} step={0.01} hint="Fracción 0–1; si falta se usa la hipótesis de SolarAPP." onChange={(v) => setValue('efficiency', v)} />
@@ -326,7 +326,7 @@ export function ManualEquipmentForm({
               {mpptRows.map((row, index) => (
                 <div className="manual-mppt-row" key={index}>
                   <strong>Entrada MPPT {index + 1}</strong>
-                  <div className="selected-item__grid">
+                  <div className="field-grid">
                     <OptionalNumber label="Tensión máxima" value={row.maxVoltageV} unit="V" onChange={(v) => setMpptRows((current) => current.map((item, i) => i === index ? { ...item, maxVoltageV: v } : item))} />
                     <OptionalNumber label="Tensión mínima" value={row.minVoltageV} unit="V" onChange={(v) => setMpptRows((current) => current.map((item, i) => i === index ? { ...item, minVoltageV: v } : item))} />
                     <OptionalNumber label="Corriente máxima" value={row.maxCurrentA} unit="A" onChange={(v) => setMpptRows((current) => current.map((item, i) => i === index ? { ...item, maxCurrentA: v } : item))} />

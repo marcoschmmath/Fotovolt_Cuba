@@ -21,6 +21,10 @@ La rama principal contiene una aplicación funcional con:
 
 **No forman parte de la versión integrada en `master`:** recomendación automática de kits a partir del catálogo, marketplace, cuentas de usuario, sincronización entre dispositivos o backend centralizado. La implementación experimental del recomendador que existió en una rama/PR anterior fue descartada y no se considera código aprobado para integrar.
 
+## Recorrido
+
+La barra inferior sigue tres pasos, **Mi casa → Sistema → Resultado**, además de Inicio e Instalador. Los cambios de una casa se guardan solos; crear, duplicar, renombrar o eliminar casas está en **Inicio → Administrar casas**. El catálogo y la revisión de ofertas se abren desde Inicio.
+
 ## Requisitos
 
 - Bun 1.4.5 o compatible con la versión indicada en el workflow.

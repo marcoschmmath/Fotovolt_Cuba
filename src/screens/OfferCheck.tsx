@@ -53,6 +53,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const [technical, setTechnical] = useState(false);
   const [run, setRun] = useState(false);
   const [toast, setToast] = useState('');
+  const [savedId, setSavedId] = useState<string | null>(null);
 
   const household = state.households.find((h) => h.id === householdId) ?? null;
   const specs = useMemo(() => buildOfferSpecs(form), [form]);
@@ -69,48 +70,57 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const set = (key: keyof OfferEquipmentForm, value: number) => {
     setForm((current) => ({ ...current, [key]: value }));
     setRun(false);
+    setSavedId(null);
   };
 
   const energy = household ? analyzeEnergy(household.appliances, systemParams()) : null;
   const usual = evaluation?.behaviors.usual ?? null;
   const flexible = evaluation?.behaviors.flexible ?? null;
 
-  function saveAsInstallation() {
-    if (!household) return;
-    const specs2 = buildOfferSpecs(form);
+  /**
+   * Guarda la oferta una sola vez y devuelve su id. Cada oferta lleva equipos
+   * con identificador propio: con los ids fijos del formulario, la segunda
+   * oferta guardada reutilizaba los equipos de la primera.
+   */
+  function saveAsInstallation(): string | null {
+    if (!household) return null;
+    if (savedId && state.installations.some((i) => i.id === savedId)) return savedId;
+    const built = buildOfferSpecs(form);
+    const suffix = uid('of');
+    const panel = { ...built.panel, id: `${built.panel.id}-${suffix}` };
+    const battery = { ...built.battery, id: `${built.battery.id}-${suffix}` };
+    const inverter = { ...built.inverter, id: `${built.inverter.id}-${suffix}` };
     const record = {
       ...offerToSystem(form, household.id, `Oferta: ${form.panelCount}×${form.panelW} W`, systemParams()),
       id: uid('inst'),
+      panelId: panel.id,
+      batteryId: battery.id,
+      inverterId: inverter.id,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    patch((current) => {
-      const panels = current.panels.some((p) => p.id === specs2.panel.id)
-        ? current.panels
-        : [...current.panels, specs2.panel];
-      const batteries = current.batteries.some((b) => b.id === specs2.battery.id)
-        ? current.batteries
-        : [...current.batteries, specs2.battery];
-      const inverters = current.inverters.some((i) => i.id === specs2.inverter.id)
-        ? current.inverters
-        : [...current.inverters, specs2.inverter];
-      return {
-        panels,
-        batteries,
-        inverters,
-        installations: [...current.installations, record],
-        activeHouseholdId: household.id,
-        activeInstallationId: record.id,
-      };
-    });
-    setToast('Oferta guardada como instalación de esta vivienda. Ya puedes compararla.');
+    patch((current) => ({
+      panels: [...current.panels, panel],
+      batteries: [...current.batteries, battery],
+      inverters: [...current.inverters, inverter],
+      installations: [...current.installations, record],
+      activeHouseholdId: household.id,
+      activeInstallationId: record.id,
+    }));
+    setSavedId(record.id);
+    setToast('Oferta guardada. Ya puedes compararla.');
+    return record.id;
+  }
+
+  function openFullResult() {
+    const id = saveAsInstallation();
+    if (id) navigate(`/resultado?id=${id}`);
   }
 
   if (!household) {
     return (
       <Panel tone="paper">
         <SectionTitle
-          eyebrow="Oferta"
           title="Primero necesito tu vivienda"
           description="Para decirte si un sistema ofertado sirve en tu casa necesito saber qué equipos usas y cómo cocinas."
         />
@@ -124,11 +134,10 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
 
   return (
     <div className="stack">
-      <SectionTitle
-        eyebrow="Oferta"
-        title="Comprueba una oferta en tu vivienda"
-        description="Introduce lo que te ofrecen y lo simulamos contra tu consumo real: mismas 24 horas de retorno, mismo apagón total, mismas reglas."
-      />
+      <header className="screen-head">
+        <h1>¿Te sirve lo que te ofrecen?</h1>
+        <p>Cambia los valores de ejemplo por los de la oferta. En los datos técnicos, deja en 0 lo que no sepas.</p>
+      </header>
 
       <Panel tone="paper">
         <Field label="Vivienda" htmlFor="offer-household">
@@ -138,6 +147,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
             onChange={(event) => {
               setHouseholdId(event.target.value);
               setRun(false);
+              setSavedId(null);
             }}
           >
             {state.households.map((h) => (
@@ -157,24 +167,31 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
         )}
       </Panel>
 
-      <Panel tone="paper">
-        <div className="panel__head"><h3>Equipo que te ofrecen</h3></div>
-        <div className="selected-item__grid">
+      <section className="slot">
+        <div className="slot__head"><span className="icon-tile"><Icon name="sun" size={20} /></span><h2>Paneles</h2></div>
+        <div className="field-grid">
           <NumberField label="Cantidad de paneles" value={form.panelCount} min={0} max={200} step={1} onChange={(v) => set('panelCount', Math.round(v))} />
           <NumberField label="Potencia por panel" value={form.panelW} min={0} max={2000} step={10} unit="W" onChange={(v) => set('panelW', v)} />
+        </div>
+      </section>
+
+      <section className="slot">
+        <div className="slot__head"><span className="icon-tile"><Icon name="battery" size={20} /></span><h2>Batería</h2></div>
+        <div className="field-grid">
           <NumberField label="Cantidad de baterías" value={form.batteryCount} min={0} max={50} step={1} onChange={(v) => set('batteryCount', Math.round(v))} />
           <NumberField label="Capacidad por batería" value={form.batteryKwhEach} min={0.1} max={50} step={0.1} unit="kWh" onChange={(v) => set('batteryKwhEach', v)} />
-        </div>
-        <div className="selected-item__grid" style={{ marginTop: '.5rem' }}>
-          <NumberField label="Potencia continua del inversor" value={form.inverterRatedW} min={1} max={30000} step={100} unit="W" onChange={(v) => set('inverterRatedW', v)} />
-          <NumberField label="Potencia de arranque" value={form.inverterSurgeW} min={1} max={30000} step={100} unit="W" onChange={(v) => set('inverterSurgeW', v)} />
           <NumberField label="Tensión del banco" value={form.batteryV} min={1} max={1000} step={0.1} unit="V" onChange={(v) => set('batteryV', v)} />
           <NumberField label="Profundidad de descarga" value={form.batteryDod} min={0.05} max={1} step={0.05} onChange={(v) => set('batteryDod', v)} />
         </div>
-        <p className="field__hint">
-          Lo que dejes en 0 se considera NO DECLARADO: la simulación avanza con hipótesis, pero esas comprobaciones quedan sin verificar. No las inventamos.
-        </p>
-      </Panel>
+      </section>
+
+      <section className="slot">
+        <div className="slot__head"><span className="icon-tile"><Icon name="inverter" size={20} /></span><h2>Inversor</h2></div>
+        <div className="field-grid">
+          <NumberField label="Potencia continua" value={form.inverterRatedW} min={1} max={30000} step={100} unit="W" onChange={(v) => set('inverterRatedW', v)} />
+          <NumberField label="Potencia de arranque" value={form.inverterSurgeW} min={1} max={30000} step={100} unit="W" onChange={(v) => set('inverterSurgeW', v)} />
+        </div>
+      </section>
 
       <Panel tone="paper">
         <button
@@ -192,19 +209,19 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
         </button>
         {technical && (
           <div style={{ marginTop: '.8rem' }}>
-            <div className="selected-item__grid">
+            <div className="field-grid">
               <NumberField label="Voc del panel" value={form.panelVocV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVocV', v)} />
               <NumberField label="Vmp del panel" value={form.panelVmppV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVmppV', v)} />
               <NumberField label="Isc del panel" value={form.panelIscA} min={0} max={50} step={0.1} unit="A" onChange={(v) => set('panelIscA', v)} />
               <NumberField label="NOCT" value={form.panelNoct} min={20} max={80} unit="°C" onChange={(v) => set('panelNoct', v)} />
             </div>
-            <div className="selected-item__grid" style={{ marginTop: '.5rem' }}>
+            <div className="field-grid" style={{ marginTop: '.5rem' }}>
               <NumberField label="MPPT tensión máxima" value={form.mpptMaxV} min={0} max={2000} unit="V" onChange={(v) => set('mpptMaxV', v)} />
               <NumberField label="MPPT tensión mínima" value={form.mpptMinV} min={0} max={2000} unit="V" onChange={(v) => set('mpptMinV', v)} />
               <NumberField label="MPPT corriente máxima" value={form.mpptMaxA} min={0} max={100} unit="A" onChange={(v) => set('mpptMaxA', v)} />
               <NumberField label="MPPT potencia máxima" value={form.mpptMaxW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('mpptMaxW', v)} />
             </div>
-            <div className="selected-item__grid" style={{ marginTop: '.5rem' }}>
+            <div className="field-grid" style={{ marginTop: '.5rem' }}>
               <NumberField label="Descarga máxima de batería" value={form.batteryMaxDischargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxDischargeW', v)} />
               <NumberField label="Carga máxima de batería" value={form.batteryMaxChargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxChargeW', v)} />
               <NumberField label="Corriente de descarga del BMS" value={form.inverterMaxDischargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxDischargeA', v)} />
@@ -214,41 +231,13 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
         )}
       </Panel>
 
-      <div className="wizard-actions">
-        <Button icon="bolt" full onClick={() => { setRun(true); setToast(''); }}>
-          Simular esta oferta en mi vivienda
-        </Button>
+      <div className="action-bar">
+        <div className="action-bar__buttons">
+          <Button icon="bolt" onClick={() => { setRun(true); setToast(''); }}>
+            Comprobar esta oferta
+          </Button>
+        </div>
       </div>
-      <p className="field__hint">
-        Una sola acción ejecuta las comprobaciones técnicas y la simulación completa (24 horas de retorno + apagón total + cocina). Si cambias un dato, el resultado se recalcula al instante.
-      </p>
-
-      {run && report && (
-        <Panel tone="dark">
-          <div className="panel__head">
-            <h3>Comprobaciones técnicas</h3>
-            <Badge tone={report.verified ? 'solar' : 'warning'}>
-              {report.verified ? 'Verificado' : 'Sin verificar'}
-            </Badge>
-          </div>
-          {report.verified ? (
-            <p style={{ fontSize: '.86rem' }}>
-              Todos los datos imprescindibles están declarados: la conexión de los paneles y la compatibilidad eléctrica se han podido comprobar.
-            </p>
-          ) : (
-            <Note level="warning" title="Faltan datos para verificar">
-              La oferta no declara: {report.missing.join(', ')}. La simulación energética se completa con hipótesis declaradas, pero esas comprobaciones quedan SIN VERIFICAR.
-            </Note>
-          )}
-          <div className="stack" style={{ gap: '.5rem', marginTop: '.6rem' }}>
-            {report.diagnostics.map((d, index) => (
-              <Note key={`${d.code}-${index}`} level={d.level === 'error' ? 'error' : d.level === 'warning' ? 'warning' : 'info'}>
-                {d.message}
-              </Note>
-            ))}
-          </div>
-        </Panel>
-      )}
 
       {run && usual && flexible && (
         <Panel tone="dark">
@@ -295,8 +284,35 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
             </Note>
           )}
           <div className="wizard-actions">
-            <Button variant="quiet" icon="layers" onClick={saveAsInstallation}>Guardar como instalación</Button>
-            <Button icon="check" onClick={() => navigate('/resultado')}>Abrir el resultado completo</Button>
+            <Button variant="quiet" icon="layers" onClick={saveAsInstallation}>Guardar</Button>
+            <Button icon="chevron" trailing onClick={openFullResult}>Guardar y ver detalle</Button>
+          </div>
+        </Panel>
+      )}
+
+      {run && report && (
+        <Panel tone="dark">
+          <div className="panel__head">
+            <h3>Comprobaciones técnicas</h3>
+            <Badge tone={report.verified ? 'solar' : 'warning'}>
+              {report.verified ? 'Verificado' : 'Sin verificar'}
+            </Badge>
+          </div>
+          {report.verified ? (
+            <p style={{ fontSize: '.86rem' }}>
+              Todos los datos imprescindibles están declarados: la conexión de los paneles y la compatibilidad eléctrica se han podido comprobar.
+            </p>
+          ) : (
+            <Note level="warning" title="Faltan datos para verificar">
+              La oferta no declara: {report.missing.join(', ')}. La simulación energética se completa con hipótesis declaradas, pero esas comprobaciones quedan SIN VERIFICAR.
+            </Note>
+          )}
+          <div className="stack" style={{ gap: '.5rem', marginTop: '.6rem' }}>
+            {report.diagnostics.map((d, index) => (
+              <Note key={`${d.code}-${index}`} level={d.level === 'error' ? 'error' : d.level === 'warning' ? 'warning' : 'info'}>
+                {d.message}
+              </Note>
+            ))}
           </div>
         </Panel>
       )}
