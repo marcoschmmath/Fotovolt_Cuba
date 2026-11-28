@@ -9,7 +9,7 @@
 export const PUBLIC_INSTALLER_CONTACT = {
   businessName: 'Chávez_Electrical',
   installerName: 'Marcos Chávez Mesa',
-  phone: '+53 53855552', // Sustituye este marcador por tu número internacional.
+  phone: '+53 53855552',
   services:
     'Montaje de sistemas fotovoltaicos y asesoramiento técnico para la compra de estos.',
   zones: 'La Habana, Cuba',
