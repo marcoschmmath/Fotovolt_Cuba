@@ -123,131 +123,88 @@ components:
     rounded: "{rounded.pill}"
     padding: "0.15rem 0.45rem"
 ---
+## Propósito y alcance
 
-## Overview
+Fotovolt Cuba es una PWA orientada a personas que necesitan estimar y comparar instalaciones fotovoltaicas residenciales en Cuba. La interfaz debe permitir que un cliente entienda los resultados sin perder el acceso a los datos técnicos que necesita quien dimensiona la instalación.
 
-SolarAPP se usa en un teléfono Android, en una cocina o en un portal, con el
-instalador al lado. La interfaz tiene un trabajo doble: que el cliente entienda
-qué puede esperar de una inversión sin ser ingeniero, y que el instalador
-encuentre los datos técnicos cuando los busca. Por eso la dirección es
-**Solar Tech Editorial**: papel cálido, verde bosque como tinta, una sola
-superficie oscura memorable (el diagrama de flujo) y tipografía editorial con
-cifras grandes. La audacia se gasta en un sitio; el resto respira.
+Este documento describe la dirección visual y las reglas de interfaz. No sustituye la inspección de la implementación ni demuestra por sí mismo que una pantalla, interacción o criterio de accesibilidad esté terminado.
 
-La app separa cuatro cosas y la interfaz las separa también: configurar la
-vivienda, diseñar la instalación, leer el resultado y comprobar una oferta.
+## Dirección visual
 
-## Colors
+La dirección «Luz solar editorial» combina papel cálido, verde bosque, acentos solares y tipografía editorial. La jerarquía visual debe priorizar legibilidad, confianza y comprensión de los resultados. Evitar interfaces genéricas compuestas por tarjetas idénticas, gradientes decorativos o grandes superficies oscuras sin función.
 
-| Token | Valor | Uso |
-| --- | --- | --- |
-| `--paper` / `--paper-2` | `#F7F6F0` / `#EEECE2` | Fondo de la app y campos sobre papel |
-| `--surface` | `#FFFFFF` | Tarjetas y paneles (también `panel--dark`, que es claro) |
-| `--forest-800/900` | `#124536` / `#0C2E23` | Tinta de marca y único escenario oscuro del flujo |
-| `--lime` | `#C9F169` | Acento y acción principal; sobre verde profundo (8,4:1) |
-| `--lime-ink` | `#4B7312` | Texto lima sobre papel (5,1:1) |
-| `--storage` | `#23766C` | Batería, selección, datos técnicos |
-| `--demand` / `--demand-on-dark` | `#A94F2F` / `#EBA08A` | Consumo y faltante (5,4:1 sobre blanco) |
-| `--sun` | `#F2B83E` | Escenarios clave de la tabla de retorno |
-| `--ink` / `--muted` | `#132A21` / `#55665C` | Texto principal y secundario (14,1:1 y 6,1:1) |
+## Tokens
 
-Los colores se miden sobre la superficie real, no sobre el fondo general: el
-verde lima sólo se usa como texto sobre verde profundo o como acento de acción.
+Los colores, escalas tipográficas, radios, espaciado y componentes base se definen en el frontmatter de este documento y se implementan mediante variables y reglas de `src/styles.css`. Al modificar tokens, comprobar contraste sobre la superficie real donde se utilizan.
 
-## Typography
+- El verde bosque identifica la marca y estructura la navegación.
+- El lima se reserva para acciones y acentos con contraste suficiente.
+- Los tonos de demanda y almacenamiento deben conservar significados consistentes en tablas y gráficos.
+- Los números técnicos deben utilizar cifras tabulares para facilitar comparaciones.
 
-Escala tipográfica documentada (los pasos en `rem` que usa la app; el detector
-local de Impeccable los compara contra este documento):
+## Tipografía
 
-| Paso | Tamaño | Uso |
-| --- | --- | --- |
-| `display-hero` | 2,9rem | Titular del resultado |
-| `display` | 2rem | Titulares de sección y pantalla |
-| `stat` | 1,85rem | Cifras de los bloques de resultado |
-| `body-emphasis` | 1,2rem | Batería instalada, cifras fuertes |
-| `body` | 0,95rem | Texto general |
-| `label` | 0,86rem | Etiquetas de campo y texto de control |
-| `hint` | 0,82rem | Ayudas y descripciones secundarias |
-| `caption` | 0,78rem | Texto de tabla y notas pequeñas |
-| `eyebrow` | 0,75rem | Antetítulos en versalillas |
-| `micro` | 0,72rem | Metadatos y pies |
+- **Titulares y cifras destacadas:** Instrument Serif.
+- **Texto, etiquetas y controles:** Space Grotesk.
+- **Valores técnicos:** cifras tabulares, evitando cambios de ancho visual en tablas.
 
-- **Display:** Instrument Serif para titulares y cifras grandes («100 %»),
-  con alineación tabular en los números.
-- **Interfaz:** Space Grotesk para etiquetas, botones y texto.
-- **Datos:** Space Grotesk con `font-variant-numeric: tabular-nums` para que
-  las columnas de la tabla de escenarios no bailen.
-- Autoalojadas (`public/fonts`), `font-display: swap`, sin FOUT agresivo.
+Las fuentes se sirven desde `public/fonts`. Mantener alternativas del sistema y evitar que la carga de fuentes bloquee la lectura.
 
-## Layout
+## Navegación y estructura implementadas
 
-Móvil primero: una columna de 46 rem como máximo, relleno lateral de 1,15 rem y
-barra inferior fija con cinco destinos (Inicio, Mi vivienda, Instalación,
-Resultado, Catálogo). La acción principal de cada pantalla vive arriba; la
-gestión de datos vive abajo, en el inicio.
+La navegación principal actual tiene cuatro destinos:
 
-- **Inicio:** dos acciones grandes (Diseñar mi instalación / Comprobar una
-  oferta) y, debajo, «Mis viviendas» y «Mis instalaciones y simulaciones».
-- **Vivienda:** dos pasos (Equipos → Hábitos) con stepper accesible.
-- **Instalación:** una pantalla continua con resumen en vivo.
-- **Resultado:** bloques apilados por pregunta, no por tecnología.
-- **Oferta:** formulario arriba, resultado unificado abajo.
+| Destino | Rutas relacionadas |
+| --- | --- |
+| Inicio | `/` |
+| Simular | `/hogar`, `/instalacion`, `/simulacion` |
+| Resultados | `/resultado`, `/oferta` |
+| Más | `/mas`, `/catalogo`, `/contacto` |
 
-## Elevation & Depth
+La aplicación utiliza navegación basada en hash. El encabezado contextual ofrece retorno a una pantalla anterior y la barra inferior permanece como navegación principal.
 
-Sombra única y suave (`--shadow: 0 10px 30px rgba(7,30,23,.06)`), filetes de
-1 px (`--line`) para separar en lugar de más sombras, y una única superficie
-oscura (el diagrama de flujo de energía sobre verde profundo). Nada de
-gradientes decorativos ni de sombras apiladas.
+Las pantallas implementadas son:
 
-## Shapes
+- **Inicio:** acceso a las viviendas e instalaciones guardadas y a los flujos principales.
+- **Vivienda:** selección de electrodomésticos y configuración de hábitos/actividades de cocina.
+- **Instalación:** selección de paneles, baterías, inversor y parámetros de diseño.
+- **Simulación:** acceso a la evaluación de la instalación configurada.
+- **Resultados:** indicadores, escenarios, explicación y guardado de snapshots.
+- **Comprobar oferta:** introducción manual de datos técnicos y evaluación local.
+- **Catálogo:** gestión local de paneles, baterías e inversores.
+- **Contacto:** información pública y canales de contacto.
+- **Más:** accesos secundarios a catálogo, oferta y contacto.
 
-Radios de 10 px en controles, 18 px en tarjetas y píldoras completas en chips,
-pestañas y badges de cobertura. Las tablas de escenarios usan filetes, no
-cajas: 24 filas con cajas serían un bloque gris ilegible.
+No documentar una recomendación automática de kits como funcionalidad integrada: no forma parte de `master`.
 
-## Components
+## Componentes y visualizaciones
 
-- **Stat:** cifra en serif sobre etiqueta en versalillas; en rejillas de cuatro
-  lleva filete inferior salvo en la última fila.
-- **Segmented:** comportamiento de cocina (habitual / flexible) y franjas.
-- **Scenario table:** tabla de los 24 retornos; la fila seleccionada lleva
-  banda izquierda de `--storage`; las cuatro horas clave llevan fondo `--sun`
-  al 12 %; cada fila tiene píldora de cobertura (bien / regular / mal) y es
-  seleccionable por puntero y por teclado (Enter / Espacio).
-- **Meal editor:** `<details>` por comida con resumen legible (hora de servir,
-  potencia, duración) y cuerpo editable (ventana, potencia, duración,
-  imprescindible).
-- **Install row:** fila de instalación guardada con equipo y acciones.
-- **Toast / Note:** avisos accesibles con `role="status"` y `aria-live`.
-- **BatteryRing / SocChart / EnergyFlow:** visualizaciones SVG con datos
-  reales del simulador; nunca curvas inventadas.
+- Formularios con etiquetas visibles, unidades explícitas y ayudas junto al campo correspondiente.
+- Tablas de escenarios que permitan comparar ventanas horarias sin ocultar el peor caso.
+- Indicadores que expliquen qué mide cada porcentaje o cantidad.
+- Visualizaciones SVG alimentadas por los resultados reales del simulador.
+- Avisos de estado con semántica accesible. El error de persistencia se muestra mediante un aviso con `role="alert"` y `aria-live="assertive"`.
+- Acciones destructivas o que descarten datos deben ser claramente identificables.
 
-## Do's and Don'ts
+No representar valores estimados como mediciones, ni datos desconocidos como equipos verificados.
 
-- **Sí:** mostrar el peor caso al mismo nivel que el caso típico; usar
-  «N/D» cuando algo no aplica; explicar en una línea qué significa cada cifra.
-- **Sí:** texto lima sólo sobre verde profundo; `--demand` sobre blanco.
-- **No:** emoji como iconografía, gradientes decorativos, tarjetas idénticas
-  repetidas, ni animaciones que no informen.
-- **No:** afirmar «verificado» cuando faltan datos del equipo: se dice «sin
-  verificar» y se lista lo que falta.
-- **No:** presentar una simulación como garantía: es una estimación con
-  hipótesis declaradas.
+## Responsive y accesibilidad
 
-## Accesibilidad y movimiento
+Diseñar primero para teléfonos, sin perder legibilidad en pantallas grandes. Formularios, tablas y controles deben caber en el viewport; no introducir scroll horizontal en la página como solución a una composición deficiente.
 
-WCAG 2.2 AA como objetivo práctico: contraste medido sobre la superficie real,
-objetivos táctiles ≥ 2,4 rem, foco visible uniforme, pestañas y stepper con
-ARIA correcto, foco al `<main>` al cambiar de ruta y `aria-current="page"` sólo
-en la ruta real. `prefers-reduced-motion: reduce` desactiva animaciones,
-transiciones y desplazamiento suave también desde JavaScript.
+Criterios:
+
+- Contraste suficiente entre texto, fondo y estados.
+- Controles con etiquetas asociadas y foco visible.
+- Áreas táctiles cómodas y separación entre acciones.
+- Semántica HTML y ARIA adecuada; usar `aria-current="page"` solo en la ruta activa.
+- Respetar `prefers-reduced-motion`.
+- Los mensajes de error no deben depender exclusivamente del color.
+
+Estos criterios son objetivos de diseño. Su cumplimiento debe comprobarse en navegadores y tamaños de pantalla reales.
 
 ## Verificación visual
 
-Las capturas de esta revisión se hicieron con **Firefox headless real**
-(`firefox --headless --screenshot`, 390 × 844) sobre el servidor de desarrollo,
-con datos sembrados. Los hallazgos se corrigieron en el código: la etiqueta
-obsoleta «Paso 1 de 4» del asistente de vivienda y los plurales
-«instalación(es)». No se usa Chrome: la instalación de Flatpak del sistema no
-proporciona binario de Chrome.
+No existe actualmente una suite E2E o de regresión visual automatizada declarada en las dependencias del proyecto. Los cambios visuales deben acompañarse de evidencia: capturas comparables en móvil y escritorio, revisión de navegación y comprobación de overflow, foco y estados de error.
+
+La verificación de TypeScript, tests unitarios y build no reemplaza esta revisión visual.
