@@ -126,7 +126,7 @@ export default function App() {
       {persistenceError && (
         <div className="persistence-notice" role="alert" aria-live="assertive">
           <strong>No se pudieron guardar tus cambios.</strong>
-          <span>Los cambios recientes solo permanecen en esta sesión. Comprueba el espacio disponible y el almacenamiento del navegador. Se volverá a intentar guardar cuando realices otro cambio.</span>
+          <span>Los cambios recientes solo permanecen en esta sesión y podrían perderse si cierras o recargas la página. Comprueba el espacio disponible y el almacenamiento del navegador. Se volverá a intentar guardar cuando realices otro cambio.</span>
         </div>
       )}
 
