@@ -1,148 +1,122 @@
-# Calculadora Solar Cuba
+# Fotovolt Cuba
 
-PWA (mobile-first) para que una persona en Cuba estime qué instalación
-fotovoltaica necesita: paneles, baterías e inversor, con simulación de
-apagones, comparación de instalaciones y contacto directo con el instalador.
+Aplicación web progresiva (PWA) para estimar y comparar instalaciones fotovoltaicas residenciales en Cuba. Permite configurar el consumo de una vivienda, definir instalaciones con equipos del catálogo, analizar escenarios de disponibilidad de la red y revisar ofertas técnicas.
 
-**Cómo se usa:** configuras tu **vivienda** una sola vez (equipos, cocina,
-qué necesitas de noche) y después puedes diseñar y comparar tantas
-**instalaciones** como quieras contra ese mismo consumo. Cada simulación
-evalúa **24 horas de retorno de la luz** (ventanas de 3 h, una por hora,
-incluida la que cruza la medianoche) más un **apagón total de 24 h**, con dos
-comportamientos de cocina: el habitual y el flexible.
+Los cálculos son estimaciones preliminares basadas en los datos y supuestos introducidos. No sustituyen un levantamiento de cargas, la comprobación de fichas técnicas ni el diseño y la puesta en servicio por personal cualificado.
 
-**Estado:** versión 1 funcional. Los cálculos son estimaciones preliminares y
-no sustituyen un diseño eléctrico ni una visita técnica.
+## Estado actual
 
-## Ejecutar
+La rama principal contiene una aplicación funcional con:
 
-Requiere Node 20+.
+- Perfiles de vivienda y selección/edición de electrodomésticos.
+- Configuración de hábitos y actividades de cocina.
+- Creación y comparación de instalaciones fotovoltaicas.
+- Catálogo local editable de paneles, baterías e inversores.
+- Comprobaciones de configuración de strings/MPPT y compatibilidad de inversores.
+- Simulación energética con escenarios horarios de retorno de la red y apagón total.
+- Comprobación de ofertas introducidas manualmente.
+- Historial local de resultados y datos persistidos en el navegador.
+- Información de contacto del instalador y enlaces de llamada/WhatsApp.
+- PWA con service worker y caché para uso sin conexión después de una carga satisfactoria.
+
+**No forman parte de la versión integrada en `master`:** recomendación automática de kits a partir del catálogo, marketplace, cuentas de usuario, sincronización entre dispositivos o backend centralizado. La implementación experimental del recomendador que existió en una rama/PR anterior fue descartada y no se considera código aprobado para integrar.
+
+## Requisitos
+
+- Bun 1.4.5 o compatible con la versión indicada en el workflow.
+- Git.
+
+Bun es el único gestor de paquetes soportado por el proyecto.
+
+## Desarrollo y verificación
 
 ```bash
 bun install --frozen-lockfile
-bun run dev        # desarrollo
-bun run test       # 140 pruebas del dominio, la simulación y la persistencia
-bun run build      # genera dist/ (PWA lista para desplegar)
-bun run preview    # sirve dist/ localmente
+bun run dev
 ```
 
-Para instalarla en un teléfono Android: sirve `dist/` por HTTPS (o `localhost`
-durante las pruebas), abre la URL en Chrome y usa «Añadir a pantalla de inicio».
-El service worker guarda la aplicación y sus fuentes: después de la primera
-carga funciona sin conexión y todos los cálculos se ejecutan en el dispositivo.
-Si publicas una actualización, incrementa `VERSION` en `public/sw.js` para
-renovar la caché.
+Comandos de verificación:
+
+```bash
+bun run test       # Suite Vitest
+bun run build      # TypeScript y bundle de producción
+bun run preview    # Vista local del bundle generado
+```
+
+GitHub Actions ejecuta instalación reproducible, tests y build en cada pull request dirigida a `master`, en cada push a `master` y manualmente mediante `workflow_dispatch`.
+
+## Despliegue y PWA
+
+El proyecto genera una aplicación estática en `dist/`, adecuada para Cloudflare Pages u otro hosting estático que sirva HTTPS y respete las rutas relativas de la aplicación.
+
+Para probar localmente:
+
+```bash
+bun run build
+bun run preview
+```
+
+El service worker está en `public/sw.js`. La disponibilidad sin conexión depende de que la primera carga y la precarga de recursos hayan terminado correctamente. Al publicar cambios en los recursos cacheados, revisar e incrementar la constante `VERSION` del service worker cuando corresponda.
+
+Los cálculos se ejecutan en el navegador. Los datos de viviendas, instalaciones, catálogos personalizados e historial se guardan en `localStorage`; no se sincronizan con un servidor. Si el navegador rechaza un guardado, la interfaz muestra un aviso y los cambios recientes permanecen únicamente en memoria mientras siga activa la sesión.
 
 ## Información pública del instalador
 
-Los datos de contacto se definen en `src/domain/config/installerContact.ts`.
-Sustituye allí el marcador de teléfono por el número real con prefijo
-internacional `+53`. La misma información alimenta los botones de llamada,
-WhatsApp y compartir contacto. No existe una pantalla pública para editarla ni
-se guarda en el almacenamiento local de los visitantes.
+Los datos públicos se definen en `src/domain/config/installerContact.ts`. Se incluyen en el JavaScript público y no existe una pantalla para editarlos desde la aplicación. Para actualizar la información del sitio oficial hay que modificar ese archivo y publicar una nueva versión.
 
-Para cambiar la información del sitio oficial hay que modificar el código,
-subir un commit al repositorio autorizado y dejar que Cloudflare Pages publique
-la nueva versión. Los visitantes pueden hacer forks o copias propias del
-proyecto, pero eso no modifica el sitio oficial.
+La pantalla de contacto ofrece los canales configurados. La comprobación de una oferta es una herramienta local: no debe confundirse con un sistema de envío automático de presupuestos ni con un CRM.
 
-El resumen de «Solicitar presupuesto» se abre en `https://wa.me/...` con
-consumo diario, potencia simultánea, autonomía, paneles, batería, inversor y
-opción elegida. No se piden datos personales al usuario.
+## Equipos del catálogo
 
-## Equipos que piensas comprar
+El catálogo inicial se define en `src/domain/catalog/verifiedEquipment.ts` y en las plantillas de referencia del dominio. Los visitantes pueden añadir, editar y eliminar modelos en su propio navegador. Los datos personalizados no modifican el catálogo inicial ni se comparten con otros usuarios.
 
-El instalador **no vende equipos**: sólo los monta. En la pestaña **Equipos**
-(`Paneles → Baterías → Inversores`) cada persona añade las características de
-los modelos que piensa comprar. Hay modelos de ejemplo con datos tomados de
-fichas técnicas y enlace a su procedencia (`src/domain/catalog/verifiedEquipment.ts`);
-la disponibilidad en Cuba debe verificarse al comprar.
-
-Si no se conoce un parámetro, la propia pantalla muestra un prompt listo para
-copiar en Google o en una IA: pide la tabla de especificaciones y exige indicar
-la fuente y marcar como «no verificado» lo que no conste en la ficha.
-
-Cada visitante puede personalizar su catálogo local: añadir, editar o quitar equipos.
-Los cambios se guardan en su propio navegador y no alteran el catálogo inicial ni
-la información pública del instalador. Los precios son opcionales (USD o CUP).
-
-## Perfiles de equipos
-
-En el paso 1 se pueden crear, duplicar, renombrar y eliminar **perfiles**
-(cada casa o escenario) sin perder los demás. Los equipos se guardan
-automáticamente en el perfil activo y todo permanece en el almacenamiento local.
-La portada enlaza con cada paso de la guía y permite deslizar entre pasos o
-tocar las etiquetas del indicador.
-
-## Escenarios y recarga
-
-El simulador calcula la autonomía de la carga imprescindible sin sol ni red y
-el tiempo estimado de recarga completa desde el SOC mínimo (con sol+red y
-sólo con paneles), que se muestra en resultados y en la comparación. La
-temperatura mínima por defecto es 18 °C, acorde con el clima cubano, por lo
-que en «Comprobar una oferta» no se pide el Voc: se revisan potencia, arranque,
-baterías (cantidad y parámetros de cada una) y límites del inversor.
+Los datos de equipos deben contrastarse con la ficha técnica del modelo exacto. La disponibilidad comercial en Cuba, precios, garantías y servicio técnico deben verificarse antes de comprar.
 
 ## Arquitectura
 
-```
+```text
 src/
   domain/
-    core/          Tipos, parámetros centralizados y plantillas de referencia
-    calculator/    Energía, batería, PV, inversor, dimensionamiento y comparación
-    simulator/     Simulación temporal, escenarios, red, análisis y ofertas
-    catalog/       Catálogo de electrodomésticos
-    config/        Datos públicos de contacto
-    persistence/   Almacenamiento local versionado
-  app/             Contexto de estado, hook de cálculo, routing e install prompt
-  ui/              Iconos SVG, componentes y gráficos (sin dependencias de charts)
-  screens/         Pantallas y pasos del asistente
-public/            Manifiesto, service worker, fuentes e iconos
+    core/          Tipos, parámetros y valores de referencia
+    calculator/    Energía, batería, PV, inversor y dimensionamiento
+    simulator/     Simulación temporal, escenarios y evaluación
+    catalog/       Catálogo de equipos y electrodomésticos
+    household/     Perfiles de vivienda, cargas y cocina
+    system/        Configuración de instalaciones
+    persistence/   Estado local versionado y migraciones
+    config/        Datos públicos del instalador
+  app/             Contexto de estado y hooks de cálculo
+  ui/              Componentes, iconos y visualizaciones
+  screens/         Pantallas y asistentes
+public/            PWA, service worker, fuentes e iconos
 ```
 
-La interfaz **nunca** calcula física: consume los resultados de `useCalculation`.
-El motor y la simulación son módulos puros y están cubiertos por pruebas.
+Puntos de entrada y pantallas principales:
 
-### Motor
+| Archivo | Responsabilidad |
+| --- | --- |
+| `src/main.tsx` | Montaje de React, proveedor de estado y registro del service worker |
+| `src/App.tsx` | Navegación y composición de pantallas |
+| `src/app/AppContext.tsx` | Estado compartido y persistencia con debounce |
+| `src/app/useCalculation.ts` | Resolución y evaluación de instalaciones |
+| `src/domain/calculator/` | Cálculos de consumo, batería, paneles e inversores |
+| `src/domain/simulator/engine.ts` | Simulación energética por intervalos |
+| `src/domain/simulator/scenarioGrid.ts` | Evaluación de escenarios de red |
+| `src/domain/persistence/storage.ts` | Carga, migración, saneamiento y guardado local |
+| `src/screens/` | Inicio, vivienda, instalación, simulación, resultados, catálogo, oferta y contacto |
 
-- `E_d = Σ(Pᵢ·nᵢ·hᵢ)/1000`, `E_n` según franja horaria, con perfiles constante,
-  cíclico y modular, prioridades y factores de arranque.
-- `C_b = E_n·A/(DoD·η)` y `P_FV = E_d·F/(HSP·η_sistema)` como estimaciones
-  iniciales; la potencia y la energía se tratan por separado.
-- Inversor: potencia continua, arranque, corriente de descarga, tensión de la
-  vivienda y del banco de baterías.
-- Paneles: Ventana del MPPT, `Voc` en frío, `Vmp` en caliente, corriente y
-  potencia máxima por MPPT.
-- Simulador discreto de 15 min con balance energético conservado, límites de
-  SOC, prioridades de carga, red cubana configurable y pérdidas.
-- Tres escenarios ilustrativos (favorable / habitual / desfavorable), no
-  probabilidades.
+La interfaz presenta resultados del dominio; los cálculos eléctricos no deben duplicarse en componentes visuales.
 
-Todos los parámetros (HSP, eficiencias, DoD, factor de seguridad, sombras,
-temperatura, EER para BTU/h, potencia de red…) están centralizados en
-`src/domain/core/defaults.ts` y son editables desde el paso 3.
+## Modelo de simulación y límites
 
-## Honestidad de los resultados
+El simulador evalúa ventanas de retorno de la red de tres horas a lo largo del día y un escenario de apagón total. También compara comportamientos de cocina configurados en el perfil de vivienda. Los resultados dependen de los parámetros solares, eficiencias, límites del equipo, cargas y hábitos introducidos.
 
-- Los datos solares son hipótesis configurables, no mediciones de localidades cubanas.
-- Las potencias de electrodomésticos son valores típicos editables, no datos de placa.
-- La conversión BTU/h → W usa un EER configurable y se marca como aproximada.
-- Las capacidades de las tarjetas comparativas son objetivos derivados del consumo;
-  se indica cuántos módulos reales del catálogo harían falta.
-- Toda pantalla de resultados muestra hipótesis, fórmulas, procedencia y límites.
-- No se recomienda ninguna combinación que exceda los límites técnicos declarados.
+- La irradiación y las horas solares pico son supuestos configurables, no mediciones meteorológicas locales.
+- Las potencias típicas de electrodomésticos son editables y deben sustituirse por datos de placa cuando estén disponibles.
+- La conversión de BTU/h a potencia eléctrica es aproximada y depende del EER utilizado.
+- Las comprobaciones técnicas solo pueden ser tan fiables como los datos introducidos en el catálogo.
+- Una simulación no garantiza autonomía real ni sustituye las protecciones, conductores, puesta a tierra y verificaciones normativas de la instalación.
 
-## Diseño
+## Documentación de diseño
 
-Ver `DESIGN.md` para la dirección artística «Luz solar editorial» (revisión
-clara), tokens, tipografía autoalojada, reglas de movimiento y accesibilidad.
-La revisión aplicó la skill `frontend-design` en dos pasos: plan de tokens y
-composición, y crítica contra los rasgos genéricos; se descartaron los fondos
-oscuros masivos en favor de papel claro con un único escenario oscuro para el
-flujo de energía.
-
-Se aplicaron las guías de **frontend-design** (Anthropic) para la dirección
-visual deliberada y de **modern-web-guidance** (Google/Chrome) para controles
-nativos, escala de texto del sistema, fuentes estables, instalación web y
-movimiento reducido. Google Stitch no se utilizó: requiere un servidor MCP
-externo no disponible en este entorno.
+`DESIGN.md` describe los tokens visuales, tipografía, componentes, navegación y criterios de accesibilidad. Es una guía de diseño que debe mantenerse alineada con las pantallas implementadas; no constituye evidencia de que se hayan realizado pruebas visuales automatizadas.
