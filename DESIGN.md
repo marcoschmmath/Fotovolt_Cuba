@@ -1,5 +1,5 @@
 ---
-name: SolarAPP
+name: Fotovolt Cuba
 description: Planificador de instalaciones fotovoltaicas para viviendas en Cuba
 colors:
   paper: "#f7f6f0"
