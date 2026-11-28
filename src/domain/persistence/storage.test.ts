@@ -275,9 +275,9 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
 
   it('guarda con la versión actual y tolera la cuota agotada', () => {
     storage.failSetItem = true;
-    expect(() => saveState(createInitialState())).not.toThrow();
+    expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
-    saveState(createInitialState());
+    expect(saveState(createInitialState())).toBe(true);
     expect(JSON.parse(storage.getItem(KEY_V4) as string).version).toBe(4);
   });
 
