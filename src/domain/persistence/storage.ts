@@ -612,7 +612,7 @@ export function loadState(): AppState {
   };
 }
 
-export function saveState(state: AppState): void {
+export function saveState(state: AppState): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...state, version: SCHEMA_VERSION }));
     // Una vez guardada correctamente la nueva estructura, se retiran las
@@ -628,8 +628,10 @@ export function saveState(state: AppState): void {
         // Una clave antigua que no pueda borrarse no invalida el nuevo guardado.
       }
     }
+    return true;
   } catch {
     // Modo privado o cuota agotada: la aplicación sigue funcionando en memoria.
+    return false;
   }
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './ui/icons';
+import { useApp } from './app/AppContext';
 import { Home } from './screens/Home';
 import { HouseholdWizard } from './screens/HouseholdWizard';
 import { SystemWizard } from './screens/SystemWizard';
@@ -92,6 +93,7 @@ function backTarget(path: string, id: string | null): string {
 
 export default function App() {
   const { route, navigate } = useHashRoute();
+  const { persistenceError } = useApp();
   const isHome = route.path === '/';
 
   return (
@@ -120,6 +122,13 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {persistenceError && (
+        <div className="persistence-notice" role="alert" aria-live="assertive">
+          <strong>No se pudieron guardar tus cambios.</strong>
+          <span>Los cambios recientes solo permanecen en esta sesión y podrían perderse si cierras o recargas la página. Comprueba el espacio disponible y el almacenamiento del navegador. Se volverá a intentar guardar cuando realices otro cambio.</span>
+        </div>
+      )}
 
       <main className="app__body" tabIndex={-1}>
         {route.path === '/' && <Home navigate={navigate} />}
