@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W } from '../domain/core/defaults';
 import { batteryPack } from '../domain/calculator/battery';
-import { analyzeEnergy, peakDesignW } from '../domain/calculator/energy';
+import { electricalDemand } from '../domain/calculator/loads';
+import { householdForTier, TIER_INFO } from '../domain/household/tiers';
 import { checkInverterCompatibility } from '../domain/calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../domain/calculator/pv';
 import { uid } from '../domain/persistence/storage';
@@ -10,21 +11,21 @@ import { systemParams, type SystemConfiguration } from '../domain/system/types';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../domain/core/types';
 import { ManualEquipmentForm } from './system/ManualEquipmentForm';
 import {
-  Badge,
   Button,
   Field,
   Note,
   NumberField,
   Panel,
+  QtyStepper,
   RangeField,
   SectionTitle,
-  Stat,
-  Stepper,
   Toast,
+  fmt,
   fmtKwh,
   fmtW,
 } from '../ui/components';
-import { Icon } from '../ui/icons';
+import { Icon, type IconName } from '../ui/icons';
+import { KitPromo } from '../ui/KitPromo';
 
 /** Workflow B — diseñar (o editar) una instalación para un hogar existente. */
 export function SystemWizard({ navigate, installationId, initialHouseholdId }: { navigate: (path: string) => void; installationId?: string; initialHouseholdId?: string }) {
@@ -56,7 +57,6 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
         updatedAt: new Date().toISOString(),
       },
   );
-  const [advanced, setAdvanced] = useState(false);
   const [manualKind, setManualKind] = useState<'panels' | 'batteries' | 'inverters' | null>(null);
   const [saved, setSaved] = useState('');
 
@@ -64,7 +64,6 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
   const panel = state.panels.find((p) => p.id === draft.panelId) ?? null;
   const battery = state.batteries.find((b) => b.id === draft.batteryId) ?? null;
   const inverter = state.inverters.find((i) => i.id === draft.inverterId) ?? null;
-  const forHousehold = useMemo(() => state.installations.filter((i) => i.householdProfileId === householdId), [state.installations, householdId]);
 
   if (installationId && !editing) {
     return (
@@ -112,12 +111,11 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
   const arrayCheck = panel && inverter && draft.panelCount > 0
     ? checkBalancedArrayConfiguration(panel, inverter, draft.panelCount, draft.params)
     : null;
-  const householdDemand = analyzeEnergy(household.appliances, draft.params);
+  const profile = householdForTier(household, draft.recommendationTier);
   const technicalCheck = panel && battery && inverter && draft.panelCount > 0 && draft.batteryCount > 0
     ? checkInverterCompatibility({
         inverter, battery, panel, panelCount: draft.panelCount, batteryCount: draft.batteryCount,
-        continuousW: householdDemand.peakSimultaneousW,
-        peakW: peakDesignW(householdDemand),
+        ...electricalDemand(profile, draft.params),
         voltage: household.voltage, params: draft.params,
       })
     : null;
@@ -160,37 +158,70 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
       activeHouseholdId: householdId,
       activeInstallationId: record.id,
     }));
-    setSaved('Instalación guardada. Preparando la simulación…');
-    window.setTimeout(() => navigate(`/simulacion?id=${record.id}`), 500);
+    setSaved('Sistema guardado. Calculando…');
+    window.setTimeout(() => navigate(`/resultado?id=${record.id}`), 400);
   }
+
+  const usableDiagnostics = technicalCheck && technicalCheck.status !== 'verified'
+    ? technicalCheck.diagnostics.filter((diagnostic) => !['INV_SURGE_OK', 'MPPT_OK', 'PV_STRINGS_UNVERIFIED', 'MPPT', 'PV_INPUT'].includes(diagnostic.code) && (diagnostic.level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(diagnostic.code)))
+    : [];
+  const arrayLevel = arrayCheck
+    ? arrayCheck.status === 'insufficient' ? 'info' : !arrayCheck.feasible ? 'warning' : arrayCheck.notes.some((note) => note.includes('hipótesis')) ? 'warning' : 'success'
+    : null;
+  const verdict = !technicalCheck
+    ? null
+    : technicalCheck.status === 'incompatible'
+      ? { tone: 'bad', title: 'Estos equipos tienen una incompatibilidad' }
+      : technicalCheck.status === 'partial' || arrayLevel !== 'success'
+        ? { tone: 'warn', title: 'Hay datos por confirmar antes de comprar' }
+        : { tone: 'good', title: 'No se detectan incompatibilidades' };
+  const missingQuantity = draft.panelCount < 1 || draft.batteryCount < 1;
+
+  const slot = (
+    kind: 'panels' | 'batteries' | 'inverters',
+    icon: IconName,
+    title: string,
+    total: string,
+    addLabel: string,
+    children: ReactNode,
+  ) => (
+    <section className="slot">
+      <div className="slot__head">
+        <span className="icon-tile"><Icon name={icon} size={20} /></span>
+        <h2>{title}</h2>
+        <strong>{total}</strong>
+      </div>
+      {children}
+      {manualKind === kind ? (
+        <ManualEquipmentForm kind={kind} onCancel={() => setManualKind(null)} onSave={(equipment) => addManualEquipment(kind, equipment)} />
+      ) : (
+        <button type="button" className="linkish" onClick={() => setManualKind(kind)}>{addLabel}</button>
+      )}
+    </section>
+  );
 
   return (
     <div className="stack wizard-page system-wizard">
-      <Stepper step={1} labels={['Sistema', 'Simulación', 'Resultados']} />
-      <SectionTitle
-        eyebrow="Instalación"
-        title="Diseña tu sistema solar"
-        description={`Se evaluará contra el consumo de «${household.name}». Puedes cambiar de vivienda sin perder esta configuración.`}
-      />
+      <header className="screen-head">
+        <h1>Tu sistema solar</h1>
+        <p>Elige los equipos que piensas comprar o que te ofrecen. Se prueban con el consumo de «{household.name}».</p>
+      </header>
 
-      <Panel tone="green" className="system-data-guide">
-        <div className="panel__head"><h3>¿Qué datos necesitas?</h3><Badge tone="solar">Sólo lo básico</Badge></div>
-        <p><strong>Datos necesarios para simular:</strong></p>
-        <ul className="system-data-guide__list">
-          <li><strong>Paneles:</strong> potencia nominal en W.</li>
-          <li><strong>Batería:</strong> capacidad nominal en kWh y tensión nominal en V.</li>
-          <li><strong>Inversor:</strong> potencia continua en W, potencia fotovoltaica máxima admitida en W y tensión del banco de baterías en V.</li>
-        </ul>
-        <p><strong>Datos técnicos opcionales:</strong> Voc/Vmp, corrientes, límites MPPT, eficiencia, potencia de arranque, DoD y límites de carga/descarga. Puedes dejarlos vacíos si el vendedor no los facilita.</p>
-        <p className="field__hint">SolarAPP seguirá con la simulación energética usando hipótesis explícitas donde sea razonable. Las comprobaciones que necesiten datos desconocidos aparecerán como pendientes: no se inventarán límites eléctricos ni se presentará una estimación como ficha verificada.</p>
-        <div className="row row--wrap" style={{ marginTop: '.55rem' }}>
-          <Button variant="outline" onClick={() => navigate('/catalogo')}>Ver catálogo de equipos</Button>
-          <Button variant="quiet" onClick={() => navigate('/contacto')}>Contactar al instalador</Button>
-        </div>
-      </Panel>
+      {draft.recommendationTier && draft.recommendationTier !== 'blackout' && (
+        <Note level="info" title={`Kit «${TIER_INFO[draft.recommendationTier].label}»`}>
+          Se calcula sólo con los consumos de ese nivel.{' '}
+          <button type="button" className="linkish" onClick={() => setDraft((c) => ({ ...c, recommendationTier: undefined }))}>
+            Calcular con toda la casa
+          </button>
+        </Note>
+      )}
 
-      <Panel tone="paper" className="system-config-panel">
-        <Field label="Vivienda" htmlFor="system-household" hint="Los hábitos y equipos vienen de aquí.">
+      {!editing && (
+        <KitPromo onClick={() => navigate(`/recomendar?hogar=${household.id}`)} />
+      )}
+
+      {households.length > 1 && (
+        <Field label="Casa" htmlFor="system-household">
           <select
             id="system-household"
             value={householdId}
@@ -200,178 +231,141 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
             }}
           >
             {households.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name} · {h.appliances.length} equipos
-              </option>
+              <option key={h.id} value={h.id}>{h.name} · {h.appliances.length} equipos</option>
             ))}
           </select>
         </Field>
-        <Field label="Nombre de esta instalación" htmlFor="system-name">
+      )}
+
+      {slot('panels', 'sun', 'Paneles', fmtW(installedW), 'Mi panel no está en la lista', (
+        <>
+          <Field label="Modelo de panel" htmlFor="system-panel">
+            <select id="system-panel" value={draft.panelId} onChange={(event) => setDraft({ ...draft, panelId: event.target.value })}>
+              {state.panels.map((p) => (
+                <option key={p.id} value={p.id}>{p.powerW} W · {p.brand} {p.model}</option>
+              ))}
+            </select>
+          </Field>
+          <QtyStepper label="Cantidad de paneles" value={draft.panelCount} min={0} max={200} onChange={(v) => setDraft((c) => ({ ...c, panelCount: v }))} />
+        </>
+      ))}
+
+      {slot('batteries', 'battery', 'Batería', fmtKwh(bankKwh), 'Mi batería no está en la lista', (
+        <>
+          <Field label="Modelo de batería" htmlFor="system-battery">
+            <select id="system-battery" value={draft.batteryId} onChange={(event) => setDraft({ ...draft, batteryId: event.target.value })}>
+              {state.batteries.map((b) => (
+                <option key={b.id} value={b.id}>{b.brand} {b.model}{/kwh/i.test(b.model) ? '' : ` · ${fmt(b.nominalKwh, 2)} kWh`}</option>
+              ))}
+            </select>
+          </Field>
+          <QtyStepper label="Cantidad de baterías" value={draft.batteryCount} min={0} max={100} onChange={(v) => setDraft((c) => ({ ...c, batteryCount: v }))} />
+          <p className="field__hint">
+            {pack ? `Energía utilizable: ${fmtKwh(pack.usableKwh)}. ` : ''}Se calculan como baterías iguales conectadas en paralelo.
+          </p>
+        </>
+      ))}
+
+      {slot('inverters', 'inverter', 'Inversor', inverter ? fmtW(inverter.ratedW) : '—', 'Mi inversor no está en la lista', (
+        <>
+          <Field label="Modelo de inversor" htmlFor="system-inverter">
+            <select id="system-inverter" value={draft.inverterId} onChange={(event) => setDraft({ ...draft, inverterId: event.target.value })}>
+              {state.inverters.map((i) => (
+                <option key={i.id} value={i.id}>{i.brand} {i.model}{/kw/i.test(i.model) ? '' : ` · ${fmtW(i.ratedW)}`}</option>
+              ))}
+            </select>
+          </Field>
+          <p className="field__hint">
+            {gridChargerW > 0
+              ? `Puede cargar la batería desde la red (${gridChargerW} W).`
+              : 'No declara cargador desde la red: la simulación no contará con esa recarga.'}
+          </p>
+          {inverter && inverter.acVoltages.length === 0 && (
+            <Note level="info">No se conoce la tensión de salida de este inversor: queda sin verificar.</Note>
+          )}
+        </>
+      ))}
+
+      {verdict && (
+        <section className={`check check--${verdict.tone}`} aria-live="polite">
+          <h2><Icon name={verdict.tone === 'good' ? 'check' : 'warning'} size={20} />{verdict.title}</h2>
+          {(usableDiagnostics.length > 0 || (arrayCheck && arrayLevel !== 'success')) && (
+            <ul>
+              {usableDiagnostics.map((diagnostic) => <li key={diagnostic.code}>{diagnostic.message}</li>)}
+              {arrayCheck && arrayLevel !== 'success' && (
+                <li>
+                  {arrayCheck.status === 'insufficient'
+                    ? `${arrayCheck.violations[0] ?? 'Faltan datos eléctricos de panel o MPPT.'} La distribución de los paneles deberá comprobarla un instalador.`
+                    : arrayCheck.feasible
+                      ? arrayCheck.notes[arrayCheck.notes.length - 1]
+                      : `${arrayCheck.violations.join(' ')} No se ha encontrado una distribución compatible con los datos declarados.`}
+                </li>
+              )}
+            </ul>
+          )}
+          <p>Puedes ver el resultado de energía igualmente. Antes de instalar, que lo confirme un instalador.</p>
+        </section>
+      )}
+      {!basicDataReady && <Note level="warning">Faltan datos básicos de algún equipo. Revisa el catálogo o añade aquí el modelo.</Note>}
+
+      <section className="block">
+        <Field label="Nombre para guardarlo" htmlFor="system-name">
           <input
             id="system-name"
-            className="text-field"
             value={draft.name}
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            placeholder="Ej.: Mi casa / 10 kWh"
+            placeholder="Ej.: Opción con 10 kWh"
           />
         </Field>
-        <p className="field__hint">
-          {forHousehold.length > 0
-            ? `Esta vivienda ya tiene ${forHousehold.length} ${forHousehold.length === 1 ? 'instalación guardada' : 'instalaciones guardadas'}. Puedes compararlas todas.`
-            : 'Será la primera instalación de esta vivienda.'}
-        </p>
-      </Panel>
 
-      <Panel tone="paper">
-        <div className="panel__head">
-          <h3>Equipos</h3>
-          <Badge tone="neutral">Del catálogo</Badge>
-        </div>
-        <Field label="Panel fotovoltaico" htmlFor="system-panel">
-          <select id="system-panel" value={draft.panelId} onChange={(event) => setDraft({ ...draft, panelId: event.target.value })}>
-            {state.panels.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.model || p.brand} · {p.powerW} W
-              </option>
-            ))}
-          </select>
-        </Field>
-        <NumberField label="Cantidad de paneles" value={draft.panelCount} min={0} max={200} step={1} onChange={(v) => setDraft({ ...draft, panelCount: Math.round(v) })} />
-        <div className="row row--wrap" style={{ marginTop: '.45rem' }}>
-          <Button variant="outline" icon="plus" onClick={() => setManualKind('panels')}>Añadir panel no listado</Button>
-        </div>
+        <details className="more-info">
+          <summary>¿Qué datos necesito de cada equipo?</summary>
+          <ul>
+            <li><strong>Paneles:</strong> potencia en W.</li>
+            <li><strong>Batería:</strong> capacidad en kWh y tensión en V.</li>
+            <li><strong>Inversor:</strong> potencia continua, potencia fotovoltaica máxima y tensión del banco de baterías.</li>
+          </ul>
+          <p>Voc, Vmp, corrientes, límites MPPT y DoD son opcionales. Si no los conoces, déjalos vacíos: no se inventan y quedan como pendientes.</p>
+          <button type="button" className="linkish" onClick={() => navigate('/catalogo')}>Abrir el catálogo de equipos</button>
+        </details>
 
-        <div className="divider" />
-
-        <Field label="Batería" htmlFor="system-battery">
-          <select id="system-battery" value={draft.batteryId} onChange={(event) => setDraft({ ...draft, batteryId: event.target.value })}>
-            {state.batteries.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.model || b.brand} · {b.nominalKwh} kWh
-              </option>
-            ))}
-          </select>
-        </Field>
-        <NumberField label="Cantidad de baterías" value={draft.batteryCount} min={0} max={100} step={1} hint="SolarAPP supone baterías iguales conectadas en paralelo y con la misma tensión de banco. No calcula conexiones en serie para elevar la tensión." onChange={(v) => setDraft({ ...draft, batteryCount: Math.round(v) })} />
-        <div className="row row--wrap" style={{ marginTop: '.45rem' }}>
-          <Button variant="outline" icon="plus" onClick={() => setManualKind('batteries')}>Añadir batería no listada</Button>
-        </div>
-
-        <div className="divider" />
-
-        <Field label="Inversor" htmlFor="system-inverter">
-          <select id="system-inverter" value={draft.inverterId} onChange={(event) => setDraft({ ...draft, inverterId: event.target.value })}>
-            {state.inverters.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.model || i.brand} · {i.ratedW} W
-              </option>
-            ))}
-          </select>
-        </Field>
-        <p className="field__hint">
-          {gridChargerW > 0
-            ? `Este inversor declara cargador AC de ${gridChargerW} W: podrá cargar la batería desde la red.`
-            : 'No se ha declarado la potencia del cargador AC; por prudencia, la simulación no contará con recarga de batería desde la red.'}
-        </p>
-        {inverter && inverter.acVoltages.length === 0 && (
-          <Note level="info">No se conoce si este inversor admite la tensión de salida de la vivienda. La simulación energética puede continuar, pero la salida AC queda sin verificar.</Note>
-        )}
-        <div className="row row--wrap" style={{ marginTop: '.45rem' }}>
-          <Button variant="outline" icon="plus" onClick={() => setManualKind('inverters')}>Añadir inversor no listado</Button>
-        </div>
-      </Panel>
-
-      {manualKind && (
-        <ManualEquipmentForm
-          kind={manualKind}
-          onCancel={() => setManualKind(null)}
-          onSave={(equipment) => addManualEquipment(manualKind, equipment)}
-        />
-      )}
-
-      <Panel tone="dark">
-        <div className="panel__head"><h3>Resumen de la instalación</h3></div>
-        <div className="stat-grid stat-grid--four">
-          <Stat tone="solar" value={fmtW(installedW)} label="Paneles conectados" sub={`${draft.panelCount} × ${panel?.powerW ?? 0} W`} />
-          <Stat tone="storage" value={fmtKwh(bankKwh)} label="Batería instalada" sub={`${draft.batteryCount} × ${battery?.nominalKwh ?? 0} kWh`} />
-          <Stat value={inverter ? fmtW(inverter.ratedW) : '—'} label="Inversor" sub={inverter?.gridChargerW ? 'Carga desde red' : 'Sólo solar'} />
-          <Stat value={pack ? `${Math.round(pack.usableKwh * 10) / 10} kWh` : '—'} label="Energía utilizable" sub="Según DoD y SOC mínimo" />
-        </div>
-        {technicalCheck && technicalCheck.status !== 'verified' && (
-          <Note
-            level={technicalCheck.status === 'incompatible' ? 'error' : 'warning'}
-            title={technicalCheck.status === 'incompatible' ? 'Se detectó una incompatibilidad técnica' : 'Verificación técnica parcial'}
-          >
-            <ul className="diagnostic-list">
-              {technicalCheck.diagnostics.filter((diagnostic) => !['INV_SURGE_OK', 'MPPT_OK', 'PV_STRINGS_UNVERIFIED', 'MPPT', 'PV_INPUT'].includes(diagnostic.code) && (diagnostic.level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(diagnostic.code))).map((diagnostic) => (
-                <li key={diagnostic.code}>{diagnostic.message}</li>
-              ))}
-            </ul>
-            La simulación energética puede continuar; este aviso indica qué aspectos deben confirmarse antes de instalar.
-          </Note>
-        )}
-        {arrayCheck && (
-          <Note level={arrayCheck.status === 'insufficient' ? 'info' : !arrayCheck.feasible ? 'warning' : arrayCheck.notes.some((note) => note.includes('hipótesis')) ? 'warning' : 'success'} title="Comprobación automática del campo fotovoltaico">
-            {arrayCheck.status === 'insufficient'
-              ? `${arrayCheck.violations[0] ?? 'Faltan datos eléctricos de panel o MPPT.'} La simulación energética puede continuar; la distribución física de los paneles deberá comprobarla un instalador.`
-              : arrayCheck.feasible
-                ? 'Existe al menos una distribución eléctricamente compatible con los datos disponibles. SolarAPP mantiene el mismo número de módulos en cada string y reparte los strings de forma equilibrada entre las entradas MPPT utilizables. No tienes que configurar el cableado.'
-                : `${arrayCheck.violations.join(' ')} No se ha encontrado una distribución compatible con los datos declarados.`}
-            {arrayCheck.notes.some((note) => note.includes('hipótesis')) && <p className="field__hint">{arrayCheck.notes[arrayCheck.notes.length - 1]}</p>}
-          </Note>
-        )}
-        {!basicDataReady && <Note level="warning">Faltan datos básicos de uno o más equipos. Revisa el catálogo o añade aquí el modelo para poder simularlo.</Note>}
-      </Panel>
-
-      <Panel tone="paper">
-        <button type="button" className="row row--between" style={{ width: '100%', border: 0, background: 'none', padding: 0, color: 'inherit' }} onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
-          <span>
-            <strong>Hipótesis de cálculo</strong>
-            <span className="field__hint" style={{ display: 'block' }}>Sol, eficiencias, DoD y límite de importación.</span>
-          </span>
-          <Icon name="settings" size={18} />
-        </button>
-        {advanced && (
-          <div style={{ marginTop: '.8rem' }}>
-            <RangeField label="Horas solares pico (HSP)" value={draft.params.hsp} min={2} max={7} step={0.1} display={`${draft.params.hsp.toFixed(1)} h`} hint="Hipótesis de irradiación, no dato medido de tu localidad." onChange={(v) => setParams({ hsp: v })} />
-            <RangeField label="Eficiencia global del sistema" value={draft.params.systemEfficiency} min={0.65} max={0.95} step={0.01} display={`${Math.round(draft.params.systemEfficiency * 100)} %`} onChange={(v) => setParams({ systemEfficiency: v })} />
-            <RangeField label="Profundidad de descarga (DoD)" value={draft.params.dod} min={0.4} max={1} step={0.05} display={`${Math.round(draft.params.dod * 100)} %`} onChange={(v) => setParams({ dod: v })} />
-            <div className="selected-item__grid">
-              <NumberField label="Temperatura ambiente" value={draft.params.ambientC} min={-10} max={50} unit="°C" onChange={(v) => setParams({ ambientC: v })} />
-              <NumberField label="Sombras y suciedad" value={draft.params.shading} min={0} max={0.4} step={0.01} onChange={(v) => setParams({ shading: v })} />
-              <NumberField label="SOC mínimo de la batería" value={draft.params.minSoc} min={0} max={0.5} step={0.05} onChange={(v) => setParams({ minSoc: v })} />
-              <RangeField label="Eficiencia del inversor" value={draft.params.inverterEfficiency} min={0.7} max={0.98} step={0.01} display={`${Math.round(draft.params.inverterEfficiency * 100)} %`} onChange={(v) => setParams({ inverterEfficiency: v })} />
-            </div>
-            <NumberField
-              label="Límite de importación de la vivienda (avanzado)"
-              value={draft.params.gridMaxPowerW}
-              min={500}
-              max={20000}
-              step={250}
-              unit="W"
-              hint={`Sólo para instaladores: valor provisional por defecto ${DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W} W. No es una norma oficial.`}
-              onChange={(v) => setParams({ gridMaxPowerW: v })}
-            />
-            <Button variant="quiet" full onClick={() => setParams({ ...systemParams() })}>Restablecer hipótesis</Button>
+        <details className="more-info">
+          <summary>Hipótesis de cálculo (para instaladores)</summary>
+          <RangeField label="Horas solares pico (HSP)" value={draft.params.hsp} min={2} max={7} step={0.1} display={`${draft.params.hsp.toFixed(1)} h`} hint="Hipótesis de irradiación, no dato medido de tu localidad." onChange={(v) => setParams({ hsp: v })} />
+          <RangeField label="Eficiencia global del sistema" value={draft.params.systemEfficiency} min={0.65} max={0.95} step={0.01} display={`${Math.round(draft.params.systemEfficiency * 100)} %`} onChange={(v) => setParams({ systemEfficiency: v })} />
+          <RangeField label="Profundidad de descarga (DoD)" value={draft.params.dod} min={0.4} max={1} step={0.05} display={`${Math.round(draft.params.dod * 100)} %`} onChange={(v) => setParams({ dod: v })} />
+          <RangeField label="Eficiencia del inversor" value={draft.params.inverterEfficiency} min={0.7} max={0.98} step={0.01} display={`${Math.round(draft.params.inverterEfficiency * 100)} %`} onChange={(v) => setParams({ inverterEfficiency: v })} />
+          <div className="field-grid">
+            <NumberField label="Temperatura ambiente" value={draft.params.ambientC} min={-10} max={50} unit="°C" onChange={(v) => setParams({ ambientC: v })} />
+            <NumberField label="Sombras y suciedad" value={draft.params.shading} min={0} max={0.4} step={0.01} onChange={(v) => setParams({ shading: v })} />
+            <NumberField label="SOC mínimo de la batería" value={draft.params.minSoc} min={0} max={0.5} step={0.05} onChange={(v) => setParams({ minSoc: v })} />
           </div>
-        )}
-      </Panel>
+          <NumberField
+            label="Límite de importación de la vivienda"
+            value={draft.params.gridMaxPowerW}
+            min={500}
+            max={20000}
+            step={250}
+            unit="W"
+            hint={`Valor provisional por defecto ${DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W} W. No es una norma oficial.`}
+            onChange={(v) => setParams({ gridMaxPowerW: v })}
+          />
+          <Button variant="quiet" full onClick={() => setParams({ ...systemParams() })}>Restablecer hipótesis</Button>
+        </details>
+      </section>
 
-      <Panel tone="paper" className="installer-help-panel">
-        <h3>¿No estás seguro de qué poner?</h3>
-        <p>Si no conoces algún dato, no lo adivines. Puedes dejar vacíos los detalles opcionales. Si tienes dudas sobre la potencia, la tensión del banco o la conexión eléctrica, contacta con un instalador profesional antes de comprar o conectar los equipos.</p>
-        <Button variant="dark" onClick={() => navigate('/contacto')}>Ver información de contacto del instalador</Button>
-      </Panel>
+      <p className="help-line">
+        ¿Dudas con algún dato? No lo adivines. <button type="button" className="linkish" onClick={() => navigate('/contacto')}>Pregunta al instalador</button>
+      </p>
 
-      <div className="wizard-actions">
-        <Button variant="quiet" onClick={() => navigate('/')}>Cancelar</Button>
-        <Button icon="check" onClick={save} disabled={draft.panelCount < 1 || draft.batteryCount < 1 || !basicDataReady}>
-          Simular esta instalación
-        </Button>
+      <div className="action-bar">
+        {missingQuantity && <p className="action-bar__summary">Indica al menos un panel y una batería.</p>}
+        <div className="action-bar__buttons">
+          <Button icon="chevron" trailing onClick={save} disabled={missingQuantity || !basicDataReady}>
+            Ver resultado
+          </Button>
+        </div>
       </div>
-      {(draft.panelCount < 1 || draft.batteryCount < 1) && (
-        <Note level="info">Indica al menos un panel y una batería para poder simular la instalación.</Note>
-      )}
 
       <Toast message={saved} tone="info" />
     </div>

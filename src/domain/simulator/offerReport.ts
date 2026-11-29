@@ -14,7 +14,7 @@
 import type { BatterySpec, DesignParams, Diagnostic, InverterSpec, PanelSpec } from '../core/types';
 import { checkInverterCompatibility } from '../calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
-import { analyzeEnergy, buildDailyDemand, peakDesignW } from '../calculator/energy';
+import { electricalDemand } from '../calculator/loads';
 import { systemParams, type SystemConfiguration } from '../system/types';
 import { effectivePriority } from '../household/types';
 import type { HouseholdProfile } from '../household/types';
@@ -173,11 +173,8 @@ export function checkOfferCompatibility(input: {
   if (!(form.batteryV > 0)) missing.push('Tensión nominal del banco');
 
   const appliances = household.appliances.map((a) => ({ ...a, priority: effectivePriority(a, household.night) }));
-  const demand = buildDailyDemand(appliances, systemParams());
-  const continuousW = demand.reduce((sum, interval) => Math.max(sum, interval.totalW), 0);
-  // El pico de diseño incluye el arranque más grande, igual que el
-  // dimensionado: una oferta no debe aprobarse ignorando el pico.
-  const peakW = peakDesignW(analyzeEnergy(appliances, systemParams()));
+  // Misma potencia continua y de pico que el resto de la app (cocina incluida).
+  const { continuousW, peakW } = electricalDemand({ ...household, appliances }, systemParams());
 
   const diagnostics: Diagnostic[] = [];
   const array = checkBalancedArrayConfiguration(panel, inverter, Math.max(0, Math.round(form.panelCount)), systemParams());

@@ -5,7 +5,7 @@ import { buildEnergySystemConfig, socFloorByInterval } from '../domain/simulator
 import { simulate } from '../domain/simulator/engine';
 import { gridReturnScenarios, scenarioById } from '../domain/simulator/gridScenarios';
 import { batteryPack } from '../domain/calculator/battery';
-import { Badge, Button, Field, Note, Panel, SectionTitle, Stepper } from '../ui/components';
+import { Button, Panel, SectionTitle } from '../ui/components';
 import { SimulationPlayer } from '../ui/simulation/SimulationPlayer';
 import { toEnergyFlowFrames } from '../ui/simulation/energyFlowAdapter';
 
@@ -69,7 +69,6 @@ export function Simulation({
   if (active.requestedInstallationMissing) {
     return (
       <div className="stack wizard-page">
-        <Stepper step={2} labels={['Sistema', 'Simulación', 'Resultados']} />
         <Panel tone="paper">
           <SectionTitle title="Instalación no encontrada" description="El enlace puede estar desactualizado. No hemos sustituido la instalación solicitada por otra configuración." />
           <div className="wizard-actions">
@@ -84,7 +83,6 @@ export function Simulation({
   if (!household || !system || !panel || !battery || !inverter || active.needsDesign) {
     return (
       <div className="stack wizard-page">
-        <Stepper step={2} labels={['Sistema', 'Simulación', 'Resultados']} />
         <Panel tone="paper">
           <SectionTitle title="Todavía no hay una instalación lista" description="Guarda primero una vivienda y configura paneles, batería e inversor para poder reproducir los flujos de energía." />
           <div className="wizard-actions">
@@ -97,46 +95,27 @@ export function Simulation({
   }
 
   return (
-    <div className="stack wizard-page simulation-screen">
-      <Stepper step={2} labels={['Sistema', 'Simulación', 'Resultados']} />
-      <SectionTitle
-        eyebrow={system.name}
-        title="Así trabaja tu instalación"
-        description={`La prueba comienza a las 08:00 con un SOC del ${Math.round(initialSoc * 100)} % y recorre 24 horas completas, hasta las 08:00 del día siguiente.`}
-      />
-
-      <Panel tone="paper" className="simulation-panel">
-        <div className="simulation-panel__head">
-          <div>
-            <span className="eyebrow">ESCENARIO DE RED</span>
-            <h3>{scenario?.label ?? 'Escenario seleccionado'}</h3>
-          </div>
-          <Badge tone="storage">08:00 → 08:00 · SOC inicial {Math.round(initialSoc * 100)} %</Badge>
-        </div>
-        <Field label="Explora un horario representativo" htmlFor="simulation-scenario">
-          <select id="simulation-scenario" value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>
-            {scenarioOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-          </select>
-        </Field>
-        {frames.length > 0 && (
-          <SimulationPlayer frames={frames} autoPlay baseTickMs={800} initialSpeed={4} />
-        )}
-        <div className="simulation-key">
-          <span><i className="simulation-key__dot simulation-key__dot--pv" /> Paneles</span>
-          <span><i className="simulation-key__dot simulation-key__dot--grid" /> Red</span>
-          <span><i className="simulation-key__dot simulation-key__dot--battery" /> Batería</span>
-          <span><i className="simulation-key__dot simulation-key__dot--load" /> Vivienda</span>
-        </div>
-      </Panel>
-
-      <Note level="info">
-        Este reproductor muestra un escenario representativo. Los resultados comparan los 24 horarios de retorno de la red y, por separado, un apagón completo de 24 horas.
-      </Note>
-
-      <div className="wizard-actions">
-        <Button variant="quiet" onClick={() => navigate(`/instalacion?id=${system.id}`)}>Editar sistema</Button>
-        <Button icon="chevron" trailing onClick={() => navigate(`/resultado?id=${system.id}`)}>Ver resultados</Button>
+    <div className="simulation-screen">
+      <h1 className="sr-only">Así trabaja tu sistema</h1>
+      <div className="simulation-scenario">
+        <label htmlFor="simulation-scenario">La corriente viene</label>
+        <select id="simulation-scenario" value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>
+          {scenarioOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+        </select>
       </div>
+
+      {frames.length > 0 && (
+        <SimulationPlayer frames={frames} autoPlay baseTickMs={800} initialSpeed={4}>
+          <p>
+            {system.name}: 24 horas desde las 08:00, con la batería al {Math.round(initialSoc * 100)} %. Es un solo
+            horario de ejemplo; el resultado compara los 24 y, aparte, un apagón completo.
+          </p>
+          <div className="simulation-links">
+            <Button variant="quiet" onClick={() => navigate(`/instalacion?id=${system.id}`)}>Cambiar equipos</Button>
+            <Button onClick={() => navigate(`/resultado?id=${system.id}`)}>Ver resultado</Button>
+          </div>
+        </SimulationPlayer>
+      )}
     </div>
   );
 }

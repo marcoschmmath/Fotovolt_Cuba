@@ -1,3 +1,4 @@
+import { isTierId } from '../household/tiers';
 import type {
   Appliance,
   BatterySpec,
@@ -96,6 +97,9 @@ function strOr(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+/** Equipos con ficha: nunca son plantillas, aunque un guardado anterior los marcara así. */
+const VERIFIED_IDS = new Set<string>([...VERIFIED_PANELS, ...VERIFIED_BATTERIES, ...VERIFIED_INVERTERS].map((item) => item.id));
+
 /** Valida un registro guardado campo a campo. Nunca propaga basura. */
 function sanitizeCatalogItem<
   T extends { id: string; brand: string; model: string; note?: string; isReference?: boolean },
@@ -109,7 +113,9 @@ function sanitizeCatalogItem<
     model: strOr(source.model, defaults.model),
     note: typeof source.note === 'string' ? source.note : defaults.note,
     sourceUrl: typeof source.sourceUrl === 'string' ? source.sourceUrl : undefined,
-    isReference: boolOr(source.isReference, Boolean(defaults.isReference)),
+    isReference: typeof source.id === 'string' && VERIFIED_IDS.has(source.id)
+      ? false
+      : boolOr(source.isReference, Boolean(defaults.isReference)),
     ...(typeof source.price === 'number' && Number.isFinite(source.price)
       ? { price: Math.max(0, source.price) }
       : { price: undefined }),
@@ -373,6 +379,7 @@ function sanitizeSystem(value: unknown, households: HouseholdProfile[], catalogs
     installationType: value.installationType === 'offgrid' ? 'offgrid' : 'hybrid',
     params,
     origin: value.origin === 'offer' ? 'offer' : 'user',
+    ...(isTierId(value.recommendationTier) ? { recommendationTier: value.recommendationTier } : {}),
     createdAt: strOr(value.createdAt, new Date().toISOString()),
     updatedAt: strOr(value.updatedAt, strOr(value.createdAt, new Date().toISOString())),
   };

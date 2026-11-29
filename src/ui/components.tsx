@@ -528,3 +528,53 @@ export function EmptyState({ icon, title, action }: { icon: IconName; title: str
     </div>
   );
 }
+
+/** Cantidad con botones − / +: más rápido que escribir un número en el móvil. */
+export function QtyStepper({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max = 999,
+  hideLabel,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  hideLabel?: boolean;
+}) {
+  const id = useId();
+  const [buffer, setBuffer] = useState<string | null>(null);
+  const set = (next: number) => {
+    setBuffer(null);
+    onChange(Math.min(max, Math.max(min, Math.round(next))));
+  };
+  return (
+    <div className="qty">
+      <label className={hideLabel ? 'visually-hidden' : 'qty__label'} htmlFor={id}>{label}</label>
+      <div className="qty__box">
+        <button type="button" onClick={() => set(value - 1)} disabled={value <= min} aria-label={`Restar: ${label}`}>
+          <Icon name="minus" size={18} />
+        </button>
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          value={buffer ?? String(value)}
+          onChange={(event) => {
+            setBuffer(event.target.value);
+            const parsed = parseDecimalInput(event.target.value, min, max);
+            if (parsed !== null) onChange(Math.round(parsed));
+          }}
+          onBlur={() => setBuffer(null)}
+        />
+        <button type="button" onClick={() => set(value + 1)} disabled={value >= max} aria-label={`Sumar: ${label}`}>
+          <Icon name="plus" size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -9,13 +9,20 @@ import { Result } from './screens/Result';
 import { Catalog } from './screens/Catalog';
 import { Contact } from './screens/Contact';
 import { OfferCheck } from './screens/OfferCheck';
-import { More } from './screens/More';
+import { Recommendations } from './screens/Recommendations';
+import { householdPath, resultPath, systemPath } from './app/selection';
+import type { AppState } from './domain/persistence/storage';
 
-const NAV: Array<{ path: string; label: string; icon: IconName; activePaths: string[] }> = [
-  { path: '/', label: 'Inicio', icon: 'home', activePaths: ['/'] },
-  { path: '/hogar', label: 'Simular', icon: 'calculator', activePaths: ['/hogar', '/instalacion', '/simulacion'] },
-  { path: '/resultado', label: 'Resultados', icon: 'grid', activePaths: ['/resultado', '/oferta'] },
-  { path: '/mas', label: 'Más', icon: 'layers', activePaths: ['/mas', '/catalogo', '/contacto'] },
+/**
+ * La barra sigue el recorrido real: mi casa → mi sistema → resultado. Cada
+ * destino abre lo que ya está guardado; nunca crea una casa nueva por tocarlo.
+ */
+const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
+  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo'], to: () => '/' },
+  { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar'], to: householdPath },
+  { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: systemPath },
+  { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: resultPath },
+  { label: 'Instalador', icon: 'phone', activePaths: ['/contacto'], to: () => '/contacto' },
 ];
 
 const parse = (hash: string) => {
@@ -71,30 +78,28 @@ function useHashRoute() {
 
 function headerTitle(path: string): string {
   const titles: Record<string, string> = {
-    '/hogar': 'Mi vivienda',
-    '/instalacion': 'Sistema fotovoltaico',
-    '/simulacion': 'Simulación',
-    '/resultado': 'Resultados',
-    '/oferta': 'Comprobar una oferta',
+    '/hogar': 'Mi casa',
+    '/instalacion': 'Mi sistema',
+    '/simulacion': 'Un día con tu sistema',
+    '/resultado': 'Resultado',
+    '/oferta': 'Revisar una oferta',
+    '/recomendar': 'Kits recomendados',
     '/catalogo': 'Catálogo de equipos',
-    '/contacto': 'Contacto',
-    '/mas': 'Más opciones',
+    '/contacto': 'Instalador',
   };
   return titles[path] ?? 'Solar Cuba';
 }
 
 function backTarget(path: string, id: string | null): string {
-  if (path === '/simulacion' && id) return `/instalacion?id=${id}`;
-  if (path === '/resultado' && id) return `/simulacion?id=${id}`;
-  if (path === '/instalacion') return '/';
-  if (path === '/catalogo' || path === '/contacto' || path === '/oferta') return '/mas';
+  if (path === '/simulacion' && id) return `/resultado?id=${id}`;
   return '/';
 }
 
 export default function App() {
   const { route, navigate } = useHashRoute();
-  const { persistenceError } = useApp();
-  const isHome = route.path === '/';
+  const { state, persistenceError } = useApp();
+  // `/mas` era un menú intermedio: los enlaces antiguos llevan al inicio.
+  const isHome = route.path === '/' || route.path === '/mas';
 
   return (
     <div className="app">
@@ -106,10 +111,6 @@ export default function App() {
                 <span className="topbar__mark"><Icon name="sun" size={20} /></span>
                 <strong>Solar Cuba</strong>
               </span>
-              <span className="topbar__spacer" />
-              <button type="button" className="topbar__link" onClick={() => navigate('/oferta')}>
-                <Icon name="shield" size={16} /> Oferta
-              </button>
             </>
           ) : (
             <>
@@ -117,7 +118,6 @@ export default function App() {
                 <Icon name="chevron" size={22} />
               </button>
               <strong className="topbar__page-title">{headerTitle(route.path)}</strong>
-              <span className="topbar__spacer" />
             </>
           )}
         </div>
@@ -130,16 +130,16 @@ export default function App() {
         </div>
       )}
 
-      <main className="app__body" tabIndex={-1}>
-        {route.path === '/' && <Home navigate={navigate} />}
-        {route.path === '/hogar' && <HouseholdWizard navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
-        {route.path === '/instalacion' && <SystemWizard navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
+      <main className={`app__body ${route.path === '/simulacion' ? 'app__body--fit' : ''}`} tabIndex={-1}>
+        {isHome && <Home navigate={navigate} />}
+        {route.path === '/hogar' && <HouseholdWizard key={route.id ?? 'nueva'} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
+        {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
         {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} />}
-        {route.path === '/resultado' && <Result navigate={navigate} installationId={route.id ?? undefined} />}
+        {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
+        {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
         {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
         {route.path === '/catalogo' && <Catalog />}
         {route.path === '/contacto' && <Contact />}
-        {route.path === '/mas' && <More navigate={navigate} />}
       </main>
 
       <nav className="bottom-nav" aria-label="Navegación principal">
@@ -148,12 +148,12 @@ export default function App() {
           return (
             <button
               type="button"
-              key={item.path}
+              key={item.label}
               className={`bottom-nav__item ${active ? 'is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
-              onClick={() => navigate(item.path)}
+              onClick={() => navigate(item.to(state))}
             >
-              <Icon name={item.icon} size={19} />
+              <Icon name={item.icon} size={20} />
               <span>{item.label}</span>
             </button>
           );
