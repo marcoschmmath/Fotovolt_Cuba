@@ -7,6 +7,7 @@ import { SystemWizard } from './screens/SystemWizard';
 import { Simulation } from './screens/Simulation';
 import { Result } from './screens/Result';
 import { Catalog } from './screens/Catalog';
+import { Showcase } from './screens/Showcase';
 import { Contact } from './screens/Contact';
 import { OfferCheck } from './screens/OfferCheck';
 import { Recommendations } from './screens/Recommendations';
@@ -18,7 +19,7 @@ import type { AppState } from './domain/persistence/storage';
  * destino abre lo que ya está guardado; nunca crea una casa nueva por tocarlo.
  */
 const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
-  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo'], to: () => '/' },
+  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo', '/equipos'], to: () => '/' },
   { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar'], to: householdPath },
   { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: systemPath },
   { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: resultPath },
@@ -84,7 +85,8 @@ function headerTitle(path: string): string {
     '/resultado': 'Resultado',
     '/oferta': 'Revisar una oferta',
     '/recomendar': 'Kits recomendados',
-    '/catalogo': 'Catálogo de equipos',
+    '/catalogo': 'Mis equipos',
+    '/equipos': 'Catálogo de equipos',
     '/contacto': 'Instalador',
   };
   return titles[path] ?? 'Fotovolt Cuba';
@@ -92,6 +94,7 @@ function headerTitle(path: string): string {
 
 function backTarget(path: string, id: string | null): string {
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
+  if (path === '/equipos' && id) return '/equipos';
   return '/';
 }
 
@@ -142,6 +145,7 @@ export default function App() {
         {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
         {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
         {route.path === '/catalogo' && <Catalog />}
+        {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} />}
         {route.path === '/contacto' && <Contact />}
       </main>
 

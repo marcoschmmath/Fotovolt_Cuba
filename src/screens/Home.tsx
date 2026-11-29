@@ -192,9 +192,9 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           <Icon name="shield" size={20} />
           <span>Ya tengo una oferta<small>Comprueba si te sirve antes de pagar</small></span>
         </button>
-        <button type="button" onClick={() => navigate('/catalogo')}>
+        <button type="button" onClick={() => navigate('/equipos')}>
           <Icon name="catalog" size={20} />
-          <span>Catálogo de equipos<small>Paneles, baterías e inversores</small></span>
+          <span>Catálogo de equipos<small>Características y precios</small></span>
         </button>
       </div>
 

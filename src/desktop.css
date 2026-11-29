@@ -50,6 +50,9 @@
 
   .catalog-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 
+  .showcase__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .showcase-detail { width: 100%; max-width: 48rem; margin-inline: auto; }
+
   /* Formularios y texto: un ancho cómodo de leer, centrados */
   .household-wizard, .contact-screen { width: 100%; max-width: 48rem; margin-inline: auto; }
 

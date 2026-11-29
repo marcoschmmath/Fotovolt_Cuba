@@ -326,7 +326,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
             <li><strong>Inversor:</strong> potencia continua, potencia fotovoltaica máxima y tensión del banco de baterías.</li>
           </ul>
           <p>Voc, Vmp, corrientes, límites MPPT y DoD son opcionales. Si no los conoces, déjalos vacíos: no se inventan y quedan como pendientes.</p>
-          <button type="button" className="linkish" onClick={() => navigate('/catalogo')}>Abrir el catálogo de equipos</button>
+          <button type="button" className="linkish" onClick={() => navigate('/catalogo')}>Gestionar mis equipos</button>
         </details>
 
         <details className="more-info">
