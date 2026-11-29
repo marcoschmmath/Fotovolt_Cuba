@@ -412,6 +412,15 @@ img { max-width: 100%; }
 
 /* ---------- Instalador ---------- */
 .installer-card { display: grid; gap: 0.5rem; padding: 1.25rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 0.75rem; justify-self: stretch; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+.brand img { width: 5rem; height: auto; flex: none; }
+.brand div { display: grid; min-width: 0; line-height: 1.25; }
+.brand strong { font-size: 1.05rem; color: var(--forest-deep); }
+.brand small { font-size: 0.8rem; font-style: italic; color: var(--muted); }
+.installer-banner .brand { border-color: rgba(255, 255, 255, 0.2); }
+.installer-banner .brand img { box-sizing: content-box; width: 4.25rem; padding: 0.35rem; border-radius: var(--radius-sm); background: #fff; }
+.installer-banner .brand strong { color: #fff; }
+.installer-banner .brand small { color: #dcebe1; }
 .installer-card__phone { font-family: var(--font-display); font-size: 2rem; }
 .installer-card__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .installer-card__actions .btn:first-child { grid-column: 1 / -1; }

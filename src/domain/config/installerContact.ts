@@ -7,7 +7,7 @@
  * publicar un commit autorizado y dejar que Cloudflare Pages lo despliegue.
  */
 export const PUBLIC_INSTALLER_CONTACT = {
-  businessName: 'Chávez_Electrical',
+  businessName: 'Chávez Electrical',
   installerName: 'Marcos Chávez Mesa',
   phone: '+53 53855552',
   services:

@@ -240,6 +240,13 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
       )}
 
       <section className="installer-banner">
+        <div className="brand">
+          <img src="/images/chavez-mark.webp" width={256} height={112} alt="" />
+          <div>
+            <strong>{PUBLIC_INSTALLER_CONTACT.businessName}</strong>
+            <small>Energía limpia, vida mejor</small>
+          </div>
+        </div>
         <h2>¿Quieres que te lo instalen?</h2>
         <p>{PUBLIC_INSTALLER_CONTACT.installerName} monta sistemas fotovoltaicos en {PUBLIC_INSTALLER_CONTACT.zones} y te asesora antes de comprar.</p>
         <Button icon="phone" onClick={() => navigate('/contacto')}>Contactar</Button>

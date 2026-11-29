@@ -28,8 +28,15 @@ export function Contact() {
       </header>
 
       <section className="installer-card">
+        <div className="brand">
+          <img src="/images/chavez-mark.webp" width={256} height={112} alt="" />
+          <div>
+            <strong>{contact.businessName}</strong>
+            <small>Energía limpia, vida mejor</small>
+          </div>
+        </div>
         <h2>{contact.installerName}</h2>
-        <p>{contact.businessName} · {contact.zones}</p>
+        <p>Instalador en {contact.zones}</p>
         <p className="installer-card__phone">
           {configured ? <a href={telHref(contact.phone)}>{contact.phone}</a> : 'Número pendiente de configurar'}
         </p>
