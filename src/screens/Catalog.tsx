@@ -503,7 +503,7 @@ export function Catalog() {
         </div>
       </Note>
 
-      <div style={{ marginTop: '1rem' }}>
+      <div className="catalog-list" style={{ marginTop: '1rem' }}>
         {items.map((item) => {
           const selected = selectedId === item.id;
           const description = kind === 'panels'

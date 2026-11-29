@@ -1,0 +1,60 @@
+/* Distribución para pantallas anchas. Todo queda dentro del media query,
+ * así que el móvil no cambia. Para quitarla, borra su import en main.tsx. */
+@media (min-width: 1024px) {
+  :root { --nav-h: 0px; --side-w: 14rem; }
+  .app { padding-left: var(--side-w); }
+
+  /* La barra inferior pasa a ser un menú lateral */
+  .bottom-nav {
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0.35rem;
+    width: var(--side-w);
+    height: 100%;
+    padding: 4.5rem 0.75rem 1rem;
+  }
+  .bottom-nav__item { flex-direction: row; justify-content: flex-start; gap: 0.75rem; min-height: 3rem; padding: 0 1rem; font-size: 0.95rem; }
+  .bottom-nav__item:not(.is-active):hover { background: rgba(255, 255, 255, 0.08); }
+
+  .topbar__inner, .app__body { max-width: 80rem; padding-inline: 2.5rem; }
+  .topbar__inner { min-height: 3.25rem; }
+  .toast { left: calc(50% + var(--side-w) / 2); }
+
+  /* Portada: titular junto a la imagen y dos columnas debajo */
+  .stack.home { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.5rem; align-items: start; }
+  .home > * { grid-column: 1 / -1; }
+  .home > .home-col { grid-column: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .home-hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: 1fr 1fr; column-gap: 2rem; }
+  .home-hero h1 { align-self: end; font-size: 3.5rem; }
+  .home-hero p { grid-column: 1; font-size: 1.1rem; }
+  .home-hero img { grid-column: 2; grid-row: 1 / span 2; }
+
+  /* Sistema y oferta: paneles, batería e inversor lado a lado */
+  .system-wizard.stack, .app__body > .stack:has(> .slot) { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .system-wizard > *, .stack:has(> .slot) > * { grid-column: 1 / -1; }
+  .system-wizard > .slot, .stack:has(> .slot) > .slot { grid-column: auto; align-self: stretch; align-content: start; }
+
+  /* Resultado: bloques en dos columnas */
+  .result-screen.stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .result-screen > * { grid-column: 1 / -1; }
+  .result-screen > .block:not([aria-labelledby='segun-hora'], [aria-labelledby='siguiente'], [aria-labelledby='comparar']) { grid-column: auto; align-self: stretch; align-content: start; }
+
+  /* Sin tope, el gráfico crece en proporción al ancho y ocupa toda la pantalla */
+  .result-screen .chart { width: 100%; max-width: 40rem; justify-self: center; }
+
+  .kits-screen.stack { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .kits-screen > * { grid-column: 1 / -1; }
+  .kits-screen > .block { grid-column: auto; align-self: stretch; align-content: start; }
+
+  .catalog-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+
+  /* Formularios y texto: un ancho cómodo de leer, centrados */
+  .household-wizard, .contact-screen { width: 100%; max-width: 48rem; margin-inline: auto; }
+
+  /* Simulación: el diagrama aprovecha toda la altura */
+  .simulation-screen { width: 100%; max-width: 56rem; margin-inline: auto; }
+  .simulation-scenario select { flex: 0 1 20rem; }
+  .sim-player .energy-diagram { max-width: none; }
+}

@@ -483,3 +483,6 @@ img { max-width: 100%; }
 .kit-promo__icon { display: grid; place-items: center; flex: 0 0 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--lime); color: var(--forest-deep); }
 .kit-promo h2 { color: var(--lime); }
 .kit-promo p { margin: 0.25rem 0 0; font-size: 0.9rem; }
+
+/* En móvil las columnas de la portada no existen; ver desktop.css */
+.home-col { display: contents; }

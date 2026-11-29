@@ -140,6 +140,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
         <img src="/images/solar-home-hero.webp" alt="Casa tropical cubana con paneles solares, batería y palmas" />
       </section>
 
+      <div className="home-col">
       {households.length > 1 && (
         <div className="chip-grid" role="group" aria-label="Elegir casa">
           {households.map((h) => (
@@ -183,6 +184,9 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
         <KitPromo onClick={() => navigate(`/recomendar?hogar=${home.id}`)} />
       )}
 
+      </div>
+
+      <div className="home-col">
       <div className="menu-list">
         <button type="button" onClick={() => navigate('/oferta')}>
           <Icon name="shield" size={20} />
@@ -312,6 +316,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           </ul>
         </details>
       )}
+      </div>
     </div>
   );
 }

@@ -32,7 +32,7 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
 
   if (!household) {
     return (
-      <div className="stack">
+      <div className="stack kits-screen">
         <Note level="info">Primero guarda los equipos de tu casa.</Note>
         <Button onClick={() => navigate('/hogar')}>Configurar mi casa</Button>
       </div>
@@ -80,7 +80,7 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
   };
 
   return (
-    <div className="stack">
+    <div className="stack kits-screen">
       <header className="screen-head">
         <h1>Kits para tu casa</h1>
         <p>Para «{household.name}», probados con la corriente volviendo 3 horas a cualquier hora del día.</p>

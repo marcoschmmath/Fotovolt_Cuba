@@ -21,7 +21,7 @@ export function Contact() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack contact-screen">
       <header className="screen-head">
         <h1>Hablemos de tu instalación</h1>
         <p>{contact.services}</p>
