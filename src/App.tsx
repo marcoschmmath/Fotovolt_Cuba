@@ -87,7 +87,7 @@ function headerTitle(path: string): string {
     '/catalogo': 'Catálogo de equipos',
     '/contacto': 'Instalador',
   };
-  return titles[path] ?? 'Solar Cuba';
+  return titles[path] ?? 'Fotovolt Cuba';
 }
 
 function backTarget(path: string, id: string | null): string {
@@ -109,7 +109,10 @@ export default function App() {
             <>
               <span className="topbar__brand">
                 <span className="topbar__mark"><Icon name="sun" size={20} /></span>
-                <strong>Solar Cuba</strong>
+                <span className="topbar__name">
+                  <strong>Fotovolt Cuba</strong>
+                  <small>Calculadora de paneles solares pensada para Cuba</small>
+                </span>
               </span>
             </>
           ) : (

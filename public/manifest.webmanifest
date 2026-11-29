@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Calculadora Solar Cuba",
-  "short_name": "Solar Cuba",
+  "name": "Fotovolt Cuba | Calculadora de paneles solares pensada para Cuba",
+  "short_name": "Fotovolt Cuba",
   "description": "Calcula y simula tu instalación fotovoltaica en Cuba: paneles, baterías, inversor y autonomía durante los apagones.",
   "lang": "es",
   "dir": "ltr",

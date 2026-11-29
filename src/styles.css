@@ -101,6 +101,9 @@ img { max-width: 100%; }
 .topbar { position: sticky; top: 0; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--line); }
 .topbar__inner { display: flex; align-items: center; gap: 0.5rem; max-width: 40rem; min-height: 3.25rem; margin: 0 auto; padding: 0 1rem; }
 .topbar__brand { display: flex; align-items: center; gap: 0.6rem; }
+.topbar__mark { flex: none; }
+.topbar__name { display: grid; line-height: 1.2; }
+.topbar__name small { font-size: 0.72rem; color: var(--muted); }
 .topbar__mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9px; background: var(--forest); color: var(--lime); }
 .topbar__back { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: -0.75rem; padding: 0; border: 0; background: none; }
 .topbar__back svg { transform: rotate(180deg); }
