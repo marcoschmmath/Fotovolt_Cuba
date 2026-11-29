@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
-import { analyzeEnergy, peakDesignW } from '../domain/calculator/energy';
+import { analyzeEnergy } from '../domain/calculator/energy';
+import { electricalDemand } from '../domain/calculator/loads';
 import { checkInverterCompatibility } from '../domain/calculator/inverter';
 import { systemVerdict } from '../app/verdict';
 import { useEvaluation } from '../app/useCalculation';
@@ -79,11 +80,11 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const usual = chosen && evaluation ? evaluation.behaviors.usual : null;
   let verdictTitle = '';
   if (usual && home && chosen && active.panel && active.battery && active.inverter) {
-    const demand = analyzeEnergy(home.appliances, chosen.params);
+    const profile = active.household ?? home;
     const check = checkInverterCompatibility({
       inverter: active.inverter, battery: active.battery, panel: active.panel,
       panelCount: chosen.panelCount, batteryCount: chosen.batteryCount,
-      continuousW: demand.peakSimultaneousW, peakW: peakDesignW(demand),
+      ...electricalDemand(profile, chosen.params),
       voltage: home.voltage, params: chosen.params,
     });
     verdictTitle = systemVerdict(usual, check.status).title;
@@ -174,6 +175,12 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
       </ol>
 
       <div className="menu-list">
+        {home && home.appliances.length > 0 && (
+          <button type="button" onClick={() => navigate(`/recomendar?hogar=${home.id}`)}>
+            <Icon name="spark" size={20} />
+            <span>Recomiéndame un kit<small>Paneles, batería e inversor según tu consumo</small></span>
+          </button>
+        )}
         <button type="button" onClick={() => navigate('/oferta')}>
           <Icon name="shield" size={20} />
           <span>Ya tengo una oferta<small>Comprueba si te sirve antes de pagar</small></span>

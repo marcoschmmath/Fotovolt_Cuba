@@ -96,7 +96,7 @@ describe('guardar ofertas', () => {
     await click(button('Comprobar esta oferta'));
     await click(button('Guardar'));
     await click(button('Inicio'));
-    await click(host.querySelector<HTMLElement>('.menu-list button')!);
+    await click([...host.querySelectorAll<HTMLElement>('.menu-list button')].find((b) => b.textContent!.startsWith('Ya tengo una oferta'))!);
 
     const power = [...host.querySelectorAll<HTMLLabelElement>('label')].find((l) => l.textContent === 'Potencia por panel')!;
     const input = host.querySelector<HTMLInputElement>(`[id="${power.htmlFor}"]`)!;
@@ -113,4 +113,20 @@ describe('guardar ofertas', () => {
     expect(installations.map((i) => panels.find((p) => p.id === i.panelId)?.powerW)).toEqual([550, 300]);
     expect(window.location.hash).toBe(`#/resultado?id=${installations[1].id}`);
   });
+});
+
+describe('kits recomendados', () => {
+  it('propone un kit desde la casa guardada y lo evalúa con los consumos de su nivel', async () => {
+    start(withHome(), '#/recomendar?hogar=h1');
+    await wait(1500);
+    const cards = host.querySelectorAll('section.block');
+    expect(cards).toHaveLength(3);
+    await click(cards[0].querySelector<HTMLElement>('button')!);
+    await wait(450);
+
+    const [installation] = stored().installations;
+    expect(installation.recommendationTier).toBe('essential');
+    expect(window.location.hash).toBe(`#/resultado?id=${installation.id}`);
+    expect(host.textContent).toContain('Calculado sólo con');
+  }, 30_000);
 });

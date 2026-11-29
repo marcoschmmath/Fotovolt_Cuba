@@ -203,6 +203,10 @@ export function HouseholdWizard({
             </p>
           </section>
 
+          <button type="button" className="linkish" disabled={draft.appliances.length === 0} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)}>
+            Recomiéndame un kit para esta casa
+          </button>
+
           <div className="action-bar">
             <div className="action-bar__buttons">
               <Button variant="quiet" onClick={() => goTo(2)}>Atrás</Button>

@@ -172,7 +172,7 @@ La aplicación utiliza navegación basada en hash. `/mas` se conserva solo como 
 - **Revisar una oferta:** los mismos tres bloques de equipo y el resultado debajo.
 - **Catálogo** e **Instalador**.
 
-No documentar una recomendación automática de kits como funcionalidad integrada: no forma parte de `master`.
+**Kits recomendados** (`/recomendar`, desde Inicio, Mi casa o Sistema): tres niveles calculados en el dispositivo. Cada tarjeta dice qué equipos no incluye y avisa si el orden no usa precios. Es una orientación, no un presupuesto.
 
 ## Componentes y visualizaciones
 

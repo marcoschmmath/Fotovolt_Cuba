@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { AppState } from '../domain/persistence/storage';
 import type { HouseholdProfile } from '../domain/household/types';
+import { householdForTier } from '../domain/household/tiers';
 import type { SystemConfiguration } from '../domain/system/types';
 import type { BatterySpec, InverterSpec, PanelSpec } from '../domain/core/types';
 import { evaluateSystem, type EvaluationInput, type SystemEvaluation } from '../domain/simulator/scenarioGrid';
@@ -34,11 +35,13 @@ export function resolveInstallation(state: AppState, installationId?: string): A
     : state.installations.find((i) => i.id === state.activeInstallationId) ??
       state.installations.find((i) => i.householdProfileId === state.activeHouseholdId) ??
       null;
-  const household = system
+  const storedHousehold = system
     ? (state.households.find((h) => h.id === system.householdProfileId) ?? null)
     : requestedInstallationMissing
       ? null
       : (state.households.find((h) => h.id === state.activeHouseholdId) ?? null);
+  // Un kit recomendado se evalúa con los consumos de su nivel.
+  const household = storedHousehold && householdForTier(storedHousehold, system?.recommendationTier);
   const panel = system ? (state.panels.find((p) => p.id === system.panelId) ?? null) : null;
   const battery = system ? (state.batteries.find((b) => b.id === system.batteryId) ?? null) : null;
   const inverter = system ? (state.inverters.find((i) => i.id === system.inverterId) ?? null) : null;
@@ -112,7 +115,8 @@ export function useHouseholdComparison(
         const battery = state.batteries.find((b) => b.id === system.batteryId);
         const inverter = state.inverters.find((i) => i.id === system.inverterId);
         if (!household || !panel || !battery || !inverter) return null;
-        return { system, evaluation: evaluateSystem({ household, system, panel, battery, inverter }) };
+        const profile = householdForTier(household, system.recommendationTier);
+        return { system, evaluation: evaluateSystem({ household: profile, system, panel, battery, inverter }) };
       })
       .filter((row): row is { system: SystemConfiguration; evaluation: SystemEvaluation } => row !== null);
   }, [state]);

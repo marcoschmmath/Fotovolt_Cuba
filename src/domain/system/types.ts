@@ -5,6 +5,7 @@
 
 import type { DesignParams } from '../core/types';
 import { DEFAULT_PARAMS } from '../core/defaults';
+import type { RecommendationTierId } from '../household/tiers';
 
 export interface SystemConfiguration {
   id: string;
@@ -21,6 +22,8 @@ export interface SystemConfiguration {
   params: DesignParams;
   /** Origen del dato: diseñado en la app o introducido desde una oferta. */
   origin: 'user' | 'offer';
+  /** Nivel recomendado: la evaluación sólo incluye los consumos de ese nivel. */
+  recommendationTier?: RecommendationTierId;
   createdAt: string;
   updatedAt: string;
 }

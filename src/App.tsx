@@ -9,6 +9,7 @@ import { Result } from './screens/Result';
 import { Catalog } from './screens/Catalog';
 import { Contact } from './screens/Contact';
 import { OfferCheck } from './screens/OfferCheck';
+import { Recommendations } from './screens/Recommendations';
 import { householdPath, resultPath, systemPath } from './app/selection';
 import type { AppState } from './domain/persistence/storage';
 
@@ -19,7 +20,7 @@ import type { AppState } from './domain/persistence/storage';
 const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
   { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo'], to: () => '/' },
   { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar'], to: householdPath },
-  { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion'], to: systemPath },
+  { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: systemPath },
   { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: resultPath },
   { label: 'Instalador', icon: 'phone', activePaths: ['/contacto'], to: () => '/contacto' },
 ];
@@ -82,6 +83,7 @@ function headerTitle(path: string): string {
     '/simulacion': 'Un día con tu sistema',
     '/resultado': 'Resultado',
     '/oferta': 'Revisar una oferta',
+    '/recomendar': 'Kits recomendados',
     '/catalogo': 'Catálogo de equipos',
     '/contacto': 'Instalador',
   };
@@ -134,6 +136,7 @@ export default function App() {
         {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
         {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} />}
         {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
+        {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
         {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
         {route.path === '/catalogo' && <Catalog />}
         {route.path === '/contacto' && <Contact />}

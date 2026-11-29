@@ -464,3 +464,8 @@ img { max-width: 100%; }
 /* Aviso persistente cuando el navegador rechaza el guardado local */
 .persistence-notice { display: grid; gap: 0.25rem; width: min(100% - 2rem, 38rem); margin: 0.75rem auto; padding: 0.8rem 1rem; border: 1px solid #b45309; border-radius: 12px; background: #fff7ed; color: #7c2d12; font-size: 0.85rem; line-height: 1.45; }
 .persistence-notice strong { font-weight: 700; }
+
+/* ---------- Kits recomendados ---------- */
+.kit-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.kit-list li { display: grid; padding-top: 0.5rem; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.kit-list strong { font-size: 1rem; color: var(--ink); }

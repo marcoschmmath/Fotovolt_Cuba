@@ -6,7 +6,9 @@ import type { BehaviorOutcome } from '../domain/simulator/scenarioGrid';
 import { scenarioById, HIGHLIGHT_SCENARIO_IDS } from '../domain/simulator/gridScenarios';
 import { buildEnergySystemConfig, socFloorByInterval, nightEssentialKwh } from '../domain/simulator/bridge';
 import { simulate } from '../domain/simulator/engine';
-import { analyzeEnergy, peakDesignW } from '../domain/calculator/energy';
+import { analyzeEnergy } from '../domain/calculator/energy';
+import { electricalDemand } from '../domain/calculator/loads';
+import { TIER_INFO } from '../domain/household/tiers';
 import { checkInverterCompatibility } from '../domain/calculator/inverter';
 import { batteryPack } from '../domain/calculator/battery';
 import { SocChart } from '../ui/charts';
@@ -134,11 +136,9 @@ export function Result({ navigate, installationId }: { navigate: (path: string) 
     kwh: (state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh ?? 0) * row.system.batteryCount,
   }));
 
-  const householdDemand = analyzeEnergy(household.appliances, system.params);
   const technicalCheck = checkInverterCompatibility({
     inverter, battery, panel, panelCount: system.panelCount, batteryCount: system.batteryCount,
-    continuousW: householdDemand.peakSimultaneousW,
-    peakW: peakDesignW(householdDemand),
+    ...electricalDemand(household, system.params),
     voltage: household.voltage, params: system.params,
   });
   const technicalIncompatibility = technicalCheck.status === 'incompatible';
@@ -165,6 +165,12 @@ export function Result({ navigate, installationId }: { navigate: (path: string) 
           {system.panelCount} × {panel.powerW} W de paneles, {system.batteryCount} × {battery.nominalKwh} kWh de batería e inversor de {fmtW(inverter.ratedW)}.
         </p>
       </section>
+
+      {system.recommendationTier && system.recommendationTier !== 'blackout' && (
+        <p className="field__hint">
+          Calculado sólo con «{TIER_INFO[system.recommendationTier].label.toLowerCase()}»: {household.appliances.map((a) => a.name).join(', ')}.
+        </p>
+      )}
 
       <section className="block" aria-labelledby="segun-hora">
         <h2 id="segun-hora">¿Y según a qué hora venga la corriente?</h2>

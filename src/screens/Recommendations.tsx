@@ -1,0 +1,132 @@
+import { useEffect, useState } from 'react';
+import { useApp } from '../app/AppContext';
+import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
+import { recommend, type Recommendation } from '../domain/recommender/recommend';
+import { systemParams } from '../domain/system/types';
+import { uid } from '../domain/persistence/storage';
+import { Button, Note, fmtKwh, fmtMoney, fmtW } from '../ui/components';
+
+/** Tres kits calculados en el teléfono a partir de la casa guardada. */
+export function Recommendations({ navigate, householdId }: { navigate: (path: string) => void; householdId?: string }) {
+  const { state, patch } = useApp();
+  const household = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
+  const { panels, batteries, inverters } = state;
+  const [results, setResults] = useState<Recommendation[]>([]);
+
+  // Un nivel por turno del navegador: la pantalla se pinta entre cálculos.
+  useEffect(() => {
+    setResults([]);
+    if (!household) return;
+    let timer = 0;
+    const next = (index: number) => {
+      if (index >= TIER_IDS.length) return;
+      timer = window.setTimeout(() => {
+        const result = recommend(household, { panels, batteries, inverters }, systemParams(), TIER_IDS[index]);
+        setResults((current) => [...current, result]);
+        next(index + 1);
+      }, 30);
+    };
+    next(0);
+    return () => window.clearTimeout(timer);
+  }, [household, panels, batteries, inverters]);
+
+  if (!household) {
+    return (
+      <div className="stack">
+        <Note level="info">Primero guarda los equipos de tu casa.</Note>
+        <Button onClick={() => navigate('/hogar')}>Configurar mi casa</Button>
+      </div>
+    );
+  }
+
+  const use = ({ kit, tier }: Recommendation) => {
+    if (!kit) return;
+    // El mismo kit ya guardado se abre; no se duplica.
+    const existing = state.installations.find((i) =>
+      i.householdProfileId === household.id && i.recommendationTier === tier &&
+      i.panelId === kit.panel.id && i.panelCount === kit.panelCount &&
+      i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id);
+    if (existing) {
+      patch({ activeHouseholdId: household.id, activeInstallationId: existing.id });
+      navigate(`/resultado?id=${existing.id}`);
+      return;
+    }
+    const now = new Date().toISOString();
+    const id = uid('inst');
+    patch((current) => ({
+      installations: [
+        ...current.installations,
+        {
+          id,
+          householdProfileId: household.id,
+          name: `Kit: ${TIER_INFO[tier].label}`,
+          panelId: kit.panel.id,
+          panelCount: kit.panelCount,
+          batteryId: kit.battery.id,
+          batteryCount: kit.batteryCount,
+          inverterId: kit.inverter.id,
+          installationType: 'hybrid' as const,
+          params: systemParams(),
+          origin: 'user' as const,
+          recommendationTier: tier,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      activeHouseholdId: household.id,
+      activeInstallationId: id,
+    }));
+    navigate(`/resultado?id=${id}`);
+  };
+
+  return (
+    <div className="stack">
+      <header className="screen-head">
+        <h1>Kits para tu casa</h1>
+        <p>Para «{household.name}», probados con la corriente volviendo 3 horas a cualquier hora del día.</p>
+      </header>
+
+      {results.map((result) => {
+        const info = TIER_INFO[result.tier];
+        const { kit } = result;
+        return (
+          <section className="block" key={result.tier} aria-label={info.label}>
+            <h2>{info.label}</h2>
+            <p className="field__hint">{info.description}</p>
+            {kit ? (
+              <>
+                <ul className="kit-list">
+                  <li><strong>{kit.panelCount} × {kit.panel.powerW} W</strong>{kit.panel.brand} {kit.panel.model}</li>
+                  <li><strong>{kit.batteryCount} × {fmtKwh(kit.battery.nominalKwh)}</strong>{kit.battery.brand} {kit.battery.model}</li>
+                  <li><strong>Inversor de {fmtW(kit.inverter.ratedW)}</strong>{kit.inverter.brand} {kit.inverter.model}</li>
+                </ul>
+                {kit.equivalentBatteries.length > 0 && (
+                  <p className="field__hint">Con los mismos datos sirve: {kit.equivalentBatteries.map((b) => `${b.brand} ${b.model}`).join('; ')}.</p>
+                )}
+                {kit.price && <p><strong>Equipos: {fmtMoney(kit.price.amount, kit.price.currency)}</strong></p>}
+                {result.excluded.length > 0 && <p className="field__hint">No incluye: {result.excluded.join(', ')}.</p>}
+                {kit.status !== 'verified' && <Note level="warning">Faltan datos para confirmar la conexión eléctrica. Que lo revise un instalador.</Note>}
+                <Button full onClick={() => use(result)}>Ver cómo funciona</Button>
+              </>
+            ) : (
+              <Note level="info">{result.reason}</Note>
+            )}
+          </section>
+        );
+      })}
+
+      {results.length < TIER_IDS.length ? (
+        <p className="field__hint" role="status">Calculando…</p>
+      ) : (
+        <>
+          <p className="field__hint">
+            Es una orientación calculada con tu catálogo, no un presupuesto.
+            {results.some((r) => r.kit?.price) ? '' : ' Como faltan precios, se elige el conjunto más pequeño, que puede no ser el más barato.'}
+            {' '}Confirma disponibilidad y fichas antes de comprar.
+          </p>
+          <Button variant="quiet" full icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
+        </>
+      )}
+    </div>
+  );
+}

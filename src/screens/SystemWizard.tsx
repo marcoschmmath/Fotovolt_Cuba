@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W } from '../domain/core/defaults';
 import { batteryPack } from '../domain/calculator/battery';
-import { analyzeEnergy, peakDesignW } from '../domain/calculator/energy';
+import { electricalDemand } from '../domain/calculator/loads';
+import { householdForTier, TIER_INFO } from '../domain/household/tiers';
 import { checkInverterCompatibility } from '../domain/calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../domain/calculator/pv';
 import { uid } from '../domain/persistence/storage';
@@ -109,12 +110,11 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
   const arrayCheck = panel && inverter && draft.panelCount > 0
     ? checkBalancedArrayConfiguration(panel, inverter, draft.panelCount, draft.params)
     : null;
-  const householdDemand = analyzeEnergy(household.appliances, draft.params);
+  const profile = householdForTier(household, draft.recommendationTier);
   const technicalCheck = panel && battery && inverter && draft.panelCount > 0 && draft.batteryCount > 0
     ? checkInverterCompatibility({
         inverter, battery, panel, panelCount: draft.panelCount, batteryCount: draft.batteryCount,
-        continuousW: householdDemand.peakSimultaneousW,
-        peakW: peakDesignW(householdDemand),
+        ...electricalDemand(profile, draft.params),
         voltage: household.voltage, params: draft.params,
       })
     : null;
@@ -205,6 +205,21 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
         <h1>Tu sistema solar</h1>
         <p>Elige los equipos que piensas comprar o que te ofrecen. Se prueban con el consumo de «{household.name}».</p>
       </header>
+
+      {draft.recommendationTier && draft.recommendationTier !== 'blackout' && (
+        <Note level="info" title={`Kit «${TIER_INFO[draft.recommendationTier].label}»`}>
+          Se calcula sólo con los consumos de ese nivel.{' '}
+          <button type="button" className="linkish" onClick={() => setDraft((c) => ({ ...c, recommendationTier: undefined }))}>
+            Calcular con toda la casa
+          </button>
+        </Note>
+      )}
+
+      {!editing && (
+        <button type="button" className="linkish" onClick={() => navigate(`/recomendar?hogar=${household.id}`)}>
+          No sé qué elegir: recomiéndame un kit
+        </button>
+      )}
 
       {households.length > 1 && (
         <Field label="Casa" htmlFor="system-household">

@@ -25,6 +25,10 @@ La rama principal contiene una aplicación funcional con:
 
 La barra inferior sigue tres pasos, **Mi casa → Sistema → Resultado**, además de Inicio e Instalador. Los cambios de una casa se guardan solos; crear, duplicar, renombrar o eliminar casas está en **Inicio → Administrar casas**. El catálogo y la revisión de ofertas se abren desde Inicio.
 
+## Kits recomendados
+
+`src/domain/recommender` descarta sin simular las combinaciones eléctricamente inválidas, ordena el resto por coste mínimo posible y busca por bisección el menor número de paneles que cumple. Con precios completos en una misma moneda ordena por precio; si faltan, por tamaño. Límites: 30 paneles y 8 baterías. No recomienda plantillas genéricas ni equipos copiados de ofertas.
+
 ## Requisitos
 
 - Bun 1.4.5 o compatible con la versión indicada en el workflow.
