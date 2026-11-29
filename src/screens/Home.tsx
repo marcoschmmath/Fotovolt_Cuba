@@ -10,6 +10,7 @@ import { currentSelection } from '../app/selection';
 import { PUBLIC_INSTALLER_CONTACT } from '../domain/config/installerContact';
 import { Button, Note, fmtKwh, fmtW, plural } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { KitPromo } from '../ui/KitPromo';
 import { uid } from '../domain/persistence/storage';
 
 /**
@@ -131,12 +132,12 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     <div className="stack home">
       <section className={`home-hero ${home ? 'home-hero--compact' : ''}`}>
         <h1>{home ? home.name : '¿Qué sistema solar necesita tu casa?'}</h1>
-        {!home && (
-          <>
-            <p>Calcula si un sistema aguanta tus apagones antes de comprarlo. Funciona sin internet y sin registro.</p>
-            <img src="/images/solar-home-hero.webp" alt="Casa con paneles solares y batería" />
-          </>
-        )}
+        <p>
+          {home
+            ? 'Comprueba si tu sistema aguanta los apagones antes de comprarlo.'
+            : 'Calcula si un sistema aguanta tus apagones antes de comprarlo. Funciona sin internet y sin registro.'}
+        </p>
+        <img src="/images/solar-home-hero.webp" alt="Casa tropical cubana con paneles solares, batería y palmas" />
       </section>
 
       {households.length > 1 && (
@@ -153,6 +154,10 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
             </button>
           ))}
         </div>
+      )}
+
+      {home && home.appliances.length > 0 && !chosen && (
+        <KitPromo onClick={() => navigate(`/recomendar?hogar=${home.id}`)} />
       )}
 
       <ol className="route">
@@ -174,13 +179,11 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
         })}
       </ol>
 
+      {home && home.appliances.length > 0 && chosen && (
+        <KitPromo onClick={() => navigate(`/recomendar?hogar=${home.id}`)} />
+      )}
+
       <div className="menu-list">
-        {home && home.appliances.length > 0 && (
-          <button type="button" onClick={() => navigate(`/recomendar?hogar=${home.id}`)}>
-            <Icon name="spark" size={20} />
-            <span>Recomiéndame un kit<small>Paneles, batería e inversor según tu consumo</small></span>
-          </button>
-        )}
         <button type="button" onClick={() => navigate('/oferta')}>
           <Icon name="shield" size={20} />
           <span>Ya tengo una oferta<small>Comprueba si te sirve antes de pagar</small></span>

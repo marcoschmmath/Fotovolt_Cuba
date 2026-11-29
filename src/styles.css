@@ -281,7 +281,7 @@ img { max-width: 100%; }
 .home-hero { display: grid; gap: 0.75rem; padding-top: 1rem; }
 .home-hero h1 { font-size: 2.75rem; max-width: 14ch; color: var(--forest-deep); }
 .home-hero p { max-width: 40ch; color: var(--muted); }
-.home-hero img { display: block; width: 100%; max-height: 13rem; object-fit: contain; }
+.home-hero img { display: block; width: 100%; height: auto; border-radius: var(--radius); }
 .home-hero--compact { padding-top: 0.75rem; }
 
 .route { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
@@ -402,20 +402,13 @@ img { max-width: 100%; }
 .dot--demand { background: var(--demand); }
 .dot--storage { background: var(--storage); }
 .dot--limit { background: var(--sun); }
-.simulation-panel { padding: 0.75rem; }
-.simulation-key { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.8rem; color: var(--muted); }
-.simulation-key span { display: inline-flex; align-items: center; gap: 0.3rem; }
-.simulation-key__dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; }
-.simulation-key__dot--pv { background: var(--color-pv); }
-.simulation-key__dot--grid { background: var(--color-grid); }
-.simulation-key__dot--battery { background: var(--color-battery); }
-.simulation-key__dot--load { background: var(--forest); }
-.sim-active-loads { min-width: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.sim-active-loads__head { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; }
-.sim-active-loads ul { margin: 0.4rem 0; padding: 0; list-style: none; }
-.sim-active-loads li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.3rem 0; border-top: 1px solid var(--line); font-size: 0.85rem; }
-.sim-active-loads p, .sim-active-loads small { display: block; color: var(--muted); font-size: 0.8rem; }
-.sim-active-loads .sim-active-loads__warning { padding: 0.5rem; border-radius: 8px; background: var(--mid-bg); color: var(--mid-ink); }
+/* La simulación cabe entera entre la barra superior y la inferior */
+.app__body--fit { padding-block: 0; }
+.simulation-screen { display: flex; flex-direction: column; gap: 0.5rem; height: calc(100vh - 3.25rem - 1px - var(--nav-h)); height: calc(100dvh - 3.25rem - 1px - var(--nav-h)); min-height: 24rem; padding-block: 0.5rem; }
+.simulation-scenario { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.simulation-scenario select { flex: 1; min-width: 0; }
+.simulation-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
 
 /* ---------- Instalador ---------- */
 .installer-card { display: grid; gap: 0.5rem; padding: 1.25rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
@@ -469,3 +462,12 @@ img { max-width: 100%; }
 .kit-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .kit-list li { display: grid; padding-top: 0.5rem; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
 .kit-list strong { font-size: 1rem; color: var(--ink); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Acceso destacado al recomendador ---------- */
+.kit-promo { display: grid; gap: 0.9rem; padding: 1.1rem 1rem; border-radius: var(--radius); background: var(--forest-deep); color: #fff; }
+.kit-promo__head { display: flex; gap: 0.75rem; align-items: flex-start; }
+.kit-promo__icon { display: grid; place-items: center; flex: 0 0 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--lime); color: var(--forest-deep); }
+.kit-promo h2 { color: var(--lime); }
+.kit-promo p { margin: 0.25rem 0 0; font-size: 0.9rem; }

@@ -17,57 +17,85 @@
   color: var(--sp-ink);
 }
 
-/* Indicadores */
-.sim-player__stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+/* La pantalla es una columna de altura fija: el diagrama ocupa lo que sobre. */
+.sim-player {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 8px;
-  margin: 0;
 }
 
-.sim-stat {
-  min-width: 0;
-  padding: 8px 10px;
+.sim-player .energy-diagram {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sim-player__alert {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #a8380c;
+}
+
+/* Equipos encendidos: se despliega por encima del diagrama */
+.sim-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--sp-line);
   border-radius: 12px;
   background: var(--sp-surface);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.sim-stat dt {
-  margin: 0;
-  font-size: 0.75rem;
-  opacity: 0.7;
+.sim-more__panel {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--sp-line);
+  border-radius: 12px;
+  background: var(--sp-surface);
+  box-shadow: 0 10px 30px rgba(8, 48, 31, 0.25);
+  font-size: 0.875rem;
 }
 
-.sim-stat dd {
-  margin: 2px 0 0;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
+.sim-more__panel ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sim-more__panel li { display: flex; justify-content: space-between; gap: 8px; }
+.sim-more__panel p { margin: 0; }
+.sim-more__warning { color: #a8380c; }
 
-/* Hora */
+/* Hora y deslizador en una fila */
 .sim-player__time {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
 }
 
 .sim-player__clock {
-  font-size: 1.5rem;
+  min-width: 3.5em;
+  font-size: 1.35rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.sim-player__progress {
-  font-size: 0.8125rem;
-  opacity: 0.7;
-}
-
-/* Slider (ancho completo a propósito) */
 .sim-player .sim-slider {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
   margin: 0;
   accent-color: var(--sp-accent);
 }
@@ -75,14 +103,12 @@
 /* Controles */
 .sim-player__controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 8px;
 }
 
-.sim-player__transport,
-.sim-player__speed {
+.sim-player__transport {
   display: flex;
   gap: 6px;
 }
@@ -130,8 +156,4 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sim-player .sim-btn--text[aria-pressed='true'] {
-  border-color: var(--sp-ink);
-  background: var(--sp-ink);
-  color: var(--sp-surface);
-}
+

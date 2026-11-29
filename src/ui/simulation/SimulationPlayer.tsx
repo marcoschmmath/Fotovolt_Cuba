@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { EnergyDiagram } from './EnergyDiagram';
 import type { EnergyFlowFrame } from './energyFlow';
 import { formatPower, frameTotals } from './energyFlow';
@@ -54,6 +54,8 @@ export interface SimulationPlayerProps {
   initialSpeed?: PlaybackSpeed;
   autoPlay?: boolean;
   className?: string;
+  /** Contenido extra dentro del panel desplegable. */
+  children?: ReactNode;
 }
 
 export function SimulationPlayer({
@@ -62,6 +64,7 @@ export function SimulationPlayer({
   initialSpeed = 2,
   autoPlay = false,
   className,
+  children,
 }: SimulationPlayerProps) {
   const reducedMotion = usePrefersReducedMotion();
   const last = frames.length - 1;
@@ -131,69 +134,56 @@ export function SimulationPlayer({
         animated={playing && !reducedMotion}
       />
 
-      <dl className="sim-player__stats">
-        <div className="sim-stat">
-          <dt>Generación PV · DC</dt>
-          <dd>{formatPower(totals.pvProductionDcW)}</dd>
-        </div>
-        <div className="sim-stat">
-          <dt>Demanda servida · AC</dt>
-          <dd>{formatPower(totals.loadServedAcW)}</dd>
-        </div>
-        <div className="sim-stat">
-          <dt>Batería</dt>
-          <dd>{Math.round(totals.socPct)} %</dd>
-        </div>
-      </dl>
+      {totals.loadUnservedAcW >= 1 && (
+        <p className="sim-player__alert" role="status">En este momento falta energía.</p>
+      )}
 
-      <section className="sim-active-loads" aria-live="polite" aria-label="Equipos programados en este intervalo">
-        <div className="sim-active-loads__head">
-          <strong>Equipos encendidos ahora</strong>
-          <span>{frame.activeLoads?.length ?? 0}</span>
+      <details className="sim-more">
+        <summary>
+          Equipos encendidos y detalles <span>{frame.activeLoads?.length ?? 0}</span>
+        </summary>
+        <div className="sim-more__panel">
+          {frame.activeLoads?.length ? (
+            <ul>
+              {frame.activeLoads.map((load) => (
+                <li key={`${load.kind}-${load.id}`}>
+                  <span>{load.name}</span>
+                  <strong>{formatPower(load.powerW)}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No hay equipos programados en este intervalo.</p>
+          )}
+          {totals.loadUnservedAcW >= 1 && (
+            <p className="sim-more__warning">
+              Parte de la demanda de este intervalo no pudo suministrarse. La lista muestra los equipos que la vivienda solicita, no garantiza que todos reciban energía.
+            </p>
+          )}
+          <small>Potencia media estimada durante el intervalo de 15 minutos.</small>
+          {children}
         </div>
-        {frame.activeLoads?.length ? (
-          <ul>
-            {frame.activeLoads.map((load) => (
-              <li key={`${load.kind}-${load.id}`}>
-                <span>{load.name}</span>
-                <strong>{formatPower(load.powerW)}</strong>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>No hay equipos programados en este intervalo.</p>
-        )}
-        {totals.loadUnservedAcW >= 1 && (
-          <p className="sim-active-loads__warning">
-            Parte de la demanda de este intervalo no pudo suministrarse. La lista muestra los equipos que la vivienda solicita, no garantiza que todos reciban energía.
-          </p>
-        )}
-        <small>Potencia media estimada durante el intervalo de 15 minutos.</small>
-      </section>
+      </details>
 
       <div className="sim-player__time">
         <output className="sim-player__clock" aria-live="off">
           {frame.time}
         </output>
-        <span className="sim-player__progress">
-          Intervalo {Math.min(index, Math.max(last, 0)) + 1} de {frames.length}
-        </span>
+        <input
+          className="sim-slider"
+          type="range"
+          min={0}
+          max={Math.max(last, 0)}
+          step={1}
+          value={Math.min(index, Math.max(last, 0))}
+          aria-label="Hora simulada"
+          aria-valuetext={frame.time}
+          onChange={(e) => {
+            setPlaying(false);
+            setIndex(Number(e.target.value));
+          }}
+        />
       </div>
-
-      <input
-        className="sim-slider"
-        type="range"
-        min={0}
-        max={Math.max(last, 0)}
-        step={1}
-        value={Math.min(index, Math.max(last, 0))}
-        aria-label="Hora simulada"
-        aria-valuetext={frame.time}
-        onChange={(e) => {
-          setPlaying(false);
-          setIndex(Number(e.target.value));
-        }}
-      />
 
       <div className="sim-player__controls">
         <div className="sim-player__transport" role="group" aria-label="Controles de reproducción">
@@ -228,19 +218,14 @@ export function SimulationPlayer({
           </button>
         </div>
 
-        <div className="sim-player__speed" role="group" aria-label="Velocidad de reproducción">
-          {SPEEDS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="sim-btn sim-btn--text"
-              aria-pressed={speed === s}
-              onClick={() => setSpeed(s)}
-            >
-              {s}×
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          className="sim-btn sim-btn--text"
+          aria-label={`Velocidad ${speed}×. Tocar para cambiar`}
+          onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}
+        >
+          {speed}×
+        </button>
       </div>
     </section>
   );

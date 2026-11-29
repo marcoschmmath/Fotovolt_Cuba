@@ -2,13 +2,14 @@
  * Service worker sin dependencias. Funciona con Rutas relativas (base './').
  * Objetivo: después de la primera carga, la aplicación abre y calcula sin red.
  */
-const VERSION = 'solar-cuba-v9';
+const VERSION = 'solar-cuba-v10';
 const CACHE = VERSION + '-shell';
 
 const CORE = [
   '',
   'index.html',
   'manifest.webmanifest',
+  'images/solar-home-hero.webp',
   'fonts/space-grotesk.woff2',
   'fonts/instrument-serif-regular.woff2',
   'fonts/instrument-serif-italic.woff2',

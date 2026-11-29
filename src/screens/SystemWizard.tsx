@@ -25,6 +25,7 @@ import {
   fmtW,
 } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
+import { KitPromo } from '../ui/KitPromo';
 
 /** Workflow B — diseñar (o editar) una instalación para un hogar existente. */
 export function SystemWizard({ navigate, installationId, initialHouseholdId }: { navigate: (path: string) => void; installationId?: string; initialHouseholdId?: string }) {
@@ -216,9 +217,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
       )}
 
       {!editing && (
-        <button type="button" className="linkish" onClick={() => navigate(`/recomendar?hogar=${household.id}`)}>
-          No sé qué elegir: recomiéndame un kit
-        </button>
+        <KitPromo onClick={() => navigate(`/recomendar?hogar=${household.id}`)} />
       )}
 
       {households.length > 1 && (

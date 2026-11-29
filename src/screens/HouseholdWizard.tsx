@@ -1,3 +1,4 @@
+import { KitPromo } from '../ui/KitPromo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
@@ -203,9 +204,7 @@ export function HouseholdWizard({
             </p>
           </section>
 
-          <button type="button" className="linkish" disabled={draft.appliances.length === 0} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)}>
-            Recomiéndame un kit para esta casa
-          </button>
+          <KitPromo disabled={draft.appliances.length === 0} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)} />
 
           <div className="action-bar">
             <div className="action-bar__buttons">
