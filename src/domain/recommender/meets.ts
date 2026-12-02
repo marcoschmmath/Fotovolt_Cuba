@@ -1,5 +1,5 @@
 import type { BatterySpec, InverterSpec, PanelSpec, DesignParams } from '../core/types';
-import type { HouseholdProfile } from '../household/types';
+import { cookingActivities, type HouseholdProfile } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 import { batteryPack } from '../calculator/battery';
 import { buildEnergySystemConfig, socFloorByInterval } from '../simulator/bridge';
@@ -53,7 +53,7 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
         buildEnergySystemConfig({ household, system, ...kit, gridAvailable: scenario.available }),
         {
           cooking: {
-            activities: household.activities,
+            activities: cookingActivities(household),
             mode: 'usual',
             substitution: household.cooking.substitution,
             hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,

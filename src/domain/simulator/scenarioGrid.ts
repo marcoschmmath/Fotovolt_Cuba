@@ -9,7 +9,7 @@
 
 import type { Diagnostic, EnergySystemConfig, SimulationResult } from '../core/types';
 import { isWithinWindow } from '../calculator/energy';
-import type { HouseholdProfile } from '../household/types';
+import { cookingActivities, type HouseholdProfile } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 import { simulate, type CookingRuntimeInput } from './engine';
 import { batteryPack } from '../calculator/battery';
@@ -177,7 +177,7 @@ export function evaluateSystem(input: EvaluationInput): SystemEvaluation {
   const scenarios = gridReturnScenarios(params);
   const blackout = blackoutScenario(params);
   const cooking: CookingRuntimeInput = {
-    activities: household.activities,
+    activities: cookingActivities(household),
     mode: 'usual',
     substitution: household.cooking.substitution,
     hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,

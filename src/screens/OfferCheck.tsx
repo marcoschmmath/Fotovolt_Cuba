@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { hasCookingAppliances } from '../domain/catalog/appliances';
 import { useApp } from '../app/AppContext';
 import { useOfferEvaluation } from '../app/useCalculation';
 import { buildOfferSpecs, checkOfferCompatibility, offerToSystem, type OfferEquipmentForm } from '../domain/simulator/offerReport';
@@ -162,7 +163,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
             ? `Consumo declarado: ${fmtKwh(energy.dailyKwh)} al día · ${fmtKwh(energy.nightKwh)} de noche · potencia simultánea ${fmtW(energy.peakSimultaneousW)}.`
             : 'Esta vivienda no tiene equipos: añádelos antes de evaluar una oferta.'}
         </p>
-        {!household.cooking.fuelKind && (
+        {!household.cooking.fuelKind && hasCookingAppliances(household.appliances) && (
           <Note level="info">Esta vivienda no tiene combustible alternativo: si la cocción eléctrica falla, la comida quedará sin prepararse.</Note>
         )}
       </Panel>

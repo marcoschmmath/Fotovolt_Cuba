@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { cookingActivities } from '../domain/household/types';
 import { useApp } from '../app/AppContext';
 import { resolveInstallation } from '../app/useCalculation';
 import { buildEnergySystemConfig, socFloorByInterval } from '../domain/simulator/bridge';
@@ -47,7 +48,7 @@ export function Simulation({
       }),
       {
         cooking: {
-          activities: household.activities,
+          activities: cookingActivities(household),
           mode: household.cooking.allowFlexibleTiming ? 'flexible' : 'usual',
           substitution: household.cooking.substitution,
           hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
 import { systemParams } from '../system/types';
-import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../household/types';
+import { DEFAULT_COOKING, cookingActivities, defaultCookingActivities, type HouseholdProfile } from '../household/types';
 import { householdForTier } from '../household/tiers';
 import { createInitialState, loadState, saveState } from '../persistence/storage';
 import { evaluateSystem } from '../simulator/scenarioGrid';
@@ -21,6 +21,7 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
     appliances: [
       appliance({ id: 'nevera', powerW: 150, hoursPerDay: 24, schedule: 'both' }),
       appliance({ id: 'tv', powerW: 120, hoursPerDay: 4, schedule: 'night', priority: 'discretionary' }),
+      appliance({ id: 'arrocera', name: 'Arrocera', category: 'Cocina', powerW: 500, hoursPerDay: 0.7, schedule: 'day' }),
     ],
     cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
@@ -36,6 +37,14 @@ describe('electricalDemand', () => {
   it('suma la cocina a la demanda de su misma ventana', () => {
     const { continuousW } = electricalDemand(house(), params);
     expect(continuousW).toBeGreaterThanOrEqual(900 + 150);
+  });
+
+  it('sin equipos de cocina no cuenta ninguna comida', () => {
+    const withMeals = electricalDemand(house(), params).continuousW;
+    const noCooking = house({ appliances: house().appliances.filter((item) => item.category !== 'Cocina') });
+    expect(electricalDemand(noCooking, params).continuousW).toBeLessThan(withMeals);
+    expect(cookingActivities(noCooking)).toEqual([]);
+    expect(cookingActivities(house()).length).toBeGreaterThan(0);
   });
 });
 

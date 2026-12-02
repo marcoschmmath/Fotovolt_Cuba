@@ -1,4 +1,4 @@
-import type { HouseholdProfile } from '../household/types';
+import { cookingActivities, type HouseholdProfile } from '../household/types';
 import type { DesignParams } from '../core/types';
 import { analyzeEnergy, buildDailyDemand, isWithinWindow, peakDesignW } from './energy';
 
@@ -19,7 +19,7 @@ export function electricalDemand(
   const energy = analyzeEnergy(household.appliances, params, demand);
   const hasFuel = household.cooking.fuelKind !== null && household.cooking.fuelConfirmed;
   let continuousW = energy.peakSimultaneousW;
-  for (const activity of household.activities) {
+  for (const activity of cookingActivities(household)) {
     if ((!activity.enabled && hasFuel) || activity.powerW <= 0 || activity.durationMinutes <= 0) continue;
     const baseW = demand.reduce(
       (max, interval) =>

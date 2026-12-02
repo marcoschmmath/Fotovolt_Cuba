@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { cookingActivities } from '../domain/household/types';
 import { useApp } from '../app/AppContext';
 import { useEvaluation, useHouseholdComparison } from '../app/useCalculation';
 import { systemVerdict } from '../app/verdict';
@@ -49,7 +50,7 @@ export function Result({ navigate, installationId }: { navigate: (path: string) 
       buildEnergySystemConfig({ household, system, panel, battery, inverter, gridAvailable: scenario.available }),
       {
         cooking: {
-          activities: household.activities,
+          activities: cookingActivities(household),
           mode: behavior,
           substitution: household.cooking.substitution,
           hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,

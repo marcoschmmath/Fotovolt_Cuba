@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { APPLIANCE_TEMPLATES, templateToAppliance, type ApplianceTemplate } from '../../domain/catalog/appliances';
+import { APPLIANCE_TEMPLATES, CLASS_CATEGORY, CLASS_LABELS, applianceClass, templateToAppliance, type ApplianceClass, type ApplianceTemplate } from '../../domain/catalog/appliances';
 import type { Appliance, DesignParams, Priority, Schedule } from '../../domain/core/types';
 import { uid } from '../../domain/persistence/storage';
 import { analyzeEnergy, effectivePowerW, peakDesignW } from '../../domain/calculator/energy';
@@ -39,6 +39,13 @@ function ApplianceEditor({ appliance, params, onChange, onRemove }: { appliance:
             <NumberField label="Hora de inicio" value={appliance.startHour} min={0} max={23} step={0.5} unit="h" onChange={(v) => onChange({ startHour: v })} />
           )}
         </div>
+        {appliance.custom && (
+          <div style={{ marginTop: '.8rem' }}>
+            <span className="field__label">¿Qué tipo de equipo es?</span>
+            <Segmented value={applianceClass(appliance)} options={(Object.keys(CLASS_LABELS) as ApplianceClass[]).map((value) => ({ value, label: CLASS_LABELS[value] }))} label="Tipo de equipo" onChange={(v) => onChange({ category: CLASS_CATEGORY[v] })} />
+            <p className="field__hint">Si es de cocina, te preguntaremos por las comidas y el combustible.</p>
+          </div>
+        )}
         <div style={{ marginTop: '.8rem' }}>
           <span className="field__label">Cuándo lo usas</span>
           <Segmented value={appliance.schedule} options={SCHEDULE_OPTIONS} label="Franja de uso" onChange={(v) => onChange({ schedule: v })} />
@@ -102,7 +109,7 @@ export function StepAppliances({
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [manual, setManual] = useState({ name: '', powerW: 600, hoursPerDay: 4, schedule: 'day' as Schedule, priority: 'important' as Priority });
+  const [manual, setManual] = useState({ name: '', powerW: 600, hoursPerDay: 4, schedule: 'day' as Schedule, priority: 'important' as Priority, kind: 'other' as ApplianceClass });
   const common = COMMON_NAMES
     .map((name) => APPLIANCE_TEMPLATES.find((t) => t.name === name))
     .filter((t): t is ApplianceTemplate => Boolean(t));
@@ -138,8 +145,8 @@ export function StepAppliances({
     const created: Appliance = {
       id: uid('custom'),
       name: manual.name.trim(),
-      category: 'Otros',
-      icon: 'plug',
+      category: CLASS_CATEGORY[manual.kind],
+      icon: manual.kind === 'cooking' ? 'stove' : manual.kind === 'refrigeration' ? 'fridge' : 'plug',
       quantity: 1,
       powerW: manual.powerW,
       hoursPerDay: manual.hoursPerDay,
@@ -154,7 +161,7 @@ export function StepAppliances({
     patch((current) => [...current, created]);
     setExpanded(created.id);
     setAdding(false);
-    setManual({ name: '', powerW: 600, hoursPerDay: 4, schedule: 'day', priority: 'important' });
+    setManual({ name: '', powerW: 600, hoursPerDay: 4, schedule: 'day', priority: 'important', kind: 'other' });
   }
 
   const picker = (
@@ -203,6 +210,9 @@ export function StepAppliances({
             <NumberField label="Potencia" value={manual.powerW} min={1} step={10} unit="W" onChange={(v) => setManual({ ...manual, powerW: v })} />
             <NumberField label="Horas al día" value={manual.hoursPerDay} min={0} max={24} step={0.25} unit="h" onChange={(v) => setManual({ ...manual, hoursPerDay: v })} />
           </div>
+          <span className="field__label">¿Qué tipo de equipo es?</span>
+          <Segmented value={manual.kind} options={(Object.keys(CLASS_LABELS) as ApplianceClass[]).map((value) => ({ value, label: CLASS_LABELS[value] }))} label="Tipo de equipo" onChange={(v) => setManual({ ...manual, kind: v })} />
+          <p className="field__hint">Si es de cocina, te preguntaremos por las comidas y el combustible.</p>
           <span className="field__label">Cuándo lo usas</span>
           <Segmented value={manual.schedule} options={SCHEDULE_OPTIONS.slice(0, 3)} label="Franja de uso" onChange={(v) => setManual({ ...manual, schedule: v })} />
           <span className="field__label">Prioridad</span>

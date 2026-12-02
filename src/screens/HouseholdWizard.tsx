@@ -5,6 +5,7 @@ import { DEFAULT_PARAMS } from '../domain/core/defaults';
 import { APPLIANCE_TEMPLATES, templateToAppliance } from '../domain/catalog/appliances';
 import { analyzeEnergy } from '../domain/calculator/energy';
 import type { HouseholdProfile } from '../domain/household/types';
+import { hasCookingAppliances } from '../domain/catalog/appliances';
 import { DEFAULT_COOKING, defaultCookingActivities, COOKING_FUEL_LABELS } from '../domain/household/types';
 import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { uid } from '../domain/persistence/storage';
@@ -186,23 +187,25 @@ export function HouseholdWizard({
             </ul>
           </section>
 
-          <section className="block">
-            <div className="block__head">
-              <h2>Cocina</h2>
-              <button type="button" className="linkish" onClick={() => goTo(2)}>Cambiar costumbres</button>
-            </div>
-            <ul className="plain-list">
-              {draft.activities.filter((activity) => activity.enabled).map((activity) => (
-                <li key={activity.id}>
-                  <span><strong>{activity.label}</strong><small>Se sirve a las {formatHour(activity.mealHour)}</small></span>
-                  <span className="tag">{fmtW(activity.powerW)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="field__hint">
-              Combustible: {draft.cooking.fuelKind ? COOKING_FUEL_LABELS[draft.cooking.fuelKind] : 'ninguno declarado'}. Puedes adelantar la cocción: {draft.cooking.allowFlexibleTiming ? 'sí' : 'no'}.
-            </p>
-          </section>
+          {hasCookingAppliances(draft.appliances) && (
+            <section className="block">
+              <div className="block__head">
+                <h2>Cocina</h2>
+                <button type="button" className="linkish" onClick={() => goTo(2)}>Cambiar costumbres</button>
+              </div>
+              <ul className="plain-list">
+                {draft.activities.filter((activity) => activity.enabled).map((activity) => (
+                  <li key={activity.id}>
+                    <span><strong>{activity.label}</strong><small>Se sirve a las {formatHour(activity.mealHour)}</small></span>
+                    <span className="tag">{fmtW(activity.powerW)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="field__hint">
+                Combustible: {draft.cooking.fuelKind ? COOKING_FUEL_LABELS[draft.cooking.fuelKind] : 'ninguno declarado'}. Puedes adelantar la cocción: {draft.cooking.allowFlexibleTiming ? 'sí' : 'no'}.
+              </p>
+            </section>
+          )}
 
           <KitPromo disabled={draft.appliances.length === 0} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)} />
 

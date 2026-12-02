@@ -5,6 +5,7 @@
  */
 
 import type { Appliance, DesignParams, Priority, Schedule } from '../core/types';
+import { hasCookingAppliances } from '../catalog/appliances';
 
 /** Identificador estable de las tres comidas modeladas. */
 export type MealId = 'breakfast' | 'lunch' | 'dinner';
@@ -173,3 +174,11 @@ export const SUBSTITUTION_LABELS: Record<CookingSubstitution, string> = {
 };
 
 export type { Appliance, DesignParams, Schedule };
+/**
+ * Comidas que de verdad consumen electricidad: ninguna si la vivienda no tiene
+ * equipos de cocina. Toda la simulación debe leer las comidas por aquí, no de
+ * `household.activities`, para que pantalla y cálculo no discrepen.
+ */
+export function cookingActivities(household: Pick<HouseholdProfile, 'appliances' | 'activities'>): CookingActivity[] {
+  return hasCookingAppliances(household.appliances) ? household.activities : [];
+}
