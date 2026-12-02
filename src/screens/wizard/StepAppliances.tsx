@@ -179,12 +179,20 @@ export function StepAppliances({
         })}
       </div>
       <div className="link-row">
-        <button type="button" className="linkish" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-          {showAll ? 'Ver sólo los habituales' : `Ver los ${APPLIANCE_TEMPLATES.length} equipos`}
+        <button
+          type="button"
+          className="more-btn"
+          onClick={() => { setShowAll(!showAll); if (showAll) setAdding(false); }}
+          aria-expanded={showAll}
+        >
+          {showAll ? 'Ver sólo los habituales' : 'Ver todos los equipos'}
+          <Icon name="chevron" size={18} />
         </button>
-        <button type="button" className="linkish" onClick={() => setAdding(!adding)} aria-expanded={adding}>
-          {adding ? 'Cerrar formulario' : 'Añadir otro que no aparece'}
-        </button>
+        {showAll && (
+          <button type="button" className="linkish" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+            {adding ? 'Cerrar formulario' : 'Añadir otro que no aparece'}
+          </button>
+        )}
       </div>
       {adding && (
         <div className="editor editor--manual">

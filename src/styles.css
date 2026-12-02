@@ -503,3 +503,10 @@ img { max-width: 100%; }
 .offer-list li { display: grid; gap: 0.15rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 .offer-list strong { font-size: 1.25rem; }
 .offer-list small { color: var(--muted); }
+
+/* La cabecera de presentación solo se ve al inicio de la portada y se va al hacer scroll */
+.topbar--home { position: static; }
+
+.more-btn { display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; min-height: 3rem; padding: 0 1rem; border: 2px solid var(--forest); border-radius: var(--radius-sm); background: var(--selected); color: var(--forest-deep); font-size: 0.95rem; font-weight: 700; }
+.more-btn svg { transform: rotate(90deg); transition: transform 0.2s; }
+.more-btn[aria-expanded='true'] svg { transform: rotate(-90deg); }
