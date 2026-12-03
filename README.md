@@ -15,6 +15,7 @@ La rama principal contiene una aplicación funcional con:
 - Comprobaciones de configuración de strings/MPPT y compatibilidad de inversores.
 - Simulación energética con escenarios horarios de retorno de la red y apagón total.
 - Comprobación de ofertas introducidas manualmente.
+- Pantalla **Aprender** (`/aprender`, desde Inicio): conceptos básicos (W, kWh, Ah, inversor, BMS…) con ejemplos interactivos. Los cálculos viven en `src/domain/learn/examples.ts` y el texto de las lecciones en `src/screens/learn/lessons.ts`.
 - Historial local de resultados y datos persistidos en el navegador.
 - Información de contacto del instalador y enlaces de llamada/WhatsApp.
 - PWA con service worker y caché para uso sin conexión después de una carga satisfactoria.

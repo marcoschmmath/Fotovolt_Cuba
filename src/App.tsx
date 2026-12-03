@@ -8,6 +8,7 @@ import { Simulation } from './screens/Simulation';
 import { Result } from './screens/Result';
 import { Catalog } from './screens/Catalog';
 import { Showcase } from './screens/Showcase';
+import { Learn } from './screens/Learn';
 import { Contact } from './screens/Contact';
 import { OfferCheck } from './screens/OfferCheck';
 import { Recommendations } from './screens/Recommendations';
@@ -19,7 +20,7 @@ import type { AppState } from './domain/persistence/storage';
  * destino abre lo que ya está guardado; nunca crea una casa nueva por tocarlo.
  */
 const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
-  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo', '/equipos'], to: () => '/' },
+  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo', '/equipos', '/aprender'], to: () => '/' },
   { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar'], to: householdPath },
   { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: systemPath },
   { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: resultPath },
@@ -87,6 +88,7 @@ function headerTitle(path: string): string {
     '/recomendar': 'Kits recomendados',
     '/catalogo': 'Mis equipos',
     '/equipos': 'Catálogo de equipos',
+    '/aprender': 'Aprender',
     '/contacto': 'Instalador',
   };
   return titles[path] ?? 'Fotovolt Cuba';
@@ -145,6 +147,7 @@ export default function App() {
         {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
         {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
         {route.path === '/catalogo' && <Catalog />}
+        {route.path === '/aprender' && <Learn navigate={navigate} />}
         {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} />}
         {route.path === '/contacto' && <Contact />}
       </main>

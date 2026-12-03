@@ -50,6 +50,14 @@
 
   .catalog-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 
+  .learn-promo--phone { display: none; }
+  .learn-promo--desktop { display: flex; padding: 1.25rem 1.5rem; }
+  .learn-promo__chain { grid-template-columns: repeat(4, auto); gap: 0.35rem; padding: 0.6rem 0.8rem; }
+  .learn-promo__chain i { display: block; width: 0.6rem; height: 2px; margin-left: 0.35rem; background: var(--line); }
+  .learn-promo__text strong { font-size: 1.15rem; }
+  .learn-promo__text small { font-size: 0.95rem; }
+  .learn { width: 100%; max-width: 56rem; margin-inline: auto; }
+  .learn-demos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .showcase__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .showcase-detail { width: 100%; max-width: 48rem; margin-inline: auto; }
 

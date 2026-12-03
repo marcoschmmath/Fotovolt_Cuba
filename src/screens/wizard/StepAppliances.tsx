@@ -24,6 +24,8 @@ const COMMON_NAMES = ['Nevera', 'Ventilador', 'Bombillas LED', 'Televisión', 'C
 const SHORT_NAMES: Record<string, string> = {
   'Carga de teléfonos móviles': 'Móviles',
   'Aire acondicionado convencional': 'Aire acondicionado',
+  'Olla Reina / presión eléctrica': 'Olla Reina',
+  'Calentador de agua eléctrico': 'Calentador de agua',
 };
 
 function ApplianceEditor({ appliance, params, onChange, onRemove }: { appliance: Appliance; params: DesignParams; onChange: (patch: Partial<Appliance>) => void; onRemove: () => void }) {

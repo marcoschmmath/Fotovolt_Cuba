@@ -34,8 +34,7 @@ export const CATEGORIES = [
  */
 export const APPLIANCE_TEMPLATES: ApplianceTemplate[] = [
   { name: 'Nevera', icon: 'fridge', category: 'Refrigeración', powerW: 150, hoursPerDay: 24, schedule: 'both', priority: 'critical', surgeFactor: 3, dutyCycle: 0.35, profile: 'cyclic' },
-  { name: 'Frigorífico', icon: 'fridge', category: 'Refrigeración', powerW: 200, hoursPerDay: 24, schedule: 'both', priority: 'critical', surgeFactor: 3.5, dutyCycle: 0.4, profile: 'cyclic' },
-  { name: 'Congelador', icon: 'fridge', category: 'Refrigeración', powerW: 180, hoursPerDay: 24, schedule: 'both', priority: 'critical', surgeFactor: 3.5, dutyCycle: 0.45, profile: 'cyclic' },
+  { name: 'Refrigerador', icon: 'fridge', category: 'Refrigeración', powerW: 200, hoursPerDay: 24, schedule: 'both', priority: 'critical', surgeFactor: 3.5, dutyCycle: 0.4, profile: 'cyclic' },
   { name: 'Aire acondicionado convencional', icon: 'ac', category: 'Climatización', powerW: 1200, hoursPerDay: 6, schedule: 'day', priority: 'important', surgeFactor: 4.5, dutyCycle: 0.85, profile: 'modulated', btuPerHour: 12000, note: 'Potencia estimada desde BTU/h. Corrígela con la placa si la conoces.' },
   // El EER declarado (16) y la potencia mostrada (12000/16 = 750 W) coinciden
   // con lo que simula el motor: la tarjeta y el cálculo no pueden discrepar.
@@ -48,6 +47,23 @@ export const APPLIANCE_TEMPLATES: ApplianceTemplate[] = [
   { name: 'Microondas', icon: 'microwave', category: 'Cocina', powerW: 900, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
   { name: 'Cocina eléctrica', icon: 'stove', category: 'Cocina', powerW: 2000, hoursPerDay: 1, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
   { name: 'Arrocera', icon: 'rice', category: 'Cocina', powerW: 500, hoursPerDay: 0.7, schedule: 'day', priority: 'important', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  // Equipos menos comunes. La potencia es la nominal habitual: corrígela con la placa.
+  // La categoría «Cocina» activa las comidas eléctricas del simulador (ver
+  // `hasCookingAppliances`): solo la usan los equipos con los que se cocina de
+  // verdad. Licuadora, cafetera y hervidor van en «Otros» para que añadir uno
+  // no obligue a configurar desayuno, almuerzo y cena.
+  { name: 'Olla Reina / presión eléctrica', icon: 'rice', category: 'Cocina', powerW: 1000, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Hornilla eléctrica', icon: 'stove', category: 'Cocina', powerW: 1500, hoursPerDay: 1, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Hornilla de inducción', icon: 'stove', category: 'Cocina', powerW: 1500, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Horno eléctrico', icon: 'stove', category: 'Cocina', powerW: 1500, hoursPerDay: 0.75, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Sartén eléctrico', icon: 'stove', category: 'Cocina', powerW: 1000, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Freidora de aire', icon: 'microwave', category: 'Cocina', powerW: 1500, hoursPerDay: 0.3, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Hervidor de agua', icon: 'stove', category: 'Otros', powerW: 1200, hoursPerDay: 0.1, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Cafetera', icon: 'stove', category: 'Otros', powerW: 800, hoursPerDay: 0.2, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
+  { name: 'Licuadora', icon: 'fan', category: 'Otros', powerW: 400, hoursPerDay: 0.2, schedule: 'day', priority: 'discretionary', surgeFactor: 2, dutyCycle: 1, profile: 'constant' },
+  { name: 'Calentador de agua eléctrico', icon: 'plug', category: 'Otros', powerW: 1500, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant', note: 'Ducha o termo. Es uno de los equipos que más potencia exige al inversor.' },
+  { name: 'Plancha de ropa', icon: 'plug', category: 'Otros', powerW: 1000, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 0.7, profile: 'constant' },
+  { name: 'Secador de pelo', icon: 'fan', category: 'Otros', powerW: 1200, hoursPerDay: 0.15, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant' },
   { name: 'Bomba de agua', icon: 'pump', category: 'Otros', powerW: 750, hoursPerDay: 1, schedule: 'day', priority: 'important', surgeFactor: 4, dutyCycle: 0.5, profile: 'cyclic' },
   { name: 'Ventilador', icon: 'fan', category: 'Otros', powerW: 60, hoursPerDay: 8, schedule: 'night', priority: 'important', surgeFactor: 1.2, dutyCycle: 1, profile: 'constant' },
   { name: 'Lavadora', icon: 'washer', category: 'Otros', powerW: 500, hoursPerDay: 1, schedule: 'day', priority: 'discretionary', surgeFactor: 3, dutyCycle: 0.6, profile: 'cyclic' },

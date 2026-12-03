@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APPLIANCE_TEMPLATES, templateToAppliance } from './appliances';
+import { APPLIANCE_TEMPLATES, CATEGORIES, hasCookingAppliances, templateToAppliance } from './appliances';
 import { effectivePowerW } from '../calculator/energy';
 import { DEFAULT_PARAMS } from '../core/defaults';
 
@@ -42,4 +42,65 @@ describe('plantillas de electrodomésticos', () => {
     expect(second.id).toBe('app-2');
     expect(first.name).toBe(template.name);
   });
+});
+
+describe('lista de equipos', () => {
+  const names = APPLIANCE_TEMPLATES.map((template) => template.name);
+  const byName = (name: string) => APPLIANCE_TEMPLATES.find((template) => template.name === name)!;
+
+  it('usa «Refrigerador» y no tiene «Congelador» ni «Frigorífico»', () => {
+    expect(names).toContain('Refrigerador');
+    expect(names).not.toContain('Congelador');
+    expect(names).not.toContain('Frigorífico');
+  });
+
+  it('no repite nombres y todas las categorías existen', () => {
+    expect(new Set(names).size).toBe(names.length);
+    for (const template of APPLIANCE_TEMPLATES) expect(CATEGORIES).toContain(template.category);
+  });
+
+  it('incluye hornos y otros equipos de cocina menos comunes', () => {
+    const cooking = APPLIANCE_TEMPLATES.filter((template) => template.category === 'Cocina').map((template) => template.name);
+    expect(cooking).toEqual(expect.arrayContaining(['Horno eléctrico', 'Olla Reina / presión eléctrica', 'Hornilla eléctrica']));
+  });
+
+  it('todas las plantillas tienen datos físicamente razonables', () => {
+    for (const template of APPLIANCE_TEMPLATES) {
+      expect(template.powerW, template.name).toBeGreaterThan(0);
+      expect(template.hoursPerDay, template.name).toBeGreaterThan(0);
+      expect(template.hoursPerDay, template.name).toBeLessThanOrEqual(24);
+      expect(template.dutyCycle, template.name).toBeGreaterThan(0);
+      expect(template.dutyCycle, template.name).toBeLessThanOrEqual(1);
+      expect(template.surgeFactor, template.name).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('los equipos de calor de alta potencia están declarados con su potencia real', () => {
+    expect(byName('Calentador de agua eléctrico').powerW).toBeGreaterThanOrEqual(1000);
+    expect(byName('Hornilla eléctrica').powerW).toBeGreaterThanOrEqual(1000);
+    expect(byName('Olla Reina / presión eléctrica').powerW).toBeGreaterThanOrEqual(800);
+  });
+});
+
+/**
+ * La categoría «Cocina» activa las comidas eléctricas del simulador. Solo
+ * debe usarse en equipos con los que se cocina: un hervidor o una licuadora
+ * no pueden obligar a configurar desayuno, almuerzo y cena.
+ */
+describe('equipos pequeños de cocina y comidas eléctricas', () => {
+  const only = (name: string) => [templateToAppliance(APPLIANCE_TEMPLATES.find((t) => t.name === name)!, 'x')];
+
+  it.each(['Licuadora', 'Cafetera', 'Hervidor de agua', 'Calentador de agua eléctrico', 'Plancha de ropa', 'Secador de pelo'])(
+    '«%s» por sí solo no activa las comidas eléctricas',
+    (name) => {
+      expect(hasCookingAppliances(only(name))).toBe(false);
+    },
+  );
+
+  it.each(['Olla Reina / presión eléctrica', 'Hornilla eléctrica', 'Hornilla de inducción', 'Horno eléctrico', 'Sartén eléctrico', 'Freidora de aire', 'Arrocera'])(
+    '«%s» sí activa las comidas eléctricas',
+    (name) => {
+      expect(hasCookingAppliances(only(name))).toBe(true);
+    },
+  );
 });
