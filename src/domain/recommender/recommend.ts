@@ -9,11 +9,17 @@
  * La optimalidad supone que añadir paneles nunca empeora el cumplimiento (lo
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
  * simulado y cumple, se cumpla o no esa suposición.
+ *
+ * Los tres niveles forman una escalera: cada kit debe ser MÁS GRANDE que el
+ * del nivel anterior (más inversor o más batería, y nunca menos de ninguna de
+ * las dos ni de paneles). Los paneles se vuelven a calcular para el kit mayor.
+ * Si el catálogo no ofrece nada mayor que funcione, el nivel repite el kit
+ * anterior y la pantalla lo muestra una sola vez (ver `groups.ts`).
  */
 
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
-import { householdForTier, type RecommendationTierId } from '../household/tiers';
+import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
 import { checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { electricalDemand } from '../calculator/loads';
@@ -115,11 +121,107 @@ export function electricalCandidates(
   return candidates.sort((a, b) => a.lowerBound - b.lowerBound);
 }
 
+/** Tamaño de un kit en las tres magnitudes que se comparan entre niveles. */
+export interface KitSize {
+  inverterW: number;
+  batteryKwh: number;
+  pvW: number;
+}
+
+export function kitSize(kit: Kit): KitSize {
+  return {
+    inverterW: kit.inverter.ratedW,
+    batteryKwh: kit.batteryCount * kit.battery.nominalKwh,
+    pvW: kit.panelCount * kit.panel.powerW,
+  };
+}
+
+const EPS = 1e-6;
+
+/**
+ * Aumento mínimo (relativo) del inversor o de la batería para llamar «mayor» a
+ * un kit. Evita escalones de cosmética (5,12 → 5,37 kWh) que en pantalla
+ * parecerían el mismo kit. Con 0 basta cualquier aumento.
+ */
+export const MIN_SIZE_STEP = 0.1;
+
+/** Inversor y batería de un candidato (los paneles se deciden después, por bisección). */
+const baseSize = (base: Candidate['base']) => ({
+  inverterW: base.inverter.ratedW,
+  batteryKwh: base.batteryCount * base.battery.nominalKwh,
+});
+
+/** ¿`size` no es menor que `floor` en inversor ni en batería? */
+const notSmaller = (size: { inverterW: number; batteryKwh: number }, floor: KitSize): boolean =>
+  size.inverterW >= floor.inverterW - EPS && size.batteryKwh >= floor.batteryKwh - EPS;
+
+/** ¿Tiene `size` al menos `step` más inversor o más batería que `floor`? */
+const grewBy = (size: { inverterW: number; batteryKwh: number }, floor: KitSize, step: number): boolean =>
+  size.inverterW >= floor.inverterW * (1 + step) - EPS || size.batteryKwh >= floor.batteryKwh * (1 + step) - EPS;
+
+/**
+ * ¿`kit` es mayor que `floor`? Sin menos en ninguna magnitud (inversor,
+ * batería, paneles) y con al menos `step` más inversor o más batería.
+ */
+export function isLargerKit(kit: KitSize, floor: KitSize, step: number = MIN_SIZE_STEP): boolean {
+  return notSmaller(kit, floor) && kit.pvW >= floor.pvW - EPS && grewBy(kit, floor, step);
+}
+
+interface Floor {
+  size: KitSize;
+  /** Aumento relativo mínimo de inversor o batería; 0 = basta con no ser menor. */
+  step: number;
+}
+
+/** El kit más barato que cumple, con sus paneles mínimos; `floor` fija el tamaño mínimo. */
+function cheapest(
+  candidates: Candidate[],
+  cost: (kit: Kit) => number,
+  meets: (kit: Kit) => boolean,
+  floor?: Floor,
+): Kit | null {
+  let best: Kit | null = null;
+  let bestCost = Infinity;
+  for (const { base, panelCounts, lowerBound } of candidates) {
+    if (lowerBound >= bestCost) break;
+    if (floor) {
+      const size = baseSize(base);
+      if (!notSmaller(size, floor.size)) continue;
+      if (floor.step > 0 && !grewBy(size, floor.size, floor.step)) continue;
+    }
+    const counts = panelCounts.filter(
+      (panelCount) =>
+        cost({ ...base, panelCount }) < bestCost &&
+        (!floor || panelCount * base.panel.powerW >= floor.size.pvW - EPS),
+    );
+    if (!counts.length || !meets({ ...base, panelCount: counts[counts.length - 1] })) continue;
+    let low = 0;
+    let high = counts.length - 1; // `counts[high]` siempre es un número que cumple
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (meets({ ...base, panelCount: counts[middle] })) high = middle;
+      else low = middle + 1;
+    }
+    best = { ...base, panelCount: counts[high] };
+    bestCost = cost(best);
+  }
+  return best;
+}
+
+export interface RecommendOptions {
+  /**
+   * Kit del nivel anterior. El kit devuelto es mayor que éste (más inversor o
+   * más batería) siempre que el catálogo lo permita; si no, es el mismo kit.
+   */
+  previous?: Kit;
+}
+
 export function recommend(
   household: HouseholdProfile,
   catalog: CatalogInput,
   params: DesignParams,
   tier: RecommendationTierId,
+  options: RecommendOptions = {},
 ): Recommendation {
   const profile = householdForTier(household, tier);
   const included = new Set(profile.appliances.map((a) => a.id));
@@ -146,22 +248,14 @@ export function recommend(
   }
 
   const { meets, stats } = createRequirement(profile, params, tier === 'blackout');
-  let best: Kit | null = null;
-  let bestCost = Infinity;
-  for (const { base, panelCounts, lowerBound } of candidates) {
-    if (lowerBound >= bestCost) break;
-    const counts = panelCounts.filter((panelCount) => cost({ ...base, panelCount }) < bestCost);
-    if (!counts.length || !meets({ ...base, panelCount: counts[counts.length - 1] })) continue;
-    let low = 0;
-    let high = counts.length - 1; // `counts[high]` siempre es un número que cumple
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (meets({ ...base, panelCount: counts[middle] })) high = middle;
-      else low = middle + 1;
-    }
-    best = { ...base, panelCount: counts[high] };
-    bestCost = cost(best);
-  }
+  // Con kit anterior: 1.º el más barato que sea mayor (MIN_SIZE_STEP más inversor
+  // o batería); 2.º si no hay, el más barato que no sea menor (suele ser el mismo
+  // kit); 3.º el más barato a secas.
+  const floorSize = options.previous ? kitSize(options.previous) : null;
+  const best =
+    (floorSize && cheapest(candidates, cost, meets, { size: floorSize, step: MIN_SIZE_STEP })) ||
+    (floorSize && cheapest(candidates, cost, meets, { size: floorSize, step: 0 })) ||
+    cheapest(candidates, cost, meets);
 
   if (!best) {
     return none(
@@ -176,11 +270,29 @@ export function recommend(
     kit: {
       ...best,
       status,
-      price: currency ? { amount: bestCost, currency } : undefined,
+      price: currency ? { amount: cost(best), currency } : undefined,
       equivalentBatteries: (groups.get(batterySignature(best.battery, Boolean(currency))) ?? []).slice(1),
     },
     reason: null,
     excluded,
     simulations: stats.simulations,
   };
+}
+
+/** Último kit encontrado: el punto de partida del nivel siguiente. */
+export function lastKit(results: Recommendation[]): RecommendedKit | undefined {
+  for (let index = results.length - 1; index >= 0; index -= 1) {
+    const kit = results[index].kit;
+    if (kit) return kit;
+  }
+  return undefined;
+}
+
+/** Los tres niveles en orden, cada uno mayor que el anterior. */
+export function recommendAll(household: HouseholdProfile, catalog: CatalogInput, params: DesignParams): Recommendation[] {
+  const results: Recommendation[] = [];
+  for (const tier of TIER_IDS) {
+    results.push(recommend(household, catalog, params, tier, { previous: lastKit(results) }));
+  }
+  return results;
 }

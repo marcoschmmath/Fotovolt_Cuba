@@ -30,6 +30,8 @@ La barra inferior sigue tres pasos, **Mi casa → Sistema → Resultado**, adem�
 
 `src/domain/recommender` descarta sin simular las combinaciones eléctricamente inválidas, ordena el resto por coste mínimo posible y busca por bisección el menor número de paneles que cumple. Con precios completos en una misma moneda ordena por precio; si faltan, por tamaño. Límites: 30 paneles y 8 baterías. No recomienda plantillas genéricas ni equipos copiados de ofertas.
 
+Los tres niveles (*Lo imprescindible*, *Casa normal*, *Todo, aun sin corriente*) forman una escalera: cada kit tiene al menos un 10 % más de inversor o de batería que el anterior (`MIN_SIZE_STEP`), nunca menos de inversor, batería ni paneles, y los paneles se recalculan para el kit mayor. Si el catálogo no ofrece nada mayor que funcione, el nivel repite el kit y la pantalla agrupa los niveles idénticos en una sola tarjeta (`groups.ts`); un kit único se guarda con el nivel más completo.
+
 ## Requisitos
 
 - Bun 1.4.5 o compatible con la versión indicada en el workflow.

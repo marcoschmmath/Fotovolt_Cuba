@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
-import { recommend, type Recommendation } from '../domain/recommender/recommend';
+import { groupDescription, groupRecommendations, groupTitle } from '../domain/recommender/groups';
+import { lastKit, recommend, type Recommendation } from '../domain/recommender/recommend';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
 import { Button, Note, fmtKwh, fmtMoney, fmtW } from '../ui/components';
 
-/** Tres kits calculados en el teléfono a partir de la casa guardada. */
+/**
+ * Hasta tres kits, cada uno mayor que el anterior, calculados en el teléfono a
+ * partir de la casa guardada. Si varios niveles acaban en el mismo kit, se
+ * muestra una sola tarjeta.
+ */
 export function Recommendations({ navigate, householdId }: { navigate: (path: string) => void; householdId?: string }) {
   const { state, patch } = useApp();
   const household = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
@@ -18,11 +23,14 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
     setResults([]);
     if (!household) return;
     let timer = 0;
+    const done: Recommendation[] = [];
     const next = (index: number) => {
       if (index >= TIER_IDS.length) return;
       timer = window.setTimeout(() => {
-        const result = recommend(household, { panels, batteries, inverters }, systemParams(), TIER_IDS[index]);
-        setResults((current) => [...current, result]);
+        // Cada nivel parte del kit del anterior para ser mayor que él.
+        const result = recommend(household, { panels, batteries, inverters }, systemParams(), TIER_IDS[index], { previous: lastKit(done) });
+        done.push(result);
+        setResults([...done]);
         next(index + 1);
       }, 30);
     };
@@ -86,13 +94,13 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
         <p>Para «{household.name}», probados con la corriente volviendo 3 horas a cualquier hora del día.</p>
       </header>
 
-      {results.map((result) => {
-        const info = TIER_INFO[result.tier];
+      {groupRecommendations(results).map(({ tiers, result }) => {
+        const title = groupTitle(tiers);
         const { kit } = result;
         return (
-          <section className="block" key={result.tier} aria-label={info.label}>
-            <h2>{info.label}</h2>
-            <p className="field__hint">{info.description}</p>
+          <section className="block" key={tiers.join('-')} aria-label={title}>
+            <h2>{title}</h2>
+            <p className="field__hint">{groupDescription(tiers)}</p>
             {kit ? (
               <>
                 <ul className="kit-list">
