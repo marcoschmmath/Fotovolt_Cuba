@@ -4,9 +4,70 @@ import {
   buildDailyDemand,
   dutyOnFraction,
   effectivePowerW,
+  labelDailyKwh,
+  labelEnergyCompatibility,
   peakDesignW,
 } from './energy';
 import { appliance, params } from '../../test/fixtures';
+
+describe('consumo desde etiquetas energéticas', () => {
+  it('convierte 365 kWh/año en 1 kWh/día', () => {
+    expect(labelDailyKwh(365, 'year')).toBeCloseTo(1, 9);
+  });
+
+  it('convierte 30 kWh/mes usando el mes promedio', () => {
+    expect(labelDailyKwh(30, 'month')).toBeCloseTo(30 / (365 / 12), 9);
+  });
+
+  it('usa la etiqueta para energía y cantidad sin reemplazar la potencia instantánea', () => {
+    const a = appliance({
+      powerW: 150,
+      quantity: 2,
+      instantPowerSource: 'known',
+      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
+      hoursPerDay: 24,
+    });
+    const p = params();
+    const energy = analyzeEnergy([a], p);
+    expect(energy.dailyKwh).toBeCloseTo(2, 6);
+    expect(effectivePowerW(a, p)).toBe(150);
+  });
+
+  it('una etiqueta sin potencia conocida no contribuye al pico de inversor', () => {
+    const a = appliance({
+      powerW: 0,
+      instantPowerSource: 'unknown',
+      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
+    });
+    const energy = analyzeEnergy([a], params());
+    expect(energy.dailyKwh).toBeCloseTo(1, 6);
+    expect(energy.peakSimultaneousW).toBe(0);
+  });
+
+  it('distribuye la etiqueta entre día y noche respetando el horario', () => {
+    const a = appliance({
+      quantity: 1,
+      instantPowerSource: 'unknown',
+      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
+      hoursPerDay: 24,
+      schedule: 'both',
+    });
+    const energy = analyzeEnergy([a], params());
+    expect(energy.dayKwh).toBeGreaterThan(0);
+    expect(energy.nightKwh).toBeGreaterThan(0);
+    expect(energy.dayKwh + energy.nightKwh).toBeCloseTo(1, 6);
+  });
+
+  it('identifica incompatibilidad entre etiqueta y potencia declarada', () => {
+    const a = appliance({
+      powerW: 1000,
+      hoursPerDay: 24,
+      instantPowerSource: 'known',
+      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
+    });
+    expect(labelEnergyCompatibility(a).warning).toContain('24.00 kWh/día');
+  });
+});
 
 describe('energía y perfiles de carga', () => {
   it('E_d = Σ(P·n·h)/1000 para un equipo diurno', () => {

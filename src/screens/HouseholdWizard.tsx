@@ -105,6 +105,7 @@ export function HouseholdWizard({
         <StepAppliances
           appliances={draft.appliances}
           params={params}
+          navigate={navigate}
           onChange={(appliances) =>
             setDraft((current) => {
               // Resolver una actualización funcional una sola vez evita aplicar

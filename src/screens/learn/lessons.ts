@@ -14,6 +14,13 @@ export interface Lesson {
 
 export const LESSONS: Lesson[] = [
   {
+    icon: 'plug',
+    title: 'Etiquetas: consumo en kWh',
+    question: '¿Qué significa 365 kWh/año o 30 kWh/mes?',
+    explanation: 'La etiqueta informa energía acumulada, no potencia instantánea. Divide kWh/año entre 365 para obtener kWh/día. Divide kWh/mes entre 365/12 (unos 30,42 días) para obtener el promedio diario. El resultado es un promedio: el equipo puede gastar más en unos días y menos en otros.',
+    example: '365 kWh/año equivalen a 1 kWh/día. 30 kWh/mes equivalen a 30 ÷ (365/12) ≈ 0,986 kWh/día. Esa energía no permite deducir que el equipo tenga 41,67 W ni que su pico sea seguro.',
+  },
+  {
     icon: 'bolt',
     title: "Potencia (W y kW)",
     question: "¿Cuánta electricidad necesita un equipo en este momento?",

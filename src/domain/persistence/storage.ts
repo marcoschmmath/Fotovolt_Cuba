@@ -75,7 +75,7 @@ export interface AppState {
 
 const KEY = 'calculadora-solar-cuba:v4';
 /** Versión del esquema. Subir aquí obliga a una migración explícita. */
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 /** Únicos pasos de simulación admitidos (M1). */
 export const SUPPORTED_STEPS = [5, 10, 15, 30, 60] as const;
@@ -199,7 +199,19 @@ function sanitizeAppliance(value: unknown): Appliance | null {
   const quantity = Math.max(0, Math.round(numIn(value.quantity, 0, 0, 100)));
   if (quantity === 0) return null;
   const powerW = Math.max(0, numIn(value.powerW, 0, 0, 20000));
-  if (powerW === 0) return null;
+  const rawLabel = isRecord(value.energyLabel) ? value.energyLabel : null;
+  const labelValue = rawLabel ? numIn(rawLabel.valueKwh, 0, 0, 100000) : 0;
+  const labelPeriod: 'month' | 'year' | null = rawLabel && (rawLabel.period === 'month' || rawLabel.period === 'year')
+    ? (rawLabel.period as 'month' | 'year')
+    : null;
+  const energyLabel = labelValue > 0 && labelPeriod
+    ? {
+        valueKwh: labelValue,
+        period: labelPeriod,
+        dailyKwh: labelPeriod === 'year' ? labelValue / 365 : labelValue / (365 / 12),
+      }
+    : undefined;
+  if (powerW === 0 && !energyLabel) return null;
   const schedule = ['day', 'night', 'both', 'custom'].includes(String(value.schedule))
     ? (value.schedule as Appliance['schedule'])
     : 'day';
@@ -216,6 +228,10 @@ function sanitizeAppliance(value: unknown): Appliance | null {
     icon: strOr(value.icon, 'plug'),
     quantity,
     powerW,
+    ...(energyLabel ? { energyLabel } : {}),
+    instantPowerSource: ['known', 'estimated', 'unknown'].includes(String(value.instantPowerSource))
+      ? (value.instantPowerSource as Appliance['instantPowerSource'])
+      : (energyLabel ? 'unknown' : undefined),
     hoursPerDay: numIn(value.hoursPerDay, 0, 0, 24),
     schedule,
     startHour: numIn(value.startHour, 8, 0, 23),
@@ -238,6 +254,11 @@ function migrate(state: Record<string, unknown>): Record<string, unknown> {
   // restringirse a los pasos admitidos. Los datos de equipo no cambian.
   if (version < 2) {
     version = 2;
+  }
+  // v4 → v5: nuevos campos opcionales de etiqueta energética. Los equipos
+  // antiguos no llevan etiqueta y conservan exactamente su modo de potencia.
+  if (version >= 3 && version < 5) {
+    version = 5;
   }
   return { ...state, version };
 }
@@ -478,6 +499,7 @@ export function loadState(): AppState {
     // v3 y anteriores para conservar viviendas, instalaciones y simulaciones.
     const raw =
       localStorage.getItem(KEY) ??
+      localStorage.getItem('calculadora-solar-cuba:v4') ??
       localStorage.getItem('calculadora-solar-cuba:v3') ??
       localStorage.getItem('calculadora-solar-cuba:v1') ??
       localStorage.getItem('calculadora-solar-cuba:v2');
@@ -646,7 +668,7 @@ export function clearState(): void {
   try {
     // La clave cambia de versión: se limpian también las antiguas para no
     // dejar datos obsoletos que puedan confundir.
-    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3']) {
+    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4']) {
       try {
         localStorage.removeItem(key);
       } catch {

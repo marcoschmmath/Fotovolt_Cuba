@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { householdPath } from '../app/selection';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../domain/learn/examples';
 import { Button, fmt, fmtW } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
+import { labelDailyKwh } from '../domain/calculator/energy';
 import { LESSONS } from './learn/lessons';
 
 /** Valor de un control: sin decimales si es entero, con uno si no. */
@@ -80,6 +81,32 @@ function EnergyOfAppliance() {
       <Range label="Tiempo encendido" value={hours} unit="h" min={0} max={24} step={0.5} onChange={setHours} />
       <Outcome label="Energía que gastarías" value={`${fmt(wh / 1000, 2)} kWh`} detail={`${fmt(wh, 0)} Wh`} />
       <p className="field__hint">Más potencia o más tiempo significa más energía. Este ejemplo supone un consumo constante.</p>
+    </section>
+  );
+}
+
+function LabelConsumptionConverter() {
+  const [value, setValue] = useState(365);
+  const [period, setPeriod] = useState<'month' | 'year'>('year');
+  const daily = labelDailyKwh(value, period);
+  return (
+    <section className="block" aria-labelledby="calc-etiqueta">
+      <h2 id="calc-etiqueta">Conversor de etiquetas energéticas</h2>
+      <div className="field-grid">
+        <label className="field">
+          <span className="field__label">Consumo declarado</span>
+          <input name="label-value" type="number" inputMode="decimal" min="0.1" step="1" value={value} onChange={(event) => setValue(Math.max(0, Number(event.target.value)))} />
+        </label>
+        <label className="field">
+          <span className="field__label">Unidad de la etiqueta</span>
+          <select name="label-period" value={period} onChange={(event) => setPeriod(event.target.value as 'month' | 'year')}>
+            <option value="month">kWh/mes</option>
+            <option value="year">kWh/año</option>
+          </select>
+        </label>
+      </div>
+      <Outcome label="Consumo diario equivalente" value={`${fmt(daily, 3)} kWh/día`} detail={period === 'year' ? '365 días al año' : '365 ÷ 12 días promedio por mes'} />
+      <p className="field__hint">Es un promedio diario derivado del consumo acumulado. No indica la potencia máxima ni los picos del equipo.</p>
     </section>
   );
 }
@@ -152,8 +179,15 @@ function InverterLimit() {
   );
 }
 
-export function Learn({ navigate }: { navigate: (path: string) => void }) {
+type LearnTopic = 'etiquetas' | 'bateria' | 'paneles' | 'inversores';
+
+export function Learn({ navigate, topic }: { navigate: (path: string) => void; topic?: LearnTopic }) {
   const { state } = useApp();
+  useEffect(() => {
+    if (topic === 'etiquetas') {
+      window.requestAnimationFrame(() => document.querySelector('#calc-etiqueta')?.scrollIntoView({ block: 'start' }));
+    }
+  }, [topic]);
   return (
     <div className="stack learn">
       <header className="screen-head">
@@ -166,6 +200,7 @@ export function Learn({ navigate }: { navigate: (path: string) => void }) {
       <h2 className="learn__group">Pruébalo tú mismo</h2>
       <div className="learn-demos">
         <EnergyOfAppliance />
+        <LabelConsumptionConverter />
         <BatteryDuration />
         <AmpHours />
         <InverterLimit />
@@ -174,7 +209,17 @@ export function Learn({ navigate }: { navigate: (path: string) => void }) {
       <h2 className="learn__group">Conceptos básicos</h2>
       <div className="learn-lessons">
         {LESSONS.map((lesson) => (
-          <details key={lesson.title} className="lesson">
+          <details
+            key={lesson.title}
+            className="lesson"
+            open={
+              (topic === 'etiquetas' && lesson.title.startsWith('Etiquetas')) ||
+              (topic === 'bateria' && lesson.title.startsWith('Batería')) ||
+              (topic === 'paneles' && lesson.title.startsWith('Paneles')) ||
+              (topic === 'inversores' && lesson.title.startsWith('Inversor'))
+                ? true : undefined
+            }
+          >
             <summary>
               <span className="icon-tile"><Icon name={lesson.icon} size={20} /></span>
               <span><strong>{lesson.title}</strong><small>{lesson.question}</small></span>

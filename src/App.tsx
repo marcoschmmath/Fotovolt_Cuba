@@ -37,6 +37,8 @@ const parse = (hash: string) => {
     hogar: params.get('hogar'),
     nuevo: params.get('nuevo'),
     paso: Number.isInteger(pasoRaw) && pasoRaw >= 1 ? pasoRaw : undefined,
+    tema: params.get('tema'),
+    volver: params.get('volver'),
   };
 };
 
@@ -94,7 +96,14 @@ function headerTitle(path: string): string {
   return titles[path] ?? 'Fotovolt Cuba';
 }
 
-function backTarget(path: string, id: string | null): string {
+function isSafeContextRoute(route: string): boolean {
+  if (!route.startsWith('/')) return false;
+  const path = route.split('?')[0];
+  return ['/hogar', '/instalacion', '/resultado', '/simulacion', '/recomendar', '/oferta', '/catalogo', '/equipos', '/aprender', '/contacto', '/'].includes(path);
+}
+
+function backTarget(path: string, id: string | null, volver: string | null): string {
+  if (path === '/aprender' && volver && isSafeContextRoute(volver)) return volver;
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
   if (path === '/equipos' && id) return '/equipos';
   return '/';
@@ -122,7 +131,7 @@ export default function App() {
             </>
           ) : (
             <>
-              <button type="button" className="topbar__back topbar__back--icon" onClick={() => navigate(backTarget(route.path, route.id))} aria-label="Volver">
+              <button type="button" className="topbar__back topbar__back--icon" onClick={() => navigate(backTarget(route.path, route.id, route.volver))} aria-label="Volver">
                 <Icon name="chevron" size={22} />
               </button>
               <strong className="topbar__page-title">{headerTitle(route.path)}</strong>
@@ -147,7 +156,7 @@ export default function App() {
         {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
         {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
         {route.path === '/catalogo' && <Catalog />}
-        {route.path === '/aprender' && <Learn navigate={navigate} />}
+        {route.path === '/aprender' && <Learn navigate={navigate} topic={['etiquetas', 'bateria', 'paneles', 'inversores'].includes(route.tema ?? '') ? route.tema as 'etiquetas' | 'bateria' | 'paneles' | 'inversores' : undefined} />}
         {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} />}
         {route.path === '/contacto' && <Contact />}
       </main>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { APPLIANCE_TEMPLATES, CLASS_CATEGORY, CLASS_LABELS, applianceClass, templateToAppliance, type ApplianceClass, type ApplianceTemplate } from '../../domain/catalog/appliances';
 import type { Appliance, DesignParams, Priority, Schedule } from '../../domain/core/types';
 import { uid } from '../../domain/persistence/storage';
-import { analyzeEnergy, effectivePowerW, peakDesignW } from '../../domain/calculator/energy';
+import { analyzeEnergy, effectivePowerW, labelDailyKwh, labelEnergyCompatibility, peakDesignW } from '../../domain/calculator/energy';
 import { Button, Chip, Field, NumberField, Note, QtyStepper, Segmented, fmtKwh, fmtW } from '../../ui/components';
 import { Icon, type IconName } from '../../ui/icons';
 
@@ -28,19 +28,93 @@ const SHORT_NAMES: Record<string, string> = {
   'Calentador de agua eléctrico': 'Calentador de agua',
 };
 
-function ApplianceEditor({ appliance, params, onChange, onRemove }: { appliance: Appliance; params: DesignParams; onChange: (patch: Partial<Appliance>) => void; onRemove: () => void }) {
+function ApplianceEditor({ appliance, params, onChange, onRemove, navigate }: { appliance: Appliance; params: DesignParams; onChange: (patch: Partial<Appliance>) => void; onRemove: () => void; navigate: (path: string) => void }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const input = effectivePowerW(appliance, params);
   return (
     <div className="editor">
       <div className="editor__body">
-        <div className="field-grid">
-          <NumberField label={appliance.btuPerHour ? 'Potencia de placa' : 'Potencia'} value={appliance.powerW} min={0} step={10} unit="W" onChange={(v) => onChange({ powerW: v, powerIsEstimate: false })} />
-          <NumberField label="Horas al día" value={appliance.hoursPerDay} min={0} max={24} step={0.25} unit="h" onChange={(v) => onChange({ hoursPerDay: v })} />
-          {appliance.schedule === 'custom' && (
-            <NumberField label="Hora de inicio" value={appliance.startHour} min={0} max={23} step={0.5} unit="h" onChange={(v) => onChange({ startHour: v })} />
-          )}
+        <div style={{ marginBottom: '.8rem' }}>
+          <span className="field__label">Cómo introducir el consumo</span>
+          <Segmented
+            value={appliance.energyLabel ? 'label' : 'power'}
+            options={[{ value: 'power', label: 'Potencia en W' }, { value: 'label', label: 'Etiqueta energética' }]}
+            label="Modalidad de consumo"
+            onChange={(value) => {
+              if (value === 'label') {
+                const period = appliance.energyLabel?.period ?? 'year';
+                const valueKwh = appliance.energyLabel?.valueKwh ?? 365;
+                onChange({
+                  energyLabel: { valueKwh, period, dailyKwh: labelDailyKwh(valueKwh, period) },
+                  instantPowerSource: appliance.instantPowerSource ?? 'unknown',
+                });
+              } else {
+                onChange({ energyLabel: undefined, instantPowerSource: appliance.powerIsEstimate ? 'estimated' : 'known', powerIsEstimate: false });
+              }
+            }}
+          />
         </div>
+        {appliance.energyLabel ? (
+          <div>
+            <div className="field-grid">
+              <NumberField
+                label="Consumo en la etiqueta"
+                value={appliance.energyLabel.valueKwh}
+                min={0.1}
+                step={1}
+                unit="kWh"
+                onChange={(v) => onChange({ energyLabel: { valueKwh: v, period: appliance.energyLabel!.period, dailyKwh: labelDailyKwh(v, appliance.energyLabel!.period) } })}
+              />
+              <Segmented
+                value={appliance.energyLabel.period}
+                options={[{ value: 'month', label: 'Por mes' }, { value: 'year', label: 'Por año' }]}
+                label="Periodo del consumo"
+                onChange={(period) => onChange({ energyLabel: { valueKwh: appliance.energyLabel!.valueKwh, period, dailyKwh: labelDailyKwh(appliance.energyLabel!.valueKwh, period) } })}
+              />
+            </div>
+            <p className="field__hint">Promedio: {appliance.energyLabel.dailyKwh.toFixed(3)} kWh/día. Es acumulado, no una medición exacta de cada día.</p>
+            <button type="button" className="linkish" onClick={() => {
+              const volver = window.location.hash.replace(/^#/, '') || '/hogar';
+              navigate(`/aprender?tema=etiquetas&volver=${encodeURIComponent(volver)}`);
+            }}>¿Cómo leer la etiqueta energética?</button>
+            <div style={{ marginTop: '.8rem' }}>
+              <span className="field__label">Potencia instantánea conocida</span>
+              <Segmented
+                value={appliance.instantPowerSource ?? 'unknown'}
+                options={[{ value: 'unknown', label: 'No la sé' }, { value: 'known', label: 'De la placa' }, { value: 'estimated', label: 'Estimada' }]}
+                label="Fuente de la potencia instantánea"
+                onChange={(source) => onChange({ instantPowerSource: source, powerW: source === 'unknown' ? 0 : appliance.powerW, powerIsEstimate: source === 'estimated' })}
+              />
+            </div>
+            {(appliance.instantPowerSource === 'known' || appliance.instantPowerSource === 'estimated') && (
+              <div style={{ marginTop: '.6rem' }}>
+                <NumberField label={appliance.instantPowerSource === 'estimated' ? 'Potencia estimada' : 'Potencia de placa'} value={appliance.powerW} min={1} step={10} unit="W" onChange={(v) => onChange({ powerW: v, instantPowerSource: appliance.instantPowerSource, powerIsEstimate: appliance.instantPowerSource === 'estimated' })} />
+              </div>
+            )}
+            {appliance.instantPowerSource === 'unknown' && (
+              <Note level="warning" title="No se puede verificar el inversor completamente">
+                Solo tenemos energía diaria. No se usará una potencia inventada para comprobar picos o arranque.
+              </Note>
+            )}
+            {(() => {
+              const compatibility = labelEnergyCompatibility(appliance);
+              return compatibility.warning && !compatibility.compatible ? (
+                <Note level="warning" title="La etiqueta y la potencia parecen incompatibles">
+                  {compatibility.warning}
+                </Note>
+              ) : null;
+            })()}
+            <NumberField label="Horas al día" value={appliance.hoursPerDay} min={0} max={24} step={0.25} unit="h" onChange={(v) => onChange({ hoursPerDay: v })} />
+          </div>
+        ) : (
+          <div className="field-grid">
+            <NumberField label={appliance.btuPerHour ? 'Potencia de placa' : 'Potencia'} value={appliance.powerW} min={0} step={10} unit="W" onChange={(v) => onChange({ powerW: v, powerIsEstimate: false, instantPowerSource: 'known' })} />
+            <NumberField label="Horas al día" value={appliance.hoursPerDay} min={0} max={24} step={0.25} unit="h" onChange={(v) => onChange({ hoursPerDay: v })} />
+            {appliance.schedule === 'custom' && (
+              <NumberField label="Hora de inicio" value={appliance.startHour} min={0} max={23} step={0.5} unit="h" onChange={(v) => onChange({ startHour: v })} />
+            )}
+          </div>
+        )}
         {appliance.custom && (
           <div style={{ marginTop: '.8rem' }}>
             <span className="field__label">¿Qué tipo de equipo es?</span>
@@ -100,6 +174,7 @@ export function StepAppliances({
   onChange,
   onNext,
   startOpen,
+  navigate,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -107,6 +182,7 @@ export function StepAppliances({
   onNext: () => void;
   /** Casa nueva: primero se eligen equipos; al editar, primero los que ya hay. */
   startOpen?: boolean;
+  navigate: (path: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -243,7 +319,7 @@ export function StepAppliances({
                   aria-expanded={open}
                 >
                   <strong>{appliance.name}</strong>
-                  <small>{fmtW(effectivePowerW(appliance, params))} · {appliance.hoursPerDay} h al día</small>
+                  <small>{appliance.energyLabel ? `${(appliance.energyLabel.dailyKwh * appliance.quantity).toFixed(3)} kWh/día · etiqueta` : `${fmtW(effectivePowerW(appliance, params))} · ${appliance.hoursPerDay} h al día`}</small>
                   <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
                 </button>
                 <QtyStepper hideLabel label={`Cantidad de ${appliance.name}`} value={appliance.quantity} min={1} max={30} onChange={(v) => update(appliance.id, { quantity: v })} />
@@ -252,6 +328,7 @@ export function StepAppliances({
                 <ApplianceEditor
                   appliance={appliance}
                   params={params}
+                  navigate={navigate}
                   onChange={(value) => update(appliance.id, value)}
                   onRemove={() => patch((current) => current.filter((a) => a.id !== appliance.id))}
                 />

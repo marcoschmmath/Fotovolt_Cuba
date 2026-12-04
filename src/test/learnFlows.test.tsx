@@ -135,6 +135,36 @@ describe('pantalla Aprender', () => {
   });
 });
 
+describe('conversor de etiquetas energéticas', () => {
+  it('convierte 365 kWh/año en 1 kWh/día', () => {
+    start(withHome(), '#/aprender?tema=etiquetas');
+    expect(outcome('calc-etiqueta').value).toBe(`${fmt(1, 3)} kWh/día`);
+  });
+
+  it('convierte 30 kWh/mes en aproximadamente 0,986 kWh/día', () => {
+    start(withHome(), '#/aprender?tema=etiquetas');
+    const sectionElement = section('calc-etiqueta');
+    setControl(sectionElement.querySelector<HTMLInputElement>('input[name="label-value"]')!, '30', 'input');
+    setControl(sectionElement.querySelector<HTMLSelectElement>('select[name="label-period"]')!, 'month', 'change');
+    expect(outcome('calc-etiqueta').value).toBe(`${fmt(30 / (365 / 12), 3)} kWh/día`);
+  });
+});
+
+describe('navegación contextual', () => {
+  it('el botón Volver conserva el hogar y el paso original', async () => {
+    const volver = '/hogar?id=h1&paso=2';
+    start(withHome(), `#/aprender?tema=etiquetas&volver=${encodeURIComponent(volver)}`);
+    await click(host.querySelector<HTMLElement>('[aria-label="Volver"]')!);
+    expect(window.location.hash).toBe(`#${volver}`);
+  });
+
+  it('rechaza volver fuera de las rutas conocidas', async () => {
+    start(withHome(), '#/aprender?tema=etiquetas&volver=https%3A%2F%2Fexample.com');
+    await click(host.querySelector<HTMLElement>('[aria-label="Volver"]')!);
+    expect(window.location.hash).toBe('#/');
+  });
+});
+
 describe('ejemplo: ¿cuánta energía gasta un equipo?', () => {
   it('parte de 100 W durante 5 h = 0,50 kWh', () => {
     start(withHome(), '#/aprender');

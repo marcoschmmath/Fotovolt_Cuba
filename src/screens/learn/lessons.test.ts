@@ -28,6 +28,13 @@ describe('lecciones de «Aprender»', () => {
     }
   });
 
+  it('incluye el tema técnico de etiquetas energéticas', () => {
+    const topic = LESSONS.find((lesson) => lesson.title.startsWith('Etiquetas'))!;
+    expect(topic.example).toContain('365 kWh/año');
+    expect(topic.example).toContain('30 kWh/mes');
+    expect(topic.explanation).toContain('potencia instantánea');
+  });
+
   it('no usan términos de otra región', () => {
     const all = LESSONS.map((lesson) => `${lesson.explanation} ${lesson.example}`).join(' ');
     expect(all).not.toMatch(/frigor[ií]fico|congelador|bombilla\b/i);

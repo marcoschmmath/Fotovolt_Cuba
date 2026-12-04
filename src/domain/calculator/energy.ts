@@ -5,6 +5,10 @@ export interface DemandInterval {
   hour: number;
   byPriority: Record<Priority, number>;
   totalW: number;
+  /** Potencia instantánea separada de la energía acumulada de una etiqueta. */
+  instantaneousW: number;
+  /** Potencia instantánea desglosada por prioridad. */
+  instantaneousByPriority: Record<Priority, number>;
   /** Potencia media por equipo durante este intervalo; permite explicar la carga. */
   activeLoads: Array<{ id: string; name: string; powerW: number }>;
 }
@@ -70,11 +74,36 @@ export function stepHours(params: DesignParams): number {
  * de la placa, ésta tiene prioridad.
  */
 export function effectivePowerW(appliance: Appliance, params: DesignParams): number {
+  if (appliance.energyLabel && appliance.instantPowerSource === 'unknown') return 0;
   if (appliance.btuPerHour && appliance.btuPerHour > 0 && appliance.powerIsEstimate !== false) {
     const eer = appliance.eer && appliance.eer > 0 ? appliance.eer : params.acEer;
     return appliance.btuPerHour / eer;
   }
   return appliance.powerW;
+}
+
+export function labelDailyKwh(valueKwh: number, period: 'month' | 'year'): number {
+  if (!Number.isFinite(valueKwh) || valueKwh <= 0) return 0;
+  return period === 'year' ? valueKwh / 365 : valueKwh / (365 / 12);
+}
+
+export function labelEnergyCompatibility(appliance: Appliance): { compatible: boolean; warning: string | null } {
+  if (!appliance.energyLabel) return { compatible: true, warning: null };
+  if (appliance.instantPowerSource === 'unknown') {
+    return {
+      compatible: true,
+      warning: 'La etiqueta permite estimar la energía diaria, pero no la potencia instantánea ni el arranque. Verifica ambos en la placa técnica.',
+    };
+  }
+  const labelDaily = appliance.energyLabel.dailyKwh * appliance.quantity;
+  const byDeclaredUsage = appliance.powerW * appliance.hoursPerDay * appliance.dutyCycle * appliance.quantity / 1000;
+  if (byDeclaredUsage <= 0) return { compatible: true, warning: null };
+  const ratio = labelDaily / byDeclaredUsage;
+  if (ratio >= 0.75 && ratio <= 1.25) return { compatible: true, warning: null };
+  return {
+    compatible: false,
+    warning: `La etiqueta indica ${labelDaily.toFixed(2)} kWh/día, mientras la potencia y las horas declaradas sugieren ${byDeclaredUsage.toFixed(2)} kWh/día. Comprueba la potencia, las horas y el ciclo; no se corrigió ningún dato automáticamente.`,
+  };
 }
 
 /** Fracción de un intervalo en la que un equipo con ciclo de trabajo está activo. */
@@ -165,6 +194,7 @@ export function buildDailyDemand(
   for (let i = 0; i < count; i += 1) {
     const hour = (i + 0.5) * dt;
     const byPriority = emptyPriorityRecord();
+    const instantaneousByPriority = emptyPriorityRecord();
     const activeLoads: DemandInterval['activeLoads'] = [];
     for (const appliance of appliances) {
       if (!appliance || appliance.quantity <= 0) continue;
@@ -183,16 +213,44 @@ export function buildDailyDemand(
           fraction = appliance.dutyCycle;
         }
         const applianceW = rated * appliance.quantity * fraction;
-        byPriority[appliance.priority] += applianceW;
+        instantaneousByPriority[appliance.priority] += applianceW;
+        if (!appliance.energyLabel) byPriority[appliance.priority] += applianceW;
         if (applianceW > 1e-9) {
           activeLoads.push({ id: appliance.id, name: appliance.name, powerW: applianceW });
         }
       }
     }
     const totalW = PRIORITIES.reduce((sum, p) => sum + byPriority[p], 0);
-    intervals.push({ index: i, hour, byPriority, totalW, activeLoads });
+    const instantaneousW = PRIORITIES.reduce((sum, p) => sum + instantaneousByPriority[p], 0);
+    intervals.push({ index: i, hour, byPriority, totalW, instantaneousW, instantaneousByPriority, activeLoads });
   }
   return intervals;
+}
+
+function labelDayNight(appliance: Appliance, params: DesignParams): { dayKwh: number; nightKwh: number } {
+  const total = appliance.energyLabel ? appliance.energyLabel.dailyKwh * appliance.quantity : 0;
+  if (total <= 0) return { dayKwh: 0, nightKwh: 0 };
+  if (appliance.schedule === 'night') return { dayKwh: 0, nightKwh: total };
+  if (appliance.schedule === 'day') return { dayKwh: total, nightKwh: 0 };
+  if (appliance.schedule === 'both') {
+    const dayLen = hoursBetween(params.dayStart, params.nightStart);
+    const nightLen = 24 - dayLen;
+    return {
+      dayKwh: total * (dayLen / 24),
+      nightKwh: total * (nightLen / 24),
+    };
+  }
+  const count = intervalCount(params);
+  const dt = stepHours(params);
+  let nightFraction = 0;
+  for (let i = 0; i < count; i += 1) {
+    const hour = (i + 0.5) * dt;
+    if (isWithinWindow(hour, appliance.startHour, wrapHours(appliance.startHour + appliance.hoursPerDay)) &&
+      isWithinWindow(hour, params.nightStart, params.nightEnd)) nightFraction += dt;
+  }
+  const activeHours = Math.max(0, Math.min(24, appliance.hoursPerDay));
+  const nightShare = activeHours > 0 ? Math.min(1, nightFraction / activeHours) : 0;
+  return { dayKwh: total * (1 - nightShare), nightKwh: total * nightShare };
 }
 
 export function analyzeEnergy(
@@ -209,13 +267,22 @@ export function analyzeEnergy(
   for (const interval of demand) {
     const kwh = (interval.totalW * dt) / 1000;
     dailyKwh += kwh;
-    peak = Math.max(peak, interval.totalW);
+    peak = Math.max(peak, interval.instantaneousW);
     for (const p of PRIORITIES) byPriorityKwh[p] += (interval.byPriority[p] * dt) / 1000;
     const isNight =
       isWithinWindow(interval.hour, params.nightStart, params.nightEnd) &&
       params.nightStart !== params.nightEnd;
     if (isNight) nightKwh += kwh;
     else dayKwh += kwh;
+  }
+
+  for (const appliance of appliances) {
+    if (!appliance.energyLabel || appliance.quantity <= 0) continue;
+    const split = labelDayNight(appliance, params);
+    dailyKwh += split.dayKwh + split.nightKwh;
+    dayKwh += split.dayKwh;
+    nightKwh += split.nightKwh;
+    byPriorityKwh[appliance.priority] += split.dayKwh + split.nightKwh;
   }
 
   const peaks: PeakInfo[] = appliances

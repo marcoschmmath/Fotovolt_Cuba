@@ -6,6 +6,16 @@
 export type Priority = 'critical' | 'important' | 'discretionary';
 export type Schedule = 'day' | 'night' | 'both' | 'custom';
 export type LoadProfileKind = 'constant' | 'cyclic' | 'modulated';
+export type LabelConsumptionPeriod = 'month' | 'year';
+export type InstantPowerSource = 'known' | 'estimated' | 'unknown';
+
+export interface EnergyLabel {
+  /** Valor declarado en la etiqueta, en kWh. */
+  valueKwh: number;
+  period: LabelConsumptionPeriod;
+  /** Promedio diario normalizado en kWh/día. */
+  dailyKwh: number;
+}
 
 export interface Appliance {
   id: string;
@@ -13,8 +23,12 @@ export interface Appliance {
   category: string;
   icon: string;
   quantity: number;
-  /** Potencia eléctrica activa en W (no térmica). */
+  /** Potencia eléctrica activa conocida o estimada en W (no térmica). */
   powerW: number;
+  /** Procedencia de powerW. En equipos antiguos se infiere como conocida. */
+  instantPowerSource?: InstantPowerSource;
+  /** Si existe, el consumo diario debe venir de la etiqueta, no de powerW × horas. */
+  energyLabel?: EnergyLabel;
   /** Horas de uso al día. */
   hoursPerDay: number;
   /** Franja horaria de uso. */

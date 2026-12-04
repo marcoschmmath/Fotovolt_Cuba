@@ -247,6 +247,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
             </select>
           </Field>
           <QtyStepper label="Cantidad de paneles" value={draft.panelCount} min={0} max={200} onChange={(v) => setDraft((c) => ({ ...c, panelCount: v }))} />
+          <button type="button" className="linkish" onClick={() => navigate(`/aprender?tema=paneles&volver=${encodeURIComponent(window.location.hash.replace(/^#/, '') || '/instalacion')}`)}>¿Cómo interpretar la potencia de los paneles?</button>
         </>
       ))}
 
@@ -263,6 +264,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
           <p className="field__hint">
             {pack ? `Energía utilizable: ${fmtKwh(pack.usableKwh)}. ` : ''}Se calculan como baterías iguales conectadas en paralelo.
           </p>
+          <button type="button" className="linkish" onClick={() => navigate(`/aprender?tema=bateria&volver=${encodeURIComponent(window.location.hash.replace(/^#/, '') || '/instalacion')}`)}>¿Qué significan Wh y kWh en una batería?</button>
         </>
       ))}
 
@@ -283,6 +285,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
           {inverter && inverter.acVoltages.length === 0 && (
             <Note level="info">No se conoce la tensión de salida de este inversor: queda sin verificar.</Note>
           )}
+          <button type="button" className="linkish" onClick={() => navigate(`/aprender?tema=inversores&volver=${encodeURIComponent(window.location.hash.replace(/^#/, '') || '/instalacion')}`)}>¿Cómo interpretar potencia nominal y pico?</button>
         </>
       ))}
 

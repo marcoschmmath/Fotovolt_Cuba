@@ -144,6 +144,26 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(state.households[0].cooking.fuelConfirmed).toBe(true);
   });
 
+  it('migra v4 conservando información de etiqueta sin alterar equipos antiguos', () => {
+    const legacy = appliance('legacy');
+    const labeled = appliance('labeled', {
+      powerW: 0,
+      instantPowerSource: 'unknown',
+      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
+    });
+    storage.setItem(KEY_V4, JSON.stringify({
+      version: 4,
+      households: [{ id: 'h-label', name: 'Casa etiqueta', appliances: [legacy, labeled] }],
+      installations: [],
+    }));
+    const state = loadState();
+    expect(state.version).toBe(5);
+    expect(state.households[0].appliances).toHaveLength(2);
+    expect(state.households[0].appliances[0].energyLabel).toBeUndefined();
+    expect(state.households[0].appliances[1].energyLabel?.dailyKwh).toBe(1);
+    expect(state.households[0].appliances[1].instantPowerSource).toBe('unknown');
+  });
+
   it('migra varios perfiles antiguos a varios hogares', () => {
     storage.setItem(
       KEY_V1,
@@ -268,7 +288,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
 
     saveState(state);
     const saved = JSON.parse(storage.getItem(KEY_V4) as string);
-    expect(saved.version).toBe(4);
+    expect(saved.version).toBe(5);
     expect('commercial' in saved).toBe(false);
     expect(storage.getItem(KEY_V3)).toBeNull();
   });
@@ -278,7 +298,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
     expect(saveState(createInitialState())).toBe(true);
-    expect(JSON.parse(storage.getItem(KEY_V4) as string).version).toBe(4);
+    expect(JSON.parse(storage.getItem(KEY_V4) as string).version).toBe(5);
   });
 
   it('no rompe con JSON inválido', () => {
