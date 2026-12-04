@@ -90,6 +90,24 @@ describe('autoguardado de la casa', () => {
   });
 });
 
+describe('explicación de potencia de equipos', () => {
+  it('muestra el enlace a Aprender junto a ambas modalidades de consumo', async () => {
+    start(withHome(), '#/hogar?id=h1&paso=1');
+    await click([...host.querySelectorAll<HTMLButtonElement>('.gear-row__main')].find((b) => b.textContent?.includes('Nevera'))!);
+    expect(button('¿Cómo encontrar o medir la potencia del equipo?')).toBeTruthy();
+    await click(button('Etiqueta energética'));
+    expect(button('¿Cómo encontrar o medir la potencia del equipo?')).toBeTruthy();
+  });
+
+  it('abre la explicación de potencia y conserva el contexto del equipo', async () => {
+    start(withHome(), '#/hogar?id=h1&paso=1');
+    await click([...host.querySelectorAll<HTMLButtonElement>('.gear-row__main')].find((b) => b.textContent?.includes('Nevera'))!);
+    await click(button('¿Cómo encontrar o medir la potencia del equipo?'));
+    expect(window.location.hash).toContain('#/aprender?tema=potencia&volver=');
+    expect(decodeURIComponent(window.location.hash)).toContain('/hogar?id=h1&paso=1');
+  });
+});
+
 describe('modalidad de etiqueta de equipos', () => {
   it('permite cambiar a etiqueta y navegar al tema conservando el hogar y el paso', async () => {
     start(withHome(), '#/hogar?id=h1&paso=1');

@@ -1,0 +1,18 @@
+=== BRANCH Y ESTADO ===
+## master...origin/master [ahead 2]
+?? Fotovolt_Cuba_actualizado.tar.gz
+?? INFORME_ENTORNO.txt
+\n=== ÚLTIMOS COMMITS ===
+11b82e2 (HEAD -> master) feat(recomendador): kits en escalera y una sola tarjeta si coinciden
+1117067 feat: pantalla Aprender, más equipos de cocina y refrigerador en vez de frigorífico
+fdfbae4 (origin/master, origin/HEAD) feat: clasificar equipos (cocina, refrigeración, otros) y preguntar por comidas solo si hay cocina
+e52aaed feat(ui): cabecera de portada que se oculta al hacer scroll y botón 'Ver todos los equipos'
+85ffe30 Verificación de Google Search Console
+2069698 feat: catálogo público de equipos con precios y fichas incompletas
+4760fd5 feat(ui): distribución para pantallas de escritorio
+5692295 feat: renombrar la app a Fotovolt Cuba
+\n=== CAMBIOS SIN CONFIRMAR ===
+\n=== CAMBIOS EN STAGING ===
+\n=== VERSIONES ===
+1.4.5
+git version 2.56.1

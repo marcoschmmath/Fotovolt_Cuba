@@ -24,8 +24,8 @@ export const LESSONS: Lesson[] = [
     icon: 'bolt',
     title: "Potencia (W y kW)",
     question: "¿Cuánta electricidad necesita un equipo en este momento?",
-    explanation: "Imagina un grifo. Los vatios (W) indican la rapidez con la que un equipo usa energía, como la cantidad de agua que sale cada segundo. 1 kW son 1.000 W. La potencia de la etiqueta suele ser nominal o máxima; algunos equipos consumen menos mientras funcionan.",
-    example: "Un bombillo de 10 W, un ventilador de 50 W y una olla de 1.000 W, encendidos juntos a esas potencias, necesitan 1.060 W. La olla requiere tanta potencia como 100 bombillos de 10 W.",
+    explanation: "Imagina un grifo. Los vatios (W) indican cuánta electricidad necesita un equipo en un instante. Busca primero la potencia en la placa técnica o etiqueta: puede aparecer como W, kW, V × A o una información de entrada en V y A. Multiplica ambos valores si están en corriente alterna nominal: W ≈ V × A. Para medir, usa preferiblemente un vatímetro en la toma o un medidor válido del equipo; registra el valor mientras trabaja y repite las mediciones si tiene arranque o ciclos. 1 kW = 1.000 W. Algunas etiquetas muestran potencia nominal, máxima o entrada eléctrica; no confundas esa potencia instantánea con kWh consumidos.",
+    example: "Un equipo de 110 V con 5 A consume aproximadamente 550 W ideales (110 × 5). Una olla etiquetada para 1.500 W requiere 1.500 W mientras calienta. Busca la potencia real en su placa o manual y marca qué valor mediste. Un vatímetro puede mostrar menos en reposo y un pico mayor al arrancar.",
   },
   {
     icon: 'battery',

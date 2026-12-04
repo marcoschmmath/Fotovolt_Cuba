@@ -156,7 +156,7 @@ export default function App() {
         {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
         {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
         {route.path === '/catalogo' && <Catalog />}
-        {route.path === '/aprender' && <Learn navigate={navigate} topic={['etiquetas', 'bateria', 'paneles', 'inversores'].includes(route.tema ?? '') ? route.tema as 'etiquetas' | 'bateria' | 'paneles' | 'inversores' : undefined} />}
+        {route.path === '/aprender' && <Learn navigate={navigate} topic={['etiquetas', 'potencia', 'bateria', 'paneles', 'inversores'].includes(route.tema ?? '') ? route.tema as 'etiquetas' | 'potencia' | 'bateria' | 'paneles' | 'inversores' : undefined} />}
         {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} />}
         {route.path === '/contacto' && <Contact />}
       </main>

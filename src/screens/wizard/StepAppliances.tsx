@@ -53,6 +53,10 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, navigate }: { 
               }
             }}
           />
+          <button type="button" className="linkish" style={{ marginTop: '.55rem' }} onClick={() => {
+            const volver = window.location.hash.replace(/^#/, '') || '/hogar';
+            navigate(`/aprender?tema=potencia&volver=${encodeURIComponent(volver)}`);
+          }}>¿Cómo encontrar o medir la potencia del equipo?</button>
         </div>
         {appliance.energyLabel ? (
           <div>

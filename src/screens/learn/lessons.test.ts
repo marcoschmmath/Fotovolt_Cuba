@@ -28,6 +28,13 @@ describe('lecciones de «Aprender»', () => {
     }
   });
 
+  it('explica cómo encontrar y medir la potencia de un equipo', () => {
+    const topic = LESSONS.find((lesson) => lesson.title.startsWith('Potencia'))!;
+    expect(topic.explanation).toContain('placa técnica');
+    expect(topic.explanation).toContain('vatímetro');
+    expect(topic.explanation).toContain('V × A');
+  });
+
   it('incluye el tema técnico de etiquetas energéticas', () => {
     const topic = LESSONS.find((lesson) => lesson.title.startsWith('Etiquetas'))!;
     expect(topic.example).toContain('365 kWh/año');

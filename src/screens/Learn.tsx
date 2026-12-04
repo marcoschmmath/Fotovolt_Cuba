@@ -179,13 +179,15 @@ function InverterLimit() {
   );
 }
 
-type LearnTopic = 'etiquetas' | 'bateria' | 'paneles' | 'inversores';
+type LearnTopic = 'etiquetas' | 'potencia' | 'bateria' | 'paneles' | 'inversores';
 
 export function Learn({ navigate, topic }: { navigate: (path: string) => void; topic?: LearnTopic }) {
   const { state } = useApp();
   useEffect(() => {
     if (topic === 'etiquetas') {
       window.requestAnimationFrame(() => document.querySelector('#calc-etiqueta')?.scrollIntoView({ block: 'start' }));
+    } else if (topic === 'potencia') {
+      window.requestAnimationFrame(() => document.querySelector('#leccion-potencia')?.scrollIntoView({ block: 'start' }));
     }
   }, [topic]);
   return (
@@ -211,9 +213,11 @@ export function Learn({ navigate, topic }: { navigate: (path: string) => void; t
         {LESSONS.map((lesson) => (
           <details
             key={lesson.title}
+            id={lesson.title.startsWith('Potencia') ? 'leccion-potencia' : undefined}
             className="lesson"
             open={
               (topic === 'etiquetas' && lesson.title.startsWith('Etiquetas')) ||
+              (topic === 'potencia' && lesson.title.startsWith('Potencia')) ||
               (topic === 'bateria' && lesson.title.startsWith('Batería')) ||
               (topic === 'paneles' && lesson.title.startsWith('Paneles')) ||
               (topic === 'inversores' && lesson.title.startsWith('Inversor'))
