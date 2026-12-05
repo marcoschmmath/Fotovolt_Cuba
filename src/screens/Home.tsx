@@ -180,7 +180,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           );
         })}
       </ol>
-      <LearnPromo className="learn-promo--desktop" onClick={() => navigate('/aprender')} />
+      <LearnPromo onClick={() => navigate('/aprender')} />
 
       {home && home.appliances.length > 0 && chosen && (
         <KitPromo onClick={() => navigate(`/recomendar?hogar=${home.id}`)} />
@@ -199,7 +199,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           <span>Catálogo de equipos<small>Características y precios</small></span>
         </button>
       </div>
-      <LearnPromo className="learn-promo--phone" onClick={() => navigate('/aprender')} />
+
 
       {current.installations.length > 0 && (
         <section className="block" aria-labelledby="mis-instalaciones">

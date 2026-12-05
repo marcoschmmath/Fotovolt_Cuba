@@ -15,10 +15,10 @@ export interface LearnTopic {
 
 /** Orden en que se muestran en «Aprender». */
 export const LEARN_TOPICS: LearnTopic[] = [
-  { id: 'etiquetas', title: 'Leer la etiqueta de un equipo', summary: 'Pasar de kWh por año o por mes a kWh por día y a vatios, sin dudas.' },
-  { id: 'basico', title: 'Conceptos básicos', summary: 'Vatios, kWh, voltios y amperios con ejemplos de casa.' },
-  { id: 'sistema', title: 'Baterías, inversor y paneles', summary: 'Qué hace cada pieza y cómo se comparan.' },
-  { id: 'uso', title: 'La energía en tu casa', summary: 'Autonomía, picos de arranque, nevera y cocina.' },
+  { id: 'etiquetas', title: 'Conoce el consumo de tu vivienda', summary: 'Aprende a leer las etiquetas y estimar cuánto gastan tus equipos.' },
+  { id: 'basico', title: 'Entiende la electricidad', summary: 'Distingue potencia, energía, voltaje y corriente con ejemplos cotidianos.' },
+  { id: 'sistema', title: 'Conoce tu kit solar', summary: 'Qué hacen los paneles, la batería y el inversor, y cómo se relacionan.' },
+  { id: 'uso', title: 'Interpreta el funcionamiento', summary: 'Autonomía, picos de arranque, consumo de la nevera y uso de la energía.' },
 ];
 
 export const isLearnTopic = (value: string | null | undefined): value is LearnTopicId =>
@@ -55,6 +55,12 @@ export function safeReturnPath(raw: string | null | undefined): string | null {
 /** Nombre de la zona de una ruta de vuelta, p. ej. «Mi casa». */
 export function returnZoneName(path: string): string {
   return RETURN_ZONES[path.split('?')[0]] ?? 'la pantalla anterior';
+}
+
+/** Ruta del índice de Aprender; conserva el origen al salir de un tema contextual. */
+export function learnIndexPath(from?: string): string {
+  const safe = safeReturnPath(from);
+  return safe ? `/aprender?desde=${encodeURIComponent(safe)}` : '/aprender';
 }
 
 /** Ruta de «Aprender» para un tema; con `from` recuerda desde dónde se llamó. */

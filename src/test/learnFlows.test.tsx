@@ -6,7 +6,6 @@ import App from '../App';
 import { AppProvider } from '../app/AppContext';
 import { createInitialState, type AppState } from '../domain/persistence/storage';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../domain/household/types';
-import { LESSONS } from '../screens/learn/lessons';
 import { fmt, fmtW } from '../ui/components';
 import { appliance } from './fixtures';
 
@@ -89,32 +88,48 @@ describe('acceso desde Inicio', () => {
   it('muestra la tarjeta «Aprende lo básico» (versión móvil y de escritorio)', () => {
     start(withHome());
     const promos = [...host.querySelectorAll('.learn-promo')];
-    expect(promos).toHaveLength(2);
-    expect(promos.some((promo) => promo.classList.contains('learn-promo--phone'))).toBe(true);
-    expect(promos.some((promo) => promo.classList.contains('learn-promo--desktop'))).toBe(true);
-    for (const promo of promos) expect(promo.textContent).toContain('Aprende lo básico');
+    expect(promos).toHaveLength(1);
+    expect(promos[0].textContent).toContain('Aprende lo básico');
   });
 
   it('también aparece sin ninguna casa guardada', () => {
     start(createInitialState());
-    expect(host.querySelectorAll('.learn-promo')).toHaveLength(2);
+    expect(host.querySelectorAll('.learn-promo')).toHaveLength(1);
   });
 
   it('abre la pantalla Aprender', async () => {
     start(withHome());
-    await click(host.querySelector<HTMLElement>('.learn-promo--phone')!);
+    await click(host.querySelector<HTMLElement>('.learn-promo')!);
     expect(window.location.hash).toBe('#/aprender');
   });
 });
 
 describe('pantalla Aprender', () => {
-  it('muestra el título, el recorrido de la energía y todas las lecciones', () => {
+  it('muestra un índice breve sin cargar todas las lecciones', () => {
     start(withHome(), '#/aprender');
-    expect(host.querySelector('h1')?.textContent).toBe('La electricidad, sin complicaciones');
-    expect(host.querySelectorAll('.learn-chain li')).toHaveLength(4);
+    expect(host.querySelector('h1')?.textContent).toBe('Entiende tu sistema solar, paso a paso');
     expect(host.querySelector('.topbar__page-title')?.textContent).toBe('Aprender');
-    expect(host.querySelectorAll('details.lesson')).toHaveLength(LESSONS.length);
-    for (const lesson of LESSONS) expect(host.textContent).toContain(lesson.title);
+    expect(host.querySelectorAll('.learn-index__item')).toHaveLength(4);
+    expect(host.querySelectorAll('section.learn-topic')).toHaveLength(0);
+    expect(host.querySelectorAll('.learn-article')).toHaveLength(2);
+    expect(host.querySelector('.learn-next-step')).toBeTruthy();
+  });
+
+  it('al elegir un tema carga solo sus lecciones y conserva la ruta en el hash', async () => {
+    start(withHome(), '#/aprender');
+    await click(host.querySelectorAll<HTMLButtonElement>('.learn-index__item')[1]);
+    expect(window.location.hash).toBe('#/aprender?tema=basico');
+    expect(host.querySelectorAll('section.learn-topic')).toHaveLength(1);
+    expect(host.querySelector('#tema-basico')).toBeTruthy();
+    expect(host.textContent).toContain('Potencia (W y kW)');
+    expect(host.textContent).not.toContain('Consumo por año, por mes y por día');
+  });
+
+  it('el tema del sistema conserva la secuencia visual y sus calculadoras', () => {
+    start(withHome(), '#/aprender?tema=sistema');
+    expect(host.querySelectorAll('.learn-chain li')).toHaveLength(4);
+    expect(section('calc-ah')).toBeTruthy();
+    expect(section('calc-inversor')).toBeTruthy();
   });
 
   it('mantiene «Inicio» marcado en la barra inferior', () => {
@@ -137,13 +152,13 @@ describe('pantalla Aprender', () => {
 
 describe('ejemplo: ¿cuánta energía gasta un equipo?', () => {
   it('parte de 100 W durante 5 h = 0,50 kWh', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=basico');
     expect(outcome('calc-energia').value).toBe(`${fmt(0.5, 2)} kWh`);
     expect(outcome('calc-energia').detail).toBe(`${fmt(500, 0)} Wh`);
   });
 
   it('se recalcula al mover la potencia y el tiempo', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=basico');
     const [power, hours] = ranges('calc-energia');
     setControl(power, '1000', 'input');
     expect(outcome('calc-energia').value).toBe(`${fmt(5, 2)} kWh`);
@@ -154,18 +169,18 @@ describe('ejemplo: ¿cuánta energía gasta un equipo?', () => {
 
 describe('ejemplo: ¿cuánto dura una batería?', () => {
   it('parte de 1 kWh a 100 W = 10 h', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=uso');
     expect(outcome('calc-duracion').value).toBe(`${fmt(10, 1)} h`);
   });
 
   it('con el doble de potencia dura la mitad', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=uso');
     setControl(ranges('calc-duracion')[1], '200', 'input');
     expect(outcome('calc-duracion').value).toBe(`${fmt(5, 1)} h`);
   });
 
   it('con más energía dura más', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=uso');
     setControl(ranges('calc-duracion')[0], '5', 'input');
     expect(outcome('calc-duracion').value).toBe(`${fmt(50, 1)} h`);
   });
@@ -173,13 +188,13 @@ describe('ejemplo: ¿cuánto dura una batería?', () => {
 
 describe('ejemplo: mismos Ah, distinta energía', () => {
   it('parte de 100 Ah a 51,2 V = 5,12 kWh nominales', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=sistema');
     expect(outcome('calc-ah').value).toBe(`${fmt(5.12, 2)} kWh`);
     expect(outcome('calc-ah').detail).toContain(`${fmt(3.69, 2)} kWh`);
   });
 
   it('cambiar el voltaje cambia la energía aunque los Ah sean los mismos', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=sistema');
     const select = section('calc-ah').querySelector('select')!;
     setControl(select, '25.6', 'change');
     expect(outcome('calc-ah').value).toBe(`${fmt(2.56, 2)} kWh`);
@@ -188,20 +203,20 @@ describe('ejemplo: mismos Ah, distinta energía', () => {
   });
 
   it('cambiar los Ah escala la energía', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=sistema');
     setControl(ranges('calc-ah')[0], '200', 'input');
     expect(outcome('calc-ah').value).toBe(`${fmt(10.24, 2)} kWh`);
   });
 
   it('el título no promete 100 Ah fijos', () => {
-    start(withHome(), '#/aprender');
-    expect(section('calc-ah').querySelector('h2')?.textContent).not.toContain('100 Ah');
+    start(withHome(), '#/aprender?tema=sistema');
+    expect(section('calc-ah').querySelector('h3')?.textContent).not.toContain('100 Ah');
   });
 });
 
 describe('ejemplo: ¿qué puedo conectar a un inversor de 5 kW?', () => {
   it('parte con olla, hornilla y aire marcados: 3,70 kW dentro del límite', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=sistema');
     const checked = [...section('calc-inversor').querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].filter((box) => box.checked);
     expect(checked).toHaveLength(3);
     expect(outcome('calc-inversor').value).toBe(`${fmtW(3700)} / ${fmtW(5000)}`);
@@ -209,7 +224,7 @@ describe('ejemplo: ¿qué puedo conectar a un inversor de 5 kW?', () => {
   });
 
   it('avisa cuando se supera el límite y vuelve a la normalidad al desmarcar', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=sistema');
     act(() => loadCheckbox('Calentador de agua').click());
     expect(outcome('calc-inversor').value).toBe(`${fmtW(5200)} / ${fmtW(5000)}`);
     expect(outcome('calc-inversor').detail).toContain('Supera el límite');
@@ -218,7 +233,7 @@ describe('ejemplo: ¿qué puedo conectar a un inversor de 5 kW?', () => {
   });
 
   it('con todo desmarcado la potencia es 0 W', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=sistema');
     for (const name of ['Olla Reina', 'Hornilla eléctrica', 'Aire acondicionado']) act(() => loadCheckbox(name).click());
     expect(outcome('calc-inversor').value).toBe(`${fmtW(0)} / ${fmtW(5000)}`);
   });
