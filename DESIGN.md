@@ -10,23 +10,26 @@ colors:
   forest-700: "#1a5a45"
   lime: "#c9f169"
   lime-ink: "#416b16"
-  sun: "#f2b83e"
+  sun: "#825b08"
+  sun-bg: "#f2b83e"
   storage: "#23766c"
+  pv: "#825b08"
   demand: "#a94f2f"
   demand-on-dark: "#eba08a"
   grid: "#5c7186"
   ink: "#0f2a1f"
   muted: "#4f6056"
+  control-border: "#8f8d7c"
 typography:
   display:
     fontFamily: "'Instrument Serif', Georgia, serif"
-    fontSize: "2rem"
+    fontSize: "2.25rem"
     fontWeight: 400
     lineHeight: 1.05
     letterSpacing: "-0.02em"
   display-hero:
     fontFamily: "'Instrument Serif', Georgia, serif"
-    fontSize: "2.9rem"
+    fontSize: "clamp(2.1rem, 7vw, 3.2rem)"
     fontWeight: 400
     lineHeight: 1.05
     letterSpacing: "-0.02em"
@@ -38,7 +41,7 @@ typography:
     letterSpacing: "-0.015em"
   body:
     fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.95rem"
+    fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.45
   body-emphasis:
@@ -48,17 +51,17 @@ typography:
     lineHeight: 1.45
   label:
     fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.86rem"
+    fontSize: "0.9rem"
     fontWeight: 400
     lineHeight: 1.45
   hint:
     fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.82rem"
+    fontSize: "0.85rem"
     fontWeight: 400
     lineHeight: 1.45
   caption:
     fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.78rem"
+    fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.45
   eyebrow:
@@ -69,7 +72,7 @@ typography:
     letterSpacing: "0.06em"
   micro:
     fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.72rem"
+    fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.45
   data:
@@ -77,7 +80,8 @@ typography:
     fontVariantNumeric: "tabular-nums"
 rounded:
   sm: "10px"
-  md: "18px"
+  md: "16px"
+  button: "12px"
   pill: "999px"
 spacing:
   xs: "0.35rem"
@@ -88,15 +92,15 @@ components:
   btn-primary:
     backgroundColor: "{colors.lime}"
     textColor: "{colors.forest-900}"
-    rounded: "{rounded.pill}"
-    padding: "0.75rem 1.25rem"
-    height: "2.75rem"
+    rounded: "{rounded.button}"
+    padding: "0.6rem 1.1rem"
+    height: "3rem"
   btn-quiet:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    padding: "0.5rem 0.9rem"
-    height: "2.4rem"
+    rounded: "{rounded.button}"
+    padding: "0.6rem 1.1rem"
+    height: "3rem"
   panel-paper:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -108,18 +112,18 @@ components:
     rounded: "{rounded.md}"
     padding: "1.15rem"
   coverage-pill-good:
-    backgroundColor: "#e6f3d9"
-    textColor: "#3f5f0d"
+    backgroundColor: "#dcefc4"
+    textColor: "#1f4d1c"
     rounded: "{rounded.pill}"
     padding: "0.15rem 0.45rem"
   coverage-pill-mid:
-    backgroundColor: "#fdf1d8"
-    textColor: "#7a5208"
+    backgroundColor: "#fbe5ad"
+    textColor: "#5f4300"
     rounded: "{rounded.pill}"
     padding: "0.15rem 0.45rem"
   coverage-pill-bad:
-    backgroundColor: "#fbe3dc"
-    textColor: "#7d2418"
+    backgroundColor: "#f4cfc3"
+    textColor: "#7d2411"
     rounded: "{rounded.pill}"
     padding: "0.15rem 0.45rem"
 ---
@@ -135,7 +139,7 @@ La dirección «Luz solar editorial» combina papel cálido, verde bosque, acent
 
 ## Tokens
 
-Los colores, escalas tipográficas, radios, espaciado y componentes base se definen en el frontmatter de este documento y se implementan mediante variables y reglas de `src/styles.css`. Al modificar tokens, comprobar contraste sobre la superficie real donde se utilizan.
+Los colores, escalas tipográficas, radios y espaciado de referencia se documentan en este frontmatter. Los valores operativos se declaran como variables en `:root` de `src/styles.css`; ambos archivos deben mantenerse sincronizados. Al modificar tokens, comprobar contraste sobre la superficie real donde se utilizan.
 
 - El verde bosque identifica la marca y estructura la navegación.
 - El lima se reserva para acciones y acentos con contraste suficiente.
@@ -215,7 +219,7 @@ La sección «Aprender» acompaña el recorrido principal de la aplicación. Se 
 
 - La explicación breve y el ejemplo aparecen juntos en cada tema.
 - Las calculadoras se ubican junto al concepto que ilustran; no se agrupan en una zona independiente.
-- La navegación de temas utiliza enlaces de índice, no botones de acción grandes.
+- La selección de temas utiliza controles compactos de navegación. El índice y cada tema son vistas distintas para no cargar todas las lecciones a la vez.
 - Los enlaces contextuales desde formularios y resultados abren el tema correspondiente y conservan la ruta de retorno.
 - La información de seguridad se presenta como orientación, sin sustituir la revisión de un instalador cualificado.
 - Las fuentes externas ampliadas son opcionales; el contenido principal debe poder entenderse sin salir de la aplicación.
