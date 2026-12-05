@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { LESSONS } from './lessons';
+import { LEARN_TOPICS } from '../../domain/learn/topics';
+import { PERIOD_DAYS, convertConsumption, kwhFromCycles, wattsFromLabel, wattsFromVoltsAmps } from '../../domain/calculator/consumption';
 import { batteryNominalWh, durationHours, energyWh, totalLoadW, INVERTER_LOADS, DEFAULT_INVERTER_SELECTION } from '../../domain/learn/examples';
 
 describe('lecciones de «Aprender»', () => {
   it('tienen todos los campos con texto', () => {
     expect(LESSONS.length).toBeGreaterThanOrEqual(10);
     for (const lesson of LESSONS) {
-      for (const field of ['icon', 'title', 'question', 'explanation', 'example'] as const) {
+      for (const field of ['topic', 'icon', 'title', 'question', 'explanation', 'example'] as const) {
         expect(lesson[field].trim().length, `${lesson.title}: ${field}`).toBeGreaterThan(0);
       }
     }
@@ -26,20 +28,6 @@ describe('lecciones de «Aprender»', () => {
     for (const topic of ['Potencia', 'Energía', 'Batería', 'Inversor', 'Voltios', 'Amperios', 'Paneles', 'BMS', 'Autonomía', 'Pico']) {
       expect(text, topic).toContain(topic);
     }
-  });
-
-  it('explica cómo encontrar y medir la potencia de un equipo', () => {
-    const topic = LESSONS.find((lesson) => lesson.title.startsWith('Potencia'))!;
-    expect(topic.explanation).toContain('placa técnica');
-    expect(topic.explanation).toContain('vatímetro');
-    expect(topic.explanation).toContain('V × A');
-  });
-
-  it('incluye el tema técnico de etiquetas energéticas', () => {
-    const topic = LESSONS.find((lesson) => lesson.title.startsWith('Etiquetas'))!;
-    expect(topic.example).toContain('365 kWh/año');
-    expect(topic.example).toContain('30 kWh/mes');
-    expect(topic.explanation).toContain('potencia instantánea');
   });
 
   it('no usan términos de otra región', () => {
@@ -92,5 +80,73 @@ describe('ejemplos numéricos de las lecciones', () => {
     expect(durationHours(1, 4 * 50)).toBe(5);
     expect(example('Autonomía')).toContain('10 horas');
     expect(example('Autonomía')).toContain('5 horas');
+  });
+});
+
+describe('temas de las lecciones', () => {
+  it('cada lección pertenece a un tema conocido y cada tema tiene lecciones', () => {
+    const ids = LEARN_TOPICS.map((topic) => topic.id);
+    for (const lesson of LESSONS) expect(ids, lesson.title).toContain(lesson.topic);
+    for (const id of ids) expect(LESSONS.filter((lesson) => lesson.topic === id).length, id).toBeGreaterThan(0);
+  });
+
+  it('la sección de etiquetas explica año/mes/día, vatios, ciclos, V×A, BTU/h y el consumo real', () => {
+    const titles = LESSONS.filter((lesson) => lesson.topic === 'etiquetas').map((lesson) => lesson.title).join(' | ');
+    for (const topic of ['año', 'vatios', 'ciclo', 'Voltios', 'BTU', 'real']) expect(titles, topic).toContain(topic);
+    expect(LESSONS.filter((lesson) => lesson.topic === 'etiquetas').length).toBeGreaterThanOrEqual(6);
+  });
+});
+
+/** Los números de la sección de etiquetas coinciden con las funciones que usa la app. */
+describe('lección de potencia de la placa', () => {
+  const lesson = LESSONS.find((item) => item.title.startsWith('Voltios × amperios'))!;
+
+  it('explica dónde encontrar la potencia y cómo medirla', () => {
+    for (const phrase of ['placa técnica', 'V × A', 'vatímetro', 'arranque']) expect(lesson.explanation, phrase).toContain(phrase);
+  });
+
+  it('pertenece a la sección de etiquetas, a la que enlaza el editor del equipo', () => {
+    expect(lesson.topic).toBe('etiquetas');
+  });
+});
+
+describe('ejemplos de la sección de etiquetas', () => {
+  const example = (start: string) => LESSONS.find((lesson) => lesson.title.startsWith(start))!.example;
+
+  it('año, mes y día: 365 kWh/año = 1 kWh/día; 60 kWh/mes = casi 2 kWh/día y 720 kWh/año', () => {
+    expect(PERIOD_DAYS.year).toBe(365);
+    expect(convertConsumption(365, 'year', 'day')).toBeCloseTo(1, 9);
+    expect(convertConsumption(365, 'year', 'month')).toBeCloseTo(30.4, 1);
+    expect(convertConsumption(60, 'month', 'day')).toBeCloseTo(1.97, 2);
+    expect(convertConsumption(60, 'month', 'year')).toBeCloseTo(720, 9);
+    const text = example('Consumo por año');
+    for (const value of ['1 kWh al día', '30,4 kWh', '720 kWh']) expect(text).toContain(value);
+  });
+
+  it('de kWh a vatios: 146 kWh/año con 5 h son 80 W y con 8 h, 50 W', () => {
+    expect(wattsFromLabel({ kwh: 146, per: 'year' }, 5)).toBeCloseTo(80, 6);
+    expect(wattsFromLabel({ kwh: 146, per: 'year' }, 8)).toBeCloseTo(50, 6);
+    const text = example('De kWh a vatios');
+    for (const value of ['400 Wh', '80 W', '50 W']) expect(text).toContain(value);
+  });
+
+  it('por ciclo: 0,8 kWh × 3 por semana ≈ 125 kWh/año; 1,2 kWh/h × 8 h = 9,6 kWh', () => {
+    expect(kwhFromCycles(0.8, 3 * 52)).toBeCloseTo(124.8, 9);
+    expect(kwhFromCycles(1.2, 8)).toBeCloseTo(9.6, 9);
+    const text = example('Consumo por ciclo');
+    for (const value of ['125 kWh', '9,6 kWh']) expect(text).toContain(value);
+  });
+
+  it('voltios × amperios: 220 × 5 = 110 × 10 = 1.100 W', () => {
+    expect(wattsFromVoltsAmps(220, 5)).toBe(1100);
+    expect(wattsFromVoltsAmps(110, 10)).toBe(1100);
+    expect(example('Voltios × amperios')).toContain('1.100 W');
+  });
+
+  it('BTU/h: 12.000 ÷ 10 = 1.200 W y 12.000 ÷ 16 = 750 W', () => {
+    expect(12000 / 10).toBe(1200);
+    expect(12000 / 16).toBe(750);
+    const text = example('BTU/h');
+    for (const value of ['1.200 W', '750 W', 'EER 16']) expect(text).toContain(value);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { householdPath } from '../app/selection';
 import {
@@ -13,10 +13,12 @@ import {
   exceedsInverter,
   totalLoadW,
 } from '../domain/learn/examples';
-import { Button, fmt, fmtW } from '../ui/components';
+import { PERIOD_LABELS, convertConsumption, labelDailyWh, wattsFromDailyWh } from '../domain/calculator/consumption';
+import { LEARN_TOPICS, returnZoneName, type LearnTopicId } from '../domain/learn/topics';
+import type { ConsumptionPeriod } from '../domain/core/types';
+import { Button, NumberField, Segmented, fmt, fmtW } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
-import { labelDailyKwh } from '../domain/calculator/energy';
-import { LESSONS } from './learn/lessons';
+import { LESSONS, type Lesson } from './learn/lessons';
 
 /** Valor de un control: sin decimales si es entero, con uno si no. */
 const num = (value: number) => fmt(value, Number.isInteger(value) ? 0 : 1);
@@ -81,32 +83,6 @@ function EnergyOfAppliance() {
       <Range label="Tiempo encendido" value={hours} unit="h" min={0} max={24} step={0.5} onChange={setHours} />
       <Outcome label="Energía que gastarías" value={`${fmt(wh / 1000, 2)} kWh`} detail={`${fmt(wh, 0)} Wh`} />
       <p className="field__hint">Más potencia o más tiempo significa más energía. Este ejemplo supone un consumo constante.</p>
-    </section>
-  );
-}
-
-function LabelConsumptionConverter() {
-  const [value, setValue] = useState(365);
-  const [period, setPeriod] = useState<'month' | 'year'>('year');
-  const daily = labelDailyKwh(value, period);
-  return (
-    <section className="block" aria-labelledby="calc-etiqueta">
-      <h2 id="calc-etiqueta">Conversor de etiquetas energéticas</h2>
-      <div className="field-grid">
-        <label className="field">
-          <span className="field__label">Consumo declarado</span>
-          <input name="label-value" type="number" inputMode="decimal" min="0.1" step="1" value={value} onChange={(event) => setValue(Math.max(0, Number(event.target.value)))} />
-        </label>
-        <label className="field">
-          <span className="field__label">Unidad de la etiqueta</span>
-          <select name="label-period" value={period} onChange={(event) => setPeriod(event.target.value as 'month' | 'year')}>
-            <option value="month">kWh/mes</option>
-            <option value="year">kWh/año</option>
-          </select>
-        </label>
-      </div>
-      <Outcome label="Consumo diario equivalente" value={`${fmt(daily, 3)} kWh/día`} detail={period === 'year' ? '365 días al año' : '365 ÷ 12 días promedio por mes'} />
-      <p className="field__hint">Es un promedio diario derivado del consumo acumulado. No indica la potencia máxima ni los picos del equipo.</p>
     </section>
   );
 }
@@ -179,17 +155,87 @@ function InverterLimit() {
   );
 }
 
-type LearnTopic = 'etiquetas' | 'potencia' | 'bateria' | 'paneles' | 'inversores';
 
-export function Learn({ navigate, topic }: { navigate: (path: string) => void; topic?: LearnTopic }) {
+const LABEL_PERIODS: Array<{ value: ConsumptionPeriod; label: string }> = [
+  { value: 'year', label: 'Por año' },
+  { value: 'month', label: 'Por mes' },
+  { value: 'day', label: 'Por día' },
+];
+
+/** Convierte el consumo de una etiqueta (kWh por año, mes o día) a otros periodos y a vatios. */
+function LabelConverter() {
+  const [kwh, setKwh] = useState(146);
+  const [per, setPer] = useState<ConsumptionPeriod>('year');
+  const [hours, setHours] = useState(5);
+  const dailyWh = labelDailyWh({ kwh, per });
+  const watts = wattsFromDailyWh(dailyWh, hours);
+  return (
+    <section className="block" aria-labelledby="calc-etiqueta">
+      <h2 id="calc-etiqueta">Convierte el consumo de una etiqueta</h2>
+      <NumberField label="Consumo de la etiqueta" value={kwh} min={0} step={1} unit="kWh" onChange={setKwh} />
+      <div>
+        <span className="field__label">¿A qué periodo se refiere?</span>
+        <Segmented value={per} options={LABEL_PERIODS} label="Periodo del consumo" onChange={setPer} />
+      </div>
+      <Range label="Horas de uso al día" value={hours} unit="h" min={0.5} max={24} step={0.5} onChange={setHours} />
+      <Outcome
+        label="Potencia media mientras funciona"
+        value={watts > 0 ? fmtW(watts) : '—'}
+        detail={`${fmt(convertConsumption(kwh, per, 'day'), 2)} kWh al día · ${fmt(convertConsumption(kwh, per, 'month'), 1)} kWh al mes · ${fmt(convertConsumption(kwh, per, 'year'), 0)} kWh al año`}
+      />
+      <p className="field__hint">
+        {PERIOD_LABELS[per][0].toUpperCase() + PERIOD_LABELS[per].slice(1)}: {fmt(kwh, Number.isInteger(kwh) ? 0 : 2)} kWh = {fmt(dailyWh, 0)} Wh al día de un equipo.
+        Con {fmt(hours, Number.isInteger(hours) ? 0 : 1)} h de uso, {fmt(dailyWh, 0)} Wh ÷ {fmt(hours, Number.isInteger(hours) ? 0 : 1)} h = {fmtW(watts)}.
+      </p>
+    </section>
+  );
+}
+
+function LessonList({ lessons, open }: { lessons: Lesson[]; open: boolean }) {
+  return (
+    <div className="learn-lessons">
+      {lessons.map((lesson) => (
+        <details key={lesson.title} className="lesson" open={open}>
+          <summary>
+            <span className="icon-tile"><Icon name={lesson.icon} size={20} /></span>
+            <span><strong>{lesson.title}</strong><small>{lesson.question}</small></span>
+            <Icon name="chevron" size={18} />
+          </summary>
+          <div className="lesson__body">
+            <p>{lesson.explanation}</p>
+            <div className="learn-example"><strong>Por ejemplo</strong><p>{lesson.example}</p></div>
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * `topic`: tema pedido desde otra zona (se muestra primero y con las lecciones
+ * abiertas). `from`: ruta de esa zona; con ella, salir de aquí devuelve allí.
+ */
+export function Learn({ navigate, topic, from }: { navigate: (path: string) => void; topic?: LearnTopicId; from?: string }) {
   const { state } = useApp();
-  useEffect(() => {
-    if (topic === 'etiquetas') {
-      window.requestAnimationFrame(() => document.querySelector('#calc-etiqueta')?.scrollIntoView({ block: 'start' }));
-    } else if (topic === 'potencia') {
-      window.requestAnimationFrame(() => document.querySelector('#leccion-potencia')?.scrollIntoView({ block: 'start' }));
-    }
-  }, [topic]);
+
+  const renderTopic = (id: LearnTopicId) => {
+    const info = LEARN_TOPICS.find((item) => item.id === id)!;
+    const target = id === topic;
+    return (
+      <section key={id} id={`tema-${id}`} className={`stack learn-topic ${target ? 'is-target' : ''}`} aria-labelledby={`titulo-${id}`}>
+        <h2 id={`titulo-${id}`} className="learn__group">{info.title}</h2>
+        <p className="field__hint">{info.summary}</p>
+        {id === 'etiquetas' && <LabelConverter />}
+        <LessonList lessons={LESSONS.filter((lesson) => lesson.topic === id)} open={target} />
+      </section>
+    );
+  };
+
+  // El tema pedido va primero: no hay que buscarlo.
+  const order = LEARN_TOPICS.map((item) => item.id);
+  const featured = topic ? [topic] : [];
+  const rest = order.filter((id) => id !== topic);
+
   return (
     <div className="stack learn">
       <header className="screen-head">
@@ -197,53 +243,38 @@ export function Learn({ navigate, topic }: { navigate: (path: string) => void; t
         <p>Aprende lo esencial con ejemplos de todos los días. No necesitas saber de electricidad.</p>
       </header>
 
+      {from && (
+        <div className="learn-return">
+          <p>Estás aprendiendo desde <strong>{returnZoneName(from)}</strong>.</p>
+          <Button variant="quiet" onClick={() => navigate(from)}>Volver a {returnZoneName(from)}</Button>
+        </div>
+      )}
+
+      {featured.map(renderTopic)}
+
       <Chain />
 
       <h2 className="learn__group">Pruébalo tú mismo</h2>
       <div className="learn-demos">
         <EnergyOfAppliance />
-        <LabelConsumptionConverter />
         <BatteryDuration />
         <AmpHours />
         <InverterLimit />
       </div>
 
-      <h2 className="learn__group">Conceptos básicos</h2>
-      <div className="learn-lessons">
-        {LESSONS.map((lesson) => (
-          <details
-            key={lesson.title}
-            id={lesson.title.startsWith('Potencia') ? 'leccion-potencia' : undefined}
-            className="lesson"
-            open={
-              (topic === 'etiquetas' && lesson.title.startsWith('Etiquetas')) ||
-              (topic === 'potencia' && lesson.title.startsWith('Potencia')) ||
-              (topic === 'bateria' && lesson.title.startsWith('Batería')) ||
-              (topic === 'paneles' && lesson.title.startsWith('Paneles')) ||
-              (topic === 'inversores' && lesson.title.startsWith('Inversor'))
-                ? true : undefined
-            }
-          >
-            <summary>
-              <span className="icon-tile"><Icon name={lesson.icon} size={20} /></span>
-              <span><strong>{lesson.title}</strong><small>{lesson.question}</small></span>
-              <Icon name="chevron" size={18} />
-            </summary>
-            <div className="lesson__body">
-              <p>{lesson.explanation}</p>
-              <div className="learn-example"><strong>Por ejemplo</strong><p>{lesson.example}</p></div>
-            </div>
-          </details>
-        ))}
-      </div>
+      {rest.map(renderTopic)}
 
       <section className="check check--warn">
         <h2>La seguridad es lo primero</h2>
         <p>No conectes paneles, baterías ni inversores sin comprobar sus límites. Pide ayuda a un instalador cualificado.</p>
       </section>
 
-      {/* Mismo destino que «Mi casa» de la barra inferior: continúa la casa guardada, no crea otra. */}
-      <Button full icon="chevron" trailing onClick={() => navigate(householdPath(state))}>Diseñar mi sistema</Button>
+      {from ? (
+        <Button full icon="chevron" trailing onClick={() => navigate(from)}>Volver a {returnZoneName(from)}</Button>
+      ) : (
+        /* Mismo destino que «Mi casa» de la barra inferior: continúa la casa guardada, no crea otra. */
+        <Button full icon="chevron" trailing onClick={() => navigate(householdPath(state))}>Diseñar mi sistema</Button>
+      )}
     </div>
   );
 }

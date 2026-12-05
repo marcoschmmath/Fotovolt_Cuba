@@ -11,6 +11,9 @@ import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { uid } from '../domain/persistence/storage';
 import { formatHour } from '../ui/charts';
 import { Button, Field, Stepper, Toast, fmtKwh, fmtW, plural } from '../ui/components';
+import { LearnLink } from '../ui/LearnLink';
+import { loadText } from '../ui/applianceText';
+import { learnPath, type LearnTopicId } from '../domain/learn/topics';
 import { StepAppliances } from './wizard/StepAppliances';
 import { StepHabits } from './wizard/StepHabits';
 
@@ -84,6 +87,9 @@ export function HouseholdWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
+  /** Abre «Aprender» recordando esta casa y este paso, para volver justo aquí. */
+  const learn = (topic: LearnTopicId) => navigate(learnPath(topic, `/hogar?id=${draft.id}&paso=${step}`));
+
   function goTo(next: number) {
     setStep(next);
     window.scrollTo?.({ top: 0 });
@@ -105,7 +111,6 @@ export function HouseholdWizard({
         <StepAppliances
           appliances={draft.appliances}
           params={params}
-          navigate={navigate}
           onChange={(appliances) =>
             setDraft((current) => {
               // Resolver una actualización funcional una sola vez evita aplicar
@@ -125,6 +130,7 @@ export function HouseholdWizard({
           }
           startOpen={!existing}
           onNext={() => goTo(2)}
+          onLearn={learn}
         />
       )}
 
@@ -135,6 +141,7 @@ export function HouseholdWizard({
           onHousehold={(change) => setDraft((current) => ({ ...current, ...change }))}
           onNext={() => goTo(3)}
           onBack={() => goTo(1)}
+          onLearn={learn}
         />
       )}
 
@@ -181,7 +188,7 @@ export function HouseholdWizard({
             <ul className="plain-list">
               {draft.appliances.map((appliance) => (
                 <li key={appliance.id}>
-                  <span><strong>{appliance.name}</strong><small>{appliance.quantity} × {fmtW(appliance.powerW)}</small></span>
+                  <span><strong>{appliance.name}</strong><small>{appliance.quantity} × {loadText(appliance, params)}</small></span>
                   {draft.night.essentialIds.includes(appliance.id) && <span className="tag">De noche</span>}
                 </li>
               ))}
@@ -209,6 +216,8 @@ export function HouseholdWizard({
           )}
 
           <KitPromo disabled={draft.appliances.length === 0} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)} />
+
+          <LearnLink topic="basico" onOpen={learn} />
 
           <div className="action-bar">
             <div className="action-bar__buttons">

@@ -16,6 +16,8 @@ La rama principal contiene una aplicación funcional con:
 - Simulación energética con escenarios horarios de retorno de la red y apagón total.
 - Comprobación de ofertas introducidas manualmente.
 - Pantalla **Aprender** (`/aprender`, desde Inicio): conceptos básicos (W, kWh, Ah, inversor, BMS…) con ejemplos interactivos. Los cálculos viven en `src/domain/learn/examples.ts` y el texto de las lecciones en `src/screens/learn/lessons.ts`.
+- **Consumo de la etiqueta**: en el perfil de cada equipo se puede escribir el consumo en kWh por año, mes o día (en vez de la potencia). La potencia mientras funciona se deduce con las horas de uso y el ciclo de trabajo (`effectivePowerW` → `calculator/consumption.ts`), así la energía diaria es la de la etiqueta. Las conversiones (año ÷ 365, mes ÷ 30,4, ×1.000 para Wh) son las mismas que explica Aprender.
+- **Aprender por temas y enlaces rápidos**: `/aprender?tema=<tema>&desde=<ruta>`. Cada zona puede enlazar con su tema con `<LearnLink>`; Aprender lo muestra primero y, al salir (flecha de volver o botón «Volver a …»), devuelve a la zona de origen. La ruta de vuelta se valida en `domain/learn/topics.ts` (sólo zonas internas conocidas). Zonas ya enlazadas: Mi casa (3 pasos) y Kits recomendados.
 - Historial local de resultados y datos persistidos en el navegador.
 - Información de contacto del instalador y enlaces de llamada/WhatsApp.
 - PWA con service worker y caché para uso sin conexión después de una carga satisfactoria.

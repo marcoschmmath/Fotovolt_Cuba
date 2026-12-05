@@ -13,6 +13,7 @@ import { Contact } from './screens/Contact';
 import { OfferCheck } from './screens/OfferCheck';
 import { Recommendations } from './screens/Recommendations';
 import { householdPath, resultPath, systemPath } from './app/selection';
+import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
 
 /**
@@ -36,9 +37,9 @@ const parse = (hash: string) => {
     id: params.get('id'),
     hogar: params.get('hogar'),
     nuevo: params.get('nuevo'),
-    paso: Number.isInteger(pasoRaw) && pasoRaw >= 1 ? pasoRaw : undefined,
     tema: params.get('tema'),
-    volver: params.get('volver'),
+    desde: params.get('desde'),
+    paso: Number.isInteger(pasoRaw) && pasoRaw >= 1 ? pasoRaw : undefined,
   };
 };
 
@@ -70,7 +71,9 @@ function useHashRoute() {
 
   const navigate = (path: string) => {
     const target = parse(`#${path}`);
-    if (read().path === target.path && read().id === target.id && read().hogar === target.hogar) {
+    const now = read();
+    // `tema` y `desde` cuentan: pasar de un tema de «Aprender» a otro es otra pantalla.
+    if (now.path === target.path && now.id === target.id && now.hogar === target.hogar && now.tema === target.tema && now.desde === target.desde) {
       window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       return;
     }
@@ -96,14 +99,9 @@ function headerTitle(path: string): string {
   return titles[path] ?? 'Fotovolt Cuba';
 }
 
-function isSafeContextRoute(route: string): boolean {
-  if (!route.startsWith('/')) return false;
-  const path = route.split('?')[0];
-  return ['/hogar', '/instalacion', '/resultado', '/simulacion', '/recomendar', '/oferta', '/catalogo', '/equipos', '/aprender', '/contacto', '/'].includes(path);
-}
-
-function backTarget(path: string, id: string | null, volver: string | null): string {
-  if (path === '/aprender' && volver && isSafeContextRoute(volver)) return volver;
+/** Con `desde` (un enlace rápido de otra zona), «Aprender» devuelve a esa zona. */
+function backTarget(path: string, id: string | null, desde: string | null): string {
+  if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
   if (path === '/equipos' && id) return '/equipos';
   return '/';
@@ -131,7 +129,7 @@ export default function App() {
             </>
           ) : (
             <>
-              <button type="button" className="topbar__back topbar__back--icon" onClick={() => navigate(backTarget(route.path, route.id, route.volver))} aria-label="Volver">
+              <button type="button" className="topbar__back topbar__back--icon" onClick={() => navigate(backTarget(route.path, route.id, route.desde))} aria-label="Volver">
                 <Icon name="chevron" size={22} />
               </button>
               <strong className="topbar__page-title">{headerTitle(route.path)}</strong>
@@ -156,7 +154,7 @@ export default function App() {
         {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
         {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
         {route.path === '/catalogo' && <Catalog />}
-        {route.path === '/aprender' && <Learn navigate={navigate} topic={['etiquetas', 'potencia', 'bateria', 'paneles', 'inversores'].includes(route.tema ?? '') ? route.tema as 'etiquetas' | 'potencia' | 'bateria' | 'paneles' | 'inversores' : undefined} />}
+        {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
         {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} />}
         {route.path === '/contacto' && <Contact />}
       </main>

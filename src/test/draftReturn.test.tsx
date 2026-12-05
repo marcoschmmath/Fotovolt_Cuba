@@ -1,0 +1,119 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import App from '../App';
+import { AppProvider } from '../app/AppContext';
+import { createInitialState, type AppState } from '../domain/persistence/storage';
+import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../domain/household/types';
+import { appliance } from './fixtures';
+
+/** El asistente de sistema sigue como se dejó tras visitar «Aprender» desde sus enlaces rápidos. */
+
+declare global {
+  // eslint-disable-next-line no-var
+  var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
+}
+
+const KEY = 'calculadora-solar-cuba:v4';
+let root: Root | null = null;
+let host: HTMLElement;
+
+const home: HouseholdProfile = {
+  id: 'h1',
+  name: 'Casa de prueba',
+  appliances: [appliance({ id: 'a1', name: 'Nevera', powerW: 150, hoursPerDay: 24, schedule: 'both' })],
+  cooking: { ...DEFAULT_COOKING },
+  activities: defaultCookingActivities(),
+  night: { essentialIds: ['a1'] },
+  voltage: 'both',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+const withHome = (): AppState => ({ ...createInitialState(), households: [home], activeHouseholdId: 'h1' });
+
+beforeAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+});
+beforeEach(() => {
+  window.localStorage.clear();
+  window.location.hash = '#/';
+  window.scrollTo = () => {};
+});
+afterEach(() => {
+  stop();
+});
+
+function stop() {
+  act(() => root?.unmount());
+  root = null;
+  host?.remove();
+}
+function start(hash: string) {
+  window.localStorage.setItem(KEY, JSON.stringify(withHome()));
+  window.location.hash = hash;
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => root!.render(createElement(AppProvider, null, createElement(App))));
+}
+
+const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+const click = async (element: HTMLElement) => {
+  act(() => element.click());
+  await wait(40);
+};
+const panelCount = () => {
+  const label = [...host.querySelectorAll('label')].find((item) => item.textContent === 'Cantidad de paneles')!;
+  return (document.getElementById(label.htmlFor) as HTMLInputElement).value;
+};
+
+describe('asistente de sistema y enlaces rápidos a Aprender', () => {
+  const sumar = () => host.querySelector<HTMLElement>('[aria-label="Sumar: Cantidad de paneles"]')!;
+
+  it('cada equipo enlaza con baterías, inversor y paneles y recuerda volver a Mi sistema', async () => {
+    for (const label of ['¿Cómo interpretar la potencia de los paneles?', '¿Qué significan Wh y kWh en una batería?', '¿Cómo interpretar potencia nominal y pico?']) {
+      start('#/instalacion?hogar=h1');
+      await click(button(label));
+      expect(window.location.hash, label).toBe(`#/aprender?tema=sistema&desde=${encodeURIComponent('/instalacion?hogar=h1')}`);
+      stop();
+    }
+  });
+
+  it('al volver desde Aprender recupera lo que se había configurado', async () => {
+    start('#/instalacion?hogar=h1');
+    for (let index = 0; index < 3; index += 1) await click(sumar());
+    expect(panelCount()).toBe('3');
+    await click(button('¿Cómo interpretar la potencia de los paneles?'));
+    expect(host.querySelector('.learn-return')!.textContent).toContain('Mi sistema');
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Volver a Mi sistema')!);
+    expect(window.location.hash).toBe('#/instalacion?hogar=h1');
+    expect(panelCount()).toBe('3');
+  });
+
+  it('la flecha de volver de la barra superior también lo recupera', async () => {
+    start('#/instalacion?hogar=h1');
+    await click(sumar());
+    await click(sumar());
+    await click(button('¿Cómo interpretar potencia nominal y pico?'));
+    await click(host.querySelector<HTMLElement>('[aria-label="Volver"]')!);
+    expect(panelCount()).toBe('2');
+  });
+
+  it('el borrador recuperado se usa una sola vez: entrar de nuevo empieza de cero', async () => {
+    start('#/instalacion?hogar=h1');
+    await click(sumar());
+    await click(button('¿Cómo interpretar la potencia de los paneles?'));
+    await click(host.querySelector<HTMLElement>('[aria-label="Volver"]')!);
+    expect(panelCount()).toBe('1');
+    stop();
+    start('#/instalacion?hogar=h1');
+    expect(panelCount()).toBe('0');
+  });
+
+  it('sin visitar Aprender el asistente empieza con 0 paneles', () => {
+    start('#/instalacion?hogar=h1');
+    expect(panelCount()).toBe('0');
+  });
+});

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
+import { LearnLink } from '../ui/LearnLink';
+import { learnPath } from '../domain/learn/topics';
 import { groupDescription, groupRecommendations, groupTitle } from '../domain/recommender/groups';
 import { lastKit, recommend, type Recommendation } from '../domain/recommender/recommend';
 import { systemParams } from '../domain/system/types';
@@ -122,6 +124,8 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
           </section>
         );
       })}
+
+      <LearnLink topic="sistema" onOpen={(topic) => navigate(learnPath(topic, `/recomendar?hogar=${household.id}`))} />
 
       {results.length < TIER_IDS.length ? (
         <p className="field__hint" role="status">Calculando…</p>

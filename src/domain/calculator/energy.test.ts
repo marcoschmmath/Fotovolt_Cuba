@@ -4,70 +4,9 @@ import {
   buildDailyDemand,
   dutyOnFraction,
   effectivePowerW,
-  labelDailyKwh,
-  labelEnergyCompatibility,
   peakDesignW,
 } from './energy';
 import { appliance, params } from '../../test/fixtures';
-
-describe('consumo desde etiquetas energéticas', () => {
-  it('convierte 365 kWh/año en 1 kWh/día', () => {
-    expect(labelDailyKwh(365, 'year')).toBeCloseTo(1, 9);
-  });
-
-  it('convierte 30 kWh/mes usando el mes promedio', () => {
-    expect(labelDailyKwh(30, 'month')).toBeCloseTo(30 / (365 / 12), 9);
-  });
-
-  it('usa la etiqueta para energía y cantidad sin reemplazar la potencia instantánea', () => {
-    const a = appliance({
-      powerW: 150,
-      quantity: 2,
-      instantPowerSource: 'known',
-      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
-      hoursPerDay: 24,
-    });
-    const p = params();
-    const energy = analyzeEnergy([a], p);
-    expect(energy.dailyKwh).toBeCloseTo(2, 6);
-    expect(effectivePowerW(a, p)).toBe(150);
-  });
-
-  it('una etiqueta sin potencia conocida no contribuye al pico de inversor', () => {
-    const a = appliance({
-      powerW: 0,
-      instantPowerSource: 'unknown',
-      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
-    });
-    const energy = analyzeEnergy([a], params());
-    expect(energy.dailyKwh).toBeCloseTo(1, 6);
-    expect(energy.peakSimultaneousW).toBe(0);
-  });
-
-  it('distribuye la etiqueta entre día y noche respetando el horario', () => {
-    const a = appliance({
-      quantity: 1,
-      instantPowerSource: 'unknown',
-      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
-      hoursPerDay: 24,
-      schedule: 'both',
-    });
-    const energy = analyzeEnergy([a], params());
-    expect(energy.dayKwh).toBeGreaterThan(0);
-    expect(energy.nightKwh).toBeGreaterThan(0);
-    expect(energy.dayKwh + energy.nightKwh).toBeCloseTo(1, 6);
-  });
-
-  it('identifica incompatibilidad entre etiqueta y potencia declarada', () => {
-    const a = appliance({
-      powerW: 1000,
-      hoursPerDay: 24,
-      instantPowerSource: 'known',
-      energyLabel: { valueKwh: 365, period: 'year', dailyKwh: 1 },
-    });
-    expect(labelEnergyCompatibility(a).warning).toContain('24.00 kWh/día');
-  });
-});
 
 describe('energía y perfiles de carga', () => {
   it('E_d = Σ(P·n·h)/1000 para un equipo diurno', () => {
@@ -142,5 +81,63 @@ describe('energía y perfiles de carga', () => {
     const summed = demand.reduce((sum, d) => sum + d.totalW * (p.stepMinutes / 60) / 1000, 0);
     expect(energy.dailyKwh).toBeCloseTo(summed, 9);
     expect(energy.byPriorityKwh.important).toBeCloseTo(0.1, 6);
+  });
+});
+
+describe('consumo de la etiqueta', () => {
+  it('la energía diaria es la de la etiqueta (365 kWh al año = 1 kWh al día)', () => {
+    const energy = analyzeEnergy([appliance({ powerW: 999, hoursPerDay: 5, consumption: { kwh: 365, per: 'year' } })], params());
+    expect(energy.dailyKwh).toBeCloseTo(1, 6);
+  });
+
+  it('manda sobre la potencia escrita y sobre los BTU/h', () => {
+    const withPower = appliance({ powerW: 5000, hoursPerDay: 4, consumption: { kwh: 146, per: 'year' } });
+    expect(effectivePowerW(withPower, params())).toBeCloseTo(100, 6);
+    const withBtu = appliance({ powerW: 1200, hoursPerDay: 4, btuPerHour: 12000, eer: 10, powerIsEstimate: true, consumption: { kwh: 146, per: 'year' } });
+    expect(effectivePowerW(withBtu, params())).toBeCloseTo(100, 6);
+  });
+
+  it('la cantidad multiplica el consumo de UN equipo', () => {
+    const one = analyzeEnergy([appliance({ quantity: 1, hoursPerDay: 5, consumption: { kwh: 60, per: 'month' } })], params());
+    const three = analyzeEnergy([appliance({ quantity: 3, hoursPerDay: 5, consumption: { kwh: 60, per: 'month' } })], params());
+    expect(three.dailyKwh).toBeCloseTo(3 * one.dailyKwh, 6);
+  });
+
+  it('año, mes y día de la misma etiqueta dan la misma energía', () => {
+    const daily = (kwh: number, per: 'day' | 'month' | 'year') =>
+      analyzeEnergy([appliance({ hoursPerDay: 6, consumption: { kwh, per } })], params()).dailyKwh;
+    expect(daily(730, 'year')).toBeCloseTo(daily(730 / 12, 'month'), 6);
+    expect(daily(730, 'year')).toBeCloseTo(daily(2, 'day'), 6);
+  });
+
+  it('una nevera con ciclo de trabajo conserva la energía de la etiqueta', () => {
+    const fridge = appliance({ hoursPerDay: 24, schedule: 'both', dutyCycle: 0.35, profile: 'cyclic', consumption: { kwh: 300, per: 'year' } });
+    expect(analyzeEnergy([fridge], params({ cyclicCycleMinutes: 20 })).dailyKwh).toBeCloseTo(300 / 365, 2);
+  });
+
+  it('cambia la hora de uso y cambia la potencia, no la energía', () => {
+    const at = (hoursPerDay: number) => appliance({ hoursPerDay, consumption: { kwh: 146, per: 'year' } });
+    expect(effectivePowerW(at(5), params())).toBeGreaterThan(effectivePowerW(at(8), params()));
+    expect(analyzeEnergy([at(5)], params()).dailyKwh).toBeCloseTo(analyzeEnergy([at(8)], params()).dailyKwh, 6);
+  });
+
+  it('la energía de la etiqueta llega a los intervalos horarios que consume el simulador', () => {
+    const label = appliance({ hoursPerDay: 24, schedule: 'both', consumption: { kwh: 876, per: 'year' } }); // 2,4 kWh al día
+    const plain = appliance({ hoursPerDay: 24, schedule: 'both', powerW: 100 }); // 2,4 kWh al día
+    const intervalsKwh = (item: ReturnType<typeof appliance>) => {
+      const demand = buildDailyDemand([item], params());
+      return demand.reduce((sum, interval) => sum + interval.totalW, 0) * (24 / demand.length) / 1000;
+    };
+    expect(intervalsKwh(label)).toBeGreaterThan(0);
+    expect(intervalsKwh(label)).toBeCloseTo(intervalsKwh(plain), 6);
+  });
+
+  it('sin horas de uso el equipo no consume y no rompe nada', () => {
+    const energy = analyzeEnergy([appliance({ hoursPerDay: 0, consumption: { kwh: 146, per: 'year' } })], params());
+    expect(energy.dailyKwh).toBe(0);
+  });
+
+  it('un consumo de 0 kWh no cuenta: se usa la potencia escrita', () => {
+    expect(effectivePowerW(appliance({ powerW: 80, consumption: { kwh: 0, per: 'year' } }), params())).toBe(80);
   });
 });

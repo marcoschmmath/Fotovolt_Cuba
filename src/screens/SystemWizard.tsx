@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useApp } from '../app/AppContext';
+import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
 import { DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W } from '../domain/core/defaults';
 import { batteryPack } from '../domain/calculator/battery';
 import { electricalDemand } from '../domain/calculator/loads';
 import { householdForTier, TIER_INFO } from '../domain/household/tiers';
 import { checkInverterCompatibility } from '../domain/calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../domain/calculator/pv';
+import { learnPath, type LearnTopicId } from '../domain/learn/topics';
 import { uid } from '../domain/persistence/storage';
 import { systemParams, type SystemConfiguration } from '../domain/system/types';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../domain/core/types';
@@ -26,6 +28,11 @@ import {
 } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
 import { KitPromo } from '../ui/KitPromo';
+import { LearnLink } from '../ui/LearnLink';
+
+/** Ruta de esta pantalla: a ella vuelve «Aprender» y con ella se reconoce el borrador guardado. */
+const systemRoute = (installationId: string | undefined, householdId: string) =>
+  installationId ? `/instalacion?id=${installationId}` : `/instalacion?hogar=${householdId}`;
 
 /** Workflow B — diseñar (o editar) una instalación para un hogar existente. */
 export function SystemWizard({ navigate, installationId, initialHouseholdId }: { navigate: (path: string) => void; installationId?: string; initialHouseholdId?: string }) {
@@ -36,12 +43,17 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
   // Entrar con `?hogar=...` siempre significa crear una instalación nueva.
   const activeInstallation = editing;
 
+  // Si se vuelve de «Aprender», se recupera el borrador que había antes de irse.
+  const stashKey = systemRoute(installationId, initialHouseholdId ?? '');
+  const [stashed] = useState(() => peekDraft<{ draft: SystemConfiguration; householdId: string }>(stashKey));
+  useEffect(() => clearDraft(stashKey), [stashKey]);
+
   const [householdId, setHouseholdId] = useState(
-    editing?.householdProfileId ?? initialHouseholdId ?? state.activeHouseholdId ?? households[0]?.id ?? '',
+    stashed?.householdId ?? editing?.householdProfileId ?? initialHouseholdId ?? state.activeHouseholdId ?? households[0]?.id ?? '',
   );
   const [draft, setDraft] = useState<SystemConfiguration>(
     () =>
-      activeInstallation ?? {
+      stashed?.draft ?? activeInstallation ?? {
         id: uid('inst'),
         householdProfileId: editing?.householdProfileId ?? initialHouseholdId ?? state.activeHouseholdId ?? households[0]?.id ?? '',
         name: 'Instalación principal',
@@ -59,6 +71,13 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
   );
   const [manualKind, setManualKind] = useState<'panels' | 'batteries' | 'inverters' | null>(null);
   const [saved, setSaved] = useState('');
+
+  /** Abre «Aprender»; al volver, esta pantalla reaparece tal como se dejó. */
+  const learn = (topic: LearnTopicId) => {
+    const route = systemRoute(installationId, householdId);
+    stashDraft(route, { draft, householdId });
+    navigate(learnPath(topic, route));
+  };
 
   const household = households.find((h) => h.id === householdId) ?? null;
   const panel = state.panels.find((p) => p.id === draft.panelId) ?? null;
@@ -247,7 +266,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
             </select>
           </Field>
           <QtyStepper label="Cantidad de paneles" value={draft.panelCount} min={0} max={200} onChange={(v) => setDraft((c) => ({ ...c, panelCount: v }))} />
-          <button type="button" className="linkish" onClick={() => navigate(`/aprender?tema=paneles&volver=${encodeURIComponent(window.location.hash.replace(/^#/, '') || '/instalacion')}`)}>¿Cómo interpretar la potencia de los paneles?</button>
+          <LearnLink topic="sistema" label="¿Cómo interpretar la potencia de los paneles?" onOpen={learn} />
         </>
       ))}
 
@@ -264,7 +283,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
           <p className="field__hint">
             {pack ? `Energía utilizable: ${fmtKwh(pack.usableKwh)}. ` : ''}Se calculan como baterías iguales conectadas en paralelo.
           </p>
-          <button type="button" className="linkish" onClick={() => navigate(`/aprender?tema=bateria&volver=${encodeURIComponent(window.location.hash.replace(/^#/, '') || '/instalacion')}`)}>¿Qué significan Wh y kWh en una batería?</button>
+          <LearnLink topic="sistema" label="¿Qué significan Wh y kWh en una batería?" onOpen={learn} />
         </>
       ))}
 
@@ -285,7 +304,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
           {inverter && inverter.acVoltages.length === 0 && (
             <Note level="info">No se conoce la tensión de salida de este inversor: queda sin verificar.</Note>
           )}
-          <button type="button" className="linkish" onClick={() => navigate(`/aprender?tema=inversores&volver=${encodeURIComponent(window.location.hash.replace(/^#/, '') || '/instalacion')}`)}>¿Cómo interpretar potencia nominal y pico?</button>
+          <LearnLink topic="sistema" label="¿Cómo interpretar potencia nominal y pico?" onOpen={learn} />
         </>
       ))}
 

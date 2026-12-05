@@ -166,10 +166,6 @@ export function computeSizing(input: SizingInput): SizingResult {
   const batteryCount = batteryCountFor(targetBatteryKwh, input.battery);
   const targetPvW = requiredPvWatts(energy, input.params, input.battery);
 
-  if (input.appliances.some((a) => a.energyLabel && a.instantPowerSource === 'unknown')) {
-    note(diagnostics, 'warning', 'UNKNOWN_INSTANT_POWER', 'Uno o más equipos usan la etiqueta sin potencia instantánea conocida. La autonomía y la energía son verificables, pero no se puede confirmar completamente la compatibilidad del inversor.');
-  }
-
   if (energy.dailyKwh <= 0) {
     note(diagnostics, 'warning', 'NO_LOADS', 'Aún no hay equipos con consumo. Añade equipos en el paso 1.');
     // A8/M17: sin consumo no hay nada que dimensionar. Antes se seguía

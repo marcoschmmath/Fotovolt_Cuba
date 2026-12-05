@@ -5,6 +5,9 @@ import type { Appliance, DesignParams } from '../../domain/core/types';
 import { nightEssentialKwh } from '../../domain/simulator/bridge';
 import { formatHour } from '../../ui/charts';
 import { Button, Chip, Note, NumberField, fmtKwh, fmtW } from '../../ui/components';
+import { LearnLink } from '../../ui/LearnLink';
+import { effectivePowerW } from '../../domain/calculator/energy';
+import type { LearnTopicId } from '../../domain/learn/topics';
 import { Icon } from '../../ui/icons';
 import { hasCookingAppliances } from '../../domain/catalog/appliances';
 
@@ -34,12 +37,15 @@ export function StepHabits({
   onHousehold,
   onNext,
   onBack,
+  onLearn,
 }: {
   household: HouseholdProfile;
   params: DesignParams;
   onHousehold: (change: Partial<HouseholdProfile>) => void;
   onNext: () => void;
   onBack: () => void;
+  /** Abre «Aprender» en un tema; quien lo pasa decide a dónde se vuelve. */
+  onLearn?: (topic: LearnTopicId) => void;
 }) {
   const nightKwh = useMemo(() => nightEssentialKwh(household, params), [household, params]);
 
@@ -82,7 +88,7 @@ export function StepHabits({
                 <span className="list-row__body">
                   <strong>{appliance.name}</strong>
                   <span className="field__hint">
-                    {fmtW(appliance.powerW * appliance.quantity)} · {appliance.hoursPerDay} h al día
+                    {fmtW(effectivePowerW(appliance, params) * appliance.quantity)} · {appliance.hoursPerDay} h al día
                     {suggested ? ' · suele usarse de noche' : ''}
                   </span>
                 </span>
@@ -300,6 +306,8 @@ export function StepHabits({
         </section>
         </>
       )}
+
+      {onLearn && <LearnLink topic="uso" onOpen={onLearn} />}
 
       <div className="action-bar">
         <div className="action-bar__buttons">

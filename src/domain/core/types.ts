@@ -6,15 +6,14 @@
 export type Priority = 'critical' | 'important' | 'discretionary';
 export type Schedule = 'day' | 'night' | 'both' | 'custom';
 export type LoadProfileKind = 'constant' | 'cyclic' | 'modulated';
-export type LabelConsumptionPeriod = 'month' | 'year';
-export type InstantPowerSource = 'known' | 'estimated' | 'unknown';
 
-export interface EnergyLabel {
-  /** Valor declarado en la etiqueta, en kWh. */
-  valueKwh: number;
-  period: LabelConsumptionPeriod;
-  /** Promedio diario normalizado en kWh/día. */
-  dailyKwh: number;
+/** Periodo al que se refiere el consumo de una etiqueta. */
+export type ConsumptionPeriod = 'day' | 'month' | 'year';
+
+/** Consumo de UN equipo tal como lo dice su etiqueta (kWh por día, mes o año). */
+export interface LabelConsumption {
+  kwh: number;
+  per: ConsumptionPeriod;
 }
 
 export interface Appliance {
@@ -23,12 +22,8 @@ export interface Appliance {
   category: string;
   icon: string;
   quantity: number;
-  /** Potencia eléctrica activa conocida o estimada en W (no térmica). */
+  /** Potencia eléctrica activa en W (no térmica). */
   powerW: number;
-  /** Procedencia de powerW. En equipos antiguos se infiere como conocida. */
-  instantPowerSource?: InstantPowerSource;
-  /** Si existe, el consumo diario debe venir de la etiqueta, no de powerW × horas. */
-  energyLabel?: EnergyLabel;
   /** Horas de uso al día. */
   hoursPerDay: number;
   /** Franja horaria de uso. */
@@ -41,6 +36,13 @@ export interface Appliance {
   /** Fracción del tiempo activo en la que el equipo consume su potencia nominal. */
   dutyCycle: number;
   profile: LoadProfileKind;
+  /**
+   * Consumo de la etiqueta, por equipo. Si existe, MANDA sobre `powerW`: la
+   * potencia mientras funciona se deduce de él (ver `consumption.ts`) y la
+   * energía diaria coincide con la de la etiqueta. `powerW` se conserva como
+   * valor de reserva al volver a introducir la potencia.
+   */
+  consumption?: LabelConsumption;
   /** BTU/h conocidos (sólo climatización). Nunca se confunden con vatios. */
   btuPerHour?: number;
   /** true cuando powerW se estimó a partir de BTU/h y aún no se corrigió con la placa. */
