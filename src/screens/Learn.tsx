@@ -299,13 +299,13 @@ export function Learn({ navigate, topic, from }: { navigate: (path: string) => v
       <nav className="learn-index" aria-label="Temas de aprendizaje">
         <span className="learn-topic__eyebrow">ELIGE UN TEMA</span>
         {LEARN_TOPICS.map((item, index) => (
-          <a key={item.id} href={`#tema-${item.id}`} className={topic === item.id ? 'is-current' : ''}>
+          <a key={item.id} href={`#tema-${item.id}`} onClick={(event) => { event.preventDefault(); document.getElementById(`tema-${item.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={topic === item.id ? 'is-current' : ''}>
             <span>{String(index + 1).padStart(2, '0')}</span>
             <span><strong>{item.title}</strong><small>{item.summary}</small></span>
             <Icon name="chevron" size={18} />
           </a>
         ))}
-        <a href="#guardar-comparar">
+        <a href="#guardar-comparar" onClick={(event) => { event.preventDefault(); document.getElementById("guardar-comparar")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
           <span>05</span>
           <span><strong>Guarda y compara</strong><small>Compara alternativas y prepara la consulta al instalador.</small></span>
           <Icon name="chevron" size={18} />

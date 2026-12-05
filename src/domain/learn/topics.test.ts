@@ -12,7 +12,7 @@ describe('temas de Aprender', () => {
 
   it('la sección de etiquetas es la primera', () => {
     expect(LEARN_TOPICS[0].id).toBe('etiquetas');
-    expect(learnTopic('etiquetas').title).toBe('Leer la etiqueta de un equipo');
+    expect(learnTopic('etiquetas').title).toBe('Conoce el consumo de tu vivienda');
   });
 
   it('isLearnTopic sólo acepta temas conocidos', () => {

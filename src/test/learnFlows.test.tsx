@@ -108,12 +108,14 @@ describe('acceso desde Inicio', () => {
 });
 
 describe('pantalla Aprender', () => {
-  it('muestra el título, el recorrido de la energía y todas las lecciones', () => {
+  it('muestra el título, el recorrido de la energía y todas las explicaciones', () => {
     start(withHome(), '#/aprender');
-    expect(host.querySelector('h1')?.textContent).toBe('La electricidad, sin complicaciones');
+    expect(host.querySelector('h1')?.textContent).toBe('Entiende tu sistema solar, paso a paso');
     expect(host.querySelectorAll('.learn-chain li')).toHaveLength(4);
     expect(host.querySelector('.topbar__page-title')?.textContent).toBe('Aprender');
-    expect(host.querySelectorAll('details.lesson')).toHaveLength(LESSONS.length);
+    expect(host.querySelectorAll('.learn-article')).toHaveLength(LESSONS.length + 2);
+    expect(host.querySelectorAll('details.lesson')).toHaveLength(0);
+    expect(host.querySelectorAll('.learn-index a')).toHaveLength(5);
     for (const lesson of LESSONS) expect(host.textContent).toContain(lesson.title);
   });
 
