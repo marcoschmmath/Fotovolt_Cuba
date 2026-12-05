@@ -73,9 +73,9 @@ export interface AppState {
   inverters: InverterSpec[];
 }
 
-const KEY = 'calculadora-solar-cuba:v4';
+const KEY = 'calculadora-solar-cuba:v5';
 /** Versión del esquema. Subir aquí obliga a una migración explícita. */
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 /** Únicos pasos de simulación admitidos (M1). */
 export const SUPPORTED_STEPS = [5, 10, 15, 30, 60] as const;
@@ -238,6 +238,10 @@ function sanitizeAppliance(value: unknown): Appliance | null {
     ...(typeof value.btuPerHour === 'number' && value.btuPerHour > 0 ? { btuPerHour: value.btuPerHour } : {}),
     ...(typeof value.eer === 'number' && value.eer > 0 ? { eer: value.eer } : {}),
     powerIsEstimate: value.powerIsEstimate === true,
+    instantaneousPowerSource:
+      value.instantaneousPowerSource === 'known' || value.instantaneousPowerSource === 'estimated' || value.instantaneousPowerSource === 'unknown'
+        ? value.instantaneousPowerSource
+        : (consumption ? 'unknown' as const : (value.powerIsEstimate === true ? 'estimated' as const : (powerW > 0 ? 'known' as const : 'unknown' as const))),
     ...(typeof value.note === 'string' ? { note: value.note } : {}),
     custom: value.custom === true,
   };
@@ -250,6 +254,29 @@ function migrate(state: Record<string, unknown>): Record<string, unknown> {
   // restringirse a los pasos admitidos. Los datos de equipo no cambian.
   if (version < 2) {
     version = 2;
+  } else if (version === 4) {
+    const households = Array.isArray(state.households)
+      ? state.households.map((rawHousehold) => {
+          if (!isRecord(rawHousehold) || !Array.isArray(rawHousehold.appliances)) return rawHousehold;
+          return {
+            ...rawHousehold,
+            appliances: rawHousehold.appliances.map((rawAppliance) => {
+              if (!isRecord(rawAppliance)) return rawAppliance;
+              const consumption = isRecord(rawAppliance.consumption) ? rawAppliance.consumption : undefined;
+              const source = rawAppliance.instantaneousPowerSource;
+              return {
+                ...rawAppliance,
+                instantaneousPowerSource:
+                  source === 'known' || source === 'estimated' || source === 'unknown'
+                    ? source
+                    : (consumption ? 'unknown' : (rawAppliance.powerIsEstimate === true ? 'estimated' : (typeof rawAppliance.powerW === 'number' && rawAppliance.powerW > 0 ? 'known' : 'unknown'))),
+              };
+            }),
+          };
+        })
+      : state.households;
+    version = 5;
+    return { ...state, households, version };
   }
   return { ...state, version };
 }
@@ -490,6 +517,7 @@ export function loadState(): AppState {
     // v3 y anteriores para conservar viviendas, instalaciones y simulaciones.
     const raw =
       localStorage.getItem(KEY) ??
+      localStorage.getItem('calculadora-solar-cuba:v4') ??
       localStorage.getItem('calculadora-solar-cuba:v3') ??
       localStorage.getItem('calculadora-solar-cuba:v1') ??
       localStorage.getItem('calculadora-solar-cuba:v2');
@@ -640,6 +668,7 @@ export function saveState(state: AppState): boolean {
       'calculadora-solar-cuba:v1',
       'calculadora-solar-cuba:v2',
       'calculadora-solar-cuba:v3',
+      'calculadora-solar-cuba:v4',
     ]) {
       try {
         localStorage.removeItem(legacyKey);

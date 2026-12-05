@@ -55,6 +55,37 @@ describe('motor de dimensionamiento', () => {
     expect(autonomies[2]).toBeGreaterThan(autonomies[0]);
   });
 
+  it('marca potencia instantánea desconocida sin inventar un pico a partir de la etiqueta', () => {
+    const label = appliance({
+      powerW: 0,
+      hoursPerDay: 24,
+      schedule: 'both',
+      consumption: { kwh: 365, per: 'year' },
+      instantaneousPowerSource: 'unknown',
+      surgeFactor: 3,
+    });
+    const sizing = computeSizing(sizingInput({ appliances: [label] }));
+
+    expect(sizing.energy.dailyKwh).toBeCloseTo(1, 6);
+    expect(sizing.energy.peaks).toHaveLength(0);
+    expect(sizing.diagnostics).toContainEqual(expect.objectContaining({ code: 'UNKNOWN_INSTANT_POWER' }));
+  });
+
+  it('usa una potencia instantánea conocida en el arranque, no la derivada de kWh', () => {
+    const label = appliance({
+      powerW: 1200,
+      hoursPerDay: 24,
+      consumption: { kwh: 365, per: 'year' },
+      instantaneousPowerSource: 'known',
+      surgeFactor: 3,
+    });
+    const sizing = computeSizing(sizingInput({ appliances: [label] }));
+
+    expect(sizing.energy.peaks[0].runningW).toBe(1200);
+    expect(sizing.energy.peaks[0].surgeW).toBe(3600);
+    expect(sizing.diagnostics.some((d) => d.code === 'UNKNOWN_INSTANT_POWER')).toBe(false);
+  });
+
   it('no propone capacidades fijas: cambian con el consumo', () => {
     const small = computeSizing(sizingInput());
     const big = computeSizing(

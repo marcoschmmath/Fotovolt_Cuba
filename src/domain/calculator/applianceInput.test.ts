@@ -45,8 +45,9 @@ describe('cambio de modo', () => {
     const fridge = appliance({ powerW: 150, hoursPerDay: 24, dutyCycle: 0.35, profile: 'cyclic' });
     const withLabel = { ...fridge, ...startLabelInput(fridge, params()) };
     expect(dailyKwhPerUnit(withLabel, params())).toBeCloseTo(dailyKwhPerUnit(fridge, params()), 2);
-    // la potencia mientras funciona se mantiene cerca de la original
-    expect(effectivePowerW(withLabel, params())).toBeCloseTo(150, 0);
+    // la etiqueta conserva su energía, pero no demuestra la potencia instantánea
+    expect(effectivePowerW(withLabel, params())).toBe(0);
+    expect(withLabel.instantaneousPowerSource).toBe('unknown');
   });
 
   it('un aire estimado por BTU/h pasa a consumo con su energía estimada', () => {
@@ -63,10 +64,11 @@ describe('cambio de modo', () => {
   it('de vuelta a «potencia»: se escribe la potencia deducida y desaparece la etiqueta', () => {
     const tv = appliance({ powerW: 100, hoursPerDay: 5, consumption: { kwh: 146, per: 'year' } });
     const change = startPowerInput(tv, params());
-    expect(change.powerW).toBe(80);
+    expect(change.powerW).toBe(100);
     expect(change.consumption).toBeUndefined();
     expect(change.powerIsEstimate).toBe(false);
-    expect(effectivePowerW({ ...tv, ...change }, params())).toBe(80);
+    expect(change.instantaneousPowerSource).toBe('known');
+    expect(effectivePowerW({ ...tv, ...change }, params())).toBe(100);
   });
 
   it('ida y vuelta conserva la potencia (con el redondeo de la etiqueta)', () => {

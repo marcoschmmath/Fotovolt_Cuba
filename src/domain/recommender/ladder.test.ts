@@ -145,6 +145,24 @@ describe('escalera de kits', () => {
     expect(isLargerKit(kitSize(again), kitSize(big), 0)).toBe(true);
   }, 60_000);
 
+  it('no recomienda un kit con menos potencia fotovoltaica si no puede conservar el nivel anterior', () => {
+    const previous: Kit = {
+      panel: VERIFIED_PANELS[0],
+      panelCount: 8,
+      battery: VERIFIED_BATTERIES.find((item) => item.nominalKwh >= 10) ?? VERIFIED_BATTERIES[0],
+      batteryCount: 4,
+      inverter: VERIFIED_INVERTERS.find((item) => item.ratedW >= 10_000)!,
+    };
+    const result = recommend(fridgeOnly(), {
+      panels: [VERIFIED_PANELS[0]],
+      batteries: [VERIFIED_BATTERIES[0]],
+      inverters: [VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-growatt-5')!],
+    }, params, 'essential', { previous });
+
+    expect(result.kit).toBeNull();
+    expect(result.reason).toContain('mantenga o aumente el tamaño del kit anterior');
+  }, 60_000);
+
   it('lastKit devuelve el último kit encontrado y undefined si no hay ninguno', () => {
     expect(lastKit([])).toBeUndefined();
     expect(key(lastKit(ladder())!)).toBe(key(kits()[2]));

@@ -4,7 +4,7 @@ import type { Appliance, DesignParams, Priority, Schedule } from '../../domain/c
 import { uid } from '../../domain/persistence/storage';
 import { analyzeEnergy, effectivePowerW, peakDesignW } from '../../domain/calculator/energy';
 import { startLabelInput, startPowerInput } from '../../domain/calculator/applianceInput';
-import { PERIOD_LABELS, convertConsumption } from '../../domain/calculator/consumption';
+import { PERIOD_LABELS, convertConsumption, wattsFromLabel } from '../../domain/calculator/consumption';
 import type { ConsumptionPeriod } from '../../domain/core/types';
 import type { LearnTopicId } from '../../domain/learn/topics';
 import { Button, Chip, Field, NumberField, Note, QtyStepper, Segmented, fmt, fmtKwh, fmtW } from '../../ui/components';
@@ -45,8 +45,10 @@ const HIGH_DERIVED_W = 5000;
 
 function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { appliance: Appliance; params: DesignParams; onChange: (patch: Partial<Appliance>) => void; onRemove: () => void; onLearn?: (topic: LearnTopicId) => void }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const input = effectivePowerW(appliance, params);
   const label = appliance.consumption;
+  const input = label
+    ? wattsFromLabel(label, appliance.hoursPerDay, appliance.dutyCycle)
+    : effectivePowerW(appliance, params);
   const dailyKwh = label ? convertConsumption(label.kwh, label.per, 'day') : 0;
   return (
     <div className="editor">
@@ -89,8 +91,27 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
               <strong>
                 Equivale a {fmt(dailyKwh, 2)} kWh al día · {fmt(convertConsumption(label.kwh, label.per, 'month'), 1)} kWh al mes · {fmt(convertConsumption(label.kwh, label.per, 'year'), 0)} kWh al año
               </strong>
-              <small>{input > 0 ? `Mientras funciona gasta unos ${fmtW(input)}. La energía total es la de la etiqueta.` : 'Indica las horas de uso para calcular la potencia.'}</small>
+              <small>{input > 0 ? `Potencia media equivalente: ${fmtW(input)}. No representa necesariamente la potencia instantánea real.` : 'Indica las horas de uso para estimar la energía; la potencia instantánea sigue desconocida.'}</small>
             </p>
+            <div style={{ marginTop: '.8rem' }}>
+              <NumberField
+                label="Potencia instantánea conocida (opcional)"
+                value={appliance.instantaneousPowerSource === 'known' ? appliance.powerW : 0}
+                min={0}
+                step={10}
+                unit="W"
+                hint="Si no la conoces, déjala en 0. La etiqueta no permite demostrarla."
+                onChange={(v) => onChange({
+                  powerW: v > 0 ? v : 0,
+                  instantaneousPowerSource: v > 0 ? 'known' : 'unknown',
+                })}
+              />
+            </div>
+            {appliance.instantaneousPowerSource !== 'known' && (
+              <Note level="warning" title="Compatibilidad del inversor incompleta">
+                Falta la potencia instantánea real. La energía de la etiqueta se tendrá en cuenta, pero no se puede comprobar picos o arranque con esta potencia.
+              </Note>
+            )}
             {input > HIGH_DERIVED_W && (
               <Note level="warning" title="Potencia muy alta para un solo equipo">
                 Con estas horas de uso saldrían {fmtW(input)}. Comprueba si el consumo es {PERIOD_LABELS[label.per]} o de otro periodo, y las horas al día.

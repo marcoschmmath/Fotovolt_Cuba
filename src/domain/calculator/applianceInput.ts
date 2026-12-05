@@ -22,10 +22,23 @@ export function dailyKwhPerUnit(appliance: Appliance, params: DesignParams): num
 
 /** Cambios para pasar a «consumo de la etiqueta» con la energía que el equipo ya tiene. */
 export function startLabelInput(appliance: Appliance, params: DesignParams, per: ConsumptionPeriod = 'year'): Partial<Appliance> {
-  return { consumption: { kwh: niceKwh(fromDailyKwh(dailyKwhPerUnit(appliance, params), per)), per } };
+  return {
+    consumption: { kwh: niceKwh(fromDailyKwh(dailyKwhPerUnit(appliance, params), per)), per },
+    instantaneousPowerSource: 'unknown',
+  };
 }
 
-/** Cambios para volver a «potencia»: la potencia deducida pasa a ser el valor escrito. */
+/** Cambios para volver a «potencia»: el usuario declara explícitamente esa potencia. */
 export function startPowerInput(appliance: Appliance, params: DesignParams): Partial<Appliance> {
-  return { powerW: Math.max(1, Math.round(effectivePowerW(appliance, params))), consumption: undefined, powerIsEstimate: false };
+  const watts = effectivePowerW(appliance, params) > 0
+    ? Math.max(1, Math.round(effectivePowerW(appliance, params)))
+    : appliance.powerW > 0
+      ? appliance.powerW
+      : 0;
+  return {
+    powerW: watts,
+    consumption: undefined,
+    powerIsEstimate: false,
+    instantaneousPowerSource: watts > 0 ? 'known' : 'unknown',
+  };
 }

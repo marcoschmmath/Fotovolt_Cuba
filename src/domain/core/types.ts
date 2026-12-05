@@ -47,6 +47,8 @@ export interface Appliance {
   btuPerHour?: number;
   /** true cuando powerW se estimó a partir de BTU/h y aún no se corrigió con la placa. */
   powerIsEstimate?: boolean;
+  /** Origen de la potencia instantánea independiente de la energía de etiqueta. */
+  instantaneousPowerSource?: 'known' | 'estimated' | 'unknown';
   /** Eficiencia energética usada para estimar W a partir de BTU/h. */
   eer?: number;
   note?: string;

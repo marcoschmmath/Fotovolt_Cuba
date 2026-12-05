@@ -20,7 +20,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v4';
+const KEY = 'calculadora-solar-cuba:v5';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -76,7 +76,7 @@ function setInput(input: HTMLInputElement, value: string) {
 }
 const fieldInput = (labelStart: string) => {
   const label = [...host.querySelectorAll('label')].find((item) => item.textContent?.trim().startsWith(labelStart))!;
-  return (label.querySelector('input') ?? host.querySelector(`#${label.htmlFor}`)) as HTMLInputElement;
+  return (label.querySelector('input') ?? document.getElementById(label.htmlFor)) as HTMLInputElement;
 };
 const stored = () => JSON.parse(window.localStorage.getItem(KEY)!).households[0].appliances[0];
 const openEditor = async () => click(host.querySelector<HTMLElement>('.gear-row__main')!);
@@ -109,7 +109,7 @@ describe('consumo de la etiqueta en el perfil del equipo', () => {
     setInput(fieldInput('Consumo de la etiqueta'), '300');
     await wait(40);
     expect(derived()).toContain(`${fmt(300 / 365, 2)} kWh al día`);
-    expect(derived()).toContain(`${fmt(300 / PERIOD_DAYS.month, 1)} kWh al mes`);
+    expect(derived()).toContain(`${fmt((300 / 365) * PERIOD_DAYS.month, 1)} kWh al mes`);
     expect(host.querySelector('.gear-row__main small')!.textContent).toContain('300 kWh por año');
     await wait(450);
     expect(stored().consumption).toEqual({ kwh: 300, per: 'year' });

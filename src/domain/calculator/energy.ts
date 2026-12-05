@@ -66,17 +66,15 @@ export function stepHours(params: DesignParams): number {
 }
 
 /**
- * Potencia eléctrica efectiva (por unidad, mientras funciona). Orden de prioridad:
- *  1. Consumo de la etiqueta (kWh por día/mes/año): la potencia se deduce de él
- *     con las horas de uso y el ciclo de trabajo, así la energía diaria coincide
- *     con la etiqueta.
- *  2. Si el usuario sólo introdujo BTU/h, se estima con un EER configurable y se
- *     marca como aproximada.
- *  3. La potencia de la placa.
+ * Potencia instantánea independiente de la energía de etiqueta.
+ * Una etiqueta nunca convierte kWh en potencia instantánea; sólo se usa para
+ * la energía diaria. El resultado 0 significa explícitamente desconocida.
  */
 export function effectivePowerW(appliance: Appliance, params: DesignParams): number {
   if (appliance.consumption && appliance.consumption.kwh > 0) {
-    return wattsFromLabel(appliance.consumption, appliance.hoursPerDay, appliance.dutyCycle);
+    if (appliance.instantaneousPowerSource === 'known' && appliance.powerW > 0) return appliance.powerW;
+    if (appliance.instantaneousPowerSource === 'estimated' && appliance.powerW > 0) return appliance.powerW;
+    return 0;
   }
   if (appliance.btuPerHour && appliance.btuPerHour > 0 && appliance.powerIsEstimate !== false) {
     const eer = appliance.eer && appliance.eer > 0 ? appliance.eer : params.acEer;
@@ -176,7 +174,9 @@ export function buildDailyDemand(
     const activeLoads: DemandInterval['activeLoads'] = [];
     for (const appliance of appliances) {
       if (!appliance || appliance.quantity <= 0) continue;
-      const rated = effectivePowerW(appliance, params);
+      const rated = appliance.consumption && appliance.consumption.kwh > 0
+        ? wattsFromLabel(appliance.consumption, appliance.hoursPerDay, appliance.dutyCycle)
+        : effectivePowerW(appliance, params);
       if (rated <= 0) continue;
       for (const window of windowsFor(appliance, params)) {
         if (!isActiveAt(hour, window)) continue;
@@ -228,6 +228,7 @@ export function analyzeEnergy(
 
   const peaks: PeakInfo[] = appliances
     .filter((a) => a.quantity > 0 && a.surgeFactor > 1.01)
+    .filter((a) => effectivePowerW(a, params) > 0)
     .map((a) => {
       const runningW = effectivePowerW(a, params) * a.quantity;
       return {
@@ -269,6 +270,38 @@ export function peakDesignW(energy: EnergyBreakdown): number {
  */
 export function peakPriorityW(demand: ReturnType<typeof buildDailyDemand>, priority: Priority): number {
   return demand.reduce((max, interval) => Math.max(max, interval.byPriority[priority]), 0);
+}
+
+/** Máximo simultáneo sólo con potencias instantáneas conocidas o estimadas. */
+export function peakKnownInstantaneousW(
+  appliances: Appliance[],
+  params: DesignParams,
+  demand: ReturnType<typeof buildDailyDemand>,
+): number {
+  return demand.reduce((peak, interval) => {
+    let total = 0;
+    for (const appliance of appliances) {
+      if (appliance.quantity <= 0) continue;
+      const rated = effectivePowerW(appliance, params);
+      if (rated <= 0) continue;
+      for (const window of windowsFor(appliance, params)) {
+        if (!isActiveAt(interval.hour, window)) continue;
+        const offset = offsetIn(interval.hour, window);
+        const dt = stepHours(params);
+        let fraction: number;
+        if (appliance.profile === 'cyclic') {
+          fraction = dutyOnFraction(offset, dt, appliance.dutyCycle, params.cyclicCycleMinutes / 60);
+        } else if (appliance.profile === 'modulated') {
+          const shape = 1 + 0.35 * Math.cos((2 * Math.PI * offset) / Math.max(window.hours, 0.1));
+          fraction = Math.max(0, Math.min(1.3, appliance.dutyCycle * shape));
+        } else {
+          fraction = appliance.dutyCycle;
+        }
+        total += rated * appliance.quantity * fraction;
+      }
+    }
+    return Math.max(peak, total);
+  }, 0);
 }
 
 export function appliancePowerInput(

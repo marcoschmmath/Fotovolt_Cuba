@@ -10,6 +10,7 @@ import { createInitialState, isSupportedStep, loadState, saveState } from './sto
 
 const KEY_V3 = 'calculadora-solar-cuba:v3';
 const KEY_V4 = 'calculadora-solar-cuba:v4';
+const KEY_V5 = 'calculadora-solar-cuba:v5';
 const KEY_V1 = 'calculadora-solar-cuba:v1';
 
 class MemoryStorage implements Storage {
@@ -267,8 +268,8 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect('commercial' in state).toBe(false);
 
     saveState(state);
-    const saved = JSON.parse(storage.getItem(KEY_V4) as string);
-    expect(saved.version).toBe(4);
+    const saved = JSON.parse(storage.getItem(KEY_V5) as string);
+    expect(saved.version).toBe(5);
     expect('commercial' in saved).toBe(false);
     expect(storage.getItem(KEY_V3)).toBeNull();
   });
@@ -278,7 +279,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
     expect(saveState(createInitialState())).toBe(true);
-    expect(JSON.parse(storage.getItem(KEY_V4) as string).version).toBe(4);
+    expect(JSON.parse(storage.getItem(KEY_V5) as string).version).toBe(5);
   });
 
   it('no rompe con JSON inválido', () => {
@@ -337,6 +338,18 @@ describe('consumo de la etiqueta en los equipos guardados', () => {
     storage.setItem(KEY_V4, JSON.stringify({ version: 4, households: [{ id: 'h1', name: 'Casa', appliances }], installations: [], activeHouseholdId: 'h1' }));
     return loadState().households[0].appliances;
   };
+
+  it('migra una etiqueta v4 sin inventar potencia instantánea conocida', () => {
+    const [kept] = load([appliance('a', { consumption: { kwh: 300, per: 'year' } })]);
+    expect(kept.consumption).toEqual({ kwh: 300, per: 'year' });
+    expect(kept.instantaneousPowerSource).toBe('unknown');
+  });
+
+  it('conserva una potencia instantánea conocida y su origen', () => {
+    const [kept] = load([appliance('a', { powerW: 1200, instantaneousPowerSource: 'known' })]);
+    expect(kept.powerW).toBe(1200);
+    expect(kept.instantaneousPowerSource).toBe('known');
+  });
 
   it('conserva un consumo válido tras guardar y cargar', () => {
     const [kept] = load([appliance('a', { consumption: { kwh: 300, per: 'year' } })]);

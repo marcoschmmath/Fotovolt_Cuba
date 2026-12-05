@@ -7,6 +7,7 @@ import {
   peakDesignW,
 } from './energy';
 import { appliance, params } from '../../test/fixtures';
+import { wattsFromLabel } from './consumption';
 
 describe('energía y perfiles de carga', () => {
   it('E_d = Σ(P·n·h)/1000 para un equipo diurno', () => {
@@ -90,11 +91,14 @@ describe('consumo de la etiqueta', () => {
     expect(energy.dailyKwh).toBeCloseTo(1, 6);
   });
 
-  it('manda sobre la potencia escrita y sobre los BTU/h', () => {
-    const withPower = appliance({ powerW: 5000, hoursPerDay: 4, consumption: { kwh: 146, per: 'year' } });
-    expect(effectivePowerW(withPower, params())).toBeCloseTo(100, 6);
-    const withBtu = appliance({ powerW: 1200, hoursPerDay: 4, btuPerHour: 12000, eer: 10, powerIsEstimate: true, consumption: { kwh: 146, per: 'year' } });
-    expect(effectivePowerW(withBtu, params())).toBeCloseTo(100, 6);
+  it('separa la energía de etiqueta de la potencia instantánea conocida', () => {
+    const known = appliance({ powerW: 5000, hoursPerDay: 4, consumption: { kwh: 146, per: 'year' }, instantaneousPowerSource: 'known' });
+    expect(effectivePowerW(known, params())).toBe(5000);
+    expect(analyzeEnergy([known], params()).dailyKwh).toBeCloseTo(146 / 365, 6);
+
+    const unknown = appliance({ powerW: 5000, hoursPerDay: 4, consumption: { kwh: 146, per: 'year' }, instantaneousPowerSource: 'unknown' });
+    expect(effectivePowerW(unknown, params())).toBe(0);
+    expect(analyzeEnergy([unknown], params()).dailyKwh).toBeCloseTo(146 / 365, 6);
   });
 
   it('la cantidad multiplica el consumo de UN equipo', () => {
@@ -117,7 +121,7 @@ describe('consumo de la etiqueta', () => {
 
   it('cambia la hora de uso y cambia la potencia, no la energía', () => {
     const at = (hoursPerDay: number) => appliance({ hoursPerDay, consumption: { kwh: 146, per: 'year' } });
-    expect(effectivePowerW(at(5), params())).toBeGreaterThan(effectivePowerW(at(8), params()));
+    expect(wattsFromLabel(at(5).consumption!, 5)).toBeGreaterThan(wattsFromLabel(at(8).consumption!, 8));
     expect(analyzeEnergy([at(5)], params()).dailyKwh).toBeCloseTo(analyzeEnergy([at(8)], params()).dailyKwh, 6);
   });
 

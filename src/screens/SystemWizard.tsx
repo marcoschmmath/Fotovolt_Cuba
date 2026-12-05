@@ -42,20 +42,24 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
   // Sólo reutilizamos una instalación cuando llega un id explícito para editar.
   // Entrar con `?hogar=...` siempre significa crear una instalación nueva.
   const activeInstallation = editing;
+  const editingHouseholdId = editing ? editing.householdProfileId : '';
 
   // Si se vuelve de «Aprender», se recupera el borrador que había antes de irse.
-  const stashKey = systemRoute(installationId, initialHouseholdId ?? '');
+  const stashKey = systemRoute(
+    installationId,
+    initialHouseholdId || state.activeHouseholdId || households[0]?.id || '',
+  );
   const [stashed] = useState(() => peekDraft<{ draft: SystemConfiguration; householdId: string }>(stashKey));
   useEffect(() => clearDraft(stashKey), [stashKey]);
 
   const [householdId, setHouseholdId] = useState(
-    stashed?.householdId ?? editing?.householdProfileId ?? initialHouseholdId ?? state.activeHouseholdId ?? households[0]?.id ?? '',
+    stashed?.householdId || editingHouseholdId || initialHouseholdId || state.activeHouseholdId || households[0]?.id || '',
   );
   const [draft, setDraft] = useState<SystemConfiguration>(
     () =>
       stashed?.draft ?? activeInstallation ?? {
         id: uid('inst'),
-        householdProfileId: editing?.householdProfileId ?? initialHouseholdId ?? state.activeHouseholdId ?? households[0]?.id ?? '',
+        householdProfileId: editingHouseholdId || initialHouseholdId || state.activeHouseholdId || households[0]?.id || '',
         name: 'Instalación principal',
         panelId: state.panels[0]?.id ?? '',
         panelCount: 0,

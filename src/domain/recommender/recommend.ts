@@ -250,16 +250,19 @@ export function recommend(
   const { meets, stats } = createRequirement(profile, params, tier === 'blackout');
   // Con kit anterior: 1.º el más barato que sea mayor (MIN_SIZE_STEP más inversor
   // o batería); 2.º si no hay, el más barato que no sea menor (suele ser el mismo
-  // kit); 3.º el más barato a secas.
+  // kit). Si tampoco existe, no se recomienda un nivel menor.
   const floorSize = options.previous ? kitSize(options.previous) : null;
   const best =
-    (floorSize && cheapest(candidates, cost, meets, { size: floorSize, step: MIN_SIZE_STEP })) ||
-    (floorSize && cheapest(candidates, cost, meets, { size: floorSize, step: 0 })) ||
-    cheapest(candidates, cost, meets);
+    floorSize
+      ? cheapest(candidates, cost, meets, { size: floorSize, step: MIN_SIZE_STEP }) ||
+        cheapest(candidates, cost, meets, { size: floorSize, step: 0 })
+      : cheapest(candidates, cost, meets);
 
   if (!best) {
     return none(
-      `Con este catálogo, hasta ${RECOMMENDER_LIMITS.maxPanels} paneles y ${RECOMMENDER_LIMITS.maxBatteries} baterías no alcanzan.`,
+      options.previous
+        ? 'No hay una combinación compatible para este nivel que mantenga o aumente el tamaño del kit anterior.'
+        : `Con este catálogo, hasta ${RECOMMENDER_LIMITS.maxPanels} paneles y ${RECOMMENDER_LIMITS.maxBatteries} baterías no alcanzan.`,
       stats.simulations,
     );
   }
