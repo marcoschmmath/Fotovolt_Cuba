@@ -191,29 +191,32 @@ function LabelConverter() {
   );
 }
 
-function LessonList({ lessons, open }: { lessons: Lesson[]; open: boolean }) {
+function LessonList({ lessons }: { lessons: Lesson[] }) {
   return (
-    <div className="learn-lessons">
+    <div className="learn-articles">
       {lessons.map((lesson) => (
-        <details key={lesson.title} className="lesson" open={open}>
-          <summary>
+        <article key={lesson.title} className="learn-article">
+          <div className="learn-article__heading">
             <span className="icon-tile"><Icon name={lesson.icon} size={20} /></span>
-            <span><strong>{lesson.title}</strong><small>{lesson.question}</small></span>
-            <Icon name="chevron" size={18} />
-          </summary>
-          <div className="lesson__body">
-            <p>{lesson.explanation}</p>
-            <div className="learn-example"><strong>Por ejemplo</strong><p>{lesson.example}</p></div>
+            <div>
+              <h3>{lesson.title}</h3>
+              <p className="learn-article__question">{lesson.question}</p>
+            </div>
           </div>
-        </details>
+          <p>{lesson.explanation}</p>
+          <div className="learn-example">
+            <strong>Por ejemplo</strong>
+            <p>{lesson.example}</p>
+          </div>
+        </article>
       ))}
     </div>
   );
 }
 
 /**
- * `topic`: tema pedido desde otra zona (se muestra primero y con las lecciones
- * abiertas). `from`: ruta de esa zona; con ella, salir de aquí devuelve allí.
+ * Aprender acompaña el flujo principal: cada bloque reúne explicaciones breves
+ * y ejemplos. Los controles se mantienen junto al concepto al que pertenecen.
  */
 export function Learn({ navigate, topic, from }: { navigate: (path: string) => void; topic?: LearnTopicId; from?: string }) {
   const { state } = useApp();
@@ -221,26 +224,69 @@ export function Learn({ navigate, topic, from }: { navigate: (path: string) => v
   const renderTopic = (id: LearnTopicId) => {
     const info = LEARN_TOPICS.find((item) => item.id === id)!;
     const target = id === topic;
+    const lessons = LESSONS.filter((lesson) => lesson.topic === id);
     return (
-      <section key={id} id={`tema-${id}`} className={`stack learn-topic ${target ? 'is-target' : ''}`} aria-labelledby={`titulo-${id}`}>
-        <h2 id={`titulo-${id}`} className="learn__group">{info.title}</h2>
-        <p className="field__hint">{info.summary}</p>
-        {id === 'etiquetas' && <LabelConverter />}
-        <LessonList lessons={LESSONS.filter((lesson) => lesson.topic === id)} open={target} />
+      <section key={id} id={`tema-${id}`} className={`learn-topic stack ${target ? 'is-target' : ''}`} aria-labelledby={`titulo-${id}`}>
+        <div className="learn-topic__intro">
+          <span className="learn-topic__eyebrow">GUÍA PRÁCTICA</span>
+          <h2 id={`titulo-${id}`}>{info.title}</h2>
+          <p>{info.summary}</p>
+        </div>
+        {id === 'etiquetas' && (
+          <>
+            <LessonList lessons={lessons} />
+            <div className="learn-tool">
+              <div><span className="learn-topic__eyebrow">PRUÉBALO</span><h3>Convierte el consumo de una etiqueta</h3><p>Introduce los kWh que aparecen en la etiqueta y el periodo al que corresponden.</p></div>
+              <LabelConverter />
+            </div>
+          </>
+        )}
+        {id === 'basico' && (
+          <>
+            <LessonList lessons={lessons} />
+            <div className="learn-tool">
+              <div><span className="learn-topic__eyebrow">PRUÉBALO</span><h3>Calcula la energía que consume un equipo</h3><p>Cambia la potencia y las horas de uso para ver cuánta energía utiliza.</p></div>
+              <EnergyOfAppliance />
+            </div>
+          </>
+        )}
+        {id === 'sistema' && (
+          <>
+            <Chain />
+            <LessonList lessons={lessons} />
+            <div className="learn-tool">
+              <div><span className="learn-topic__eyebrow">PRUÉBALO</span><h3>Compara baterías</h3><p>Los amperios-hora no bastan: el voltaje también determina la energía almacenada.</p></div>
+              <AmpHours />
+            </div>
+            <div className="learn-tool">
+              <div><span className="learn-topic__eyebrow">PRUÉBALO</span><h3>Comprueba la potencia simultánea</h3><p>Selecciona los equipos que funcionarían a la vez y compáralos con un inversor de 5 kW.</p></div>
+              <InverterLimit />
+            </div>
+          </>
+        )}
+        {id === 'uso' && (
+          <>
+            <LessonList lessons={lessons} />
+            <div className="learn-tool">
+              <div><span className="learn-topic__eyebrow">PRUÉBALO</span><h3>Estima la autonomía</h3><p>Modifica la energía disponible y la potencia de los equipos para estimar cuánto duraría la batería.</p></div>
+              <BatteryDuration />
+            </div>
+          </>
+        )}
       </section>
     );
   };
 
-  // El tema pedido va primero: no hay que buscarlo.
   const order = LEARN_TOPICS.map((item) => item.id);
   const featured = topic ? [topic] : [];
   const rest = order.filter((id) => id !== topic);
 
   return (
-    <div className="stack learn">
-      <header className="screen-head">
-        <h1>La electricidad, sin complicaciones</h1>
-        <p>Aprende lo esencial con ejemplos de todos los días. No necesitas saber de electricidad.</p>
+    <div className="stack learn learn-redesign">
+      <header className="learn-hero">
+        <span className="learn-topic__eyebrow">FOTOVOLT CUBA · GUÍA</span>
+        <h1>Entiende tu sistema solar, paso a paso</h1>
+        <p>Respuestas sencillas para crear tu vivienda, elegir una instalación y entender los resultados. Consulta solo lo que necesites.</p>
       </header>
 
       {from && (
@@ -250,29 +296,50 @@ export function Learn({ navigate, topic, from }: { navigate: (path: string) => v
         </div>
       )}
 
+      <nav className="learn-index" aria-label="Temas de aprendizaje">
+        <span className="learn-topic__eyebrow">ELIGE UN TEMA</span>
+        {LEARN_TOPICS.map((item, index) => (
+          <a key={item.id} href={`#tema-${item.id}`} className={topic === item.id ? 'is-current' : ''}>
+            <span>{String(index + 1).padStart(2, '0')}</span>
+            <span><strong>{item.title}</strong><small>{item.summary}</small></span>
+            <Icon name="chevron" size={18} />
+          </a>
+        ))}
+        <a href="#guardar-comparar">
+          <span>05</span>
+          <span><strong>Guarda y compara</strong><small>Compara alternativas y prepara la consulta al instalador.</small></span>
+          <Icon name="chevron" size={18} />
+        </a>
+      </nav>
+
       {featured.map(renderTopic)}
-
-      <Chain />
-
-      <h2 className="learn__group">Pruébalo tú mismo</h2>
-      <div className="learn-demos">
-        <EnergyOfAppliance />
-        <BatteryDuration />
-        <AmpHours />
-        <InverterLimit />
-      </div>
-
       {rest.map(renderTopic)}
 
-      <section className="check check--warn">
-        <h2>La seguridad es lo primero</h2>
-        <p>No conectes paneles, baterías ni inversores sin comprobar sus límites. Pide ayuda a un instalador cualificado.</p>
+      <section id="guardar-comparar" className="learn-topic stack">
+        <div className="learn-topic__intro">
+          <span className="learn-topic__eyebrow">SIGUIENTE PASO</span>
+          <h2>Guarda, compara y decide</h2>
+          <p>La aplicación te permite conservar una vivienda y distintas instalaciones para revisar sus resultados sin tener que empezar de nuevo.</p>
+        </div>
+        <div className="learn-articles">
+          <article className="learn-article">
+            <h3>Compara con las mismas condiciones</h3>
+            <p>Para que la comparación sea útil, mantén iguales los equipos y hábitos de consumo de la vivienda. Cambia la instalación y observa qué mejora: autonomía, cobertura y comportamiento durante los apagones.</p>
+          </article>
+          <article className="learn-article">
+            <h3>Consulta antes de comprar</h3>
+            <p>Una recomendación es una orientación, no una garantía de compatibilidad. Pide al instalador que confirme tensiones, corrientes, protecciones, cableado y límites indicados por los fabricantes.</p>
+          </article>
+        </div>
+        <section className="check check--warn">
+          <h3>La seguridad es lo primero</h3>
+          <p>No conectes paneles, baterías ni inversores sin comprobar sus límites. La instalación y sus protecciones deben revisarse con una persona cualificada.</p>
+        </section>
       </section>
 
       {from ? (
         <Button full icon="chevron" trailing onClick={() => navigate(from)}>Volver a {returnZoneName(from)}</Button>
       ) : (
-        /* Mismo destino que «Mi casa» de la barra inferior: continúa la casa guardada, no crea otra. */
         <Button full icon="chevron" trailing onClick={() => navigate(householdPath(state))}>Diseñar mi sistema</Button>
       )}
     </div>

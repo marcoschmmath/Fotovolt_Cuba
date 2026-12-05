@@ -207,3 +207,16 @@ Estos criterios son objetivos de diseño. Su cumplimiento debe comprobarse en na
 No existe actualmente una suite E2E o de regresión visual automatizada declarada en las dependencias del proyecto. Los cambios visuales deben acompañarse de evidencia: capturas comparables en móvil y escritorio, revisión de navegación y comprobación de overflow, foco y estados de error.
 
 La verificación de TypeScript, tests unitarios y build no reemplaza esta revisión visual.
+
+
+## Aprender: guía contextual
+
+La sección «Aprender» acompaña el recorrido principal de la aplicación. Se organiza por preguntas y decisiones del usuario, no como un catálogo de controles: consumo de la vivienda, conceptos eléctricos, componentes del kit, interpretación de resultados y comparación de alternativas.
+
+- La explicación breve y el ejemplo aparecen juntos en cada tema.
+- Las calculadoras se ubican junto al concepto que ilustran; no se agrupan en una zona independiente.
+- La navegación de temas utiliza enlaces de índice, no botones de acción grandes.
+- Los enlaces contextuales desde formularios y resultados abren el tema correspondiente y conservan la ruta de retorno.
+- La información de seguridad se presenta como orientación, sin sustituir la revisión de un instalador cualificado.
+- Las fuentes externas ampliadas son opcionales; el contenido principal debe poder entenderse sin salir de la aplicación.
+- La vista debe comprobarse en móvil y escritorio. Los tests y el build no sustituyen la evidencia visual.
