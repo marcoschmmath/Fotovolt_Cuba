@@ -179,7 +179,7 @@ describe('enlaces rápidos a Aprender', () => {
     act(() => root?.unmount());
     host.remove();
     start(withHome(), '#/hogar?id=h1&paso=3');
-    await click(button('Aprender: conceptos básicos'));
+    await click(button('Aprender: entiende la electricidad'));
     expect(window.location.hash).toBe(`#/aprender?tema=basico&desde=${encodeURIComponent('/hogar?id=h1&paso=3')}`);
   });
 
