@@ -57,6 +57,12 @@ export function returnZoneName(path: string): string {
   return RETURN_ZONES[path.split('?')[0]] ?? 'la pantalla anterior';
 }
 
+/** Ruta del índice de Aprender; conserva el origen al salir de un tema contextual. */
+export function learnIndexPath(from?: string): string {
+  const safe = safeReturnPath(from);
+  return safe ? `/aprender?desde=${encodeURIComponent(safe)}` : '/aprender';
+}
+
 /** Ruta de «Aprender» para un tema; con `from` recuerda desde dónde se llamó. */
 export function learnPath(topic: LearnTopicId, from?: string): string {
   const safe = safeReturnPath(from);
