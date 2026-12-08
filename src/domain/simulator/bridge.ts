@@ -56,9 +56,16 @@ export interface BridgeInput {
 
 /** Prioridad efectiva de un equipo: los esenciales de noche no caen a «opcional». */
 function householdAppliances(household: HouseholdProfile): Appliance[] {
+  const mealIdsByAppliance = new Map<string, string[]>();
+  for (const activity of household.activities) {
+    for (const applianceId of activity.applianceIds) {
+      mealIdsByAppliance.set(applianceId, [...(mealIdsByAppliance.get(applianceId) ?? []), activity.id]);
+    }
+  }
   return household.appliances.map((appliance) => ({
     ...appliance,
     priority: effectivePriority(appliance, household.night) as Priority,
+    cookingMealIds: mealIdsByAppliance.get(appliance.id) ?? appliance.cookingMealIds,
   }));
 }
 

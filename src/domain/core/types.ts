@@ -16,6 +16,12 @@ export interface LabelConsumption {
   per: ConsumptionPeriod;
 }
 
+export type ApplianceUsage =
+  | { kind: 'continuous'; dailyKwh: number }
+  | { kind: 'time-window'; startHour: number; endHour: number }
+  | { kind: 'per-use'; usesPerDay: number; energyPerUseKwh: number; durationMinutes: number; powerW: number }
+  | { kind: 'weekly-cycle'; cyclesPerWeek: number; energyPerCycleKwh: number; durationMinutes: number; powerW: number };
+
 export interface Appliance {
   id: string;
   name: string;
@@ -36,6 +42,12 @@ export interface Appliance {
   /** Fracción del tiempo activo en la que el equipo consume su potencia nominal. */
   dutyCycle: number;
   profile: LoadProfileKind;
+  /** Modelo específico de utilización. Cuando existe, es la fuente autorizada del equipo. */
+  usage?: ApplianceUsage;
+  /** Indica si puede preparar una comida completa y asociarse a una actividad de cocina. */
+  mealPrep?: boolean;
+  /** Comidas de las que este equipo es responsable; evita contabilizarlo también como carga ordinaria. */
+  cookingMealIds?: string[];
   /**
    * Consumo de la etiqueta, por equipo. Si existe, MANDA sobre `powerW`: la
    * potencia mientras funciona se deduce de él (ver `consumption.ts`) y la
@@ -241,6 +253,12 @@ export interface IntervalResult {
   servedByPriorityKwh: Record<Priority, number>;
   /** Energía no servida por prioridad en kWh (no en W). */
   unservedByPriorityKwh: Record<Priority, number>;
+  /**
+   * Potencia media (W) de la demanda que no se atendió porque la potencia
+   * simultánea superaba la que el sistema podía entregar en ese momento.
+   * Es parte de `unservedW`; 0 si la potencia nunca fue el límite.
+   */
+  shedW?: number;
   /** Importación total de red del intervalo: carga + recarga de batería. */
   gridW: number;
   /** De la red, la parte que alimenta directamente la carga AC. */
@@ -317,8 +335,14 @@ export interface CookingPlacement {
   activityId: string;
   label: string;
   startIndex: number;
+  /** Intervalos que toca el proceso: la duración real redondeada hacia arriba. */
   intervals: number;
+  /** Potencia máxima de la comida (W): la que el inversor debe poder entregar. */
   powerW: number;
+  /** Energía de la comida (kWh): la declarada por los equipos asociados, sin redondeos temporales. */
+  energyKwh: number;
+  /** Duración real del proceso (h). Puede ser menor que `intervals × paso`. */
+  durationHours: number;
   windowStartIndex: number;
   windowEndIndex: number;
   /** Cubierta con carbón/gas: no hubo demanda eléctrica. */

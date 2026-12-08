@@ -7,7 +7,7 @@ import { Icon } from './icons';
  */
 export function LearnLink({ topic, label, onOpen }: { topic: LearnTopicId; label?: string; onOpen: (topic: LearnTopicId) => void }) {
   return (
-    <button type="button" className="learn-link" onClick={() => onOpen(topic)}>
+    <button type="button" className="linkish" onClick={() => onOpen(topic)}>
       <Icon name="info" size={16} />
       <span>{label ?? `Aprender: ${learnTopic(topic).title.toLowerCase()}`}</span>
     </button>

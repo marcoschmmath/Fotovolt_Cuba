@@ -17,15 +17,18 @@
  * legibles (red disponible, PV suficiente, equipo capaz), no un optimizador.
  */
 
-import type { CookingActivity, CookingSubstitution } from '../household/types';
-import type { CookingPlanSummary, CookingPlacement, DesignParams } from '../core/types';
+import { preferredPrepStartHour, type CookingActivity, type CookingSubstitution } from '../household/types';
+import type { Appliance, CookingPlanSummary, CookingPlacement, DesignParams } from '../core/types';
+import { resolveCookingEquipment } from '../calculator/consumption';
 import { intervalCount } from '../calculator/energy';
 
+export { preferredPrepStartHour };
 export type CookingMode = 'usual' | 'flexible';
 export type { CookingPlanSummary, CookingPlacement };
 
 export interface CookingPlanInput {
   activities: CookingActivity[];
+  appliances?: Appliance[];
   /** Demanda del resto de la vivienda por intervalo (W). */
   baseDemandW: number[];
   /** Producción PV disponible en AC por intervalo (W, a la salida del inversor). */
@@ -33,7 +36,11 @@ export interface CookingPlanInput {
   gridAvailable: boolean[];
   /** Potencia máxima de salida AC del inversor (W). */
   inverterAcLimitW: number;
-  /** Potencia máxima que la batería puede entregar a AC (W). */
+  /**
+   * Potencia máxima que la batería puede entregar YA EN AC (W): el límite de
+   * descarga del lado batería multiplicado por el rendimiento de descarga y del
+   * inversor, no el valor DC.
+   */
   batteryAcLimitW: number;
   /** Potencia máxima de importación de la vivienda (W). */
   gridImportLimitW: number;
@@ -49,12 +56,6 @@ export interface CookingPlanResult extends CookingPlanSummary {
   demandAddW: number[];
 }
 
-/** Hora de preparación preferida: servir la comida menos la duración del proceso. */
-export function preferredPrepStartHour(activity: CookingActivity): number {
-  const raw = activity.mealHour - activity.durationMinutes / 60;
-  return Math.max(activity.windowStartHour, Math.min(activity.windowEndHour - activity.durationMinutes / 60, raw));
-}
-
 function intervalsFor(params: DesignParams): number {
   return intervalCount(params);
 }
@@ -68,37 +69,50 @@ export function planCooking(input: CookingPlanInput): CookingPlanResult {
   let avoidedDemandKwh = 0;
   let mealsCoveredByFuel = 0;
 
-  for (const activity of input.activities) {
+  for (const declaredActivity of input.activities) {
+    const resolved = resolveCookingEquipment(declaredActivity, input.appliances, input.activities);
+    const activity: CookingActivity = { ...declaredActivity, powerW: resolved.powerW, durationMinutes: resolved.durationMinutes };
+    const energyKwh = resolved.energyPerEventKwh;
     // Sin gas/carbón declarado, las comidas no se pueden borrar de la demanda:
     // se programan eléctricamente y el motor informa si faltan recursos.
     if ((!activity.enabled && input.hasFuel) || activity.powerW <= 0 || activity.durationMinutes <= 0) continue;
-    const duration = Math.max(1, Math.round(activity.durationMinutes / input.params.stepMinutes));
+
+    // Duración REAL del proceso. Los intervalos son sólo la rejilla del reloj: se
+    // redondean hacia arriba para saber cuáles toca, pero la energía y la
+    // potencia máxima no cambian con el paso (un arroz de 21 min a 700 W no se
+    // convierte en 15 min a 1.000 W).
+    const durationHours = activity.durationMinutes / 60;
+    const touched = Math.max(1, Math.ceil(durationHours / dtHours - 1e-9));
     const windowStart = Math.round(activity.windowStartHour / dtHours);
     const windowEnd = Math.min(count - 1, Math.round(activity.windowEndHour / dtHours));
-    const windowTooShort = windowEnd - windowStart < duration;
+    // Una ventana más corta que el proceso no admite cocinar con electricidad:
+    // con combustible alternativo la actividad se descarta en lugar de partirla.
+    const windowTooShort = activity.windowEndHour - activity.windowStartHour < durationHours - 1e-9;
     if (windowTooShort && input.hasFuel) continue;
     const preferredStart = Math.round(preferredPrepStartHour(activity) / dtHours);
 
     const candidates: number[] = [];
     if (!windowTooShort) {
-      for (let start = windowStart; start + duration <= windowEnd + 1; start += stepIntervals) {
+      for (let start = windowStart; start * dtHours + durationHours <= activity.windowEndHour + 1e-9; start += stepIntervals) {
         candidates.push(start);
       }
     }
-    // Si no hay combustible alternativo, la comida no desaparece por una
-    // ventana mal configurada: se conserva completa empezando lo más cerca
-    // posible del inicio permitido. El sistema asumirá esa demanda eléctrica.
-    if (!candidates.length && !input.hasFuel) {
-      candidates.push(Math.min(count - duration, Math.max(0, windowStart)));
-    }
-    if (!candidates.length) continue;
+    // Sin combustible alternativo, la comida no desaparece por una ventana mal
+    // configurada: se conserva completa empezando lo más cerca posible del
+    // inicio permitido. El sistema asumirá esa demanda eléctrica y el motor
+    // informará si no puede.
+    if (!candidates.length) candidates.push(Math.min(count - touched, Math.max(0, windowStart)));
     const choose = input.mode === 'usual' ? candidates.reduce((a, b) => (Math.abs(b - preferredStart) < Math.abs(a - preferredStart) ? b : a), candidates[0]) : undefined;
 
-    /** ¿Red o PV cubren solos el proceso en este intervalo? */
+    /**
+     * ¿Red o PV cubren solos el proceso en este intervalo? Se mira la potencia
+     * que SOBRA después de las demás cargas, incluidas las comidas ya colocadas:
+     * que haya red no basta si su límite de importación ya está agotado.
+     */
     const coveredAt = (index: number): boolean => {
-      if (input.gridAvailable[index]) return true;
-      const netPv = input.pvAvailableAcW[index] - input.baseDemandW[index];
-      return netPv >= activity.powerW * 0.95;
+      const gridW = input.gridAvailable[index] ? input.gridImportLimitW : 0;
+      const spare = input.pvAvailableAcW[index] + gridW - input.baseDemandW[index] - demandAddW[index];
+      return spare >= activity.powerW * 0.95;
     };
 
     const batteryCanDoIt =
@@ -106,21 +120,19 @@ export function planCooking(input: CookingPlanInput): CookingPlanResult {
 
     const eventCoverage = (start: number): number => {
       let covered = 0;
-      for (let k = 0; k < duration; k += 1) {
+      for (let k = 0; k < touched; k += 1) {
         if (coveredAt((start + k) % count)) covered += 1;
       }
-      return covered / duration;
+      return covered / touched;
     };
 
+    const averageW = (energyKwh * 1000) / durationHours;
     /** Cuánta energía tendría que salir de la batería (kWh) con este comienzo. */
     const batteryDrawKwh = (start: number): number => {
       let kwh = 0;
-      for (let k = 0; k < duration; k += 1) {
-        const index = (start + k) % count;
-        if (input.gridAvailable[index]) continue;
-        const netPv = input.pvAvailableAcW[index] - input.baseDemandW[index];
-        if (netPv >= activity.powerW * 0.95) continue;
-        kwh += activity.powerW * dtHours;
+      for (let k = 0; k < touched; k += 1) {
+        if (coveredAt((start + k) % count)) continue;
+        kwh += averageW * Math.min(dtHours, durationHours - k * dtHours);
       }
       return kwh / 1000;
     };
@@ -160,43 +172,32 @@ export function planCooking(input: CookingPlanInput): CookingPlanResult {
       (input.substitution === 'fuel-first' || !batteryCanDoIt) &&
       input.substitution !== 'never';
 
-    // Misma duración que simula el motor (redondeada al paso): la energía
-    // evitada y la servida se miden con el mismo criterio.
-    const energyKwh = (activity.powerW * duration * dtHours) / 1000;
+    const placement: CookingPlacement = {
+      activityId: activity.id,
+      label: activity.label,
+      startIndex: start,
+      intervals: touched,
+      powerW: activity.powerW,
+      energyKwh,
+      durationHours,
+      windowStartIndex: windowStart,
+      windowEndIndex: windowEnd,
+      coveredByFuel: fuelUsed,
+      avoidedDemandKwh: fuelUsed ? energyKwh : 0,
+      electricalCoverage: fuelUsed ? 0 : coverage,
+    };
+    placements.push(placement);
 
     if (fuelUsed) {
       mealsCoveredByFuel += 1;
       avoidedDemandKwh += energyKwh;
-      placements.push({
-        activityId: activity.id,
-        label: activity.label,
-        startIndex: start,
-        intervals: duration,
-        powerW: activity.powerW,
-        windowStartIndex: windowStart,
-        windowEndIndex: windowEnd,
-        coveredByFuel: true,
-        avoidedDemandKwh: energyKwh,
-        electricalCoverage: 0,
-      });
       continue;
     }
-
-    for (let k = 0; k < duration; k += 1) {
-      demandAddW[(start + k) % count] += activity.powerW;
+    // La energía se reparte por el tiempo real que ocupa en cada intervalo.
+    for (let k = 0; k < touched; k += 1) {
+      const occupied = Math.min(dtHours, durationHours - k * dtHours);
+      demandAddW[(start + k) % count] += averageW * (occupied / dtHours);
     }
-    placements.push({
-      activityId: activity.id,
-      label: activity.label,
-      startIndex: start,
-      intervals: duration,
-      powerW: activity.powerW,
-      windowStartIndex: windowStart,
-      windowEndIndex: windowEnd,
-      coveredByFuel: false,
-      avoidedDemandKwh: 0,
-      electricalCoverage: coverage,
-    });
   }
 
   return { placements, demandAddW, avoidedDemandKwh, mealsCoveredByFuel };

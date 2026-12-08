@@ -3,9 +3,9 @@ import { Icon, type IconName } from './icons';
 const CHAIN: IconName[] = ['sun', 'battery', 'inverter', 'house'];
 
 /** Acceso a «Aprender»: una sola tarjeta compacta, sin competir con las acciones principales. */
-export function LearnPromo({ onClick, className = '' }: { onClick: () => void; className?: string }) {
+export function LearnPromo({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className={`learn-promo ${className}`} onClick={onClick}>
+    <button type="button" className="learn-promo" onClick={onClick}>
       <span className="learn-promo__chain" aria-hidden="true">
         {CHAIN.map((name, index) => (
           <span key={name}><Icon name={name} size={18} />{index < CHAIN.length - 1 && <i />}</span>

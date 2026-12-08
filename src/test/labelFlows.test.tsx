@@ -20,7 +20,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v5';
+const KEY = 'calculadora-solar-cuba:v6';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -174,18 +174,18 @@ describe('enlaces rápidos a Aprender', () => {
 
   it('cada paso de Mi casa enlaza con su tema y vuelve a su paso', async () => {
     start(withHome(), '#/hogar?id=h1&paso=2');
-    await click(button('Aprender: la energía en tu casa'));
+    await click(button('Aprender: interpreta el funcionamiento'));
     expect(window.location.hash).toBe(`#/aprender?tema=uso&desde=${encodeURIComponent('/hogar?id=h1&paso=2')}`);
     act(() => root?.unmount());
     host.remove();
     start(withHome(), '#/hogar?id=h1&paso=3');
-    await click(button('Aprender: conceptos básicos'));
+    await click(button('Aprender: entiende la electricidad'));
     expect(window.location.hash).toBe(`#/aprender?tema=basico&desde=${encodeURIComponent('/hogar?id=h1&paso=3')}`);
   });
 
   it('Kits recomendados enlaza con baterías, inversor y paneles', async () => {
     start(withHome(), '#/recomendar?hogar=h1');
-    await click(button('Aprender: baterías, inversor y paneles'));
+    await click(button('Aprender: conoce tu kit solar'));
     expect(window.location.hash).toBe(`#/aprender?tema=sistema&desde=${encodeURIComponent('/recomendar?hogar=h1')}`);
   });
 });
@@ -198,16 +198,16 @@ describe('Aprender abierto desde otra zona', () => {
     const first = host.querySelector('section.learn-topic')!;
     expect(first.id).toBe('tema-etiquetas');
     expect(first.classList.contains('is-target')).toBe(true);
-    expect(first.querySelectorAll('details.lesson[open]').length).toBeGreaterThanOrEqual(6);
+    expect(host.querySelectorAll('section.learn-topic')).toHaveLength(1);
+    expect(first.querySelectorAll('.learn-article').length).toBeGreaterThan(0);
     expect(first.querySelector('[aria-labelledby="calc-etiqueta"]')).toBeTruthy();
   });
 
   it('otro tema pedido pasa al principio', () => {
     start(withHome(), `#/aprender?tema=uso&desde=${encodeURIComponent(dest)}`);
     const ids = [...host.querySelectorAll('section.learn-topic')].map((section) => section.id);
-    expect(ids[0]).toBe('tema-uso');
-    expect(ids).toHaveLength(4);
-    expect(new Set(ids).size).toBe(4);
+    expect(ids).toEqual(['tema-uso']);
+    expect(host.textContent).toContain('Autonomía y reserva');
   });
 
   it('dice desde dónde se llegó y ofrece volver', () => {
@@ -258,14 +258,25 @@ describe('Aprender abierto desde otra zona', () => {
 
   it('un tema desconocido no rompe la pantalla', () => {
     start(withHome(), '#/aprender?tema=inventado');
-    expect(host.querySelectorAll('section.learn-topic')).toHaveLength(4);
+    expect(host.querySelectorAll('section.learn-topic')).toHaveLength(0);
+    expect(host.querySelectorAll('.learn-index__item')).toHaveLength(4);
     expect(host.querySelector('.is-target')).toBeNull();
   });
 
-  it('la sección de etiquetas existe también al abrir Aprender sin tema', () => {
+  it('al abrir Aprender sin tema muestra el índice, sin cargar lecciones', () => {
     start(withHome(), '#/aprender');
-    expect(host.querySelector('#tema-etiquetas')).toBeTruthy();
-    expect(host.textContent).toContain('Leer la etiqueta de un equipo');
+    expect(host.querySelector('#tema-etiquetas')).toBeNull();
+    expect(host.querySelectorAll('.learn-index__item')).toHaveLength(4);
+    expect(host.textContent).toContain('Conoce el consumo de tu vivienda');
+  });
+
+  it('volver al índice conserva el punto de origen', async () => {
+    start(withHome(), from(dest));
+    await click(button('Todos los temas'));
+    expect(window.location.hash).toBe(`#/aprender?desde=${encodeURIComponent(dest)}`);
+    expect(host.querySelector('.learn-return')!.textContent).toContain('Mi casa');
+    expect(host.querySelectorAll('.learn-index__item')).toHaveLength(4);
+    expect(host.querySelectorAll('section.learn-topic')).toHaveLength(0);
   });
 });
 
@@ -274,26 +285,26 @@ describe('conversor de etiquetas', () => {
   const result = () => section().querySelector('.learn-result strong')!.textContent;
 
   it('146 kWh al año con 5 h al día son 80 W', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=etiquetas');
     expect(result()).toBe(fmtW(80));
     expect(section().querySelector('.learn-result span')!.textContent).toContain(`${fmt(0.4, 2)} kWh al día`);
   });
 
   it('con 8 horas son 50 W', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=etiquetas');
     const hours = section().querySelector<HTMLInputElement>('input[type="range"]')!;
     setInput(hours, '8');
     expect(result()).toBe(fmtW(50));
   });
 
   it('cambiar el periodo reinterpreta el número: 146 kWh al mes son unos 4,8 kWh al día', async () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=etiquetas');
     await click([...section().querySelectorAll('button')].find((b) => b.textContent === 'Por mes')!);
     expect(section().querySelector('.learn-result span')!.textContent).toContain(`${fmt(146 / PERIOD_DAYS.month, 2)} kWh al día`);
   });
 
   it('se puede escribir otro consumo', () => {
-    start(withHome(), '#/aprender');
+    start(withHome(), '#/aprender?tema=etiquetas');
     setInput(section().querySelector<HTMLInputElement>('input[inputmode="decimal"], input[type="text"]')!, '365');
     expect(section().querySelector('.learn-result span')!.textContent).toContain(`${fmt(1, 2)} kWh al día`);
   });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
-import { analyzeEnergy } from '../domain/calculator/energy';
+import { householdEnergySummary } from '../domain/calculator/loads';
 import { electricalDemand } from '../domain/calculator/loads';
 import { checkInverterCompatibility } from '../domain/calculator/inverter';
 import { systemVerdict } from '../app/verdict';
@@ -78,7 +78,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const home = current.household;
   const chosen = current.installation;
   const { evaluation, active } = useEvaluation(state, chosen?.id);
-  const energy = home ? analyzeEnergy(home.appliances, chosen?.params ?? DEFAULT_PARAMS) : null;
+  const energy = home ? householdEnergySummary(home, chosen?.params ?? DEFAULT_PARAMS) : null;
   const usual = chosen && evaluation ? evaluation.behaviors.usual : null;
   let verdictTitle = '';
   if (usual && home && chosen && active.panel && active.battery && active.inverter) {
@@ -180,7 +180,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           );
         })}
       </ol>
-      <LearnPromo className="learn-promo--desktop" onClick={() => navigate('/aprender')} />
+      <LearnPromo onClick={() => navigate('/aprender')} />
 
       {home && home.appliances.length > 0 && chosen && (
         <KitPromo onClick={() => navigate(`/recomendar?hogar=${home.id}`)} />
@@ -199,7 +199,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           <span>Catálogo de equipos<small>Características y precios</small></span>
         </button>
       </div>
-      <LearnPromo className="learn-promo--phone" onClick={() => navigate('/aprender')} />
+
 
       {current.installations.length > 0 && (
         <section className="block" aria-labelledby="mis-instalaciones">

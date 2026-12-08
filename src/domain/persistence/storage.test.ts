@@ -11,6 +11,7 @@ import { createInitialState, isSupportedStep, loadState, saveState } from './sto
 const KEY_V3 = 'calculadora-solar-cuba:v3';
 const KEY_V4 = 'calculadora-solar-cuba:v4';
 const KEY_V5 = 'calculadora-solar-cuba:v5';
+const KEY_V6 = 'calculadora-solar-cuba:v6';
 const KEY_V1 = 'calculadora-solar-cuba:v1';
 
 class MemoryStorage implements Storage {
@@ -268,8 +269,8 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect('commercial' in state).toBe(false);
 
     saveState(state);
-    const saved = JSON.parse(storage.getItem(KEY_V5) as string);
-    expect(saved.version).toBe(5);
+    const saved = JSON.parse(storage.getItem(KEY_V6) as string);
+    expect(saved.version).toBe(6);
     expect('commercial' in saved).toBe(false);
     expect(storage.getItem(KEY_V3)).toBeNull();
   });
@@ -279,7 +280,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
     expect(saveState(createInitialState())).toBe(true);
-    expect(JSON.parse(storage.getItem(KEY_V5) as string).version).toBe(5);
+    expect(JSON.parse(storage.getItem(KEY_V6) as string).version).toBe(6);
   });
 
   it('no rompe con JSON inválido', () => {
@@ -387,8 +388,115 @@ describe('consumo de la etiqueta en los equipos guardados', () => {
     expect(kept.consumption!.kwh).toBeLessThanOrEqual(1e5);
   });
 
+  it('conserva el nuevo modelo de utilización y su asociación de cocina', () => {
+    storage.setItem(KEY_V5, JSON.stringify({
+      version: 5,
+      households: [{ id: 'h1', name: 'Casa', appliances: [appliance('rice', {
+        usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.25, durationMinutes: 21.4, powerW: 700 },
+        cookingMealIds: ['lunch', 'dinner'],
+      })] }],
+      installations: [],
+      activeHouseholdId: 'h1',
+    }));
+    const kept = loadState().households[0].appliances[0];
+    expect(kept.usage).toEqual({ kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.25, durationMinutes: 21.4, powerW: 700 });
+    expect(kept.cookingMealIds).toEqual(['lunch', 'dinner']);
+  });
+
+  it('elimina asociaciones obsoletas de cookingMealIds cuando existen actividades vigentes', () => {
+    storage.setItem(KEY_V5, JSON.stringify({
+      version: 5,
+      households: [{
+        id: 'h1',
+        name: 'Casa',
+        appliances: [appliance('rice', { cookingMealIds: ['obsolete'] })],
+        activities: [{
+          id: 'lunch',
+          applianceIds: [],
+          mealHour: 13,
+          windowStartHour: 11,
+          windowEndHour: 13.75,
+          powerW: 900,
+          durationMinutes: 60,
+          essential: true,
+          enabled: true,
+        }],
+      }],
+      installations: [],
+      activeHouseholdId: 'h1',
+    }));
+    const [kept] = loadState().households[0].appliances;
+    expect(kept.cookingMealIds).toEqual([]);
+  });
+
   it('los datos antiguos sin consumo siguen igual', () => {
     const [kept] = load([appliance('a')]);
     expect('consumption' in kept).toBe(false);
+  });
+});
+
+describe('asociaciones comida ↔ equipo al cargar hogares anteriores', () => {
+  beforeEach(() => {
+    storage = new MemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+  });
+
+  const activity = (id: string, applianceIds: string[] = []) => ({
+    id, applianceIds, mealHour: 13, windowStartHour: 11, windowEndHour: 14, powerW: 900, durationMinutes: 60, essential: true, enabled: true,
+  });
+  const load = (appliances: unknown[], activities: unknown[]) => {
+    storage.setItem(KEY_V5, JSON.stringify({
+      version: 5,
+      households: [{ id: 'h1', name: 'Casa', appliances, activities }],
+      installations: [],
+      activeHouseholdId: 'h1',
+    }));
+    return loadState().households[0];
+  };
+  const idsOf = (home: ReturnType<typeof load>, meal: string) => home.activities.find((item) => item.id === meal)?.applianceIds;
+  const mealsOf = (home: ReturnType<typeof load>, id: string) => home.appliances.find((item) => item.id === id)?.cookingMealIds;
+
+  it('asociaciones sólo en el equipo: pasan a las comidas', () => {
+    const home = load([appliance('rice', { cookingMealIds: ['lunch', 'dinner'] })], [activity('lunch'), activity('dinner')]);
+    expect(idsOf(home, 'lunch')).toEqual(['rice']);
+    expect(idsOf(home, 'dinner')).toEqual(['rice']);
+    expect(mealsOf(home, 'rice')).toEqual(['lunch', 'dinner']);
+  });
+
+  it('asociaciones sólo en las comidas: pasan al equipo', () => {
+    const home = load([appliance('rice')], [activity('lunch', ['rice']), activity('dinner')]);
+    expect(mealsOf(home, 'rice')).toEqual(['lunch']);
+  });
+
+  it('perfil mixto: una asociación parcial en un lado no hace perder las del otro', () => {
+    const home = load(
+      [appliance('rice', { cookingMealIds: ['lunch', 'dinner'] }), appliance('kettle')],
+      [activity('lunch', ['kettle']), activity('dinner')],
+    );
+    expect(idsOf(home, 'lunch')).toEqual(['kettle', 'rice']);
+    expect(idsOf(home, 'dinner')).toEqual(['rice']);
+    expect(mealsOf(home, 'rice')).toEqual(['lunch', 'dinner']);
+    expect(mealsOf(home, 'kettle')).toEqual(['lunch']);
+  });
+
+  it('un equipo eliminado que sigue referenciado por una comida desaparece de ella', () => {
+    const home = load([appliance('rice')], [activity('lunch', ['rice', 'fantasma'])]);
+    expect(idsOf(home, 'lunch')).toEqual(['rice']);
+  });
+
+  it('una asociación de equipo a una comida que ya no existe se descarta', () => {
+    const home = load([appliance('rice', { cookingMealIds: ['lunch', 'desaparecida'] })], [activity('lunch')]);
+    expect(mealsOf(home, 'rice')).toEqual(['lunch']);
+  });
+
+  it('guardar, cargar y volver a guardar un hogar migrado no cambia nada', () => {
+    load([appliance('rice', { cookingMealIds: ['lunch', 'dinner'] }), appliance('kettle')], [activity('lunch', ['kettle']), activity('dinner')]);
+    const first = loadState();
+    saveState(first);
+    const second = loadState();
+    saveState(second);
+    const third = loadState();
+    expect(second.households).toEqual(first.households);
+    expect(third.households).toEqual(second.households);
   });
 });

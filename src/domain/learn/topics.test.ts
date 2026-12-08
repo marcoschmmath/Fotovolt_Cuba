@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEARN_TOPICS, RETURN_ZONES, isLearnTopic, learnPath, learnTopic, returnZoneName, safeReturnPath } from './topics';
+import { LEARN_TOPICS, RETURN_ZONES, isLearnTopic, learnIndexPath, learnPath, learnTopic, returnZoneName, safeReturnPath } from './topics';
 
 describe('temas de Aprender', () => {
   it('hay cuatro temas con identificador único, título y resumen', () => {
@@ -12,7 +12,7 @@ describe('temas de Aprender', () => {
 
   it('la sección de etiquetas es la primera', () => {
     expect(LEARN_TOPICS[0].id).toBe('etiquetas');
-    expect(learnTopic('etiquetas').title).toBe('Leer la etiqueta de un equipo');
+    expect(learnTopic('etiquetas').title).toBe('Conoce el consumo de tu vivienda');
   });
 
   it('isLearnTopic sólo acepta temas conocidos', () => {
@@ -73,5 +73,12 @@ describe('learnPath', () => {
   it('un origen no válido se ignora en vez de enlazarse', () => {
     expect(learnPath('uso', 'https://evil.example')).toBe('/aprender?tema=uso');
     expect(learnPath('uso', '/aprender')).toBe('/aprender?tema=uso');
+  });
+
+  it('el índice conserva el origen y descarta rutas externas', () => {
+    const from = '/hogar?id=h1&paso=2';
+    expect(learnIndexPath(from)).toBe(`/aprender?desde=${encodeURIComponent(from)}`);
+    expect(learnIndexPath('https://evil.example')).toBe('/aprender');
+    expect(learnIndexPath()).toBe('/aprender');
   });
 });

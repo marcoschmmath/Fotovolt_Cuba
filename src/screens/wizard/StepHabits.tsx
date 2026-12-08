@@ -10,6 +10,8 @@ import { effectivePowerW } from '../../domain/calculator/energy';
 import type { LearnTopicId } from '../../domain/learn/topics';
 import { Icon } from '../../ui/icons';
 import { hasCookingAppliances } from '../../domain/catalog/appliances';
+import { resolveCookingEquipment } from '../../domain/calculator/consumption';
+import { loadText } from '../../ui/applianceText';
 
 /**
  * Paso 2 del hogar: cocina, comodidad nocturna y combustible alternativo.
@@ -61,6 +63,30 @@ export function StepHabits({
     onHousehold({ night: { essentialIds: next } });
   };
 
+  const cookingAppliances = appliances.filter((appliance) => hasCookingAppliances([appliance]));
+
+  const toggleCookingAppliance = (activity: CookingActivity, appliance: Appliance) => {
+    const selected = activity.applianceIds.includes(appliance.id);
+    const applianceIds = selected
+      ? activity.applianceIds.filter((id) => id !== appliance.id)
+      : [...activity.applianceIds, appliance.id];
+    const nextActivities = household.activities.map((item) => (item.id === activity.id ? { ...item, applianceIds } : item));
+    onHousehold({
+      activities: nextActivities,
+      appliances: appliances.map((item) => {
+        const mealIds = nextActivities.filter((meal) => meal.applianceIds.includes(item.id)).map((meal) => meal.id);
+        if (item.usage?.kind === 'per-use' && mealIds.length > 0) {
+          return {
+            ...item,
+            usage: { ...item.usage, usesPerDay: mealIds.length },
+            cookingMealIds: mealIds,
+          };
+        }
+        return { ...item, cookingMealIds: mealIds };
+      }),
+    });
+  };
+
   const patchActivity = (id: CookingActivity['id'], change: Partial<CookingActivity>) => {
     onHousehold({
       activities: household.activities.map((a) => (a.id === id ? { ...a, ...change } : a)),
@@ -88,7 +114,7 @@ export function StepHabits({
                 <span className="list-row__body">
                   <strong>{appliance.name}</strong>
                   <span className="field__hint">
-                    {fmtW(effectivePowerW(appliance, params) * appliance.quantity)} · {appliance.hoursPerDay} h al día
+                    {loadText(appliance, params)} · {fmtW(effectivePowerW(appliance, params) * appliance.quantity)}
                     {suggested ? ' · suele usarse de noche' : ''}
                   </span>
                 </span>
@@ -210,14 +236,17 @@ export function StepHabits({
           <h2 id="comidas">Horarios de las comidas</h2>
           <p className="field__hint">Ya traen horarios habituales. Toca una para cambiarla.</p>
           <div className="check-list">
-            {household.activities.map((activity) => (
+            {household.activities.map((activity) => {
+              // Con equipos asociados, la potencia, la duración y la energía salen de ellos.
+              const resolved = resolveCookingEquipment(activity, appliances, household.activities);
+              return (
               <details key={activity.id} className="meal">
                 <summary className="meal__summary">
                   <span className="icon-tile"><Icon name={activity.id === 'breakfast' ? 'sun' : activity.id === 'lunch' ? 'rice' : 'stove'} size={18} /></span>
                   <strong>{activity.label}</strong>
                   <span className="meal__time">{formatHour(activity.mealHour)}</span>
                   <span className="field__hint">
-                    {activity.id === 'breakfast' ? 'Calentar agua, café, leche' : `Cocción (≈ ${activity.durationMinutes} min)`}
+                    {activity.id === 'breakfast' ? 'Calentar agua, café, leche' : `Cocción (≈ ${Math.round(resolved.durationMinutes)} min)`}
                   </span>
                 </summary>
                 <div className="meal__body">
@@ -231,6 +260,28 @@ export function StepHabits({
                     />
                     <span>{!confirmedFuel ? 'Comida obligatoria: se modela con electricidad' : 'Incluir esta comida en la simulación'}</span>
                   </label>
+                  {cookingAppliances.length > 0 && (
+                    <fieldset className="field field--group" style={{ marginTop: '.7rem' }}>
+                      <legend className="field__label">Equipos que usan esta comida</legend>
+                      <div className="chip-grid">
+                        {cookingAppliances.map((appliance) => (
+                          <Chip
+                            key={appliance.id}
+                            active={activity.applianceIds.includes(appliance.id)}
+                            onClick={() => toggleCookingAppliance(activity, appliance)}
+                          >
+                            {appliance.name}
+                          </Chip>
+                        ))}
+                      </div>
+                      {activity.applianceIds.length > 0 && (
+                        <p className="field__hint">La potencia y energía de estos equipos sustituyen la estimación genérica para esta comida.</p>
+                      )}
+                      {appliances.some((item) => activity.applianceIds.includes(item.id) && item.usage?.kind === 'weekly-cycle') && (
+                        <p className="field__hint">Un equipo de ciclos semanales reparte su consumo medio del día entre las comidas en que lo uses: no repite un ciclo completo en cada una.</p>
+                      )}
+                    </fieldset>
+                  )}
                   <div className="field-grid">
                     <NumberField
                       label="Hora de servir"
@@ -241,26 +292,35 @@ export function StepHabits({
                       unit="h"
                       onChange={(v) => patchActivity(activity.id, { mealHour: v })}
                     />
-                    <NumberField
-                      label="Potencia de cocción"
-                      value={activity.powerW}
-                      min={100}
-                      max={5000}
-                      step={50}
-                      unit="W"
-                      hint="Estimación declarada: corrígela con la placa"
-                      onChange={(v) => patchActivity(activity.id, { powerW: v })}
-                    />
-                    <NumberField
-                      label="Duración"
-                      value={activity.durationMinutes}
-                      min={10}
-                      max={240}
-                      step={5}
-                      unit="min"
-                      onChange={(v) => patchActivity(activity.id, { durationMinutes: v })}
-                    />
+                    {activity.applianceIds.length === 0 && (
+                      <>
+                        <NumberField
+                          label="Potencia de cocción"
+                          value={activity.powerW}
+                          min={100}
+                          max={5000}
+                          step={50}
+                          unit="W"
+                          hint="Estimación declarada: corrígela con la placa"
+                          onChange={(v) => patchActivity(activity.id, { powerW: v })}
+                        />
+                        <NumberField
+                          label="Duración"
+                          value={activity.durationMinutes}
+                          min={10}
+                          max={240}
+                          step={5}
+                          unit="min"
+                          onChange={(v) => patchActivity(activity.id, { durationMinutes: v })}
+                        />
+                      </>
+                    )}
                   </div>
+                  {activity.applianceIds.length > 0 && (
+                    <p className="field__hint">
+                      Con estos equipos: hasta {fmtW(resolved.powerW)} durante unos {Math.round(resolved.durationMinutes)} min ({fmtKwh(resolved.energyPerEventKwh)} por comida). Se calculan a partir de ellos; para cambiarlos, edita los equipos.
+                    </p>
+                  )}
                   <div className="field-grid">
                     <NumberField
                       label="Ventana: desde"
@@ -297,7 +357,8 @@ export function StepHabits({
                   )}
                 </div>
               </details>
-            ))}
+              );
+            })}
           </div>
           <details className="more-info">
             <summary>Supuestos de cálculo</summary>

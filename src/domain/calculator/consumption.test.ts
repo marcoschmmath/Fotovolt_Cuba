@@ -10,6 +10,7 @@ import {
   wattsFromDailyWh,
   wattsFromLabel,
   wattsFromVoltsAmps,
+  usageDailyKwh,
 } from './consumption';
 import { effectivePowerW } from './energy';
 import { appliance, params } from '../../test/fixtures';
@@ -89,6 +90,40 @@ describe('de kWh a vatios', () => {
 
   it('las horas por encima de 24 se limitan a 24', () => {
     expect(wattsFromDailyWh(2400, 30)).toBe(100);
+  });
+});
+
+describe('modelos de utilización reales', () => {
+  it('cuatro bombillas LED representan 0,126 kWh/día', () => {
+    const four = appliance({ quantity: 4, usage: { kind: 'time-window', startHour: 19.5, endHour: 23 } , powerW: 9, hoursPerDay: 3.5, dutyCycle: 1, schedule: 'custom', startHour: 19.5 });
+    expect(usageDailyKwh(four)).toBeCloseTo(0.126, 9);
+  });
+
+  it('dos usos de 0,25 kWh equivalen a 0,50 kWh/día', () => {
+    const rice = appliance({ usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.25, durationMinutes: 21.4, powerW: 700 } });
+    expect(usageDailyKwh(rice)).toBeCloseTo(0.5, 9);
+  });
+
+  it('ventana nocturna atravesando medianoche tiene 8 horas', () => {
+    const fan = appliance({ quantity: 1, powerW: 60, usage: { kind: 'time-window', startHour: 22, endHour: 6 }, dutyCycle: 1 });
+    expect(usageDailyKwh(fan)).toBeCloseTo(0.48, 9);
+  });
+
+  it('tres lavados de 0,6 kWh producen 0,2571 kWh/día de promedio', () => {
+    const washer = appliance({ usage: { kind: 'weekly-cycle', cyclesPerWeek: 3, energyPerCycleKwh: 0.6, durationMinutes: 60, powerW: 2100 } });
+    expect(usageDailyKwh(washer)).toBeCloseTo(0.257142857, 6);
+  });
+
+  it('router continuo consume 0,24 kWh/día y hervidor 0,12 kWh/día', () => {
+    const router = appliance({ quantity: 1, powerW: 10, usage: { kind: 'continuous', dailyKwh: 0.24 } });
+    const kettle = appliance({ usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.06, durationMinutes: 5, powerW: 1500 } });
+    expect(usageDailyKwh(router)).toBeCloseTo(0.24, 9);
+    expect(usageDailyKwh(kettle)).toBeCloseTo(0.12, 9);
+  });
+
+  it('una nevera continua declara 1,2 kWh/día sin 150 W durante 24 h', () => {
+    const fridge = appliance({ powerW: 150, usage: { kind: 'continuous', dailyKwh: 1.2 }, dutyCycle: 1.2 * 1000 / (150 * 24), profile: 'cyclic' });
+    expect(usageDailyKwh(fridge)).toBe(1.2);
   });
 });
 

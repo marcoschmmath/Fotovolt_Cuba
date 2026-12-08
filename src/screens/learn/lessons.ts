@@ -44,8 +44,8 @@ export const LESSONS: Lesson[] = [
     icon: 'plug',
     title: "Voltios × amperios = vatios",
     question: "¿Dónde veo la potencia de un equipo y cómo la mido?",
-    explanation: "Busca la placa técnica o la etiqueta del equipo: la potencia puede venir en W o kW, o como voltios y amperios (V × A). En ese caso multiplica: W ≈ V × A. Es la potencia nominal o máxima, y en equipos con motor (nevera, bomba, aire) el consumo real suele ser algo menor. Para medirla, enchufa el equipo a un vatímetro y anota el valor mientras trabaja; repite la medida si tiene arranque o ciclos. Si además conoces el consumo anual o mensual, úsalo: describe mejor lo que gasta en tu casa.",
-    example: "Una placa con 220 V y 5 A indica hasta 1.100 W (220 × 5). Otra con 110 V y 10 A también indica 1.100 W, aunque trabaje a otro voltaje. Un vatímetro puede marcar menos en reposo y un valor mayor justo al arrancar.",
+    explanation: "Busca la placa técnica: puede indicar la potencia en W o kW. En corriente continua, W = V × A. En corriente alterna, V × A da la potencia aparente (VA); los vatios también dependen del factor de potencia. Para medir, usa un vatímetro adecuado y observa el funcionamiento y el arranque.",
+    example: "En corriente continua, 220 V y 5 A son 1.100 W. En corriente alterna, 220 V y 5 A son 1.100 VA; con factor de potencia 0,8 equivalen a 880 W. Usa el valor en W de la placa cuando esté disponible.",
   },
   {
     topic: 'etiquetas',
@@ -93,7 +93,7 @@ export const LESSONS: Lesson[] = [
     title: "Inversor: potencia en kW",
     question: "¿Qué significa que un inversor sea de 5 kW?",
     explanation: "El inversor convierte la corriente continua (DC) de la batería, por ejemplo 12 V, 24 V o 48 V, en corriente alterna (AC), como la de los enchufes de casa. Según el modelo, su salida puede ser 110/120 V, 220/240 V u otra configuración. Un inversor de 5 kW de potencia continua puede entregar hasta 5.000 W en total a los equipos que funcionan simultáneamente, dentro de sus demás límites. No almacena energía y no significa que consuma siempre 5.000 W.",
-    example: "Una olla de 1.000 W, una hornilla de 1.500 W y un aire acondicionado de 1.200 W suman 3.700 W: caben nominalmente en un inversor de 5 kW, si se respetan sus límites y picos. Una batería de 5 kWh alimentando 5 kW duraría una hora ideal, menos en realidad. El inversor también debe ser compatible con el voltaje y corriente de la batería.",
+    example: "Una olla de 1.000 W, una hornilla de 1.800 W y un aire acondicionado de 1.200 W suman 4.000 W: caben nominalmente en un inversor de 5 kW, si se respetan sus límites y picos. Una batería de 5 kWh alimentando 5 kW duraría una hora ideal, menos en realidad. El inversor también debe ser compatible con el voltaje y corriente de la batería.",
   },
   {
     topic: 'basico',

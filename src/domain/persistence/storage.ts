@@ -73,9 +73,9 @@ export interface AppState {
   inverters: InverterSpec[];
 }
 
-const KEY = 'calculadora-solar-cuba:v5';
+const KEY = 'calculadora-solar-cuba:v6';
 /** Versión del esquema. Subir aquí obliga a una migración explícita. */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 /** Únicos pasos de simulación admitidos (M1). */
 export const SUPPORTED_STEPS = [5, 10, 15, 30, 60] as const;
@@ -193,6 +193,35 @@ function sanitizeInverter(value: unknown): InverterSpec {
   };
 }
 
+/** Modelo nuevo de utilización. Se valida campo a campo y nunca modifica datos antiguos. */
+function sanitizeUsage(value: unknown): Appliance['usage'] {
+  if (!isRecord(value)) return undefined;
+  if (value.kind === 'continuous') {
+    const dailyKwh = typeof value.dailyKwh === 'number' && Number.isFinite(value.dailyKwh) ? Math.max(0, value.dailyKwh) : 0;
+    return dailyKwh > 0 ? { kind: 'continuous', dailyKwh } : undefined;
+  }
+  if (value.kind === 'time-window') {
+    const startHour = typeof value.startHour === 'number' ? numIn(value.startHour, 8, 0, 24) : 8;
+    const endHour = typeof value.endHour === 'number' ? numIn(value.endHour, 22, 0, 24) : 22;
+    return { kind: 'time-window', startHour, endHour };
+  }
+  if (value.kind === 'per-use') {
+    const usesPerDay = typeof value.usesPerDay === 'number' ? numIn(value.usesPerDay, 1, 1, 100) : 1;
+    const energyPerUseKwh = typeof value.energyPerUseKwh === 'number' ? numIn(value.energyPerUseKwh, 0, 0, 100) : 0;
+    const durationMinutes = typeof value.durationMinutes === 'number' ? numIn(value.durationMinutes, 5, 1, 1440) : 5;
+    const powerW = typeof value.powerW === 'number' ? numIn(value.powerW, 0, 0, 20000) : 0;
+    return { kind: 'per-use', usesPerDay, energyPerUseKwh, durationMinutes, powerW };
+  }
+  if (value.kind === 'weekly-cycle') {
+    const cyclesPerWeek = typeof value.cyclesPerWeek === 'number' ? numIn(value.cyclesPerWeek, 1, 0.25, 100) : 1;
+    const energyPerCycleKwh = typeof value.energyPerCycleKwh === 'number' ? numIn(value.energyPerCycleKwh, 0, 0, 100) : 0;
+    const durationMinutes = typeof value.durationMinutes === 'number' ? numIn(value.durationMinutes, 5, 1, 1440) : 5;
+    const powerW = typeof value.powerW === 'number' ? numIn(value.powerW, 0, 0, 20000) : 0;
+    return { kind: 'weekly-cycle', cyclesPerWeek, energyPerCycleKwh, durationMinutes, powerW };
+  }
+  return undefined;
+}
+
 /** Consumo de etiqueta válido (kWh positivos y periodo conocido) o nada. */
 function sanitizeConsumption(value: unknown): Appliance['consumption'] {
   if (!isRecord(value)) return undefined;
@@ -209,6 +238,7 @@ function sanitizeAppliance(value: unknown): Appliance | null {
   if (quantity === 0) return null;
   const powerW = Math.max(0, numIn(value.powerW, 0, 0, 20000));
   const consumption = sanitizeConsumption(value.consumption);
+  const usage = sanitizeUsage(value.usage);
   // Un equipo con consumo de etiqueta es válido aunque su potencia de reserva sea 0.
   if (powerW === 0 && !consumption) return null;
   const schedule = ['day', 'night', 'both', 'custom'].includes(String(value.schedule))
@@ -235,6 +265,11 @@ function sanitizeAppliance(value: unknown): Appliance | null {
     dutyCycle: numIn(value.dutyCycle, 1, 0, 1),
     profile,
     ...(consumption ? { consumption } : {}),
+    ...(usage ? { usage } : {}),
+    ...(typeof value.mealPrep === 'boolean' ? { mealPrep: value.mealPrep } : {}),
+    cookingMealIds: Array.isArray(value.cookingMealIds)
+      ? [...new Set(value.cookingMealIds.filter((id): id is string => typeof id === 'string'))]
+      : undefined,
     ...(typeof value.btuPerHour === 'number' && value.btuPerHour > 0 ? { btuPerHour: value.btuPerHour } : {}),
     ...(typeof value.eer === 'number' && value.eer > 0 ? { eer: value.eer } : {}),
     powerIsEstimate: value.powerIsEstimate === true,
@@ -255,29 +290,14 @@ function migrate(state: Record<string, unknown>): Record<string, unknown> {
   if (version < 2) {
     version = 2;
   } else if (version === 4) {
-    const households = Array.isArray(state.households)
-      ? state.households.map((rawHousehold) => {
-          if (!isRecord(rawHousehold) || !Array.isArray(rawHousehold.appliances)) return rawHousehold;
-          return {
-            ...rawHousehold,
-            appliances: rawHousehold.appliances.map((rawAppliance) => {
-              if (!isRecord(rawAppliance)) return rawAppliance;
-              const consumption = isRecord(rawAppliance.consumption) ? rawAppliance.consumption : undefined;
-              const source = rawAppliance.instantaneousPowerSource;
-              return {
-                ...rawAppliance,
-                instantaneousPowerSource:
-                  source === 'known' || source === 'estimated' || source === 'unknown'
-                    ? source
-                    : (consumption ? 'unknown' : (rawAppliance.powerIsEstimate === true ? 'estimated' : (typeof rawAppliance.powerW === 'number' && rawAppliance.powerW > 0 ? 'known' : 'unknown'))),
-              };
-            }),
-          };
-        })
-      : state.households;
     version = 5;
-    return { ...state, households, version };
+  } else if (version === 5) {
+    // v5 → v6: se añade el modelo opcional de utilización. No se reemplazan
+    // potencia, horas ni hábitos; el adaptador del motor sigue leyendo datos
+    // históricos hasta que el usuario crea o edita el equipo.
+    version = 6;
   }
+  if (version >= 3 && version < 6) version = 6;
   return { ...state, version };
 }
 
@@ -364,12 +384,29 @@ function sanitizeHousehold(value: unknown, index = 0): HouseholdProfile | null {
       enabled: stored.enabled !== false,
     };
   });
+  // La asociación comida ↔ equipo puede venir de las dos partes (perfiles
+  // antiguos la guardaban en el equipo). Se unen ambas, sin perder las de una
+  // parte por haber otras en la otra, y se descartan los equipos que ya no existen.
+  const knownApplianceIds = new Set(appliances.map((appliance) => appliance.id));
+  const compatibleActivities = activities.map((activity) => {
+    const fromAppliances = appliances
+      .filter((appliance) => appliance.cookingMealIds?.includes(activity.id))
+      .map((appliance) => appliance.id);
+    const applianceIds = [...new Set([...activity.applianceIds, ...fromAppliances])]
+      .filter((id) => knownApplianceIds.has(id))
+      .slice(0, 8);
+    return { ...activity, applianceIds };
+  });
+  const appliancesWithCooking = appliances.map((appliance) => {
+    const fromActivities = compatibleActivities.filter((activity) => activity.applianceIds.includes(appliance.id)).map((activity) => activity.id);
+    return { ...appliance, cookingMealIds: [...new Set(fromActivities)] };
+  });
+  const known = new Set(appliancesWithCooking.map((a) => a.id));
   const nightRaw = isRecord(value.night) ? value.night : {};
-  const known = new Set(appliances.map((a) => a.id));
   return {
     id: strOr(value.id, uid('hogar')),
     name: strOr(value.name, index === 0 ? 'Mi vivienda' : `Vivienda ${index + 1}`),
-    appliances,
+    appliances: appliancesWithCooking,
     cooking: {
       enabled: cooking.enabled !== false,
       fuelKind: fuelKind === 'charcoal' || fuelKind === 'gas' || fuelKind === 'other' ? fuelKind : null,
@@ -382,7 +419,7 @@ function sanitizeHousehold(value: unknown, index = 0): HouseholdProfile | null {
           : DEFAULT_COOKING.substitution,
       allowFlexibleTiming: cooking.allowFlexibleTiming !== false,
     },
-    activities,
+    activities: compatibleActivities,
     night: {
       essentialIds: Array.isArray(nightRaw.essentialIds)
         ? (nightRaw.essentialIds as unknown[]).filter((id): id is string => typeof id === 'string' && known.has(id))
@@ -517,6 +554,7 @@ export function loadState(): AppState {
     // v3 y anteriores para conservar viviendas, instalaciones y simulaciones.
     const raw =
       localStorage.getItem(KEY) ??
+      localStorage.getItem('calculadora-solar-cuba:v5') ??
       localStorage.getItem('calculadora-solar-cuba:v4') ??
       localStorage.getItem('calculadora-solar-cuba:v3') ??
       localStorage.getItem('calculadora-solar-cuba:v1') ??
@@ -669,6 +707,7 @@ export function saveState(state: AppState): boolean {
       'calculadora-solar-cuba:v2',
       'calculadora-solar-cuba:v3',
       'calculadora-solar-cuba:v4',
+      'calculadora-solar-cuba:v5',
     ]) {
       try {
         localStorage.removeItem(legacyKey);
@@ -687,7 +726,7 @@ export function clearState(): void {
   try {
     // La clave cambia de versión: se limpian también las antiguas para no
     // dejar datos obsoletos que puedan confundir.
-    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3']) {
+    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4', 'calculadora-solar-cuba:v5']) {
       try {
         localStorage.removeItem(key);
       } catch {

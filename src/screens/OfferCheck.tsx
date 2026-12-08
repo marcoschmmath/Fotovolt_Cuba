@@ -5,7 +5,7 @@ import { useOfferEvaluation } from '../app/useCalculation';
 import { buildOfferSpecs, checkOfferCompatibility, offerToSystem, type OfferEquipmentForm } from '../domain/simulator/offerReport';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
-import { analyzeEnergy } from '../domain/calculator/energy';
+import { householdEnergySummary } from '../domain/calculator/loads';
 import { Badge, Button, Field, Note, NumberField, Panel, SectionTitle, Stat, Toast, fmtKwh, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
 
@@ -74,7 +74,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     setSavedId(null);
   };
 
-  const energy = household ? analyzeEnergy(household.appliances, systemParams()) : null;
+  const energy = household ? householdEnergySummary(household, systemParams()) : null;
   const usual = evaluation?.behaviors.usual ?? null;
   const flexible = evaluation?.behaviors.flexible ?? null;
 

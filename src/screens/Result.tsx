@@ -7,7 +7,7 @@ import type { BehaviorOutcome } from '../domain/simulator/scenarioGrid';
 import { scenarioById, HIGHLIGHT_SCENARIO_IDS } from '../domain/simulator/gridScenarios';
 import { buildEnergySystemConfig, socFloorByInterval, nightEssentialKwh } from '../domain/simulator/bridge';
 import { simulate } from '../domain/simulator/engine';
-import { analyzeEnergy } from '../domain/calculator/energy';
+import { householdEnergySummary } from '../domain/calculator/loads';
 import { electricalDemand } from '../domain/calculator/loads';
 import { TIER_INFO } from '../domain/household/tiers';
 import { checkInverterCompatibility } from '../domain/calculator/inverter';
@@ -97,7 +97,7 @@ export function Result({ navigate, installationId }: { navigate: (path: string) 
   const nightKwh = nightEssentialKwh(household, system.params);
 
   const save = () => {
-    const energy = analyzeEnergy(household.appliances, system.params);
+    const energy = householdEnergySummary(household, system.params);
     saveSnapshot({
       householdProfileId: household.id,
       systemConfigurationId: system.id,

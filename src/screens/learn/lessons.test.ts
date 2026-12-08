@@ -55,9 +55,9 @@ describe('ejemplos numéricos de las lecciones', () => {
     expect(example('Batería')).toContain('36,9');
   });
 
-  it('inversor: olla + hornilla + aire suman 3.700 W', () => {
-    expect(totalLoadW(INVERTER_LOADS, DEFAULT_INVERTER_SELECTION)).toBe(3700);
-    expect(example('Inversor: potencia')).toContain('3.700 W');
+  it('inversor: olla + hornilla + aire suman 4.000 W', () => {
+    expect(totalLoadW(INVERTER_LOADS, DEFAULT_INVERTER_SELECTION)).toBe(4000);
+    expect(example('Inversor: potencia')).toContain('4.000 W');
   });
 
   it('amperios-hora: 100 Ah valen 1.280, 2.560 y 5.120 Wh según el voltaje', () => {
