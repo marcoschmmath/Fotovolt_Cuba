@@ -20,7 +20,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v5';
+const KEY = 'calculadora-solar-cuba:v6';
 let root: Root | null = null;
 let host: HTMLElement;
 

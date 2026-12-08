@@ -16,7 +16,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v5';
+const KEY = 'calculadora-solar-cuba:v6';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -219,14 +219,14 @@ describe('ejemplo: ¿qué puedo conectar a un inversor de 5 kW?', () => {
     start(withHome(), '#/aprender?tema=sistema');
     const checked = [...section('calc-inversor').querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].filter((box) => box.checked);
     expect(checked).toHaveLength(3);
-    expect(outcome('calc-inversor').value).toBe(`${fmtW(3700)} / ${fmtW(5000)}`);
+    expect(outcome('calc-inversor').value).toBe(`${fmtW(4000)} / ${fmtW(5000)}`);
     expect(outcome('calc-inversor').detail).toContain('Dentro del límite nominal');
   });
 
   it('avisa cuando se supera el límite y vuelve a la normalidad al desmarcar', () => {
     start(withHome(), '#/aprender?tema=sistema');
     act(() => loadCheckbox('Calentador de agua').click());
-    expect(outcome('calc-inversor').value).toBe(`${fmtW(5200)} / ${fmtW(5000)}`);
+    expect(outcome('calc-inversor').value).toBe(`${fmtW(7500)} / ${fmtW(5000)}`);
     expect(outcome('calc-inversor').detail).toContain('Supera el límite');
     act(() => loadCheckbox('Calentador de agua').click());
     expect(outcome('calc-inversor').detail).toContain('Dentro del límite');

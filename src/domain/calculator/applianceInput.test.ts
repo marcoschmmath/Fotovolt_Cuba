@@ -50,6 +50,31 @@ describe('cambio de modo', () => {
     expect(withLabel.instantaneousPowerSource).toBe('unknown');
   });
 
+  it('una nevera con modelo continuous usa la etiqueta como fuente de 1,2 kWh/día', () => {
+    const fridge = appliance({
+      powerW: 150,
+      usage: { kind: 'continuous', dailyKwh: 1.2 },
+      profile: 'cyclic',
+      dutyCycle: 0.333,
+    });
+    const change = startLabelInput(fridge, params(), 'year');
+    expect(change.usage).toEqual({ kind: 'continuous', dailyKwh: 1.2 });
+    expect(change.consumption).toEqual({ kwh: 438, per: 'year' });
+  });
+
+  it('volver a potencia conserva el modelo continuous y declara potencia conocida', () => {
+    const fridge = appliance({
+      powerW: 150,
+      usage: { kind: 'continuous', dailyKwh: 1.2 },
+      consumption: { kwh: 438, per: 'year' },
+      profile: 'cyclic',
+    });
+    const change = startPowerInput(fridge, params());
+    expect(change.usage).toEqual({ kind: 'continuous', dailyKwh: 1.2 });
+    expect(change.consumption).toBeUndefined();
+    expect(change.instantaneousPowerSource).toBe('known');
+  });
+
   it('un aire estimado por BTU/h pasa a consumo con su energía estimada', () => {
     const ac = appliance({ powerW: 1200, hoursPerDay: 4, btuPerHour: 12000, eer: 10, powerIsEstimate: true });
     const withLabel = { ...ac, ...startLabelInput(ac, params()) };

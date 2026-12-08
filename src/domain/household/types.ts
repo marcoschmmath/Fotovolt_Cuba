@@ -174,6 +174,13 @@ export const SUBSTITUTION_LABELS: Record<CookingSubstitution, string> = {
 };
 
 export type { Appliance, DesignParams, Schedule };
+/** Hora de preparación preferida: servir la comida menos la duración del proceso, dentro de la ventana. */
+export function preferredPrepStartHour(activity: CookingActivity): number {
+  const durationHours = activity.durationMinutes / 60;
+  const raw = activity.mealHour - durationHours;
+  return Math.max(activity.windowStartHour, Math.min(activity.windowEndHour - durationHours, raw));
+}
+
 /**
  * Comidas que de verdad consumen electricidad: ninguna si la vivienda no tiene
  * equipos de cocina. Toda la simulación debe leer las comidas por aquí, no de

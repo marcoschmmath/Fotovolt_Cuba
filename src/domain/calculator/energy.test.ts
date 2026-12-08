@@ -9,6 +9,91 @@ import {
 import { appliance, params } from '../../test/fixtures';
 import { wattsFromLabel } from './consumption';
 
+describe('demanda temporal de modelos de utilización', () => {
+  it('integrates short per-use events through interval overlap instead of midpoint sampling', () => {
+    const coffee = appliance({
+      quantity: 1,
+      powerW: 900,
+      usage: { kind: 'per-use', usesPerDay: 1, energyPerUseKwh: 0.10, durationMinutes: 6.67, powerW: 900 },
+      schedule: 'custom',
+      startHour: 8,
+    });
+    const demand = buildDailyDemand([coffee], params({ stepMinutes: 15 }));
+    const integrated = demand.reduce((sum, interval) => sum + interval.totalW * params({ stepMinutes: 15 }).stepMinutes / 60 / 1000, 0);
+    expect(integrated).toBeCloseTo(0.10, 6);
+    expect(demand.reduce((peak, interval) => Math.max(peak, interval.instantaneousW ?? 0), 0)).toBeGreaterThanOrEqual(900);
+  });
+
+  it('integrates an arrocera event at 700 W and preserves 700 W instantaneous power', () => {
+    const rice = appliance({
+      quantity: 1,
+      powerW: 700,
+      usage: { kind: 'per-use', usesPerDay: 1, energyPerUseKwh: 0.25, durationMinutes: 21.43, powerW: 700 },
+      schedule: 'custom',
+      startHour: 8,
+    });
+    const demand = buildDailyDemand([rice], params({ stepMinutes: 15 }));
+    const p = params({ stepMinutes: 15 });
+    const integrated = demand.reduce((sum, interval) => sum + interval.totalW * p.stepMinutes / 60 / 1000, 0);
+    expect(integrated).toBeCloseTo(0.25, 6);
+    expect(demand.reduce((peak, interval) => Math.max(peak, interval.instantaneousW ?? 0), 0)).toBeGreaterThanOrEqual(700);
+  });
+
+  it('multiplies per-use energy and instantaneous power by appliance quantity', () => {
+    const rice = appliance({
+      quantity: 2,
+      powerW: 700,
+      usage: { kind: 'per-use', usesPerDay: 1, energyPerUseKwh: 0.25, durationMinutes: 21.43, powerW: 700 },
+      schedule: 'custom',
+      startHour: 8,
+    });
+    const demand = buildDailyDemand([rice], params({ stepMinutes: 15 }));
+    const p = params({ stepMinutes: 15 });
+    const integrated = demand.reduce((sum, interval) => sum + interval.totalW * p.stepMinutes / 60 / 1000, 0);
+    expect(integrated).toBeCloseTo(0.50, 6);
+    expect(demand.reduce((peak, interval) => Math.max(peak, interval.instantaneousW ?? 0), 0)).toBeGreaterThanOrEqual(1400);
+  });
+
+
+  it('nevera ciclica integra 1,2 kWh/día y conserva 150 W de funcionamiento y 450 W con arranque', () => {
+    const fridge = appliance({
+      quantity: 1,
+      powerW: 150,
+      usage: { kind: 'continuous', dailyKwh: 1.2 },
+      profile: 'cyclic',
+      dutyCycle: 0.333,
+      surgeFactor: 3,
+    });
+    const p = params({ stepMinutes: 15, cyclicCycleMinutes: 20 });
+    const demand = buildDailyDemand([fridge], p);
+    const integrated = demand.reduce((sum, interval) => sum + interval.totalW * p.stepMinutes / 60 / 1000, 0);
+    const energy = analyzeEnergy([fridge], p, demand);
+    expect(integrated).toBeCloseTo(1.2, 2);
+    expect(energy.peakSimultaneousW).toBeGreaterThanOrEqual(150);
+    expect(peakDesignW(energy)).toBeGreaterThanOrEqual(450);
+  });
+
+  it('lavadora conserva 2.100 W máximos aunque el promedio sea 0,257 kWh/día', () => {
+    const washer = appliance({
+      quantity: 1,
+      powerW: 2100,
+      usage: { kind: 'weekly-cycle', cyclesPerWeek: 3, energyPerCycleKwh: 0.6, durationMinutes: 60, powerW: 2100 },
+      schedule: 'custom',
+      startHour: 10,
+    });
+    const energy = analyzeEnergy([washer], params({ stepMinutes: 15 }));
+    expect(energy.dailyKwh).toBeCloseTo(0.257142857, 3);
+    expect(energy.peakSimultaneousW).toBe(2100);
+  });
+
+  it('luces cruzadas no consumen fuera del horario', () => {
+    const lights = appliance({ quantity: 4, powerW: 9, usage: { kind: 'time-window', startHour: 22, endHour: 6 }, dutyCycle: 1 });
+    const demand = buildDailyDemand([lights], params({ stepMinutes: 15 }));
+    expect(demand.find((interval) => interval.hour >= 12 && interval.hour < 12.25)?.totalW ?? 0).toBe(0);
+    expect(demand.find((interval) => interval.hour >= 23 && interval.hour < 23.25)?.totalW).toBe(36);
+  });
+});
+
 describe('energía y perfiles de carga', () => {
   it('E_d = Σ(P·n·h)/1000 para un equipo diurno', () => {
     const p = params();

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_PARAMS } from '../core/defaults';
 import { defaultCookingActivities, type CookingActivity } from '../household/types';
 import { planCooking, preferredPrepStartHour, type CookingPlanInput } from './cooking';
+import { appliance } from '../../test/fixtures';
 
 const params = { ...DEFAULT_PARAMS, stepMinutes: 15 };
 const COUNT = 96;
@@ -19,6 +20,7 @@ function base(overrides: Partial<CookingPlanInput> = {}): CookingPlanInput {
     mode: 'usual',
     substitution: 'electric-first',
     hasFuel: false,
+    appliances: [],
     ...overrides,
   };
 }
@@ -39,6 +41,41 @@ describe('planificación de cocción', () => {
     );
     expect(plan.placements.map((p) => p.activityId)).toEqual(['breakfast', 'lunch', 'dinner']);
     expect(new Set(plan.placements.map((p) => p.startIndex)).size).toBe(3);
+  });
+
+  it('usa los equipos asociados y evita generar doble demanda para una arrocera', () => {
+    const rice = appliance({
+      id: 'rice',
+      name: 'Arrocera familiar',
+      powerW: 700,
+      usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.25, durationMinutes: 21.4, powerW: 700 },
+      cookingMealIds: ['lunch', 'dinner'],
+    });
+    const plan = planCooking(base({
+      activities: [activity('lunch', { applianceIds: ['rice'] }), activity('dinner', { applianceIds: ['rice'] })],
+      appliances: [rice],
+    }));
+    expect(plan.placements).toHaveLength(2);
+    expect(plan.placements.map((p) => p.powerW)).toEqual([700, 700]);
+    const dinnerAndLunchEnergy = plan.placements.reduce((sum, p) => sum + p.energyKwh, 0);
+    expect(dinnerAndLunchEnergy).toBeCloseTo(0.5, 6);
+  });
+
+  it('usa la cantidad de aparatos asociados y suma su energía y potencia', () => {
+    const rice = appliance({
+      id: 'rice',
+      name: 'Arrocera familiar',
+      quantity: 2,
+      powerW: 700,
+      usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.25, durationMinutes: 21.43, powerW: 700 },
+    });
+    const plan = planCooking(base({
+      activities: [activity('lunch', { applianceIds: ['rice'] })],
+      appliances: [rice],
+    }));
+    expect(plan.placements).toHaveLength(1);
+    expect(plan.placements[0].energyKwh).toBeCloseTo(0.50, 6);
+    expect(plan.placements[0].powerW).toBe(1400);
   });
 
   it('la hora preferida de preparación es «servir» menos la duración del proceso', () => {

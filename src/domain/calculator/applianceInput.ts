@@ -4,7 +4,7 @@
  * de un modo a otro.
  */
 import type { Appliance, ConsumptionPeriod, DesignParams } from '../core/types';
-import { dailyWhFromWatts, fromDailyKwh, toDailyKwh } from './consumption';
+import { dailyWhFromWatts, fromDailyKwh, labelDailyKwh, usageDailyKwh, usageEvent } from './consumption';
 import { effectivePowerW } from './energy';
 
 /** Redondeo legible de un consumo: 2 decimales por debajo de 10 kWh, 1 por debajo de 100, entero después. */
@@ -16,19 +16,47 @@ export function niceKwh(value: number): number {
 
 /** kWh al día de UN equipo, con el modo que tenga (etiqueta o potencia). */
 export function dailyKwhPerUnit(appliance: Appliance, params: DesignParams): number {
-  if (appliance.consumption && appliance.consumption.kwh > 0) return toDailyKwh(appliance.consumption.kwh, appliance.consumption.per);
+  const label = labelDailyKwh(appliance);
+  if (label > 0) return label;
+  if (appliance.usage) return usageDailyKwh(appliance, effectivePowerW(appliance, params)) / Math.max(1, appliance.quantity);
   return dailyWhFromWatts(effectivePowerW(appliance, params), appliance.hoursPerDay, appliance.dutyCycle) / 1000;
 }
 
 /** Cambios para pasar a «consumo de la etiqueta» con la energía que el equipo ya tiene. */
 export function startLabelInput(appliance: Appliance, params: DesignParams, per: ConsumptionPeriod = 'year'): Partial<Appliance> {
+  const dailyKwh = dailyKwhPerUnit(appliance, params);
+  const usage = appliance.usage?.kind === 'continuous'
+    ? { kind: 'continuous' as const, dailyKwh: appliance.quantity > 0 ? dailyKwh / appliance.quantity : dailyKwh }
+    : appliance.usage;
   return {
-    consumption: { kwh: niceKwh(fromDailyKwh(dailyKwhPerUnit(appliance, params), per)), per },
+    consumption: { kwh: niceKwh(fromDailyKwh(dailyKwh, per)), per },
+    ...(usage ? { usage } : {}),
     instantaneousPowerSource: 'unknown',
   };
 }
 
-/** Cambios para volver a «potencia»: el usuario declara explícitamente esa potencia. */
+/**
+ * Energía del consumo de etiqueta ya traducida al modelo de uso, para que al
+ * volver a «potencia» no reaparezca la energía anterior. Sólo los modelos que
+ * guardan la energía (continuo, por uso, ciclo semanal) la necesitan: en los
+ * demás la energía es potencia × horas × ciclo y la potencia es la declarada.
+ */
+function usageKeepingLabelEnergy(appliance: Appliance): Partial<Appliance> {
+  const usage = appliance.usage;
+  if (!usage || labelDailyKwh(appliance) <= 0) return {};
+  if (usage.kind === 'continuous') return { usage: { ...usage, dailyKwh: labelDailyKwh(appliance) } };
+  const event = usageEvent(appliance);
+  if (!event) return {};
+  if (usage.kind === 'per-use') return { usage: { ...usage, energyPerUseKwh: event.energyKwh } };
+  if (usage.kind === 'weekly-cycle') return { usage: { ...usage, energyPerCycleKwh: event.energyKwh } };
+  return {};
+}
+
+/**
+ * Cambios para volver a «potencia»: el usuario declara explícitamente esa
+ * potencia. La energía que el modelo de uso guarda es la de la etiqueta actual
+ * (aunque se haya editado), nunca el valor anterior a usar la etiqueta.
+ */
 export function startPowerInput(appliance: Appliance, params: DesignParams): Partial<Appliance> {
   const watts = effectivePowerW(appliance, params) > 0
     ? Math.max(1, Math.round(effectivePowerW(appliance, params)))
@@ -37,6 +65,7 @@ export function startPowerInput(appliance: Appliance, params: DesignParams): Par
       : 0;
   return {
     powerW: watts,
+    ...usageKeepingLabelEnergy(appliance),
     consumption: undefined,
     powerIsEstimate: false,
     instantaneousPowerSource: watts > 0 ? 'known' : 'unknown',

@@ -31,7 +31,7 @@ describe('plantillas de electrodomésticos', () => {
     expect(template?.hoursPerDay).toBe(2);
     const phones = templateToAppliance(template!, 'phones');
     expect(phones.quantity).toBe(2);
-    expect(phones.schedule).toBe('night');
+    expect(phones.schedule).toBe('custom');
   });
 
   it('crea identificadores únicos por equipo añadido', () => {
@@ -48,8 +48,9 @@ describe('lista de equipos', () => {
   const names = APPLIANCE_TEMPLATES.map((template) => template.name);
   const byName = (name: string) => APPLIANCE_TEMPLATES.find((template) => template.name === name)!;
 
-  it('usa «Refrigerador» y no tiene «Congelador» ni «Frigorífico»', () => {
-    expect(names).toContain('Refrigerador');
+  it('usa «Nevera» y no tiene «Congelador», «Frigorífico» ni «Refrigerador» duplicado', () => {
+    expect(names).toContain('Nevera');
+    expect(names).not.toContain('Refrigerador');
     expect(names).not.toContain('Congelador');
     expect(names).not.toContain('Frigorífico');
   });
@@ -90,14 +91,14 @@ describe('lista de equipos', () => {
 describe('equipos pequeños de cocina y comidas eléctricas', () => {
   const only = (name: string) => [templateToAppliance(APPLIANCE_TEMPLATES.find((t) => t.name === name)!, 'x')];
 
-  it.each(['Licuadora', 'Cafetera', 'Hervidor de agua', 'Calentador de agua eléctrico', 'Plancha de ropa', 'Secador de pelo'])(
+  it.each(['Licuadora', 'Cafetera', 'Hervidor de agua', 'Calentador de agua eléctrico', 'Plancha de ropa', 'Secador de pelo', 'Microondas'])(
     '«%s» por sí solo no activa las comidas eléctricas',
     (name) => {
       expect(hasCookingAppliances(only(name))).toBe(false);
     },
   );
 
-  it.each(['Olla Reina / presión eléctrica', 'Hornilla eléctrica', 'Hornilla de inducción', 'Horno eléctrico', 'Sartén eléctrico', 'Freidora de aire', 'Arrocera'])(
+  it.each(['Olla Reina / presión eléctrica', 'Hornilla eléctrica', 'Hornilla de inducción', 'Horno eléctrico', 'Sartén eléctrico', 'Freidora de aire', 'Arrocera familiar', 'Arrocera pequeña'])(
     '«%s» sí activa las comidas eléctricas',
     (name) => {
       expect(hasCookingAppliances(only(name))).toBe(true);

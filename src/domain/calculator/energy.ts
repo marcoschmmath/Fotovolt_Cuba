@@ -1,11 +1,40 @@
 import type { Appliance, DesignParams, Priority } from '../core/types';
-import { wattsFromLabel } from './consumption';
+import { eventSegments, hoursBetween, wrapHours } from '../core/time';
+import { labelDailyKwh, usageDailyKwh, usageEvent, usageInstantaneousPowerW, wattsFromLabel } from './consumption';
+
+export { hoursBetween, wrapHours };
+
+/**
+ * Tramo de demanda de un equipo dentro de un intervalo. Separa dos magnitudes
+ * que no se pueden confundir: la ENERGÍA (que fija los kWh y la batería) y la
+ * POTENCIA INSTANTÁNEA mientras dura (que fija lo que el inversor debe poder
+ * entregar). Una cafetera de 900 W que gasta 0,10 kWh ocupa sólo 6,7 minutos de
+ * un intervalo de 15, pero mientras funciona pide 900 W, no los 400 W de media.
+ */
+export interface DemandSpan {
+  id: string;
+  name: string;
+  priority: Priority;
+  /** Potencia mientras el tramo está activo (W). Si se desconoce, se usa la media. */
+  powerW: number;
+  /** false cuando la potencia instantánea no se conoce (sólo hay etiqueta). */
+  known: boolean;
+  /** Energía del tramo (kWh), repartida de forma uniforme entre `from` y `to`. */
+  energyKwh: number;
+  /** Horas del día (0–24) en las que el tramo empieza y acaba. */
+  from: number;
+  to: number;
+}
 
 export interface DemandInterval {
   index: number;
   hour: number;
   byPriority: Record<Priority, number>;
   totalW: number;
+  /** Máxima potencia realmente simultánea dentro del intervalo (sólo potencias conocidas). */
+  instantaneousW?: number;
+  /** Tramos que componen la demanda; el motor los usa para comprobar la capacidad. */
+  spans?: DemandSpan[];
   /** Potencia media por equipo durante este intervalo; permite explicar la carga. */
   activeLoads: Array<{ id: string; name: string; powerW: number }>;
 }
@@ -39,15 +68,6 @@ export function emptyPriorityRecord(): Record<Priority, number> {
   return { critical: 0, important: 0, discretionary: 0 };
 }
 
-export function wrapHours(hour: number): number {
-  return ((hour % 24) + 24) % 24;
-}
-
-export function hoursBetween(start: number, end: number): number {
-  const span = wrapHours(end - start);
-  return span === 0 ? 24 : span;
-}
-
 export function isWithinWindow(hour: number, start: number, end: number): boolean {
   const h = wrapHours(hour);
   const s = wrapHours(start);
@@ -66,21 +86,26 @@ export function stepHours(params: DesignParams): number {
 }
 
 /**
- * Potencia instantánea independiente de la energía de etiqueta.
- * Una etiqueta nunca convierte kWh en potencia instantánea; sólo se usa para
- * la energía diaria. El resultado 0 significa explícitamente desconocida.
+ * Potencia instantánea de UN equipo, independiente de su energía diaria. Una
+ * etiqueta nunca convierte kWh en potencia instantánea; sólo fija la energía.
+ * El resultado 0 significa explícitamente «desconocida». Orden de precedencia:
+ *  1. Con consumo de etiqueta: la potencia declarada o estimada; si no la hay,
+ *     la del evento de los modelos por uso o ciclo; si no, desconocida.
+ *  2. BTU/h estimados con su EER (sólo si no se ha corregido con la placa).
+ *  3. La potencia del modelo de uso.
+ *  4. La potencia declarada.
  */
 export function effectivePowerW(appliance: Appliance, params: DesignParams): number {
-  if (appliance.consumption && appliance.consumption.kwh > 0) {
-    if (appliance.instantaneousPowerSource === 'known' && appliance.powerW > 0) return appliance.powerW;
-    if (appliance.instantaneousPowerSource === 'estimated' && appliance.powerW > 0) return appliance.powerW;
-    return 0;
+  if (labelDailyKwh(appliance) > 0) {
+    const declared = appliance.instantaneousPowerSource;
+    if ((declared === 'known' || declared === 'estimated') && appliance.powerW > 0) return appliance.powerW;
+    return usageEvent(appliance) ? usageInstantaneousPowerW(appliance) : 0;
   }
   if (appliance.btuPerHour && appliance.btuPerHour > 0 && appliance.powerIsEstimate !== false) {
     const eer = appliance.eer && appliance.eer > 0 ? appliance.eer : params.acEer;
     return appliance.btuPerHour / eer;
   }
-  return appliance.powerW;
+  return usageInstantaneousPowerW(appliance);
 }
 
 /** Fracción de un intervalo en la que un equipo con ciclo de trabajo está activo. */
@@ -145,13 +170,132 @@ function windowsFor(appliance: Appliance, params: DesignParams): ActiveWindow[] 
   ];
 }
 
-function isActiveAt(hour: number, window: ActiveWindow): boolean {
-  const offset = wrapHours(hour - window.start);
-  return offset < window.hours;
-}
-
 function offsetIn(hour: number, window: ActiveWindow): number {
   return wrapHours(hour - window.start);
+}
+
+/**
+ * Tramos de un equipo en el intervalo [from, to] (horas). Cada modelo de uso
+ * decide cuándo y con qué potencia trabaja, pero todos devuelven la misma
+ * estructura: así la demanda media y la potencia simultánea salen de la misma
+ * fuente y no pueden contradecirse.
+ */
+function applianceSpans(appliance: Appliance, from: number, to: number, params: DesignParams): DemandSpan[] {
+  const dt = to - from;
+  const quantity = appliance.quantity;
+  const spans: DemandSpan[] = [];
+  const push = (powerW: number, known: boolean, energyKwh: number, start: number, end: number) => {
+    if (energyKwh <= 1e-12) return;
+    spans.push({ id: appliance.id, name: appliance.name, priority: appliance.priority, powerW, known, energyKwh, from: start, to: end });
+  };
+  const usage = appliance.usage;
+
+  if (usage?.kind === 'continuous') {
+    const targetDailyWh = usageDailyKwh(appliance) * 1000;
+    const rated = effectivePowerW(appliance, params) * quantity;
+    if (rated > 0) {
+      const duty = Math.max(0, Math.min(1, targetDailyWh / (rated * 24)));
+      const fraction = appliance.profile === 'cyclic' ? dutyOnFraction(from, dt, duty, params.cyclicCycleMinutes / 60) : duty;
+      push(rated, true, (rated * fraction * dt) / 1000, from, to);
+    } else {
+      const averageW = targetDailyWh / 24;
+      push(averageW, false, (averageW * dt) / 1000, from, to);
+    }
+    return spans;
+  }
+
+  if (usage?.kind === 'per-use' || usage?.kind === 'weekly-cycle') {
+    const event = usageEvent(appliance);
+    if (!event || event.perDay <= 0 || event.energyKwh <= 0 || event.durationH <= 0) return spans;
+    // Ciclo semanal: día «esperado» (ciclos ÷ 7 veces la energía del ciclo), con la
+    // potencia máxima completa mientras dura. Por uso: cada uso completo.
+    const events = Math.max(1, Math.ceil(event.perDay - 1e-9));
+    const energyPerEvent = (event.energyKwh * event.perDay) / events;
+    const durationH = Math.min(24, event.durationH);
+    for (let k = 0; k < events; k += 1) {
+      const start = wrapHours(appliance.startHour + (k * 24) / events);
+      for (const [lo, hi] of eventSegments(start, durationH, from, to)) {
+        push(event.powerW * quantity, event.powerW > 0, (energyPerEvent * quantity * (hi - lo)) / durationH, lo, hi);
+      }
+    }
+    return spans;
+  }
+
+  // Ventana horaria o equipo sin modelo de uso: potencia × horas × ciclo de trabajo.
+  const timeWindow = usage?.kind === 'time-window' ? usage : null;
+  const activeHours = timeWindow ? hoursBetween(timeWindow.startHour, timeWindow.endHour) : Math.max(0, Math.min(24, appliance.hoursPerDay));
+  const knownW = effectivePowerW(appliance, params);
+  const rated = labelDailyKwh(appliance) > 0 && appliance.consumption
+    ? wattsFromLabel(appliance.consumption, activeHours, appliance.dutyCycle)
+    : knownW;
+  if (rated <= 0 || activeHours <= 0) return spans;
+  const windows: ActiveWindow[] = timeWindow ? [{ start: timeWindow.startHour, hours: activeHours }] : windowsFor(appliance, params);
+  const hour = (from + to) / 2;
+  for (const window of windows) {
+    const offset = offsetIn(hour, window);
+    let fraction: number;
+    if (appliance.profile === 'cyclic') fraction = dutyOnFraction(offset, dt, appliance.dutyCycle, params.cyclicCycleMinutes / 60);
+    else if (appliance.profile === 'modulated') {
+      const shape = 1 + 0.35 * Math.cos((2 * Math.PI * offset) / Math.max(window.hours, 0.1));
+      fraction = Math.max(0, Math.min(1.3, appliance.dutyCycle * shape));
+    } else fraction = appliance.dutyCycle;
+    for (const [lo, hi] of eventSegments(window.start, window.hours, from, to)) {
+      push(
+        (knownW > 0 ? knownW : rated) * quantity,
+        knownW > 0,
+        (rated * quantity * fraction * (hi - lo)) / 1000,
+        lo,
+        hi,
+      );
+    }
+  }
+  return spans;
+}
+
+/** Máxima suma de potencias que coinciden en algún instante (barrido por los extremos de los tramos). */
+export function maxSimultaneousW(spans: ReadonlyArray<Pick<DemandSpan, 'powerW' | 'from' | 'to'>>): number {
+  if (spans.length <= 1) return spans[0]?.powerW ?? 0;
+  const edges: Array<[number, number]> = [];
+  for (const span of spans) {
+    edges.push([Math.round(span.from * 1e9), span.powerW], [Math.round(span.to * 1e9), -span.powerW]);
+  }
+  // A igual instante, primero terminan los tramos y después empiezan los nuevos.
+  edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let current = 0;
+  let max = 0;
+  for (const [, delta] of edges) {
+    current += delta;
+    if (current > max) max = current;
+  }
+  return max;
+}
+
+const PRIORITY_RANK: Record<Priority, number> = { critical: 0, important: 1, discretionary: 2 };
+
+/**
+ * Qué energía de cada tramo no cabe en `capacityW`. En cada instante se admiten
+ * los equipos por prioridad (y, a igual prioridad, los de menos potencia) hasta
+ * llenar la capacidad; un equipo que no cabe no arranca: no recibe «media
+ * potencia». Devuelve la energía no atendida (kWh) de cada tramo.
+ */
+export function shedBeyondCapacity(spans: ReadonlyArray<DemandSpan>, capacityW: number): number[] {
+  const shed = spans.map(() => 0);
+  if (spans.length === 0 || maxSimultaneousW(spans) <= capacityW + 1e-6) return shed;
+  const cuts = [...new Set(spans.flatMap((span) => [Math.round(span.from * 1e9), Math.round(span.to * 1e9)]))].sort((a, b) => a - b);
+  for (let c = 0; c + 1 < cuts.length; c += 1) {
+    const t0 = cuts[c];
+    const t1 = cuts[c + 1];
+    const active = spans
+      .map((span, index) => ({ span, index }))
+      .filter(({ span }) => Math.round(span.from * 1e9) <= t0 && Math.round(span.to * 1e9) >= t1)
+      .sort((a, b) => PRIORITY_RANK[a.span.priority] - PRIORITY_RANK[b.span.priority] || a.span.powerW - b.span.powerW);
+    let used = 0;
+    for (const { span, index } of active) {
+      if (used + span.powerW <= capacityW + 1e-6) used += span.powerW;
+      else shed[index] += (span.energyKwh * (t1 - t0)) / Math.max(1, span.to * 1e9 - span.from * 1e9);
+    }
+  }
+  return shed;
 }
 
 /**
@@ -166,39 +310,33 @@ export function buildDailyDemand(
   const count = intervalCount(params);
   const dt = stepHours(params);
   const intervals: DemandInterval[] = [];
-  const period = params.cyclicCycleMinutes / 60;
 
   for (let i = 0; i < count; i += 1) {
-    const hour = (i + 0.5) * dt;
     const byPriority = emptyPriorityRecord();
-    const activeLoads: DemandInterval['activeLoads'] = [];
+    const spans: DemandSpan[] = [];
     for (const appliance of appliances) {
       if (!appliance || appliance.quantity <= 0) continue;
-      const rated = appliance.consumption && appliance.consumption.kwh > 0
-        ? wattsFromLabel(appliance.consumption, appliance.hoursPerDay, appliance.dutyCycle)
-        : effectivePowerW(appliance, params);
-      if (rated <= 0) continue;
-      for (const window of windowsFor(appliance, params)) {
-        if (!isActiveAt(hour, window)) continue;
-        const offset = offsetIn(hour, window);
-        let fraction: number;
-        if (appliance.profile === 'cyclic') {
-          fraction = dutyOnFraction(offset, dt, appliance.dutyCycle, period);
-        } else if (appliance.profile === 'modulated') {
-          const shape = 1 + 0.35 * Math.cos((2 * Math.PI * offset) / Math.max(window.hours, 0.1));
-          fraction = Math.max(0, Math.min(1.3, appliance.dutyCycle * shape));
-        } else {
-          fraction = appliance.dutyCycle;
-        }
-        const applianceW = rated * appliance.quantity * fraction;
-        byPriority[appliance.priority] += applianceW;
-        if (applianceW > 1e-9) {
-          activeLoads.push({ id: appliance.id, name: appliance.name, powerW: applianceW });
-        }
-      }
+      if (appliance.cookingMealIds && appliance.cookingMealIds.length > 0) continue;
+      spans.push(...applianceSpans(appliance, i * dt, (i + 1) * dt, params));
+    }
+
+    const loads = new Map<string, DemandInterval['activeLoads'][number]>();
+    for (const span of spans) {
+      byPriority[span.priority] += (span.energyKwh * 1000) / dt;
+      const load = loads.get(span.id);
+      if (load) load.powerW += (span.energyKwh * 1000) / dt;
+      else loads.set(span.id, { id: span.id, name: span.name, powerW: (span.energyKwh * 1000) / dt });
     }
     const totalW = PRIORITIES.reduce((sum, p) => sum + byPriority[p], 0);
-    intervals.push({ index: i, hour, byPriority, totalW, activeLoads });
+    intervals.push({
+      index: i,
+      hour: (i + 0.5) * dt,
+      byPriority,
+      totalW,
+      instantaneousW: maxSimultaneousW(spans.filter((span) => span.known)),
+      spans,
+      activeLoads: [...loads.values()].filter((load) => load.powerW > 1e-9),
+    });
   }
   return intervals;
 }
@@ -217,7 +355,7 @@ export function analyzeEnergy(
   for (const interval of demand) {
     const kwh = (interval.totalW * dt) / 1000;
     dailyKwh += kwh;
-    peak = Math.max(peak, interval.totalW);
+    peak = Math.max(peak, interval.instantaneousW ?? interval.totalW);
     for (const p of PRIORITIES) byPriorityKwh[p] += (interval.byPriority[p] * dt) / 1000;
     const isNight =
       isWithinWindow(interval.hour, params.nightStart, params.nightEnd) &&
@@ -278,30 +416,9 @@ export function peakKnownInstantaneousW(
   params: DesignParams,
   demand: ReturnType<typeof buildDailyDemand>,
 ): number {
-  return demand.reduce((peak, interval) => {
-    let total = 0;
-    for (const appliance of appliances) {
-      if (appliance.quantity <= 0) continue;
-      const rated = effectivePowerW(appliance, params);
-      if (rated <= 0) continue;
-      for (const window of windowsFor(appliance, params)) {
-        if (!isActiveAt(interval.hour, window)) continue;
-        const offset = offsetIn(interval.hour, window);
-        const dt = stepHours(params);
-        let fraction: number;
-        if (appliance.profile === 'cyclic') {
-          fraction = dutyOnFraction(offset, dt, appliance.dutyCycle, params.cyclicCycleMinutes / 60);
-        } else if (appliance.profile === 'modulated') {
-          const shape = 1 + 0.35 * Math.cos((2 * Math.PI * offset) / Math.max(window.hours, 0.1));
-          fraction = Math.max(0, Math.min(1.3, appliance.dutyCycle * shape));
-        } else {
-          fraction = appliance.dutyCycle;
-        }
-        total += rated * appliance.quantity * fraction;
-      }
-    }
-    return Math.max(peak, total);
-  }, 0);
+  void appliances;
+  void params;
+  return demand.reduce((peak, interval) => Math.max(peak, interval.instantaneousW ?? interval.totalW), 0);
 }
 
 export function appliancePowerInput(

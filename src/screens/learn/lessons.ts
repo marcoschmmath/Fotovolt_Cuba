@@ -93,7 +93,7 @@ export const LESSONS: Lesson[] = [
     title: "Inversor: potencia en kW",
     question: "¿Qué significa que un inversor sea de 5 kW?",
     explanation: "El inversor convierte la corriente continua (DC) de la batería, por ejemplo 12 V, 24 V o 48 V, en corriente alterna (AC), como la de los enchufes de casa. Según el modelo, su salida puede ser 110/120 V, 220/240 V u otra configuración. Un inversor de 5 kW de potencia continua puede entregar hasta 5.000 W en total a los equipos que funcionan simultáneamente, dentro de sus demás límites. No almacena energía y no significa que consuma siempre 5.000 W.",
-    example: "Una olla de 1.000 W, una hornilla de 1.500 W y un aire acondicionado de 1.200 W suman 3.700 W: caben nominalmente en un inversor de 5 kW, si se respetan sus límites y picos. Una batería de 5 kWh alimentando 5 kW duraría una hora ideal, menos en realidad. El inversor también debe ser compatible con el voltaje y corriente de la batería.",
+    example: "Una olla de 1.000 W, una hornilla de 1.800 W y un aire acondicionado de 1.200 W suman 4.000 W: caben nominalmente en un inversor de 5 kW, si se respetan sus límites y picos. Una batería de 5 kWh alimentando 5 kW duraría una hora ideal, menos en realidad. El inversor también debe ser compatible con el voltaje y corriente de la batería.",
   },
   {
     topic: 'basico',

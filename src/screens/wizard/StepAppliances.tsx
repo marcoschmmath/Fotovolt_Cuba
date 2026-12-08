@@ -3,8 +3,10 @@ import { APPLIANCE_TEMPLATES, CLASS_CATEGORY, CLASS_LABELS, applianceClass, temp
 import type { Appliance, DesignParams, Priority, Schedule } from '../../domain/core/types';
 import { uid } from '../../domain/persistence/storage';
 import { analyzeEnergy, effectivePowerW, peakDesignW } from '../../domain/calculator/energy';
+import { householdEnergySummary } from '../../domain/calculator/loads';
+import type { HouseholdProfile } from '../../domain/household/types';
 import { startLabelInput, startPowerInput } from '../../domain/calculator/applianceInput';
-import { PERIOD_LABELS, convertConsumption, wattsFromLabel } from '../../domain/calculator/consumption';
+import { PERIOD_LABELS, convertConsumption, usageDailyKwh, wattsFromLabel } from '../../domain/calculator/consumption';
 import type { ConsumptionPeriod } from '../../domain/core/types';
 import type { LearnTopicId } from '../../domain/learn/topics';
 import { Button, Chip, Field, NumberField, Note, QtyStepper, Segmented, fmt, fmtKwh, fmtW } from '../../ui/components';
@@ -26,7 +28,7 @@ const SCHEDULE_OPTIONS: Array<{ value: Schedule; label: string }> = [
 ];
 
 /** Equipos que casi toda casa tiene; el resto aparece al pedirlo. */
-const COMMON_NAMES = ['Nevera', 'Ventilador', 'Bombillas LED', 'Televisión', 'Carga de teléfonos móviles', 'Router', 'Split inverter', 'Arrocera', 'Bomba de agua'];
+const COMMON_NAMES = ['Nevera', 'Ventilador', 'Bombillas LED', 'Televisión', 'Carga de teléfonos móviles', 'Router', 'Split inverter', 'Arrocera familiar', 'Arrocera pequeña', 'Bomba de agua'];
 const SHORT_NAMES: Record<string, string> = {
   'Carga de teléfonos móviles': 'Móviles',
   'Aire acondicionado convencional': 'Aire acondicionado',
@@ -50,6 +52,15 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
     ? wattsFromLabel(label, appliance.hoursPerDay, appliance.dutyCycle)
     : effectivePowerW(appliance, params);
   const dailyKwh = label ? convertConsumption(label.kwh, label.per, 'day') : 0;
+  // La hora de uso de «por uso» y «ciclo semanal»: si el equipo se usa en una
+  // comida, la fija la comida y aquí sólo se explica.
+  const meals = appliance.cookingMealIds ?? [];
+  const startHourField = meals.length > 0 ? (
+    <p className="field__hint">La hora de uso la fijan las comidas a las que está asociado (en el paso «Costumbres»).</p>
+  ) : (
+    <NumberField label="Hora de uso" value={appliance.startHour} min={0} max={23.75} step={0.25} unit="h" hint="Cuándo empieza a usarse; con varios usos al día se reparten desde esta hora." onChange={(v) => onChange({ startHour: v })} />
+  );
+  const usage = appliance.usage;
   return (
     <div className="editor">
       <div className="editor__body">
@@ -73,12 +84,16 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
         <div className="field-grid">
           {label ? (
             <NumberField label="Consumo de la etiqueta" value={label.kwh} min={0} step={1} unit="kWh" hint="De UN equipo; la cantidad los suma" onChange={(v) => onChange({ consumption: { kwh: v, per: label.per } })} />
-          ) : (
+          ) : (!appliance.usage || appliance.usage.kind === 'time-window') ? (
             <NumberField label={appliance.btuPerHour ? 'Potencia de placa' : 'Potencia'} value={appliance.powerW} min={0} step={10} unit="W" onChange={(v) => onChange({ powerW: v, powerIsEstimate: false })} />
-          )}
-          <NumberField label="Horas al día" value={appliance.hoursPerDay} min={0} max={24} step={0.25} unit="h" onChange={(v) => onChange({ hoursPerDay: v })} />
-          {appliance.schedule === 'custom' && (
-            <NumberField label="Hora de inicio" value={appliance.startHour} min={0} max={23} step={0.5} unit="h" onChange={(v) => onChange({ startHour: v })} />
+          ) : null}
+          {!appliance.usage && (
+            <>
+              <NumberField label="Horas al día" value={appliance.hoursPerDay} min={0} max={24} step={0.25} unit="h" onChange={(v) => onChange({ hoursPerDay: v })} />
+              {appliance.schedule === 'custom' && (
+                <NumberField label="Hora de inicio" value={appliance.startHour} min={0} max={23} step={0.5} unit="h" onChange={(v) => onChange({ startHour: v })} />
+              )}
+            </>
           )}
         </div>
         {label && (
@@ -119,6 +134,48 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
             )}
           </>
         )}
+        {usage && (
+          <div style={{ marginTop: '.8rem' }}>
+            {usage.kind === 'continuous' && (
+              <>
+                <NumberField label="Consumo diario estimado" value={usage.dailyKwh} min={0.01} step={0.1} unit="kWh" hint="El equipo trabaja en ciclos: no consume siempre a su potencia máxima." onChange={(v) => onChange({ usage: { kind: 'continuous', dailyKwh: v } })} />
+                <NumberField label="Potencia de funcionamiento" value={appliance.powerW} min={1} step={10} unit="W" hint="Potencia del compresor mientras funciona; no confundirla con el promedio diario." onChange={(v) => onChange({ powerW: v, instantaneousPowerSource: 'known', dutyCycle: Math.min(1, Math.max(0, usage.dailyKwh * 1000 / (v * 24))) })} />
+                <p className="field__hint">Conectado las 24 horas. Consumo calculado: {fmtKwh(usageDailyKwh(appliance))} al día.</p>
+              </>
+            )}
+            {usage.kind === 'time-window' && (
+              <>
+                <div className="field-grid">
+                  <NumberField label="Desde" value={usage.startHour} min={0} max={23.75} step={0.25} unit="h" onChange={(v) => onChange({ usage: { kind: 'time-window', startHour: v, endHour: usage.endHour } })} />
+                  <NumberField label="Hasta" value={usage.endHour} min={0} max={24} step={0.25} unit="h" onChange={(v) => onChange({ usage: { kind: 'time-window', startHour: usage.startHour, endHour: v } })} />
+                </div>
+                <p className="field__hint">Consumo calculado: {fmtKwh(usageDailyKwh(appliance, input))} al día.</p>
+              </>
+            )}
+            {usage.kind === 'per-use' && (
+              <>
+                <div className="field-grid">
+                  <NumberField label="Utilizaciones al día" value={usage.usesPerDay} min={1} max={20} step={1} unit="vez" onChange={(v) => onChange({ usage: { kind: 'per-use', usesPerDay: v, energyPerUseKwh: usage.energyPerUseKwh, durationMinutes: usage.durationMinutes, powerW: usage.powerW } })} />
+                  <NumberField label="Energía por utilización" value={usage.energyPerUseKwh} min={0.01} step={0.01} unit="kWh" onChange={(v) => onChange({ usage: { kind: 'per-use', usesPerDay: usage.usesPerDay, energyPerUseKwh: v, durationMinutes: usage.durationMinutes, powerW: usage.powerW } })} />
+                </div>
+                <NumberField label="Potencia máxima" value={usage.powerW || appliance.powerW} min={1} step={10} unit="W" onChange={(v) => onChange({ powerW: v, usage: { kind: 'per-use', usesPerDay: usage.usesPerDay, energyPerUseKwh: usage.energyPerUseKwh, durationMinutes: usage.durationMinutes, powerW: v } })} />
+                {startHourField}
+                <p className="field__hint">Consumo calculado: {fmtKwh(usageDailyKwh(appliance))} al día. Potencia máxima: {fmtW(usage.powerW || appliance.powerW)}.</p>
+              </>
+            )}
+            {usage.kind === 'weekly-cycle' && (
+              <>
+                <div className="field-grid">
+                  <NumberField label="Ciclos por semana" value={usage.cyclesPerWeek} min={0.25} max={50} step={1} unit="vez" onChange={(v) => onChange({ usage: { kind: 'weekly-cycle', cyclesPerWeek: v, energyPerCycleKwh: usage.energyPerCycleKwh, durationMinutes: usage.durationMinutes, powerW: usage.powerW } })} />
+                  <NumberField label="Energía por ciclo" value={usage.energyPerCycleKwh} min={0.01} step={0.01} unit="kWh" onChange={(v) => onChange({ usage: { kind: 'weekly-cycle', cyclesPerWeek: usage.cyclesPerWeek, energyPerCycleKwh: v, durationMinutes: usage.durationMinutes, powerW: usage.powerW } })} />
+                </div>
+                <NumberField label="Potencia máxima" value={usage.powerW || appliance.powerW} min={1} step={10} unit="W" onChange={(v) => onChange({ powerW: v, usage: { kind: 'weekly-cycle', cyclesPerWeek: usage.cyclesPerWeek, energyPerCycleKwh: usage.energyPerCycleKwh, durationMinutes: usage.durationMinutes, powerW: v } })} />
+                {startHourField}
+                <p className="field__hint">Promedio diario: {fmtKwh(usageDailyKwh(appliance))}. La potencia máxima sigue siendo {fmtW(usage.powerW || appliance.powerW)}.</p>
+              </>
+            )}
+          </div>
+        )}
         {onLearn && (
           <LearnLink
             topic="etiquetas"
@@ -133,10 +190,13 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
             <p className="field__hint">Si es de cocina, te preguntaremos por las comidas y el combustible.</p>
           </div>
         )}
-        <div style={{ marginTop: '.8rem' }}>
-          <span className="field__label">Cuándo lo usas</span>
-          <Segmented value={appliance.schedule} options={SCHEDULE_OPTIONS} label="Franja de uso" onChange={(v) => onChange({ schedule: v })} />
-        </div>
+        {/* Los modelos de uso fijan su propio horario (ventana, hora de uso o comida): la franja sólo vale para los demás. */}
+        {!usage && (
+          <div style={{ marginTop: '.8rem' }}>
+            <span className="field__label">Cuándo lo usas</span>
+            <Segmented value={appliance.schedule} options={SCHEDULE_OPTIONS} label="Franja de uso" onChange={(v) => onChange({ schedule: v })} />
+          </div>
+        )}
         <div style={{ marginTop: '.8rem' }}>
           <span className="field__label">Prioridad</span>
           <div className="chip-grid" style={{ marginTop: '.35rem' }}>
@@ -186,6 +246,7 @@ export function StepAppliances({
   onNext,
   startOpen,
   onLearn,
+  household,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -195,6 +256,7 @@ export function StepAppliances({
   startOpen?: boolean;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
+  household?: HouseholdProfile;
 }) {
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -209,8 +271,10 @@ export function StepAppliances({
   // sobre el estado más reciente, incluso ante varios cambios rápidos.
   const patch = (change: (current: Appliance[]) => Appliance[]) => onChange(change);
 
-  const energy = analyzeEnergy(appliances, params);
-  const peak = peakDesignW(energy);
+  const energy = household
+    ? householdEnergySummary({ ...household, appliances }, params)
+    : householdEnergySummary({ appliances, activities: [], cooking: { enabled: true, fuelKind: null, fuelConfirmed: false, substitution: 'electric-first', allowFlexibleTiming: true } }, params);
+  const peak = peakDesignW(analyzeEnergy(appliances, params));
 
   function toggleTemplate(template: ApplianceTemplate) {
     const created = templateToAppliance(template, uid('app'));
@@ -331,7 +395,7 @@ export function StepAppliances({
                   aria-expanded={open}
                 >
                   <strong>{appliance.name}</strong>
-                  <small>{loadText(appliance, params)} · {appliance.hoursPerDay} h al día</small>
+                  <small>{loadText(appliance, params)}</small>
                   <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
                 </button>
                 <QtyStepper hideLabel label={`Cantidad de ${appliance.name}`} value={appliance.quantity} min={1} max={30} onChange={(v) => update(appliance.id, { quantity: v })} />

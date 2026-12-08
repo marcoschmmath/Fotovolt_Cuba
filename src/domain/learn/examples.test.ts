@@ -95,7 +95,7 @@ describe('límite del inversor', () => {
 
   it('la selección inicial suma 3,7 kW y cabe en el inversor', () => {
     const total = totalLoadW(INVERTER_LOADS, DEFAULT_INVERTER_SELECTION);
-    expect(total).toBe(3700);
+    expect(total).toBe(4000);
     expect(exceedsInverter(total)).toBe(false);
   });
 

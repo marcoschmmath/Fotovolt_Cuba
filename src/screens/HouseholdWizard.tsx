@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
 import { APPLIANCE_TEMPLATES, templateToAppliance } from '../domain/catalog/appliances';
-import { analyzeEnergy } from '../domain/calculator/energy';
+import { householdEnergySummary } from '../domain/calculator/loads';
 import type { HouseholdProfile } from '../domain/household/types';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
 import { DEFAULT_COOKING, defaultCookingActivities, COOKING_FUEL_LABELS } from '../domain/household/types';
@@ -56,7 +56,7 @@ export function HouseholdWizard({
   const [step, setStep] = useState(() => Math.min(Math.max(initialStep ?? 1, 1), LABELS.length));
   const [saved, setSaved] = useState('');
   const params = useMemo(() => state.installations[0]?.params ?? { ...DEFAULT_PARAMS }, [state.installations]);
-  const energy = useMemo(() => analyzeEnergy(draft.appliances, params), [draft.appliances, params]);
+  const energy = useMemo(() => householdEnergySummary(draft, params), [draft, params]);
   const nightKwh = useMemo(() => nightEssentialKwh(draft, params), [draft, params]);
 
   function persist(source: HouseholdProfile) {
@@ -109,6 +109,7 @@ export function HouseholdWizard({
 
       {step === 1 && (
         <StepAppliances
+          household={draft}
           appliances={draft.appliances}
           params={params}
           onChange={(appliances) =>
