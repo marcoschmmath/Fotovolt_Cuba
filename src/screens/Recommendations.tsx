@@ -1,3 +1,4 @@
+import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
@@ -14,7 +15,7 @@ import { Button, Note, fmtKwh, fmtMoney, fmtW } from '../ui/components';
  * partir de la casa guardada. Si varios niveles acaban en el mismo kit, se
  * muestra una sola tarjeta.
  */
-export function Recommendations({ navigate, householdId }: { navigate: (path: string) => void; householdId?: string }) {
+function RecommendationsScreen({ navigate, householdId }: { navigate: (path: string) => void; householdId?: string }) {
   const { state, patch } = useApp();
   const household = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
   const { panels, batteries, inverters } = state;
@@ -27,12 +28,14 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
     let timer = 0;
     const done: Recommendation[] = [];
     const next = (index: number) => {
-      if (index >= TIER_IDS.length) return;
+      if (index >= TIER_IDS.length) {
+        setResults(done);
+        return;
+      }
       timer = window.setTimeout(() => {
         // Cada nivel parte del kit del anterior para ser mayor que él.
         const result = recommend(household, { panels, batteries, inverters }, systemParams(), TIER_IDS[index], { previous: lastKit(done) });
         done.push(result);
-        setResults([...done]);
         next(index + 1);
       }, 30);
     };
@@ -96,6 +99,10 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
         <p>Para «{household.name}», probados con la corriente volviendo 3 horas a cualquier hora del día.</p>
       </header>
 
+      {results.length === 0 && (
+        <p className="field__hint" role="status">Calculando…</p>
+      )}
+
       {groupRecommendations(results).map(({ tiers, result }) => {
         const title = groupTitle(tiers);
         const { kit } = result;
@@ -127,9 +134,7 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
 
       <LearnLink topic="sistema" onOpen={(topic) => navigate(learnPath(topic, `/recomendar?hogar=${household.id}`))} />
 
-      {results.length < TIER_IDS.length ? (
-        <p className="field__hint" role="status">Calculando…</p>
-      ) : (
+      {results.length === TIER_IDS.length && (
         <>
           <p className="field__hint">
             Es una orientación calculada con tu catálogo, no un presupuesto.
@@ -141,4 +146,8 @@ export function Recommendations({ navigate, householdId }: { navigate: (path: st
       )}
     </div>
   );
+}
+
+export function Recommendations(props: Parameters<typeof RecommendationsScreen>[0]) {
+  return <EquipmentBoundary><RecommendationsScreen {...props} /></EquipmentBoundary>;
 }

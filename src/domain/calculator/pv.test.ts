@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkBalancedArrayConfiguration, checkStringDesign, irradianceAt, pvDcPowerAt, usablePvLimitW } from './pv';
+import { checkBalancedArrayConfiguration, checkStringDesign, conservativePvDcPowerBetween, irradianceAt, pvDcPowerAt, usablePvLimitW } from './pv';
 import { inverter, panel, params, battery } from '../../test/fixtures';
 import { solarFromParams } from '../core/defaults';
 
@@ -17,6 +17,19 @@ describe('modelo fotovoltaico', () => {
     const solar = solarFromParams(params());
     expect(irradianceAt(2, solar)).toBe(0);
     expect(pvDcPowerAt(23, 2000, solar)).toBe(0);
+  });
+
+  it('la envolvente PV de un intervalo nunca supera ninguna de sus muestras y no extrapola el punto medio al amanecer', () => {
+    const solar = solarFromParams(params());
+    const lower = conservativePvDcPowerBetween(solar.sunrise - 0.1, solar.sunrise + 0.15, 2000, solar);
+    expect(lower).toBe(0);
+    const from = 10;
+    const to = 10.25;
+    const conservative = conservativePvDcPowerBetween(from, to, 2000, solar);
+    for (let sample = 0; sample <= 4; sample += 1) {
+      const hour = from + ((to - from) * sample) / 4;
+      expect(conservative).toBeLessThanOrEqual(pvDcPowerAt(hour, 2000, solar) + 1e-9);
+    }
   });
 
   it('la potencia DC nunca supera la instalada', () => {

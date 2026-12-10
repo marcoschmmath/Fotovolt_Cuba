@@ -58,7 +58,7 @@ describe('planificación de cocción', () => {
     expect(plan.placements).toHaveLength(2);
     expect(plan.placements.map((p) => p.powerW)).toEqual([700, 700]);
     const dinnerAndLunchEnergy = plan.placements.reduce((sum, p) => sum + p.energyKwh, 0);
-    expect(dinnerAndLunchEnergy).toBeCloseTo(0.5, 6);
+    expect(dinnerAndLunchEnergy).toBeCloseTo(0.5 * 1.15, 6);
   });
 
   it('usa la cantidad de aparatos asociados y suma su energía y potencia', () => {
@@ -74,7 +74,8 @@ describe('planificación de cocción', () => {
       appliances: [rice],
     }));
     expect(plan.placements).toHaveLength(1);
-    expect(plan.placements[0].energyKwh).toBeCloseTo(0.50, 6);
+    // Una utilización de cada unidad corresponde al almuerzo.
+    expect(plan.placements[0].energyKwh).toBeCloseTo(2 * 0.25 * 1.15, 6);
     expect(plan.placements[0].powerW).toBe(1400);
   });
 
@@ -96,7 +97,7 @@ describe('planificación de cocción', () => {
     );
     expect(plan.placements[0].coveredByFuel).toBe(true);
     expect(plan.demandAddW.every((w) => w === 0)).toBe(true);
-    expect(plan.avoidedDemandKwh).toBeCloseTo((900 * 1) / 1000, 6);
+    expect(plan.avoidedDemandKwh).toBeCloseTo((900 * 1) / 1000 * 1.15, 6);
     expect(plan.mealsCoveredByFuel).toBe(1);
   });
 
@@ -110,7 +111,7 @@ describe('planificación de cocción', () => {
       }),
     );
     expect(plan.placements[0].coveredByFuel).toBe(false);
-    expect(plan.demandAddW.reduce((a, b) => a + b, 0)).toBeCloseTo(900 * 4, 6);
+    expect(plan.demandAddW.reduce((a, b) => a + b, 0)).toBeCloseTo(900 * 1.15 * 4, 6);
   });
 
   it('la cocción eléctrica funciona con PV suficiente aunque no haya red', () => {
@@ -240,7 +241,7 @@ describe('planificación de cocción', () => {
     expect(plan.demandAddW.some((watts) => watts > 0)).toBe(true);
   });
 
-  it('la ventana demasiado corta para el proceso descarta la actividad en lugar de partirlo', () => {
+  it('una ventana demasiado corta conserva la comida y usa combustible si está disponible', () => {
     const plan = planCooking(
       base({
         activities: [activity('lunch', { windowStartHour: 12, windowEndHour: 12.25, durationMinutes: 60 })],
@@ -248,7 +249,10 @@ describe('planificación de cocción', () => {
         hasFuel: true,
       }),
     );
-    expect(plan.placements).toHaveLength(0);
+    expect(plan.placements).toHaveLength(1);
+    expect(plan.placements[0]).toMatchObject({ coveredByFuel: true, windowExceeded: true, intervals: 4 });
+    expect(plan.avoidedDemandKwh).toBeCloseTo(0.9 * 1.15, 6);
+    expect(plan.demandAddW.every((watts) => watts === 0)).toBe(true);
   });
 
   it('sin combustible la comida se mantiene aunque la ventana elegida sea demasiado corta', () => {
@@ -260,8 +264,8 @@ describe('planificación de cocción', () => {
       }),
     );
     expect(plan.placements).toHaveLength(1);
-    expect(plan.placements[0].intervals).toBe(4);
-    expect(plan.demandAddW.some((watts) => watts > 0)).toBe(true);
+    expect(plan.placements[0]).toMatchObject({ coveredByFuel: false, windowExceeded: true, intervals: 4 });
+    expect(plan.demandAddW.reduce((sum, watts) => sum + watts, 0) * 0.25 / 1000).toBeCloseTo(0.9 * 1.15, 6);
   });
 
   it('la política «never» cocina eléctrico aunque haga falta tocar la batería', () => {
@@ -274,7 +278,7 @@ describe('planificación de cocción', () => {
       }),
     );
     expect(plan.placements[0].coveredByFuel).toBe(false);
-    expect(plan.placements[0].electricalCoverage).toBe(0);
+    expect(plan.placements[0].electricalCoverage).toBe(1); // Sin red ni PV, la batería cubre todo el evento.
     expect(plan.demandAddW.some((w) => w > 0)).toBe(true);
   });
 });

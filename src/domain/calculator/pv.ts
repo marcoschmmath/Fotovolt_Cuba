@@ -34,6 +34,29 @@ export function pvDcPowerAt(
 }
 
 /**
+ * Envolvente inferior de la potencia PV en un intervalo. El motor usa este
+ * valor (en vez del punto medio) para no sobrevalorar la energía solar
+ * disponible durante un cuarto de hora. El modelo despejado es unimodal; al
+ * tomar el mínimo de varios puntos de la ventana se evita atribuir al sistema
+ * producción que sólo aparece en una parte del intervalo.
+ */
+export function conservativePvDcPowerBetween(
+  fromHour: number,
+  toHour: number,
+  installedW: number,
+  solar: SolarInputs,
+): number {
+  if (!Number.isFinite(fromHour) || !Number.isFinite(toHour) || toHour <= fromHour || installedW <= 0) return 0;
+  let lowerBound = Number.POSITIVE_INFINITY;
+  // Cinco muestras distribuidas uniformemente, incluidos ambos extremos.
+  for (let sample = 0; sample <= 4; sample += 1) {
+    const hour = fromHour + ((toHour - fromHour) * sample) / 4;
+    lowerBound = Math.min(lowerBound, pvDcPowerAt(hour, installedW, solar));
+  }
+  return Number.isFinite(lowerBound) ? Math.max(0, lowerBound) : 0;
+}
+
+/**
  * Estado de la comprobación de strings:
  *  - `verified`     : hay datos suficientes y se cumplen todas las restricciones.
  *  - `incompatible` : hay datos suficientes y alguna restricción se incumple.

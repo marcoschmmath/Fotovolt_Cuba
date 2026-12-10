@@ -1,6 +1,6 @@
 import type { Appliance, DesignParams, Priority } from '../core/types';
 import { eventSegments, hoursBetween, wrapHours } from '../core/time';
-import { labelDailyKwh, usageDailyKwh, usageEvent, usageInstantaneousPowerW, wattsFromLabel } from './consumption';
+import { conservativeUsageDailyKwh, ESTIMATED_ENERGY_SAFETY_FACTOR, labelDailyKwh, UNKNOWN_POWER_SAFETY_FACTOR, usageEvent, usageInstantaneousPowerW, wattsFromLabel } from './consumption';
 
 export { hoursBetween, wrapHours };
 
@@ -15,9 +15,9 @@ export interface DemandSpan {
   id: string;
   name: string;
   priority: Priority;
-  /** Potencia mientras el tramo está activo (W). Si se desconoce, se usa la media. */
+  /** Potencia instantánea o proxy conservador de diseño mientras el tramo está activo (W). */
   powerW: number;
-  /** false cuando la potencia instantánea no se conoce (sólo hay etiqueta). */
+  /** false cuando la potencia instantánea es un proxy y no está confirmada por placa. */
   known: boolean;
   /** Energía del tramo (kWh), repartida de forma uniforme entre `from` y `to`. */
   energyKwh: number;
@@ -98,7 +98,13 @@ export function stepHours(params: DesignParams): number {
 export function effectivePowerW(appliance: Appliance, params: DesignParams): number {
   if (labelDailyKwh(appliance) > 0) {
     const declared = appliance.instantaneousPowerSource;
-    if ((declared === 'known' || declared === 'estimated') && appliance.powerW > 0) return appliance.powerW;
+    if (declared !== 'unknown' && appliance.powerW > 0) return appliance.powerW;
+    // Una etiqueta fija la energía, pero no elimina una referencia eléctrica
+    // que sí podamos estimar por BTU/h y EER (p. ej. un aire acondicionado).
+    if (appliance.btuPerHour && appliance.btuPerHour > 0) {
+      const eer = appliance.eer && appliance.eer > 0 ? appliance.eer : params.acEer;
+      return appliance.btuPerHour / eer;
+    }
     return usageEvent(appliance) ? usageInstantaneousPowerW(appliance) : 0;
   }
   if (appliance.btuPerHour && appliance.btuPerHour > 0 && appliance.powerIsEstimate !== false) {
@@ -106,6 +112,32 @@ export function effectivePowerW(appliance: Appliance, params: DesignParams): num
     return appliance.btuPerHour / eer;
   }
   return usageInstantaneousPowerW(appliance);
+}
+
+/**
+ * Potencia de diseño conservadora cuando falta confirmación de placa. No se
+ * presenta como dato conocido: conserva la potencia de referencia del catálogo
+ * (o del evento) y nunca la sustituye por la media energética del intervalo.
+ */
+export function conservativePowerW(appliance: Appliance, params: DesignParams): number {
+  const verified = effectivePowerW(appliance, params);
+  const eventPower = usageInstantaneousPowerW(appliance);
+  const reference = Math.max(0, verified, appliance.powerW, eventPower);
+  if (reference <= 0) return 0;
+
+  const source = appliance.instantaneousPowerSource;
+  const unverified = source !== 'known';
+  // No convertimos una referencia desconocida en un dato de placa. La
+  // envolvemos con un margen del 25 % para que los cálculos de pico no usen
+  // una media energética como sustituto optimista de la potencia instantánea.
+  return unverified ? reference * UNKNOWN_POWER_SAFETY_FACTOR : reference;
+}
+
+/** Indica si el pico de funcionamiento está confirmado, no sólo estimado. */
+export function hasKnownInstantaneousPower(appliance: Appliance, params: DesignParams): boolean {
+  // «estimated» aporta una referencia útil, pero no debe presentarse como un
+  // pico confirmado. Sólo «known» significa que el usuario verificó la placa.
+  return appliance.instantaneousPowerSource === 'known' && effectivePowerW(appliance, params) > 0;
 }
 
 /** Fracción de un intervalo en la que un equipo con ciclo de trabajo está activo. */
@@ -191,15 +223,25 @@ function applianceSpans(appliance: Appliance, from: number, to: number, params: 
   const usage = appliance.usage;
 
   if (usage?.kind === 'continuous') {
-    const targetDailyWh = usageDailyKwh(appliance) * 1000;
-    const rated = effectivePowerW(appliance, params) * quantity;
+    const targetDailyWh = conservativeUsageDailyKwh(appliance) * 1000;
+    const referenceRated = conservativePowerW(appliance, params) * quantity;
+    const averageW = targetDailyWh / 24;
+    // Si la etiqueta exige más energía que la potencia declarada puede entregar
+    // en 24 h, elevamos el proxy al menos a la potencia media necesaria. No se
+    // pierde energía ni se inventa una potencia «conocida».
+    const declaredPowerIsConsistent = referenceRated + 1e-6 >= averageW;
+    const averagePowerProxy = hasKnownInstantaneousPower(appliance, params) && declaredPowerIsConsistent
+      ? averageW
+      : averageW * UNKNOWN_POWER_SAFETY_FACTOR;
+    const rated = Math.max(referenceRated, averagePowerProxy);
     if (rated > 0) {
       const duty = Math.max(0, Math.min(1, targetDailyWh / (rated * 24)));
+      // Para el chequeo de potencia se conserva el valor nominal durante todo
+      // el intervalo que toca el ciclo. Es una envolvente deliberadamente alta:
+      // puede dar falsos positivos, pero no oculta coincidencias de arranque.
       const fraction = appliance.profile === 'cyclic' ? dutyOnFraction(from, dt, duty, params.cyclicCycleMinutes / 60) : duty;
-      push(rated, true, (rated * fraction * dt) / 1000, from, to);
-    } else {
-      const averageW = targetDailyWh / 24;
-      push(averageW, false, (averageW * dt) / 1000, from, to);
+      const known = hasKnownInstantaneousPower(appliance, params) && referenceRated + 1e-6 >= averageW;
+      push(rated, known, (rated * fraction * dt) / 1000, from, to);
     }
     return spans;
   }
@@ -208,14 +250,23 @@ function applianceSpans(appliance: Appliance, from: number, to: number, params: 
     const event = usageEvent(appliance);
     if (!event || event.perDay <= 0 || event.energyKwh <= 0 || event.durationH <= 0) return spans;
     // Ciclo semanal: día «esperado» (ciclos ÷ 7 veces la energía del ciclo), con la
-    // potencia máxima completa mientras dura. Por uso: cada uso completo.
+    // potencia máxima completa mientras dura. Es el promedio diario semanal, NO
+    // el peor día de lavado; el margen energético se aplica además a la estimación.
+    // Por uso: cada uso completo.
     const events = Math.max(1, Math.ceil(event.perDay - 1e-9));
-    const energyPerEvent = (event.energyKwh * event.perDay) / events;
-    const durationH = Math.min(24, event.durationH);
+    const eventEnergyKwh = event.energyKwh * (labelDailyKwh(appliance) > 0 ? 1 : ESTIMATED_ENERGY_SAFETY_FACTOR);
+    const energyPerEvent = (eventEnergyKwh * event.perDay) / events;
+    const durationH = Math.min(24, Math.max(event.durationH, (eventEnergyKwh * 1000) / Math.max(1, event.powerW)));
+    const inferredAverageW = durationH > 0 ? (eventEnergyKwh * 1000) / durationH : 0;
+    const known = hasKnownInstantaneousPower(appliance, params) && event.powerW + 1e-6 >= inferredAverageW;
+    const eventPowerW = Math.max(
+      conservativePowerW(appliance, params),
+      known ? inferredAverageW : inferredAverageW * UNKNOWN_POWER_SAFETY_FACTOR,
+    );
     for (let k = 0; k < events; k += 1) {
       const start = wrapHours(appliance.startHour + (k * 24) / events);
       for (const [lo, hi] of eventSegments(start, durationH, from, to)) {
-        push(event.powerW * quantity, event.powerW > 0, (energyPerEvent * quantity * (hi - lo)) / durationH, lo, hi);
+        push(eventPowerW * quantity, known, (energyPerEvent * quantity * (hi - lo)) / durationH, lo, hi);
       }
     }
     return spans;
@@ -224,26 +275,50 @@ function applianceSpans(appliance: Appliance, from: number, to: number, params: 
   // Ventana horaria o equipo sin modelo de uso: potencia × horas × ciclo de trabajo.
   const timeWindow = usage?.kind === 'time-window' ? usage : null;
   const activeHours = timeWindow ? hoursBetween(timeWindow.startHour, timeWindow.endHour) : Math.max(0, Math.min(24, appliance.hoursPerDay));
-  const knownW = effectivePowerW(appliance, params);
-  const rated = labelDailyKwh(appliance) > 0 && appliance.consumption
+  const verifiedW = effectivePowerW(appliance, params);
+  const referenceW = conservativePowerW(appliance, params);
+  const hasLabelEnergy = labelDailyKwh(appliance) > 0;
+  const energyRatedW = hasLabelEnergy && appliance.consumption
     ? wattsFromLabel(appliance.consumption, activeHours, appliance.dutyCycle)
-    : knownW;
-  if (rated <= 0 || activeHours <= 0) return spans;
+    : effectivePowerW(appliance, params) * (
+      appliance.instantaneousPowerSource === 'known' ? 1 : ESTIMATED_ENERGY_SAFETY_FACTOR
+    );
+  const known = hasKnownInstantaneousPower(appliance, params) && verifiedW + 1e-6 >= energyRatedW;
+  // Cuando la etiqueta es el único dato disponible, su potencia media durante
+  // la ventana no se trata como pico exacto: se añade margen al proxy y se
+  // mantiene explícita la incertidumbre mediante `known=false`.
+  const energyPowerProxyW = known ? energyRatedW : energyRatedW * UNKNOWN_POWER_SAFETY_FACTOR;
+  // La potencia usada para dimensionar nunca es menor que el proxy disponible
+  // ni que la necesaria para integrar la energía declarada dentro de la ventana.
+  const spanPowerW = Math.max(referenceW, energyPowerProxyW);
+  if (spanPowerW <= 0 || activeHours <= 0) return spans;
   const windows: ActiveWindow[] = timeWindow ? [{ start: timeWindow.startHour, hours: activeHours }] : windowsFor(appliance, params);
-  const hour = (from + to) / 2;
   for (const window of windows) {
-    const offset = offsetIn(hour, window);
-    let fraction: number;
-    if (appliance.profile === 'cyclic') fraction = dutyOnFraction(offset, dt, appliance.dutyCycle, params.cyclicCycleMinutes / 60);
-    else if (appliance.profile === 'modulated') {
-      const shape = 1 + 0.35 * Math.cos((2 * Math.PI * offset) / Math.max(window.hours, 0.1));
-      fraction = Math.max(0, Math.min(1.3, appliance.dutyCycle * shape));
-    } else fraction = appliance.dutyCycle;
     for (const [lo, hi] of eventSegments(window.start, window.hours, from, to)) {
+      const segmentHours = hi - lo;
+      if (segmentHours <= 1e-12) continue;
+      // La fase del ciclo se mide desde el INICIO real del solapamiento. Usar
+      // el punto medio y después integrar el intervalo completo desplazaba
+      // ciclos cortos (p. ej. compresores de 20 min) y podía reducir energía.
+      const offsetAtStart = offsetIn(lo, window);
+      let fraction: number;
+      if (appliance.profile === 'cyclic') {
+        fraction = dutyOnFraction(offsetAtStart, segmentHours, appliance.dutyCycle, params.cyclicCycleMinutes / 60);
+      } else if (appliance.profile === 'modulated' && !hasLabelEnergy) {
+        const offsetAtMidpoint = offsetIn((lo + hi) / 2, window);
+        const shape = 1 + 0.35 * Math.cos((2 * Math.PI * offsetAtMidpoint) / Math.max(window.hours, 0.1));
+        // La modulación puede aumentar respecto al promedio, nunca reducirlo.
+        fraction = Math.max(
+          Math.min(1, Math.max(0, appliance.dutyCycle)),
+          Math.min(1, Math.max(0, appliance.dutyCycle) * shape),
+        );
+      } else {
+        fraction = appliance.dutyCycle;
+      }
       push(
-        (knownW > 0 ? knownW : rated) * quantity,
-        knownW > 0,
-        (rated * quantity * fraction * (hi - lo)) / 1000,
+        spanPowerW * quantity,
+        known,
+        (energyRatedW * quantity * fraction * segmentHours) / 1000,
         lo,
         hi,
       );
@@ -300,8 +375,10 @@ export function shedBeyondCapacity(spans: ReadonlyArray<DemandSpan>, capacityW: 
 
 /**
  * Construye la demanda eléctrica AC de cada intervalo del día, respetando
- * prioridades. Es la única fuente de demanda usada por el dimensionamiento y
- * por el simulador, para que ambos sean coherentes.
+ * prioridades. El llamador debe pasar las cargas ordinarias: cuando existe
+ * contexto del hogar, `ordinaryAppliances()` separa las que se programan como
+ * comidas. Este nivel de dominio no descarta equipos por asociaciones históricas
+ * que podrían estar obsoletas o no tener una actividad correspondiente.
  */
 export function buildDailyDemand(
   appliances: Appliance[],
@@ -316,7 +393,6 @@ export function buildDailyDemand(
     const spans: DemandSpan[] = [];
     for (const appliance of appliances) {
       if (!appliance || appliance.quantity <= 0) continue;
-      if (appliance.cookingMealIds && appliance.cookingMealIds.length > 0) continue;
       spans.push(...applianceSpans(appliance, i * dt, (i + 1) * dt, params));
     }
 
@@ -355,7 +431,10 @@ export function analyzeEnergy(
   for (const interval of demand) {
     const kwh = (interval.totalW * dt) / 1000;
     dailyKwh += kwh;
-    peak = Math.max(peak, interval.instantaneousW ?? interval.totalW);
+    // El pico de diseño incluye también proxies no confirmados: excluirlos
+    // haría que un equipo con consumo de etiqueta pareciera no pedir potencia.
+    // `instantaneousW` sigue reservado para la parte confirmada.
+    peak = Math.max(peak, maxSimultaneousW(interval.spans ?? []), interval.instantaneousW ?? interval.totalW);
     for (const p of PRIORITIES) byPriorityKwh[p] += (interval.byPriority[p] * dt) / 1000;
     const isNight =
       isWithinWindow(interval.hour, params.nightStart, params.nightEnd) &&
@@ -366,9 +445,9 @@ export function analyzeEnergy(
 
   const peaks: PeakInfo[] = appliances
     .filter((a) => a.quantity > 0 && a.surgeFactor > 1.01)
-    .filter((a) => effectivePowerW(a, params) > 0)
+    .filter((a) => conservativePowerW(a, params) > 0)
     .map((a) => {
-      const runningW = effectivePowerW(a, params) * a.quantity;
+      const runningW = conservativePowerW(a, params) * a.quantity;
       return {
         applianceId: a.id,
         name: a.name,
@@ -392,13 +471,15 @@ export function analyzeEnergy(
 }
 
 /**
- * Demanda de pico a efectos de inversor: potencia simultánea más el arranque
- * del motor individual más grande. No suma todos los arranques a la vez
- * (sería conservador en exceso) y tampoco ignora los picos.
+ * Demanda de pico de diseño: potencia simultánea más TODOS los excedentes de
+ * arranque declarados. No se conoce la fase de arranque de cada motor; usar
+ * sólo el mayor puede subestimar cuando dos compresores/bombas arrancan juntos.
+ * La suma supone coincidencia de todos los arranques: es una envolvente
+ * deliberadamente conservadora para no infra-dimensionar el inversor.
  */
 export function peakDesignW(energy: EnergyBreakdown): number {
-  const largestExtra = energy.peaks.reduce((max, p) => Math.max(max, p.extraW), 0);
-  return energy.peakSimultaneousW + largestExtra;
+  const simultaneousStartMargin = energy.peaks.reduce((sum, peak) => sum + peak.extraW, 0);
+  return energy.peakSimultaneousW + simultaneousStartMargin;
 }
 
 /**

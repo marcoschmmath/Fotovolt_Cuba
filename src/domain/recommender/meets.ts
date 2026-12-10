@@ -5,6 +5,7 @@ import { batteryPack } from '../calculator/battery';
 import { buildEnergySystemConfig, socFloorByInterval } from '../simulator/bridge';
 import { simulate } from '../simulator/engine';
 import { blackoutScenario, gridReturnScenarios } from '../simulator/gridScenarios';
+import { COOKING_WINDOW_EXTENDED, GRID_ASSIST_UNVERIFIED, hasUnservedEnergy, POWER_ESTIMATE_UNVERIFIED, recoversInitialSoc } from '../simulator/scenarioGrid';
 
 export interface Kit {
   panel: PanelSpec;
@@ -13,9 +14,6 @@ export interface Kit {
   batteryCount: number;
   inverter: InverterSpec;
 }
-
-/** Mínima cobertura que se considera «todo cubierto» (igual que en el veredicto). */
-export const FULL_COVERAGE = 0.999;
 
 /**
  * Devuelve un comprobador «¿este kit cumple?» con salida en el primer
@@ -28,7 +26,8 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
   const order = requireBlackout ? [{ available: blackoutScenario(params).available, blackout: true }, ...normal] : normal;
   const stats = { simulations: 0 };
 
-  const meets = (kit: Kit): boolean => {
+  const check = (kit: Kit): 'verified' | 'partial' | 'fails' => {
+    let powerUnverified = false;
     const system: SystemConfiguration = {
       id: 'candidato',
       householdProfileId: household.id,
@@ -49,7 +48,7 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
     for (let index = 0; index < order.length; index += 1) {
       const scenario = order[index];
       stats.simulations += 1;
-      const { totals } = simulate(
+      const { totals, valid, diagnostics } = simulate(
         buildEnergySystemConfig({ household, system, ...kit, gridAvailable: scenario.available }),
         {
           cooking: {
@@ -63,16 +62,17 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
           startSoc,
         },
       );
-      const covered = totals.coverage >= FULL_COVERAGE && totals.cookingMealsUnmet === 0;
+      const covered = totals.demandKwh > 0 && !hasUnservedEnergy(totals.unservedKwh) && totals.cookingMealsUnmet === 0;
       // Un apagón total sólo exige cubrir el día; no recuperar la batería.
-      const sustainable = scenario.blackout || totals.finalSoc >= startSoc - 0.005;
-      if (!covered || !sustainable) {
+      const sustainable = scenario.blackout || recoversInitialSoc(totals.finalSoc, startSoc);
+      if (!valid || !covered || !sustainable) {
         if (index > 0) order.unshift(...order.splice(index, 1));
-        return false;
+        return 'fails';
       }
+      powerUnverified ||= diagnostics.some((diagnostic) => [POWER_ESTIMATE_UNVERIFIED, GRID_ASSIST_UNVERIFIED, COOKING_WINDOW_EXTENDED].includes(diagnostic.code));
     }
-    return true;
+    return powerUnverified ? 'partial' : 'verified';
   };
 
-  return { meets, stats };
+  return { check, meets: (kit: Kit) => check(kit) !== 'fails', stats };
 }

@@ -1,3 +1,4 @@
+import { limitName } from '../core/names';
 import { isTierId } from '../household/tiers';
 import type {
   Appliance,
@@ -14,7 +15,6 @@ import {
   REFERENCE_INVERTERS,
   REFERENCE_PANELS,
 } from '../core/defaults';
-import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
 import type { HouseholdProfile } from '../household/types';
 import { DEFAULT_COOKING, defaultCookingActivities } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
@@ -97,9 +97,6 @@ function strOr(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
 
-/** Equipos con ficha: nunca son plantillas, aunque un guardado anterior los marcara así. */
-const VERIFIED_IDS = new Set<string>([...VERIFIED_PANELS, ...VERIFIED_BATTERIES, ...VERIFIED_INVERTERS].map((item) => item.id));
-
 /** Valida un registro guardado campo a campo. Nunca propaga basura. */
 function sanitizeCatalogItem<
   T extends { id: string; brand: string; model: string; note?: string; isReference?: boolean },
@@ -109,11 +106,12 @@ function sanitizeCatalogItem<
     ...defaults,
     // Sólo se acepta el objeto guardado si trae un id textual utilizable.
     ...(typeof source.id === 'string' && source.id ? { id: source.id } : {}),
-    brand: strOr(source.brand, defaults.brand),
-    model: strOr(source.model, defaults.model),
+    brand: limitName(strOr(source.brand, defaults.brand)),
+    model: limitName(strOr(source.model, defaults.model)),
     note: typeof source.note === 'string' ? source.note : defaults.note,
     sourceUrl: typeof source.sourceUrl === 'string' ? source.sourceUrl : undefined,
-    isReference: typeof source.id === 'string' && VERIFIED_IDS.has(source.id)
+    // El prefijo ver- se reserva para fichas incluidas en el catálogo.
+    isReference: typeof source.id === 'string' && source.id.startsWith('ver-')
       ? false
       : boolOr(source.isReference, Boolean(defaults.isReference)),
     ...(typeof source.price === 'number' && Number.isFinite(source.price)
@@ -252,7 +250,7 @@ function sanitizeAppliance(value: unknown): Appliance | null {
     : 'constant';
   return {
     id: value.id,
-    name: strOr(value.name, 'Equipo'),
+    name: limitName(strOr(value.name, 'Equipo')),
     category: strOr(value.category, 'Otros'),
     icon: strOr(value.icon, 'plug'),
     quantity,
@@ -276,7 +274,7 @@ function sanitizeAppliance(value: unknown): Appliance | null {
     instantaneousPowerSource:
       value.instantaneousPowerSource === 'known' || value.instantaneousPowerSource === 'estimated' || value.instantaneousPowerSource === 'unknown'
         ? value.instantaneousPowerSource
-        : (consumption ? 'unknown' as const : (value.powerIsEstimate === true ? 'estimated' as const : (powerW > 0 ? 'known' as const : 'unknown' as const))),
+        : (consumption ? 'unknown' as const : (value.powerIsEstimate === true || powerW > 0 ? 'estimated' as const : 'unknown' as const)),
     ...(typeof value.note === 'string' ? { note: value.note } : {}),
     custom: value.custom === true,
   };
@@ -405,7 +403,7 @@ function sanitizeHousehold(value: unknown, index = 0): HouseholdProfile | null {
   const nightRaw = isRecord(value.night) ? value.night : {};
   return {
     id: strOr(value.id, uid('hogar')),
-    name: strOr(value.name, index === 0 ? 'Mi vivienda' : `Vivienda ${index + 1}`),
+    name: limitName(strOr(value.name, index === 0 ? 'Mi vivienda' : `Vivienda ${index + 1}`)),
     appliances: appliancesWithCooking,
     cooking: {
       enabled: cooking.enabled !== false,
@@ -446,7 +444,7 @@ function sanitizeSystem(value: unknown, households: HouseholdProfile[], catalogs
   return {
     id: strOr(value.id, uid('inst')),
     householdProfileId: householdId,
-    name: strOr(value.name, index === 0 ? 'Instalación principal' : `Instalación ${index + 1}`),
+    name: limitName(strOr(value.name, index === 0 ? 'Instalación principal' : `Instalación ${index + 1}`)),
     panelId: pick(catalogs.panels, value.panelId, catalogs.panels[0]).id,
     panelCount: Math.round(numIn(value.panelCount, 0, 0, 200)),
     batteryId: pick(catalogs.batteries, value.batteryId, catalogs.batteries[0]).id,
@@ -470,8 +468,8 @@ function sanitizeSnapshot(value: unknown): SimulationSnapshot | null {
     createdAt: strOr(value.createdAt, new Date().toISOString()),
     householdProfileId: strOr(value.householdProfileId, ''),
     systemConfigurationId: strOr(value.systemConfigurationId, ''),
-    householdName: strOr(value.householdName, 'Vivienda'),
-    systemName: strOr(value.systemName, 'Instalación'),
+    householdName: limitName(strOr(value.householdName, 'Vivienda')),
+    systemName: limitName(strOr(value.systemName, 'Instalación')),
     householdKwhPerDay: numIn(value.householdKwhPerDay, 0, 0, 1e6),
     assumptions: isRecord(value.assumptions)
       ? (value.assumptions as unknown as SimulationSnapshot['assumptions'])
@@ -509,9 +507,9 @@ export const DEFAULT_GRID_INPUT: GridInput = {
 
 function baseCatalogs(): { panels: PanelSpec[]; batteries: BatterySpec[]; inverters: InverterSpec[] } {
   return {
-    panels: [...VERIFIED_PANELS, ...REFERENCE_PANELS].map((p) => ({ ...p })),
-    batteries: [...VERIFIED_BATTERIES, ...REFERENCE_BATTERIES].map((b) => ({ ...b })),
-    inverters: [...VERIFIED_INVERTERS, ...REFERENCE_INVERTERS].map((i) => ({
+    panels: [...REFERENCE_PANELS].map((p) => ({ ...p })),
+    batteries: [...REFERENCE_BATTERIES].map((b) => ({ ...b })),
+    inverters: [...REFERENCE_INVERTERS].map((i) => ({
       ...i,
       mppt: i.mppt.map((m) => ({ ...m })),
     })),
@@ -565,7 +563,7 @@ export function loadState(): AppState {
   }
   if (!isRecord(parsed)) return createInitialState();
 
-  const catalogs = baseCatalogs();
+  const catalogs = base;
   // Catálogo: los elementos guardados se sanean uno a uno y se completan con
   // las plantillas que falten (por id). Un panel con potencia inválida se
   // corrige, no se propaga como «miles de paneles».

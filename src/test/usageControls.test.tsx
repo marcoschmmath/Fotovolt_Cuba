@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
@@ -50,31 +50,35 @@ afterEach(() => {
   host?.remove();
 });
 
-function start(state: AppState, hash: string) {
+async function start(state: AppState, hash: string) {
   window.localStorage.setItem(KEY, JSON.stringify(state));
   window.location.hash = hash;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(createElement(AppProvider, null, createElement(App))));
+  await act(async () => {
+    root!.render(createElement(AppProvider, null, createElement(App)));
+  });
+  await act(() => vi.dynamicImportSettled());
 }
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const openEditor = async () => {
   act(() => host.querySelector<HTMLElement>('.gear-row__main')!.click());
   await wait(40);
+  await act(() => vi.dynamicImportSettled());
 };
 const hasField = (labelStart: string) => [...host.querySelectorAll('label')].some((item) => item.textContent?.trim().startsWith(labelStart));
 
 describe('horario del equipo', () => {
   it('un equipo sin modelo de uso conserva el selector de franja «Cuándo lo usas»', async () => {
-    start(homeWith([{ ...equipment('Nevera', 'a1'), usage: undefined }]), '#/hogar?id=h1');
+    await start(homeWith([{ ...equipment('Nevera', 'a1'), usage: undefined }]), '#/hogar?id=h1');
     await openEditor();
     expect(host.textContent).toContain('Cuándo lo usas');
   });
 
   it('los equipos con modelo de uso no muestran un selector que no hace nada', async () => {
     for (const name of ['Cafetera', 'Lavadora', 'Ventilador', 'Nevera']) {
-      start(homeWith([equipment(name, 'a1')]), '#/hogar?id=h1');
+      await start(homeWith([equipment(name, 'a1')]), '#/hogar?id=h1');
       await openEditor();
       expect(host.textContent, name).not.toContain('Cuándo lo usas');
       act(() => root?.unmount());
@@ -84,7 +88,7 @@ describe('horario del equipo', () => {
 
   it('por uso y ciclo semanal piden la hora de uso', async () => {
     for (const name of ['Cafetera', 'Lavadora']) {
-      start(homeWith([equipment(name, 'a1')]), '#/hogar?id=h1');
+      await start(homeWith([equipment(name, 'a1')]), '#/hogar?id=h1');
       await openEditor();
       expect(hasField('Hora de uso'), name).toBe(true);
       act(() => root?.unmount());
@@ -92,23 +96,29 @@ describe('horario del equipo', () => {
     }
   });
 
-  it('si el equipo está asociado a una comida, la hora la fija la comida', async () => {
-    start(homeWith([equipment('Arrocera familiar', 'rice')], { lunch: ['rice'] }), '#/hogar?id=h1');
+  it('sin usos adicionales, la comida fija el horario del equipo', async () => {
+    await start(homeWith([equipment('Arrocera familiar', 'rice')], { lunch: ['rice'], dinner: ['rice'] }), '#/hogar?id=h1');
     await openEditor();
     expect(hasField('Hora de uso')).toBe(false);
     expect(host.textContent).toContain('La hora de uso la fijan las comidas');
   });
+
+  it('permite ajustar la hora del uso que no está ligado a la comida', async () => {
+    await start(homeWith([equipment('Arrocera familiar', 'rice')], { lunch: ['rice'] }), '#/hogar?id=h1');
+    await openEditor();
+    expect(hasField('Hora de los usos adicionales')).toBe(true);
+  });
 });
 
 describe('comidas con equipos asociados', () => {
-  it('muestran la potencia, la duración y la energía resueltas de sus equipos', () => {
-    start(homeWith([equipment('Arrocera familiar', 'rice')], { lunch: ['rice'] }), '#/hogar?id=h1&paso=2');
-    expect(host.textContent).toContain('Con estos equipos: hasta');
-    expect(host.textContent).toContain('21 min');
+  it('muestran la potencia, la duración y la energía resueltas de sus equipos', async () => {
+    await start(homeWith([equipment('Arrocera familiar', 'rice')], { lunch: ['rice'] }), '#/hogar?id=h1&paso=2');
+    // Un uso va a la comida y el otro conserva el horario del equipo.
+    expect(host.textContent).toContain('Con estos equipos: hasta 875 W durante unos 25 min (288 Wh por comida).');
   });
 
-  it('un ciclo semanal asociado avisa de que reparte su consumo medio', () => {
-    start(homeWith([equipment('Freidora de aire', 'fryer')], { lunch: ['fryer'] }), '#/hogar?id=h1&paso=2');
+  it('un ciclo semanal asociado avisa de que reparte su consumo medio', async () => {
+    await start(homeWith([equipment('Freidora de aire', 'fryer')], { lunch: ['fryer'] }), '#/hogar?id=h1&paso=2');
     expect(host.textContent).toContain('reparte su consumo medio del día');
   });
 });

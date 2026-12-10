@@ -1,13 +1,21 @@
-import { useMemo, useState } from 'react';
+import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
+import { coveragePercent } from '../ui/coverageText';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
 import { useApp } from '../app/AppContext';
 import { useOfferEvaluation } from '../app/useCalculation';
+import { systemVerdict } from '../app/verdict';
+import { hasUnservedEnergy, POWER_ESTIMATE_UNVERIFIED, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
 import { buildOfferSpecs, checkOfferCompatibility, offerToSystem, type OfferEquipmentForm } from '../domain/simulator/offerReport';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
 import { householdEnergySummary } from '../domain/calculator/loads';
-import { Badge, Button, Field, Note, NumberField, Panel, SectionTitle, Stat, Toast, fmtKwh, fmtW } from '../ui/components';
+import { Badge, Button, Field, Note, NumberField, Panel, SectionTitle, Stat, Toast, fmtKwh, fmtW, plural } from '../ui/components';
 import { Icon } from '../ui/icons';
+
+const blackoutCoverage = (scenario: ScenarioOutcome) => scenario.balanceValid
+  ? coveragePercent(scenario.coverage, hasUnservedEnergy(scenario.unservedKwh))
+  : 'No válido';
 
 const emptyForm: OfferEquipmentForm = {
   panelCount: 8,
@@ -16,9 +24,9 @@ const emptyForm: OfferEquipmentForm = {
   panelVmppV: 0,
   panelIscA: 0,
   panelImppA: 0,
-  panelTempCoeffVoc: -0.0028,
-  panelTempCoeffPmpp: -0.0035,
-  panelNoct: 45,
+  panelTempCoeffVoc: 0,
+  panelTempCoeffPmpp: 0,
+  panelNoct: 0,
   batteryCount: 2,
   batteryKwhEach: 5,
   batteryV: 51.2,
@@ -34,7 +42,8 @@ const emptyForm: OfferEquipmentForm = {
   inverterEfficiency: 0.92,
   inverterMaxChargeA: 0,
   inverterMaxDischargeA: 0,
-  inverterBatteryVoltageV: 48,
+  inverterBatteryVoltageV: 0,
+  inverterAcVoltage: 0,
   inverterGridChargerW: 0,
   mpptMaxV: 0,
   mpptMinV: 0,
@@ -49,8 +58,17 @@ const emptyForm: OfferEquipmentForm = {
  */
 export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const { state, patch } = useApp();
-  const [householdId, setHouseholdId] = useState(state.activeHouseholdId || state.households[0]?.id || '');
-  const [form, setForm] = useState<OfferEquipmentForm>(emptyForm);
+  const [restored] = useState(() => peekDraft<{ householdId: string; form: OfferEquipmentForm }>('/oferta'));
+  const [householdId, setHouseholdId] = useState(() =>
+    restored && state.households.some((h) => h.id === restored.householdId) ? restored.householdId : state.activeHouseholdId || state.households[0]?.id || '',
+  );
+  const [form, setForm] = useState<OfferEquipmentForm>(() => ({ ...emptyForm, ...restored?.form }));
+  const initial = useRef({ householdId, form });
+  useEffect(() => {
+    if (householdId && (initial.current.householdId !== householdId || initial.current.form !== form)) {
+      stashDraft('/oferta', { householdId, form });
+    }
+  }, [householdId, form]);
   const [technical, setTechnical] = useState(false);
   const [run, setRun] = useState(false);
   const [toast, setToast] = useState('');
@@ -64,11 +82,11 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   );
   const evaluation = useOfferEvaluation(state, household, system, specs.panel, specs.battery, specs.inverter);
   const report = useMemo(
-    () => (household ? checkOfferCompatibility({ household, form, ...specs }) : null),
-    [household, form, specs],
+    () => (household ? checkOfferCompatibility({ household, form, ...specs, evaluation }) : null),
+    [household, form, specs, evaluation],
   );
 
-  const set = (key: keyof OfferEquipmentForm, value: number) => {
+  const set = <K extends keyof OfferEquipmentForm>(key: K, value: OfferEquipmentForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     setRun(false);
     setSavedId(null);
@@ -77,6 +95,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const energy = household ? householdEnergySummary(household, systemParams()) : null;
   const usual = evaluation?.behaviors.usual ?? null;
   const flexible = evaluation?.behaviors.flexible ?? null;
+  const verdict = usual && report ? systemVerdict(usual, report.status) : null;
 
   /**
    * Guarda la oferta una sola vez y devuelve su id. Cada oferta lleva equipos
@@ -108,6 +127,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
       activeHouseholdId: household.id,
       activeInstallationId: record.id,
     }));
+    clearDraft('/oferta');
     setSavedId(record.id);
     setToast('Oferta guardada. Ya puedes compararla.');
     return record.id;
@@ -153,7 +173,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
           >
             {state.households.map((h) => (
               <option key={h.id} value={h.id}>
-                {h.name} · {h.appliances.length} equipos
+                {h.name} · {h.appliances.length} {plural(h.appliances.length, 'equipo')}
               </option>
             ))}
           </select>
@@ -214,7 +234,24 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
               <NumberField label="Voc del panel" value={form.panelVocV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVocV', v)} />
               <NumberField label="Vmp del panel" value={form.panelVmppV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVmppV', v)} />
               <NumberField label="Isc del panel" value={form.panelIscA} min={0} max={50} step={0.1} unit="A" onChange={(v) => set('panelIscA', v)} />
-              <NumberField label="NOCT" value={form.panelNoct} min={20} max={80} unit="°C" onChange={(v) => set('panelNoct', v)} />
+              <NumberField label="NOCT" value={form.panelNoct} min={0} max={80} unit="°C" onChange={(v) => set('panelNoct', v)} />
+            </div>
+            <div className="field-grid" style={{ marginTop: '.5rem' }}>
+              <NumberField label="Coeficiente térmico Voc" value={form.panelTempCoeffVoc} min={-0.02} max={0} unit="1/°C" hint="Ejemplo: −0,0028 equivale a −0,28 %/°C" onChange={(v) => set('panelTempCoeffVoc', v)} />
+              <NumberField label="Coeficiente térmico de potencia" value={form.panelTempCoeffPmpp} min={-0.02} max={0} unit="1/°C" onChange={(v) => set('panelTempCoeffPmpp', v)} />
+              <Field label="Salida AC del inversor" htmlFor="offer-ac-voltage">
+                <select id="offer-ac-voltage" value={form.inverterAcVoltage} onChange={(event) => {
+                  const value = event.target.value;
+                  set('inverterAcVoltage', value === 'both' ? 'both' : value === '110' ? 110 : value === '220' ? 220 : 0);
+                }}>
+                  <option value="0">Sin declarar</option>
+                  <option value="110">110 V</option>
+                  <option value="220">220 V</option>
+                  <option value="both">110 y 220 V</option>
+                </select>
+              </Field>
+              <NumberField label="Tensión de batería admitida por el inversor" value={form.inverterBatteryVoltageV} min={0} max={1000} unit="V" onChange={(v) => set('inverterBatteryVoltageV', v)} />
+              <NumberField label="Entrada fotovoltaica máxima del inversor" value={form.inverterMaxPvInputW} min={0} max={100000} unit="W" onChange={(v) => set('inverterMaxPvInputW', v)} />
             </div>
             <div className="field-grid" style={{ marginTop: '.5rem' }}>
               <NumberField label="MPPT tensión máxima" value={form.mpptMaxV} min={0} max={2000} unit="V" onChange={(v) => set('mpptMaxV', v)} />
@@ -225,7 +262,8 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
             <div className="field-grid" style={{ marginTop: '.5rem' }}>
               <NumberField label="Descarga máxima de batería" value={form.batteryMaxDischargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxDischargeW', v)} />
               <NumberField label="Carga máxima de batería" value={form.batteryMaxChargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxChargeW', v)} />
-              <NumberField label="Corriente de descarga del BMS" value={form.inverterMaxDischargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxDischargeA', v)} />
+              <NumberField label="Corriente de descarga del inversor" value={form.inverterMaxDischargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxDischargeA', v)} />
+              <NumberField label="Corriente de carga del inversor" value={form.inverterMaxChargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxChargeA', v)} />
               <NumberField label="Cargador AC (red → batería)" value={form.inverterGridChargerW} min={0} max={20000} step={100} unit="W" hint="0 = el inversor no carga desde la red" onChange={(v) => set('inverterGridChargerW', v)} />
             </div>
           </div>
@@ -240,14 +278,15 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
         </div>
       </div>
 
-      {run && usual && flexible && (
+      {run && usual && flexible && verdict && (
         <Panel tone="dark">
           <div className="panel__head"><h3>Así se comportaría en tu vivienda</h3></div>
+          <Note level={verdict.tone === 'good' ? 'success' : verdict.tone === 'bad' ? 'error' : 'warning'} title={verdict.title}>{verdict.text}</Note>
           <div className="stat-grid stat-grid--four">
-            <Stat tone="solar" value={`${Math.round(usual.coverageMedian * 100)} %`} label="Cobertura típica" sub="Mediana de 24 casos" />
-            <Stat tone="demand" value={`${Math.round(usual.coverageWorst * 100)} %`} label="Peor hora de retorno" sub="Un apagón de 3 h" />
-            <Stat tone="storage" value={`${Math.round(usual.blackout.coverage * 100)} %`} label="Apagón total 24 h" sub="Solo paneles y batería" />
-            <Stat tone="demand" value={fmtKwh(usual.unservedKwhWorst)} label="Sin suministrar" sub="Peor caso" />
+            <Stat tone="solar" value={usual.balanceValid ? coveragePercent(usual.coverageMedian) : 'No válido'} label="Cobertura típica" sub="Mediana de 24 casos" />
+            <Stat tone="demand" value={usual.balanceValid ? coveragePercent(usual.coverageWorst, hasUnservedEnergy(usual.unservedKwhWorst)) : 'No válido'} label="Peor hora de retorno" sub="Peor de 24 retornos de red" />
+            <Stat tone="storage" value={blackoutCoverage(usual.blackout)} label="Apagón total 24 h" sub="Solo paneles y batería" />
+            <Stat tone="demand" value={!usual.balanceValid ? '—' : hasUnservedEnergy(usual.unservedKwhWorst) && usual.unservedKwhWorst < 0.01 ? '< 0,01 kWh' : fmtKwh(usual.unservedKwhWorst)} label="Sin suministrar" sub="Peor caso" />
           </div>
           <div className="table-scroll" tabIndex={0}>
             <table className="scenario-table">
@@ -264,23 +303,24 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
               <tbody>
                 <tr>
                   <th scope="row">Cocina habitual</th>
-                  <td>{Math.round(usual.coverageMedian * 100)} %</td>
-                  <td>{Math.round(usual.coverageWorst * 100)} %</td>
-                  <td>{Math.round(usual.blackout.coverage * 100)} %</td>
-                  <td>{usual.cookingMealsUnmetWorst}</td>
+                  <td>{usual.balanceValid ? coveragePercent(usual.coverageMedian) : 'No válido'}</td>
+                  <td>{usual.balanceValid ? coveragePercent(usual.coverageWorst, hasUnservedEnergy(usual.unservedKwhWorst)) : 'No válido'}</td>
+                  <td>{blackoutCoverage(usual.blackout)}</td>
+                  <td>{usual.balanceValid ? usual.cookingMealsUnmetWorst : '—'}</td>
                 </tr>
                 <tr>
                   <th scope="row">Cocina flexible</th>
-                  <td>{Math.round(flexible.coverageMedian * 100)} %</td>
-                  <td>{Math.round(flexible.coverageWorst * 100)} %</td>
-                  <td>{Math.round(flexible.blackout.coverage * 100)} %</td>
-                  <td>{flexible.cookingMealsUnmetWorst}</td>
+                  <td>{flexible.balanceValid ? coveragePercent(flexible.coverageMedian) : 'No válido'}</td>
+                  <td>{flexible.balanceValid ? coveragePercent(flexible.coverageWorst, hasUnservedEnergy(flexible.unservedKwhWorst)) : 'No válido'}</td>
+                  <td>{blackoutCoverage(flexible.blackout)}</td>
+                  <td>{flexible.balanceValid ? flexible.cookingMealsUnmetWorst : '—'}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          {usual.blackout.cookingMealsSubstituted > 0 && (
-            <Note level="success" title="Cocina cubierta con combustible alternativo">
+          <p className="field__hint">El apagón total mide sólo 24 h sin red. No verifica la recarga de la batería ni la autonomía para un segundo día.</p>
+          {usual.blackout.balanceValid && usual.blackout.cookingMealsSubstituted > 0 && (
+            <Note level="info" title="Comidas con combustible alternativo">
               En algunas situaciones se usaría carbón o gas: {fmtKwh(usual.blackout.cookingEnergyAvoidedKwh)} de demanda eléctrica evitada en el apagón total.
             </Note>
           )}
@@ -296,17 +336,15 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
           <div className="panel__head">
             <h3>Comprobaciones técnicas</h3>
             <Badge tone={report.verified ? 'solar' : 'warning'}>
-              {report.verified ? 'Verificado' : 'Sin verificar'}
+              {report.status === 'incompatible' ? 'Incompatible' : report.verified ? 'Verificado' : 'Sin verificar'}
             </Badge>
           </div>
-          {report.verified ? (
-            <p style={{ fontSize: '.86rem' }}>
-              Todos los datos imprescindibles están declarados: la conexión de los paneles y la compatibilidad eléctrica se han podido comprobar.
-            </p>
-          ) : (
-            <Note level="warning" title="Faltan datos para verificar">
-              La oferta no declara: {report.missing.join(', ')}. La simulación energética se completa con hipótesis declaradas, pero esas comprobaciones quedan SIN VERIFICAR.
-            </Note>
+          {report.verified && (
+            <p style={{ fontSize: '.86rem' }}>No se detectaron incompatibilidades eléctricas con los datos declarados. Esto no certifica la cobertura ni autoriza la instalación.</p>
+          )}
+          {report.status === 'incompatible' && <Note level="error" title="No lo instales así">Corrige las incompatibilidades indicadas antes de decidir.</Note>}
+          {report.status === 'partial' && !report.missing.length && !report.diagnostics.some(({ code }) => code === POWER_ESTIMATE_UNVERIFIED) && (
+            <Note level="warning">Los datos y escenarios disponibles no permiten confirmar la compatibilidad eléctrica.</Note>
           )}
           <div className="stack" style={{ gap: '.5rem', marginTop: '.6rem' }}>
             {report.diagnostics.map((d, index) => (

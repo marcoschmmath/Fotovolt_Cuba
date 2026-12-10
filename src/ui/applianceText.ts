@@ -1,4 +1,4 @@
-import { PERIOD_LABELS, usageDailyKwh } from '../domain/calculator/consumption';
+import { PERIOD_LABELS, conservativeUsageDailyKwh } from '../domain/calculator/consumption';
 import { effectivePowerW } from '../domain/calculator/energy';
 import type { Appliance, DesignParams } from '../domain/core/types';
 import { fmt, fmtW } from './components';
@@ -6,7 +6,7 @@ import { fmt, fmtW } from './components';
 /** Lo que se declaró del equipo: «300 kWh por año» si usa la etiqueta, o su potencia en W. */
 export function loadText(appliance: Appliance, params: DesignParams): string {
   if (appliance.usage) {
-    const daily = usageDailyKwh(appliance);
+    const daily = conservativeUsageDailyKwh(appliance);
     if (appliance.usage.kind === 'time-window') return `${fmtW(appliance.powerW)} · ${appliance.usage.startHour}–${appliance.usage.endHour} h`;
     if (appliance.usage.kind === 'continuous') return `${fmt(daily, 2)} kWh/día · 24 h`;
     if (appliance.usage.kind === 'per-use') return `${fmt(daily, 2)} kWh/día · ${appliance.usage.usesPerDay} uso(s)`;

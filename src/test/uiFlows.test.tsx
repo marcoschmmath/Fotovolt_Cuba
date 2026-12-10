@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
@@ -47,13 +47,16 @@ afterEach(() => {
   host?.remove();
 });
 
-function start(state: AppState, hash = '#/') {
+async function start(state: AppState, hash = '#/') {
   window.localStorage.setItem(KEY, JSON.stringify(state));
   window.location.hash = hash;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(createElement(AppProvider, null, createElement(App))));
+  await act(async () => {
+    root!.render(createElement(AppProvider, null, createElement(App)));
+  });
+  await act(() => vi.dynamicImportSettled());
 }
 
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
@@ -62,12 +65,13 @@ const button = (text: string) => [...host.querySelectorAll('button')].find((b) =
 const click = async (element: HTMLElement) => {
   act(() => element.click());
   await wait(30);
+  await act(() => vi.dynamicImportSettled());
 };
 const withHome = (): AppState => ({ ...createInitialState(), households: [home], activeHouseholdId: 'h1' });
 
 describe('navegación inferior', () => {
   it('«Mi casa» abre la casa guardada en lugar de crear otra', async () => {
-    start(withHome());
+    await start(withHome());
     await click(button('Mi casa'));
     expect(window.location.hash).toBe('#/hogar?id=h1');
   });
@@ -75,7 +79,7 @@ describe('navegación inferior', () => {
 
 describe('autoguardado de la casa', () => {
   it('conserva un cambio aunque se salga a mitad del recorrido', async () => {
-    start(withHome(), '#/hogar?id=h1');
+    await start(withHome(), '#/hogar?id=h1');
     await click(host.querySelector<HTMLElement>('[aria-label="Sumar: Cantidad de Nevera"]')!);
     await click(button('Inicio'));
     await wait(450);
@@ -84,15 +88,31 @@ describe('autoguardado de la casa', () => {
   });
 
   it('no crea una casa nueva sólo por mirar', async () => {
-    start(createInitialState(), '#/hogar');
+    await start(createInitialState(), '#/hogar');
     await wait(450);
     expect(stored().households).toHaveLength(0);
   });
 });
 
 describe('guardar ofertas', () => {
+  it('muestra una incompatibilidad de la oferta aunque falten otros datos', async () => {
+    const state = withHome();
+    state.households[0] = { ...home, voltage: 220 };
+    await start(state, '#/oferta');
+    await click([...host.querySelectorAll('button')].find((item) => item.textContent?.includes('Datos técnicos (opcional)'))!);
+    const voltage = host.querySelector<HTMLSelectElement>('#offer-ac-voltage')!;
+    act(() => {
+      voltage.value = '110';
+      voltage.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await click(button('Comprobar esta oferta'));
+    expect(host.textContent).toContain('Incompatible');
+    expect(host.textContent).toContain('El inversor no declara salida de 220 V');
+    expect(host.textContent).toContain('No verifica la recarga de la batería ni la autonomía para un segundo día');
+  });
+
   it('cada oferta conserva sus equipos y el detalle abre esa oferta', async () => {
-    start(withHome(), '#/oferta');
+    await start(withHome(), '#/oferta');
     await click(button('Comprobar esta oferta'));
     await click(button('Guardar'));
     await click(button('Inicio'));
@@ -117,7 +137,7 @@ describe('guardar ofertas', () => {
 
 describe('kits recomendados', () => {
   it('propone un kit desde la casa guardada y lo evalúa con los consumos de su nivel', async () => {
-    start(withHome(), '#/recomendar?hogar=h1');
+    await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
     const cards = host.querySelectorAll('section.block');
     expect(cards).toHaveLength(3);

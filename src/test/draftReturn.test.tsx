@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
@@ -37,6 +37,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   window.location.hash = '#/';
   window.scrollTo = () => {};
 });
@@ -49,13 +50,16 @@ function stop() {
   root = null;
   host?.remove();
 }
-function start(hash: string) {
+async function start(hash: string) {
   window.localStorage.setItem(KEY, JSON.stringify(withHome()));
   window.location.hash = hash;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(createElement(AppProvider, null, createElement(App))));
+  await act(async () => {
+    root!.render(createElement(AppProvider, null, createElement(App)));
+  });
+  await act(() => vi.dynamicImportSettled());
 }
 
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
@@ -63,6 +67,7 @@ const button = (text: string) => [...host.querySelectorAll('button')].find((b) =
 const click = async (element: HTMLElement) => {
   act(() => element.click());
   await wait(40);
+  await act(() => vi.dynamicImportSettled());
 };
 const panelCount = () => {
   const label = [...host.querySelectorAll('label')].find((item) => item.textContent === 'Cantidad de paneles')!;
@@ -74,7 +79,7 @@ describe('asistente de sistema y enlaces rápidos a Aprender', () => {
 
   it('cada equipo enlaza con baterías, inversor y paneles y recuerda volver a Mi sistema', async () => {
     for (const label of ['¿Cómo interpretar la potencia de los paneles?', '¿Qué significan Wh y kWh en una batería?', '¿Cómo interpretar potencia nominal y pico?']) {
-      start('#/instalacion?hogar=h1');
+      await start('#/instalacion?hogar=h1');
       await click(button(label));
       expect(window.location.hash, label).toBe(`#/aprender?tema=sistema&desde=${encodeURIComponent('/instalacion?hogar=h1')}`);
       stop();
@@ -82,7 +87,7 @@ describe('asistente de sistema y enlaces rápidos a Aprender', () => {
   });
 
   it('al volver desde Aprender recupera lo que se había configurado', async () => {
-    start('#/instalacion?hogar=h1');
+    await start('#/instalacion?hogar=h1');
     for (let index = 0; index < 3; index += 1) await click(sumar());
     expect(panelCount()).toBe('3');
     await click(button('¿Cómo interpretar la potencia de los paneles?'));
@@ -93,7 +98,7 @@ describe('asistente de sistema y enlaces rápidos a Aprender', () => {
   });
 
   it('la flecha de volver de la barra superior también lo recupera', async () => {
-    start('#/instalacion?hogar=h1');
+    await start('#/instalacion?hogar=h1');
     await click(sumar());
     await click(sumar());
     await click(button('¿Cómo interpretar potencia nominal y pico?'));
@@ -101,19 +106,44 @@ describe('asistente de sistema y enlaces rápidos a Aprender', () => {
     expect(panelCount()).toBe('2');
   });
 
-  it('el borrador recuperado se usa una sola vez: entrar de nuevo empieza de cero', async () => {
-    start('#/instalacion?hogar=h1');
+  it('conserva los cambios del sistema al remontar la página, incluso al volver de Aprender', async () => {
+    await start('#/instalacion?hogar=h1');
     await click(sumar());
     await click(button('¿Cómo interpretar la potencia de los paneles?'));
     await click(host.querySelector<HTMLElement>('[aria-label="Volver"]')!);
     expect(panelCount()).toBe('1');
     stop();
-    start('#/instalacion?hogar=h1');
-    expect(panelCount()).toBe('0');
+    await start('#/instalacion?hogar=h1');
+    expect(panelCount()).toBe('1');
   });
 
-  it('sin visitar Aprender el asistente empieza con 0 paneles', () => {
-    start('#/instalacion?hogar=h1');
+  it('conserva un borrador de sistema aunque no se abra Aprender', async () => {
+    await start('#/instalacion?hogar=h1');
+    await click(sumar());
+    stop();
+    await start('#/instalacion?hogar=h1');
+    expect(panelCount()).toBe('1');
+  });
+
+  it('conserva el borrador de oferta sin guardarlo como instalación', async () => {
+    await start('#/oferta');
+    const panel = () => host.querySelector<HTMLInputElement>(`input[id="${[...host.querySelectorAll('label')].find((label) => label.textContent === 'Cantidad de paneles')!.htmlFor}"]`)!;
+    const original = panel().value;
+    act(() => {
+      const input = panel();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '12');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.blur();
+    });
+    expect(panel().value).not.toBe(original);
+    stop();
+    await start('#/oferta');
+    expect(panel().value).toBe('12');
+    expect(JSON.parse(window.localStorage.getItem(KEY)!).installations).toEqual([]);
+  });
+
+  it('sin visitar Aprender el asistente empieza con 0 paneles', async () => {
+    await start('#/instalacion?hogar=h1');
     expect(panelCount()).toBe('0');
   });
 });

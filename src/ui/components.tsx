@@ -1,3 +1,4 @@
+import { MAX_NAME_LENGTH } from '../domain/core/names';
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Icon, type IconName } from './icons';
@@ -121,12 +122,20 @@ export function Field({
 
 /** Mensaje emergente accesible para avisos cortos (copiar, guardar, error). */
 export function Toast({ message, tone = 'info' }: { message: string; tone?: 'info' | 'error' }) {
-  if (!message) return null;
+  const [last, setLast] = useState({ message, tone });
+  useEffect(() => {
+    if (message) setLast({ message, tone });
+  }, [message, tone]);
   return (
-    <div className={`toast toast--${tone}`} role="status" aria-live="polite">
-      <Icon name={tone === 'error' ? 'warning' : 'check'} size={16} />
-      <span>{message}</span>
-    </div>
+    <>
+      <span className="sr-only" role="status">{message}</span>
+      {(message || last.message) && (
+        <div className={`toast toast--${message ? tone : last.tone}`} data-visible={Boolean(message)} aria-hidden="true">
+          <Icon name={(message ? tone : last.tone) === 'error' ? 'warning' : 'check'} size={16} />
+          <span>{message || last.message}</span>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -332,6 +341,7 @@ export function TextField({
     placeholder,
     type,
     autoComplete,
+    maxLength: MAX_NAME_LENGTH,
     onChange: (event) => onChange(event.target.value),
   };
   return (

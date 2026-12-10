@@ -9,7 +9,7 @@ import type {
   PanelSpec,
   SolarInputs,
 } from '../core/types';
-import { analyzeEnergy, buildDailyDemand, peakDesignW, peakKnownInstantaneousW, peakPriorityW, type EnergyBreakdown } from './energy';
+import { analyzeEnergy, buildDailyDemand, peakDesignW, peakPriorityW, type EnergyBreakdown } from './energy';
 import {
   autonomyHours,
   batteryCountFor,
@@ -159,9 +159,11 @@ export function computeSizing(input: SizingInput): SizingResult {
   const demand = buildDailyDemand(input.appliances, input.params);
   const energy = analyzeEnergy(input.appliances, input.params, demand);
   const diagnostics: Diagnostic[] = [];
-  const continuousW = peakKnownInstantaneousW(input.appliances, input.params, demand);
-  const largestKnownExtra = energy.peaks.reduce((max, p) => Math.max(max, p.extraW), 0);
-  const peakW = continuousW + largestKnownExtra;
+  // Dimensionamos con la envolvente conservadora, incluso si alguna potencia
+  // sólo es una referencia estimada. La advertencia UNKNOWN_INSTANT_POWER
+  // conserva explícita la falta de verificación de placa.
+  const continuousW = energy.peakSimultaneousW;
+  const peakW = peakDesignW(energy);
 
   const targetBatteryKwh = requiredBatteryNominalKwh(energy, input.params, input.battery);
   const batteryCount = batteryCountFor(targetBatteryKwh, input.battery);
@@ -176,7 +178,7 @@ export function computeSizing(input: SizingInput): SizingResult {
       diagnostics,
       'warning',
       'UNKNOWN_INSTANT_POWER',
-      'Hay equipos cuya potencia instantánea no se conoce. Se cuenta su energía de etiqueta, pero la comprobación de picos y arranque del inversor está incompleta.',
+      'Hay equipos cuya potencia instantánea no está confirmada. Se usa una referencia con margen conservador para dimensionar, pero el pico real y el arranque no pueden verificarse sin la placa.',
     );
   }
 

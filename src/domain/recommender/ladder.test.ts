@@ -199,15 +199,19 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
   }, 60_000);
 
   it('si sólo coinciden dos niveles, esos dos se muestran juntos y el otro aparte', () => {
-    const results = withoutRoomToGrow(() => recommendAll(house(), single, params));
+    const profile = fridgeOnly();
+    const results = withoutRoomToGrow(() => recommendAll({
+      ...profile,
+      appliances: [...profile.appliances, appliance({ id: 'equipo-diurno', powerW: 450, hoursPerDay: 4, startHour: 10, priority: 'discretionary' })],
+    }, single, params));
+    expect(results.map(({ tier, kit }) => [tier, kit !== null])).toEqual(TIER_IDS.map((tier) => [tier, true]));
     const sizes = results.map((result) => kitSize(result.kit!));
     for (let index = 1; index < sizes.length; index += 1) {
       expect(sizes[index].inverterW).toBeGreaterThanOrEqual(sizes[index - 1].inverterW);
       expect(sizes[index].pvW).toBeGreaterThanOrEqual(sizes[index - 1].pvW);
     }
     const groups = groupRecommendations(results);
-    expect(groups.length).toBeLessThan(3);
-    expect(groups.flatMap((group) => group.tiers)).toEqual(TIER_IDS);
+    expect(groups.map(({ tiers }) => tiers)).toEqual([['essential', 'normal'], ['blackout']]);
   }, 60_000);
 });
 

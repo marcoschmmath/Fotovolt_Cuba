@@ -18,7 +18,7 @@ function clamp01(value: number): number {
 
 /** Eficiencia válida para usar en un denominador. */
 function eta(value: number): number {
-  return Math.min(1, Math.max(0.1, Number.isFinite(value) ? value : 0.1));
+  return clamp01(value);
 }
 
 /**
@@ -31,9 +31,8 @@ function eta(value: number): number {
  *   - `params.dod`      : profundidad de descarga máxima admisible por diseño.
  *   - `battery.dod`     : profundidad de descarga máxima del fabricante.
  *
- *      minSocEfectivo = min(0.9, max(minSoc, 1 − dodDiseño, 1 − dodFabricante))
+ *      minSocEfectivo = max(minSoc, 1 − dodDiseño, 1 − dodFabricante)
  *
- * El tope de 0,9 garantiza que siempre quede al menos un 10 % utilizable.
  * El dimensionamiento (`requiredBatteryNominalKwh`) y el simulador
  * (`batteryPack`, que es el que usa el motor) comparten esta función, de modo
  * que la batería recomendada nunca queda por debajo de lo que la simulación
@@ -45,7 +44,7 @@ export function effectiveMinSoc(
 ): number {
   const floors = [clamp01(params.minSoc), 1 - clamp01(params.dod)];
   if (battery) floors.push(1 - clamp01(battery.dod));
-  return Math.min(0.9, Math.max(...floors));
+  return Math.max(...floors);
 }
 
 /** Fracción de la capacidad nominal realmente utilizable (0 ≤ f ≤ 1). */
@@ -108,7 +107,7 @@ export function requiredBatteryNominalKwh(
   battery?: Pick<BatterySpec, 'dod' | 'dischargeEff'> | null,
 ): number {
   if (energy.nightKwh <= 0) return 0;
-  const usable = Math.max(0.1, usableFraction(params, battery));
+  const usable = usableFraction(params, battery);
   const autonomy = Math.max(0, params.autonomyDays);
   return (energy.nightKwh * autonomy) / (usable * dischargeChain(params, battery));
 }

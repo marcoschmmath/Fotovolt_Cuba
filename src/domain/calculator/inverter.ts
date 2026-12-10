@@ -84,7 +84,7 @@ export function checkInverterCompatibility(options: {
 
   const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
   const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
-  const batteryDcRequiredW = peakW / Math.max(0.1, dischargeEfficiency * inverterEfficiency);
+  const batteryDcRequiredW = peakW > 0 ? peakW / (dischargeEfficiency * inverterEfficiency) : 0;
   const hasBankVoltage = battery.nominalV > 0;
   const dischargeA = hasBankVoltage ? batteryDcRequiredW / battery.nominalV : 0;
   if (hasBankVoltage && inverter.maxDischargeA > 0 && dischargeA > inverter.maxDischargeA) {

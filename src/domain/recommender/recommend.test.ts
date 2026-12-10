@@ -1,3 +1,4 @@
+import { withVerifiedEquipment } from '../catalog/equipmentDefaults';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
@@ -5,7 +6,7 @@ import { systemParams } from '../system/types';
 import { DEFAULT_COOKING, cookingActivities, defaultCookingActivities, type HouseholdProfile } from '../household/types';
 import { householdForTier } from '../household/tiers';
 import { createInitialState, loadState, saveState } from '../persistence/storage';
-import { evaluateSystem } from '../simulator/scenarioGrid';
+import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
 import { electricalCandidates, recommend } from './recommend';
@@ -62,9 +63,17 @@ describe('recommend', () => {
       },
       panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
     }).behaviors.usual;
-    expect(usual.coverageWorst).toBeGreaterThanOrEqual(0.999);
+    expect(hasUnservedEnergy(usual.unservedKwhWorst)).toBe(false);
+    expect(usual.balanceValid).toBe(true);
     expect(usual.energySustainable).toBe(true);
     expect(usual.cookingMealsUnmetWorst).toBe(0);
+  });
+
+  it('un kit que cubre la demanda estimada sólo se recomienda como provisional', () => {
+    const knownProfile = house({ appliances: [appliance({ hoursPerDay: 2 })], activities: [] });
+    const estimatedProfile = { ...knownProfile, appliances: [{ ...knownProfile.appliances[0], instantaneousPowerSource: 'estimated' as const }] };
+    expect(recommend(knownProfile, catalog, params, 'normal').kit?.status).toBe('verified');
+    expect(recommend(estimatedProfile, catalog, params, 'normal').kit?.status).toBe('partial');
   });
 
   it('el nivel elegido sobrevive a guardar y volver a cargar', () => {
@@ -80,8 +89,11 @@ describe('recommend', () => {
   });
 
   it('al recargar, los equipos verificados no pasan a ser plantillas', () => {
-    saveState(createInitialState());
+    const state = withVerifiedEquipment(createInitialState());
+    state.panels[0].isReference = true; // versión antigua con ficha mal marcada
+    saveState(state);
     const loaded = loadState();
+    expect(loaded.panels[0].id).toBe(state.panels[0].id);
     expect(loaded.panels.filter((p) => p.id.startsWith('ver-')).some((p) => p.isReference)).toBe(false);
     expect(loaded.inverters.filter((i) => i.id.startsWith('ref-')).every((i) => i.isReference)).toBe(true);
     expect(recommend(house(), loaded, params, 'normal').kit).not.toBeNull();

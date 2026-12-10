@@ -18,7 +18,9 @@ import type { HouseholdProfile } from '../household/types';
 import { effectivePriority, isNightEssential } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 import { batteryPack } from '../calculator/battery';
+import { eventSegments, hoursBetween } from '../core/time';
 import { buildDailyDemand } from '../calculator/energy';
+import { conservativeNightEnergyKwh, nightCookingReserveKwh, ordinaryAppliances } from '../calculator/loads';
 
 export interface Catalog {
   panels: Array<{ id: string }>;
@@ -105,23 +107,21 @@ export function nightReserveSoc(
   batteryCount: number,
   inverter?: Pick<InverterSpec, 'efficiency'> | null,
 ): number {
-  if (!household.night.essentialIds.length) return 0;
-  const essentials = household.appliances.filter((a) => isNightEssential(a, household.night) && a.quantity > 0);
-  if (!essentials.length) return 0;
-  const demand = buildDailyDemand(essentials, params);
-  const dt = params.stepMinutes / 60;
-  const nightKwh = demand.reduce((sum, interval) => {
-    const isNight =
-      params.nightStart !== params.nightEnd &&
-      ((interval.hour >= params.nightStart && interval.hour < 24) ||
-        (interval.hour >= 0 && interval.hour < params.nightEnd));
-    return sum + (isNight ? (interval.totalW * dt) / 1000 : 0);
-  }, 0);
+  const ordinary = ordinaryAppliances(household.appliances, household.activities);
+  const essentials = ordinary.filter((a) => isNightEssential(a, household.night) && a.quantity > 0);
+  const demand = essentials.length ? buildDailyDemand(essentials, params) : [];
+  const applianceNightKwh = conservativeNightEnergyKwh(demand, params);
+  // La cocina eléctrica nocturna también consume la reserva. Los equipos
+  // asociados a comidas están excluidos de buildDailyDemand para no contarlos
+  // dos veces, así que añadimos sus eventos una sola vez aquí.
+  const nightKwh = applianceNightKwh + nightCookingReserveKwh(household, params);
+  if (nightKwh <= 0) return 0;
   const pack = batteryPack(battery, batteryCount, params);
-  const etaDischarge = Math.max(0.1, pack.dischargeEff);
+  const etaDischarge = pack.dischargeEff;
   const etaInverter = effectiveInverterEfficiency(inverter, params);
+  if (!(etaDischarge > 0 && pack.nominalKwh > 0)) return 1;
   const storedKwh = nightKwh / (etaDischarge * etaInverter);
-  const reserveSoc = pack.minSoc + storedKwh / Math.max(0.001, pack.nominalKwh);
+  const reserveSoc = pack.minSoc + storedKwh / pack.nominalKwh;
   return Math.min(1, Math.max(pack.minSoc, reserveSoc));
 }
 
@@ -134,27 +134,35 @@ export function socFloorByInterval(
   inverter?: Pick<InverterSpec, 'efficiency'> | null,
 ): number[] {
   const pack = batteryPack(battery, batteryCount, params);
-  const reserve = nightReserveSoc(household, params, battery, batteryCount, inverter);
+  // Nunca permitimos que el suelo quede por debajo del DoD mínimo del banco,
+  // incluso si no existe reserva nocturna configurada.
+  const reserve = Math.max(pack.minSoc, nightReserveSoc(household, params, battery, batteryCount, inverter));
   const count = Math.round((24 * 60) / params.stepMinutes);
   const dt = params.stepMinutes / 60;
+  const nightSegments = params.nightStart === params.nightEnd
+    ? []
+    : eventSegments(params.nightStart, hoursBetween(params.nightStart, params.nightEnd), 0, 24);
   return Array.from({ length: count }, (_, index) => {
-    const hour = (index + 0.5) * dt;
-    const isNight =
-      params.nightStart !== params.nightEnd &&
-      ((hour >= params.nightStart && hour < 24) || (hour >= 0 && hour < params.nightEnd));
-    return isNight ? pack.minSoc : reserve;
+    const from = index * dt;
+    const to = from + dt;
+    const nightOverlap = nightSegments.reduce(
+      (sum, [nightFrom, nightTo]) => sum + Math.max(0, Math.min(to, nightTo) - Math.max(from, nightFrom)),
+      0,
+    );
+    // Si el intervalo toca tanto día como noche, mantenemos la reserva alta
+    // durante TODO el intervalo. Liberarla por el punto medio puede consumir
+    // energía reservada antes de que empiece realmente la noche.
+    const whollyNight = nightOverlap >= dt - 1e-9;
+    return whollyNight ? pack.minSoc : reserve;
   });
 }
 
 /** Energía nocturna esencial declarada por el hogar (kWh/día). */
 export function nightEssentialKwh(household: HouseholdProfile, params: DesignParams): number {
-  const essentials = household.appliances.filter((a) => isNightEssential(a, household.night) && a.quantity > 0);
-  if (!essentials.length) return 0;
-  const dt = params.stepMinutes / 60;
-  return buildDailyDemand(essentials, params).reduce((sum, interval) => {
-    const isNight =
-      params.nightStart !== params.nightEnd &&
-      ((interval.hour >= params.nightStart && interval.hour < 24) || (interval.hour >= 0 && interval.hour < params.nightEnd));
-    return sum + (isNight ? (interval.totalW * dt) / 1000 : 0);
-  }, 0);
+  const ordinary = ordinaryAppliances(household.appliances, household.activities);
+  const essentials = ordinary.filter((a) => isNightEssential(a, household.night) && a.quantity > 0);
+  const applianceNightKwh = essentials.length
+    ? conservativeNightEnergyKwh(buildDailyDemand(essentials, params), params)
+    : 0;
+  return applianceNightKwh + nightCookingReserveKwh(household, params);
 }

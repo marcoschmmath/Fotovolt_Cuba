@@ -94,43 +94,12 @@ export function templateToAppliance(template: ApplianceTemplate, uid: string): A
     btuPerHour: template.btuPerHour,
     eer: template.eer,
     powerIsEstimate: Boolean(template.btuPerHour),
+    // Los W del catálogo son referencias típicas, no mediciones de la placa.
+    instantaneousPowerSource: 'estimated',
     note: template.note,
   };
 }
 
 export type { Appliance };
 
-/**
- * Clase de un equipo según su categoría. Es lo que decide si hay que hablar de
- * cocinar: sin equipos de cocina no hay comidas eléctricas que simular.
- */
-export type ApplianceClass = 'cooking' | 'refrigeration' | 'other';
-
-export const CLASS_CATEGORY: Record<ApplianceClass, string> = {
-  cooking: 'Cocina',
-  refrigeration: 'Refrigeración',
-  other: 'Otros',
-};
-
-export const CLASS_LABELS: Record<ApplianceClass, string> = {
-  cooking: 'De cocina',
-  refrigeration: 'De refrigeración',
-  other: 'Otro',
-};
-
-export function applianceClass(appliance: Pick<Appliance, 'category'>): ApplianceClass {
-  if (appliance.category === CLASS_CATEGORY.cooking) return 'cooking';
-  if (appliance.category === CLASS_CATEGORY.refrigeration) return 'refrigeration';
-  return 'other';
-}
-
-/** ¿Hay algún equipo de cocina (todos son eléctricos) en la lista? */
-export function hasCookingAppliances(
-  appliances: Array<Pick<Appliance, 'category' | 'name' | 'mealPrep'>>,
-): boolean {
-  return appliances.some((appliance) => {
-    if (appliance.mealPrep !== undefined) return appliance.mealPrep;
-    if (/microondas|licuadora|cafetera|hervidor|calentador|plancha|secador/i.test(appliance.name)) return false;
-    return applianceClass(appliance) === 'cooking';
-  });
-}
+export { CLASS_CATEGORY, CLASS_LABELS, applianceClass, hasCookingAppliances, type ApplianceClass } from '../household/applianceClass';

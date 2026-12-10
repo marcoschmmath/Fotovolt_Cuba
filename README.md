@@ -20,7 +20,7 @@ La rama principal contiene una aplicación funcional con:
 - **Aprender por temas y enlaces rápidos**: `/aprender?tema=<tema>&desde=<ruta>`. Cada zona puede enlazar con su tema con `<LearnLink>`; Aprender lo muestra primero y, al salir (flecha de volver o botón «Volver a …»), devuelve a la zona de origen. La ruta de vuelta se valida en `domain/learn/topics.ts` (sólo zonas internas conocidas). Zonas ya enlazadas: Mi casa (3 pasos) y Kits recomendados.
 - Historial local de resultados y datos persistidos en el navegador.
 - Información de contacto del instalador y enlaces de llamada/WhatsApp.
-- PWA con service worker y caché para uso sin conexión después de una carga satisfactoria.
+- PWA con precarga en segundo plano del flujo Casa → Sistema → Resultado y simulación animada.
 
 **No forman parte de la versión integrada en `master`:** recomendación automática de kits a partir del catálogo, marketplace, cuentas de usuario, sincronización entre dispositivos o backend centralizado. La implementación experimental del recomendador que existió en una rama/PR anterior fue descartada y no se considera código aprobado para integrar.
 
@@ -69,7 +69,7 @@ bun run build
 bun run preview
 ```
 
-El service worker está en `public/sw.js`. La disponibilidad sin conexión depende de que la primera carga y la precarga de recursos hayan terminado correctamente. Al publicar cambios en los recursos cacheados, revisar e incrementar la constante `VERSION` del service worker cuando corresponda.
+El build genera `dist/sw.js` a partir de `public/sw.js` e incluye los chunks del flujo esencial y sus dependencias (`build/offlineFlow.ts`). La preparación empieza después del arranque; el flujo funciona sin conexión cuando termina la precarga. La vitrina, «Mis equipos», la guía y las demás pantallas secundarias se descargan al abrirlas. Prueba el resultado con `bun run build` y `bun run preview`; el servidor de desarrollo no registra el service worker.
 
 Los cálculos se ejecutan en el navegador. Los datos de viviendas, instalaciones, catálogos personalizados e historial se guardan en `localStorage`; no se sincronizan con un servidor. Si el navegador rechaza un guardado, la interfaz muestra un aviso y los cambios recientes permanecen únicamente en memoria mientras siga activa la sesión.
 
@@ -84,6 +84,21 @@ La pantalla de contacto ofrece los canales configurados. La comprobación de una
 El catálogo inicial se define en `src/domain/catalog/verifiedEquipment.ts` y en las plantillas de referencia del dominio. Los visitantes pueden añadir, editar y eliminar modelos en su propio navegador. Los datos personalizados no modifican el catálogo inicial ni se comparten con otros usuarios.
 
 Los datos de equipos deben contrastarse con la ficha técnica del modelo exacto. La disponibilidad comercial en Cuba, precios, garantías y servicio técnico deben verificarse antes de comprar.
+
+### Vitrina pública (`/#/equipos`)
+
+La vitrina es estática e independiente de **Mis equipos**. No tiene panel de edición ni necesita un servidor de archivos adicional.
+
+1. Crea `public/images/equipos/` y guarda allí una foto del modelo exacto que tengas permiso de publicar. Usa preferiblemente WebP optimizado y nombres en minúsculas, sin espacios. Al reemplazar una foto, cambia el nombre del archivo (por ejemplo, `solis-8-v2.webp`) para evitar que aparezca una copia antigua en caché.
+2. En `src/domain/catalog/showcaseMerchandising.ts`, añade a `SHOWCASE_PHOTOS` una entrada como esta (usa el ID de `verifiedEquipment.ts` o `showcase.ts`):
+
+   ```ts
+   'ver-inv-solis-8': { src: 'images/equipos/solis-8.webp', alt: 'Vista frontal del inversor Solis S6-EH1P8K-L-PLUS' },
+   ```
+
+   La ruta va sin `/` inicial ni `public/`. Si falta la foto o no se puede cargar, la vitrina muestra una ilustración identificada como genérica.
+3. En el mismo archivo, `FEATURED_DEFINITIONS` controla el texto y orden de los destacados (hasta tres). Cada destacado debe apuntar a un kit de `KIT_DEFINITIONS` que incluya ese equipo. Los kits son ejemplos sujetos a comprobaciones, no diseños para una vivienda concreta. Los precios y vendedores se actualizan en `OFFERS`, en `src/domain/catalog/showcase.ts`.
+4. Prueba con `bun run dev` y abre `/#/equipos`. Los clientes verán los cambios en el siguiente despliegue habitual.
 
 ## Arquitectura
 

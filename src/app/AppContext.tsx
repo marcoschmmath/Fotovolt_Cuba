@@ -5,6 +5,8 @@ import { createInitialState, loadState, saveState, uid } from '../domain/persist
 interface AppContextValue {
   state: AppState;
   persistenceError: boolean;
+  equipmentReady: boolean;
+  prepareEquipment: (addDefaults: (current: AppState) => AppState) => void;
   patch: (value: Partial<AppState> | ((current: AppState) => Partial<AppState>)) => void;
   /** Guarda una foto del resultado actual (nunca se recalcula sola). */
   saveSnapshot: (snapshot: Omit<SimulationSnapshot, 'id' | 'createdAt'>) => void;
@@ -14,7 +16,8 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(() => loadState());
+  const [session, setSession] = useState(() => ({ state: loadState(), equipmentReady: false }));
+  const { state, equipmentReady } = session;
   const [persistenceError, setPersistenceError] = useState(false);
 
   // Persistencia con debounce: antes se serializaba TODO el estado en cada
@@ -30,21 +33,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       persistenceError,
+      equipmentReady,
+      prepareEquipment: (addDefaults) => setSession((current) => current.equipmentReady ? current : {
+        state: addDefaults(current.state), equipmentReady: true,
+      }),
       patch: (next) =>
-        setState((current) => {
-          const change = typeof next === 'function' ? next(current) : next;
-          return { ...current, ...change };
+        setSession((current) => {
+          const change = typeof next === 'function' ? next(current.state) : next;
+          return { ...current, state: { ...current.state, ...change } };
         }),
       saveSnapshot: (snapshot) =>
-        setState((current) => ({
+        setSession((current) => ({
           ...current,
-          simulations: [{ ...snapshot, id: uid('sim'), createdAt: new Date().toISOString() }, ...current.simulations].slice(0, 50),
+          state: {
+            ...current.state,
+            simulations: [{ ...snapshot, id: uid('sim'), createdAt: new Date().toISOString() }, ...current.state.simulations].slice(0, 50),
+          },
         })),
       reset: () => {
-        setState(createInitialState());
+        setSession({ state: createInitialState(), equipmentReady: false });
       },
     }),
-    [state, persistenceError],
+    [state, persistenceError, equipmentReady],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

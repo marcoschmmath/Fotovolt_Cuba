@@ -22,7 +22,7 @@ import type { HouseholdProfile } from '../household/types';
 import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
 import { checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
-import { electricalDemand } from '../calculator/loads';
+import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { createRequirement, type Kit } from './meets';
 
 export const RECOMMENDER_LIMITS = { maxPanels: 30, maxBatteries: 8 };
@@ -177,10 +177,10 @@ interface Floor {
 function cheapest(
   candidates: Candidate[],
   cost: (kit: Kit) => number,
-  meets: (kit: Kit) => boolean,
+  check: ReturnType<typeof createRequirement>['check'],
   floor?: Floor,
-): Kit | null {
-  let best: Kit | null = null;
+): { kit: Kit; powerStatus: 'verified' | 'partial' } | null {
+  let best: { kit: Kit; powerStatus: 'verified' | 'partial' } | null = null;
   let bestCost = Infinity;
   for (const { base, panelCounts, lowerBound } of candidates) {
     if (lowerBound >= bestCost) break;
@@ -194,16 +194,22 @@ function cheapest(
         cost({ ...base, panelCount }) < bestCost &&
         (!floor || panelCount * base.panel.powerW >= floor.size.pvW - EPS),
     );
-    if (!counts.length || !meets({ ...base, panelCount: counts[counts.length - 1] })) continue;
+    if (!counts.length) continue;
+    let powerStatus = check({ ...base, panelCount: counts[counts.length - 1] });
+    if (powerStatus === 'fails') continue;
     let low = 0;
     let high = counts.length - 1; // `counts[high]` siempre es un número que cumple
     while (low < high) {
       const middle = (low + high) >> 1;
-      if (meets({ ...base, panelCount: counts[middle] })) high = middle;
-      else low = middle + 1;
+      const status = check({ ...base, panelCount: counts[middle] });
+      if (status === 'fails') low = middle + 1;
+      else {
+        high = middle;
+        powerStatus = status;
+      }
     }
-    best = { ...base, panelCount: counts[high] };
-    bestCost = cost(best);
+    best = { kit: { ...base, panelCount: counts[high] }, powerStatus };
+    bestCost = cost(best.kit);
   }
   return best;
 }
@@ -228,7 +234,7 @@ export function recommend(
   const excluded = household.appliances.filter((a) => !included.has(a.id)).map((a) => a.name);
   const none = (reason: string, simulations = 0): Recommendation => ({ tier, kit: null, reason, excluded, simulations });
 
-  if (!profile.appliances.some((a) => a.quantity > 0 && a.hoursPerDay > 0)) {
+  if (!(householdEnergySummary(profile, params).dailyKwh > 0)) {
     return none('Ningún equipo de tu casa entra en este nivel.');
   }
   const eligible = eligibleCatalog(catalog);
@@ -247,16 +253,16 @@ export function recommend(
     return none('Ningún inversor del catálogo admite a la vez la potencia de tus equipos, la batería y los paneles.');
   }
 
-  const { meets, stats } = createRequirement(profile, params, tier === 'blackout');
+  const { check, stats } = createRequirement(profile, params, tier === 'blackout');
   // Con kit anterior: 1.º el más barato que sea mayor (MIN_SIZE_STEP más inversor
   // o batería); 2.º si no hay, el más barato que no sea menor (suele ser el mismo
   // kit). Si tampoco existe, no se recomienda un nivel menor.
   const floorSize = options.previous ? kitSize(options.previous) : null;
   const best =
     floorSize
-      ? cheapest(candidates, cost, meets, { size: floorSize, step: MIN_SIZE_STEP }) ||
-        cheapest(candidates, cost, meets, { size: floorSize, step: 0 })
-      : cheapest(candidates, cost, meets);
+      ? cheapest(candidates, cost, check, { size: floorSize, step: MIN_SIZE_STEP }) ||
+        cheapest(candidates, cost, check, { size: floorSize, step: 0 })
+      : cheapest(candidates, cost, check);
 
   if (!best) {
     return none(
@@ -266,15 +272,17 @@ export function recommend(
       stats.simulations,
     );
   }
+  const { kit, powerStatus } = best;
   const { continuousW, peakW } = electricalDemand(profile, params);
-  const { status } = checkInverterCompatibility({ ...best, continuousW, peakW, voltage: household.voltage, params });
+  const { status: technicalStatus } = checkInverterCompatibility({ ...kit, continuousW, peakW, voltage: household.voltage, params });
+  const status = technicalStatus === 'verified' && powerStatus !== 'verified' ? 'partial' : technicalStatus;
   return {
     tier,
     kit: {
-      ...best,
+      ...kit,
       status,
-      price: currency ? { amount: cost(best), currency } : undefined,
-      equivalentBatteries: (groups.get(batterySignature(best.battery, Boolean(currency))) ?? []).slice(1),
+      price: currency ? { amount: cost(kit), currency } : undefined,
+      equivalentBatteries: (groups.get(batterySignature(kit.battery, Boolean(currency))) ?? []).slice(1),
     },
     reason: null,
     excluded,

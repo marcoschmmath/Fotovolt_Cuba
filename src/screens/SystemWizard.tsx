@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { EquipmentBoundary } from '../app/EquipmentBoundary';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../app/AppContext';
 import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
 import { DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W } from '../domain/core/defaults';
@@ -25,6 +26,7 @@ import {
   fmt,
   fmtKwh,
   fmtW,
+  plural,
 } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
 import { KitPromo } from '../ui/KitPromo';
@@ -35,7 +37,7 @@ const systemRoute = (installationId: string | undefined, householdId: string) =>
   installationId ? `/instalacion?id=${installationId}` : `/instalacion?hogar=${householdId}`;
 
 /** Workflow B — diseñar (o editar) una instalación para un hogar existente. */
-export function SystemWizard({ navigate, installationId, initialHouseholdId }: { navigate: (path: string) => void; installationId?: string; initialHouseholdId?: string }) {
+function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { navigate: (path: string) => void; installationId?: string; initialHouseholdId?: string }) {
   const { state, patch } = useApp();
   const households = state.households;
   const editing = installationId ? state.installations.find((i) => i.id === installationId) : undefined;
@@ -50,7 +52,6 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
     initialHouseholdId || state.activeHouseholdId || households[0]?.id || '',
   );
   const [stashed] = useState(() => peekDraft<{ draft: SystemConfiguration; householdId: string }>(stashKey));
-  useEffect(() => clearDraft(stashKey), [stashKey]);
 
   const [householdId, setHouseholdId] = useState(
     stashed?.householdId || editingHouseholdId || initialHouseholdId || state.activeHouseholdId || households[0]?.id || '',
@@ -73,13 +74,25 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
         updatedAt: new Date().toISOString(),
       },
   );
+  const initial = useRef({ draft, householdId });
+  const savedDraft = useRef<SystemConfiguration | null>(null);
+  const storageKey = useRef(stashKey).current;
+  useEffect(() => {
+    if (savedDraft.current === draft || !householdId ||
+        (initial.current.draft === draft && initial.current.householdId === householdId)) return;
+    stashDraft(storageKey, { draft, householdId });
+  }, [storageKey, draft, householdId]);
+
   const [manualKind, setManualKind] = useState<'panels' | 'batteries' | 'inverters' | null>(null);
   const [saved, setSaved] = useState('');
 
   /** Abre «Aprender»; al volver, esta pantalla reaparece tal como se dejó. */
   const learn = (topic: LearnTopicId) => {
     const route = systemRoute(installationId, householdId);
-    stashDraft(route, { draft, householdId });
+    if (savedDraft.current !== draft) {
+      stashDraft(storageKey, { draft, householdId });
+      if (route !== storageKey) stashDraft(route, { draft, householdId });
+    }
     navigate(learnPath(topic, route));
   };
 
@@ -181,6 +194,9 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
       activeHouseholdId: householdId,
       activeInstallationId: record.id,
     }));
+    savedDraft.current = draft;
+    clearDraft(storageKey);
+    clearDraft(systemRoute(installationId, householdId));
     setSaved('Sistema guardado. Calculando…');
     window.setTimeout(() => navigate(`/resultado?id=${record.id}`), 400);
   }
@@ -254,7 +270,7 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
             }}
           >
             {households.map((h) => (
-              <option key={h.id} value={h.id}>{h.name} · {h.appliances.length} equipos</option>
+              <option key={h.id} value={h.id}>{h.name} · {h.appliances.length} {plural(h.appliances.length, 'equipo')}</option>
             ))}
           </select>
         </Field>
@@ -396,4 +412,8 @@ export function SystemWizard({ navigate, installationId, initialHouseholdId }: {
       <Toast message={saved} tone="info" />
     </div>
   );
+}
+
+export function SystemWizard(props: Parameters<typeof SystemWizardScreen>[0]) {
+  return <EquipmentBoundary><SystemWizardScreen {...props} /></EquipmentBoundary>;
 }

@@ -62,13 +62,16 @@ afterEach(() => {
   host?.remove();
 });
 
-function start(state: AppState, hash: string) {
+async function start(state: AppState, hash: string) {
   window.localStorage.setItem(KEY, JSON.stringify(state));
   window.location.hash = hash;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(createElement(AppProvider, null, createElement(App))));
+  await act(async () => {
+    root!.render(createElement(AppProvider, null, createElement(App)));
+  });
+  await act(() => vi.dynamicImportSettled());
 }
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string }> };
@@ -76,7 +79,7 @@ const titles = () => [...host.querySelectorAll('section.block')].map((card) => c
 
 describe('tarjetas de kits recomendados', () => {
   it('muestra un kit por nivel cuando son distintos', async () => {
-    start(withHome(), '#/recomendar?hogar=h1');
+    await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
     expect(titles()).toEqual(['Lo imprescindible', 'Casa normal', 'Todo, aun sin corriente']);
     expect(host.textContent).not.toContain('Calculando');
@@ -84,7 +87,7 @@ describe('tarjetas de kits recomendados', () => {
 
   it('si todos los niveles eligen el mismo kit, muestra una sola recomendación', async () => {
     mock.sameKit = true;
-    start(withHome(), '#/recomendar?hogar=h1');
+    await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
     expect(titles()).toEqual(['Tu kit recomendado']);
     expect(host.textContent).toContain('los tres niveles');
@@ -94,7 +97,7 @@ describe('tarjetas de kits recomendados', () => {
 
   it('el kit único se guarda con el nivel más completo (todo, aun sin corriente)', async () => {
     mock.sameKit = true;
-    start(withHome(), '#/recomendar?hogar=h1');
+    await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
     act(() => host.querySelector<HTMLElement>('section.block button')!.click());
     await wait(450);

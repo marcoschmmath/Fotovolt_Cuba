@@ -337,14 +337,18 @@ export interface CookingPlacement {
   startIndex: number;
   /** Intervalos que toca el proceso: la duración real redondeada hacia arriba. */
   intervals: number;
-  /** Potencia máxima de la comida (W): la que el inversor debe poder entregar. */
+  /** Potencia máxima de diseño de la comida (W), incluido margen si es estimada. */
   powerW: number;
+  /** false si la potencia procede de una estimación y no de placa verificada. */
+  powerKnown?: boolean;
   /** Energía de la comida (kWh): la declarada por los equipos asociados, sin redondeos temporales. */
   energyKwh: number;
   /** Duración real del proceso (h). Puede ser menor que `intervals × paso`. */
   durationHours: number;
   windowStartIndex: number;
   windowEndIndex: number;
+  /** true si la preparación tuvo que extenderse fuera de una ventana demasiado corta. */
+  windowExceeded?: boolean;
   /** Cubierta con carbón/gas: no hubo demanda eléctrica. */
   coveredByFuel: boolean;
   /** Energía eléctrica evitada por usar el combustible alternativo (kWh). */

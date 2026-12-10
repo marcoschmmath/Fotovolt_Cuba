@@ -1,3 +1,4 @@
+import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import type { BatterySpec, InverterSpec, PanelSpec } from '../domain/core/types';
@@ -302,7 +303,7 @@ function PromptCard() {
   );
 }
 
-export function Catalog() {
+function CatalogScreen() {
   const { state, patch } = useApp();
   const [kind, setKind] = useState<Kind>('panels');
   const [editing, setEditing] = useState<Draft | null>(null);
@@ -540,4 +541,8 @@ export function Catalog() {
       {kind === 'batteries' && <Note level="info">Capacidad nominal de la plantilla de referencia: {fmtKwh(state.batteries[0].nominalKwh)}. Sustitúyela por tu modelo real.</Note>}
     </>
   );
+}
+
+export function Catalog() {
+  return <EquipmentBoundary><CatalogScreen /></EquipmentBoundary>;
 }

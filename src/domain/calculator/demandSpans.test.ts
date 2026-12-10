@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APPLIANCE_TEMPLATES, templateToAppliance } from '../catalog/appliances';
-import { buildDailyDemand, maxSimultaneousW, shedBeyondCapacity, type DemandSpan } from './energy';
+import { analyzeEnergy, buildDailyDemand, maxSimultaneousW, shedBeyondCapacity, type DemandSpan } from './energy';
 import { params } from '../../test/fixtures';
 import type { Appliance, Priority } from '../core/types';
 
@@ -9,6 +9,7 @@ const span = (powerW: number, from: number, to: number, priority: Priority = 'im
 });
 const template = (name: string, over: Partial<Appliance> = {}): Appliance => ({
   ...templateToAppliance(APPLIANCE_TEMPLATES.find((item) => item.name === name)!, name),
+  instantaneousPowerSource: 'known',
   ...over,
 });
 
@@ -55,6 +56,46 @@ describe('potencia simultánea real dentro de un intervalo', () => {
     expect(interval.instantaneousW).toBe(0);
     expect(interval.totalW).toBeGreaterThan(0);
   });
+
+  it('usa BTU/h y EER como referencia conservadora de potencia aunque el equipo tenga consumo de etiqueta', () => {
+    const airConditioner = template('Aire acondicionado convencional', {
+      powerW: 0,
+      instantaneousPowerSource: 'unknown',
+      btuPerHour: 12000,
+      eer: 10,
+      consumption: { kwh: 1, per: 'day' },
+      usage: { kind: 'time-window', startHour: 18, endHour: 24 },
+    });
+    const demand = buildDailyDemand([airConditioner], params());
+    const spans = demand.flatMap((interval) => interval.spans ?? []);
+    expect(spans.length).toBeGreaterThan(0);
+    expect(Math.max(...spans.map((item) => item.powerW))).toBeGreaterThanOrEqual(12000 / 10 * 1.25);
+    expect(spans.every((item) => item.known === false)).toBe(true);
+  });
+
+  it('aplica margen de diseño a una plantilla estimada sin marcar sus W como confirmados', () => {
+    const coffee = template('Cafetera', { instantaneousPowerSource: 'estimated' });
+    const demand = buildDailyDemand([coffee], params({ stepMinutes: 15 }));
+    const energy = analyzeEnergy([coffee], params({ stepMinutes: 15 }), demand);
+    const coffeeSpan = demand.flatMap((interval) => interval.spans ?? []).find((item) => item.id === coffee.id)!;
+    expect(coffeeSpan.powerW).toBeCloseTo(900 * 1.25, 6);
+    expect(coffeeSpan.known).toBe(false);
+    expect(energy.dailyKwh).toBeCloseTo(0.10 * 1.15, 6);
+  });
+
+  it('eleva la referencia si la potencia marcada como conocida contradice la energía de etiqueta', () => {
+    const inconsistent = template('Nevera', {
+      powerW: 30,
+      instantaneousPowerSource: 'known',
+      consumption: { kwh: 1, per: 'day' },
+      usage: { kind: 'continuous', dailyKwh: 1 },
+      profile: 'constant',
+    });
+    const demand = buildDailyDemand([inconsistent], params());
+    const spans = demand.flatMap((interval) => interval.spans ?? []);
+    expect(Math.max(...spans.map((item) => item.powerW))).toBeGreaterThanOrEqual((1000 / 24) * 1.25);
+    expect(spans.every((item) => item.known === false)).toBe(true);
+  });
 });
 
 describe('qué cabe en la capacidad de entrega', () => {
@@ -91,5 +132,25 @@ describe('qué cabe en la capacidad de entrega', () => {
 
   it('sin tramos no hay nada que dejar de atender', () => {
     expect(shedBeyondCapacity([], 1000)).toEqual([]);
+  });
+});
+
+describe('margen conservador cuando falta confirmar la potencia de placa', () => {
+  it('usa una envolvente de potencia con margen, mantiene la energía de etiqueta y marca el pico como no confirmado', () => {
+    const fridge = template('Nevera', {
+      powerW: 150,
+      usage: { kind: 'continuous', dailyKwh: 1.2 },
+      consumption: { kwh: 365, per: 'year' },
+      instantaneousPowerSource: 'unknown',
+      profile: 'cyclic',
+    });
+    const p = params({ stepMinutes: 15 });
+    const demand = buildDailyDemand([fridge], p);
+    const energy = analyzeEnergy([fridge], p, demand);
+    const integrated = demand.reduce((sum, interval) => sum + interval.totalW * p.stepMinutes / 60 / 1000, 0);
+    expect(integrated).toBeCloseTo(1, 3); // la etiqueta fija los kWh, no se altera
+    expect(Math.max(...demand.flatMap((interval) => (interval.spans ?? []).map((span) => span.powerW)))).toBeCloseTo(187.5, 6);
+    expect(energy.peakSimultaneousW).toBeGreaterThanOrEqual(187.5);
+    expect(demand.every((interval) => interval.instantaneousW === 0)).toBe(true);
   });
 });

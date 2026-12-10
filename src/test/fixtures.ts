@@ -25,6 +25,7 @@ export function appliance(overrides: Partial<Appliance> = {}): Appliance {
     surgeFactor: 1,
     dutyCycle: 1,
     profile: 'constant',
+    instantaneousPowerSource: 'known',
     ...overrides,
   };
 }

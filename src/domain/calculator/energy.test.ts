@@ -20,7 +20,7 @@ describe('demanda temporal de modelos de utilización', () => {
     });
     const demand = buildDailyDemand([coffee], params({ stepMinutes: 15 }));
     const integrated = demand.reduce((sum, interval) => sum + interval.totalW * params({ stepMinutes: 15 }).stepMinutes / 60 / 1000, 0);
-    expect(integrated).toBeCloseTo(0.10, 6);
+    expect(integrated).toBeCloseTo(0.10 * 1.15, 6);
     expect(demand.reduce((peak, interval) => Math.max(peak, interval.instantaneousW ?? 0), 0)).toBeGreaterThanOrEqual(900);
   });
 
@@ -35,7 +35,7 @@ describe('demanda temporal de modelos de utilización', () => {
     const demand = buildDailyDemand([rice], params({ stepMinutes: 15 }));
     const p = params({ stepMinutes: 15 });
     const integrated = demand.reduce((sum, interval) => sum + interval.totalW * p.stepMinutes / 60 / 1000, 0);
-    expect(integrated).toBeCloseTo(0.25, 6);
+    expect(integrated).toBeCloseTo(0.25 * 1.15, 6);
     expect(demand.reduce((peak, interval) => Math.max(peak, interval.instantaneousW ?? 0), 0)).toBeGreaterThanOrEqual(700);
   });
 
@@ -50,7 +50,7 @@ describe('demanda temporal de modelos de utilización', () => {
     const demand = buildDailyDemand([rice], params({ stepMinutes: 15 }));
     const p = params({ stepMinutes: 15 });
     const integrated = demand.reduce((sum, interval) => sum + interval.totalW * p.stepMinutes / 60 / 1000, 0);
-    expect(integrated).toBeCloseTo(0.50, 6);
+    expect(integrated).toBeCloseTo(0.50 * 1.15, 6);
     expect(demand.reduce((peak, interval) => Math.max(peak, interval.instantaneousW ?? 0), 0)).toBeGreaterThanOrEqual(1400);
   });
 
@@ -68,7 +68,7 @@ describe('demanda temporal de modelos de utilización', () => {
     const demand = buildDailyDemand([fridge], p);
     const integrated = demand.reduce((sum, interval) => sum + interval.totalW * p.stepMinutes / 60 / 1000, 0);
     const energy = analyzeEnergy([fridge], p, demand);
-    expect(integrated).toBeCloseTo(1.2, 2);
+    expect(integrated).toBeCloseTo(1.2 * 1.15, 2);
     expect(energy.peakSimultaneousW).toBeGreaterThanOrEqual(150);
     expect(peakDesignW(energy)).toBeGreaterThanOrEqual(450);
   });
@@ -82,7 +82,7 @@ describe('demanda temporal de modelos de utilización', () => {
       startHour: 10,
     });
     const energy = analyzeEnergy([washer], params({ stepMinutes: 15 }));
-    expect(energy.dailyKwh).toBeCloseTo(0.257142857, 3);
+    expect(energy.dailyKwh).toBeCloseTo(0.257142857 * 1.15, 3);
     expect(energy.peakSimultaneousW).toBe(2100);
   });
 
@@ -147,7 +147,7 @@ describe('energía y perfiles de carga', () => {
     expect(effectivePowerW(corrected, p)).toBe(900);
   });
 
-  it('el pico de diseño añade el arranque del motor más grande, no todos', () => {
+  it('el pico de diseño suma los arranques posibles de todos los motores para no infra-dimensionar', () => {
     const energy = analyzeEnergy(
       [
         appliance({ id: 'a', powerW: 100, hoursPerDay: 3, surgeFactor: 4 }),
@@ -155,8 +155,8 @@ describe('energía y perfiles de carga', () => {
       ],
       params(),
     );
-    // simultánea 300 W + mayor incremento (200*4) = 1100 W
-    expect(peakDesignW(energy)).toBeCloseTo(1100, 6);
+    // simultánea 300 W + incrementos 100*(4-1) + 200*(5-1) = 1.400 W
+    expect(peakDesignW(energy)).toBeCloseTo(1400, 6);
   });
 
   it('la serie temporal y el resumen coinciden', () => {

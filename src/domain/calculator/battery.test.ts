@@ -24,6 +24,14 @@ describe('dimensionamiento de baterías', () => {
     expect(pack.usableKwh).toBeCloseTo(8, 6);
   });
 
+  it('no inventa un 10 % utilizable si el fabricante sólo autoriza un 5 %', () => {
+    const p = params({ dod: 0.8, minSoc: 0.1 });
+    const restricted = battery({ nominalKwh: 10, dod: 0.05 });
+    expect(batteryPack(restricted, 1, p).usableKwh).toBeCloseTo(0.5, 9);
+    const energy = analyzeEnergy([appliance({ powerW: 1000, hoursPerDay: 5, schedule: 'night' })], p);
+    expect(requiredBatteryNominalKwh(energy, p, restricted)).toBeCloseTo(5 / (0.05 * restricted.dischargeEff * p.inverterEfficiency), 6);
+  });
+
   it('la autonomía crece con la batería y decrece con la carga crítica', () => {
     const p = params();
     const small = batteryPack(battery({ nominalKwh: 5 }), 1, p);

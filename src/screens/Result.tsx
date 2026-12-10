@@ -1,9 +1,11 @@
+import { EquipmentBoundary } from '../app/EquipmentBoundary';
+import { coveragePercent } from '../ui/coverageText';
 import { useMemo, useState } from 'react';
 import { cookingActivities } from '../domain/household/types';
 import { useApp } from '../app/AppContext';
 import { useEvaluation, useHouseholdComparison } from '../app/useCalculation';
 import { systemVerdict } from '../app/verdict';
-import type { BehaviorOutcome } from '../domain/simulator/scenarioGrid';
+import { type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
 import { scenarioById, HIGHLIGHT_SCENARIO_IDS } from '../domain/simulator/gridScenarios';
 import { buildEnergySystemConfig, socFloorByInterval, nightEssentialKwh } from '../domain/simulator/bridge';
 import { simulate } from '../domain/simulator/engine';
@@ -22,11 +24,11 @@ const BEHAVIOR_LABELS: Array<{ value: Behavior; label: string }> = [
   { value: 'usual', label: 'Cocino como siempre' },
   { value: 'flexible', label: 'Adelanto la cocción' },
 ];
-const cents = (value: number) => `${Math.round(value * 100)} %`;
+const cents = (value: number) => coveragePercent(value);
 const level = (coverage: number) => (coverage >= 0.95 ? 'good' : coverage >= 0.7 ? 'mid' : 'bad');
 const DAY_PARTS = ['Madrugada', 'Mañana', 'Tarde', 'Noche'];
 
-export function Result({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
+function ResultScreen({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
   const { state, saveSnapshot } = useApp();
   const { evaluation, active } = useEvaluation(state, installationId);
   const [behavior, setBehavior] = useState<Behavior>('usual');
@@ -191,7 +193,7 @@ export function Result({ navigate, installationId }: { navigate: (path: string) 
                   onClick={() => setFocusScenarioId(item.scenarioId)}
                 >
                   <small>{item.label.slice(0, 2)} h</small>
-                  <strong>{Math.round(item.coverage * 100)}</strong>
+                  <strong>{cents(item.coverage).replace(' %', '')}</strong>
                 </button>
               ))}
             </div>
@@ -298,4 +300,8 @@ export function Result({ navigate, installationId }: { navigate: (path: string) 
       <Toast message={toast} tone="info" />
     </div>
   );
+}
+
+export function Result(props: Parameters<typeof ResultScreen>[0]) {
+  return <EquipmentBoundary><ResultScreen {...props} /></EquipmentBoundary>;
 }

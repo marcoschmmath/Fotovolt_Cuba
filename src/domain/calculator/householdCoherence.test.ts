@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { APPLIANCE_TEMPLATES, templateToAppliance } from '../catalog/appliances';
 import { DEFAULT_COOKING, cookingActivities, defaultCookingActivities, type HouseholdProfile } from '../household/types';
 import { simulate } from '../simulator/engine';
-import { electricalDemand, householdEnergySummary, ordinaryAppliances } from './loads';
+import { electricalDemand, householdEnergySummary, nightCookingReserveKwh, ordinaryAppliances } from './loads';
 import { appliance, battery, config, grid, inverter, params } from '../../test/fixtures';
 import type { Appliance } from '../core/types';
 
@@ -109,10 +109,41 @@ describe('la potencia del resumen incluye la cocina y las comidas simultáneas',
     expect(electricalDemand(home, p).continuousW).toBeGreaterThanOrEqual(1560);
   });
 
-  it('los equipos asociados a una comida no se cuentan además como demanda ordinaria', () => {
+  it('sólo los usos adicionales del equipo asociado son demanda ordinaria', () => {
     const rice = template('Arrocera familiar', { id: 'rice' });
     const activities = withMeals({ lunch: ['rice'] });
-    expect(ordinaryAppliances([rice], activities)).toHaveLength(0);
+    expect(ordinaryAppliances([rice], activities)).toEqual([expect.objectContaining({ usage: expect.objectContaining({ usesPerDay: 1 }) })]);
     expect(ordinaryAppliances([rice], withMeals({}))).toHaveLength(1);
+  });
+});
+
+
+describe('reserva nocturna conservadora de comidas flexibles', () => {
+  const p = params();
+
+  it('reserva el evento completo si la ventana de preparación puede desplazarse a la noche', () => {
+    const rice = template('Arrocera familiar', { id: 'rice' });
+    const activities = defaultCookingActivities().map((activity) => activity.id === 'dinner'
+      ? { ...activity, applianceIds: ['rice'], mealHour: 18.5, windowStartHour: 17.5, windowEndHour: 20.5 }
+      : { ...activity, enabled: false });
+    // Con combustible confirmado, las dos comidas desactivadas quedan fuera
+    // de este caso, que aísla la reserva del evento flexible.
+    const home = household([rice], activities, {
+      cooking: { ...DEFAULT_COOKING, fuelKind: 'gas', fuelConfirmed: true },
+    });
+    const reserve = nightCookingReserveKwh(home, { ...p, nightStart: 19, nightEnd: 7 });
+    // La hora preferida puede quedar antes de las 19:00, pero el modo flexible
+    // tiene una ventana que alcanza la noche. Reservar sólo la fracción actual
+    // permitiría gastar energía que una reprogramación podría necesitar.
+    expect(reserve).toBeCloseTo(0.25 * 1.15, 6);
+  });
+
+  it('reserva una comida obligatoria que acaba de noche aunque su ventana termine a las 19', () => {
+    const rice = template('Arrocera familiar', { id: 'rice' });
+    const activities = defaultCookingActivities().filter(({ id }) => id === 'dinner').map((activity) => ({
+      ...activity, applianceIds: ['rice'], mealHour: 19, windowStartHour: 18.75, windowEndHour: 19,
+    }));
+    expect(nightCookingReserveKwh(household([rice], activities), { ...p, nightStart: 19, nightEnd: 7 }))
+      .toBeCloseTo(0.25 * 1.15, 6);
   });
 });

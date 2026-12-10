@@ -1,3 +1,4 @@
+import { MAX_NAME_LENGTH } from '../domain/core/names';
 import { KitPromo } from '../ui/KitPromo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
@@ -157,6 +158,7 @@ export function HouseholdWizard({
             <Field label="Nombre de la casa" htmlFor="household-name">
               <input
                 id="household-name"
+                maxLength={MAX_NAME_LENGTH}
                 value={draft.name}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                 placeholder="Ej.: Casa de Centro Habana"

@@ -1,3 +1,4 @@
+import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useMemo, useState } from 'react';
 import { cookingActivities } from '../domain/household/types';
 import { useApp } from '../app/AppContext';
@@ -10,7 +11,7 @@ import { Button, Panel, SectionTitle } from '../ui/components';
 import { SimulationPlayer } from '../ui/simulation/SimulationPlayer';
 import { toEnergyFlowFrames } from '../ui/simulation/energyFlowAdapter';
 
-export function Simulation({
+function SimulationScreen({
   navigate,
   installationId,
 }: {
@@ -119,4 +120,8 @@ export function Simulation({
       )}
     </div>
   );
+}
+
+export function Simulation(props: Parameters<typeof SimulationScreen>[0]) {
+  return <EquipmentBoundary><SimulationScreen {...props} /></EquipmentBoundary>;
 }

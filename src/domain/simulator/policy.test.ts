@@ -230,7 +230,7 @@ describe('cocción dentro del motor (§5)', () => {
       cooking: { activities, mode: 'usual', substitution: 'fuel-first', hasFuel: true },
     });
     expect(result.totals.cookingMealsSubstituted).toBe(3);
-    expect(result.totals.cookingEnergyAvoidedKwh).toBeCloseTo((500 * 0.5 + 900 * 1 + 900 * 1) / 1000, 6);
+    expect(result.totals.cookingEnergyAvoidedKwh).toBeCloseTo((0.25 + 0.9 + 0.9) * 1.15, 6);
     expect(result.totals.cookingMealsUnmet).toBe(0);
   });
 

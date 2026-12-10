@@ -11,7 +11,7 @@ import type { Diagnostic, EnergySystemConfig, SimulationResult } from '../core/t
 import { isWithinWindow } from '../calculator/energy';
 import { cookingActivities, type HouseholdProfile } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
-import { simulate, type CookingRuntimeInput } from './engine';
+import { simulate, UNSERVED_EPSILON_KWH, type CookingRuntimeInput } from './engine';
 import { batteryPack } from '../calculator/battery';
 import {
   BLACKOUT_SCENARIO_ID,
@@ -23,6 +23,19 @@ import {
 import { buildEnergySystemConfig, socFloorByInterval, type BridgeInput } from './bridge';
 
 export type CookingMode = 'usual' | 'flexible';
+
+export const POWER_ESTIMATE_UNVERIFIED = 'POWER_ESTIMATE_UNVERIFIED';
+export const GRID_ASSIST_UNVERIFIED = 'GRID_ASSIST_UNVERIFIED';
+export const COOKING_WINDOW_EXTENDED = 'COOKING_WINDOW_EXTENDED';
+export const SIMULATION_BALANCE_INVALID = 'SIMULATION_BALANCE_INVALID';
+
+export function hasUnservedEnergy(unservedKwh: number): boolean {
+  return !(unservedKwh <= UNSERVED_EPSILON_KWH);
+}
+
+export function recoversInitialSoc(finalSoc: number, initialSoc: number): boolean {
+  return finalSoc >= initialSoc - 1e-9;
+}
 
 /** Datos de una entrada a evaluar (hogar + instalación + equipo resuelto). */
 export interface EvaluationInput {
@@ -56,6 +69,8 @@ export interface ScenarioOutcome {
   cookingEnergyAvoidedKwh: number;
   /** Déficit frente a la energía esencial de noche (kWh). */
   nightDeficitKwh: number;
+  /** Validez del balance del motor. */
+  balanceValid: boolean;
   diagnostics: Diagnostic[];
 }
 
@@ -80,6 +95,8 @@ export interface BehaviorOutcome {
   initialSoc: number;
   /** El banco acaba cada escenario normal con al menos el SOC de partida. */
   energySustainable: boolean;
+  /** Balance y diagnósticos de los escenarios de retorno; el apagón se informa aparte. */
+  balanceValid: boolean;
   diagnostics: Diagnostic[];
 }
 
@@ -131,7 +148,12 @@ function outcomeOf(
     cookingMealsSubstituted: totals.cookingMealsSubstituted,
     cookingEnergyAvoidedKwh: totals.cookingEnergyAvoidedKwh,
     nightDeficitKwh,
-    diagnostics: result.diagnostics,
+    balanceValid: result.valid,
+    diagnostics: result.valid ? result.diagnostics : [...result.diagnostics, {
+      level: 'error',
+      code: SIMULATION_BALANCE_INVALID,
+      message: 'El balance de energía de la simulación no cuadra; no uses ese resultado para decidir si el equipo es suficiente.',
+    }],
   };
 }
 
@@ -142,6 +164,13 @@ function aggregate(
   initialSoc: number,
 ): BehaviorOutcome {
   const coverages = scenarios.map((s) => s.coverage);
+  const diagnostics = new Map<string, Diagnostic>();
+  for (const scenario of scenarios) {
+    for (const diagnostic of scenario.diagnostics) {
+      const key = `${diagnostic.code}:${diagnostic.message}`;
+      diagnostics.set(key, diagnostic);
+    }
+  }
   return {
     mode,
     scenarios,
@@ -158,8 +187,9 @@ function aggregate(
     initialSoc,
     // Si el SOC final cae por debajo del inicial, el sistema está consumiendo
     // energía heredada y no repetiría indefinidamente el mismo día.
-    energySustainable: scenarios.every((s) => s.finalSoc >= initialSoc - 0.005),
-    diagnostics: [],
+    energySustainable: scenarios.every((s) => s.balanceValid && recoversInitialSoc(s.finalSoc, initialSoc)),
+    balanceValid: scenarios.every((s) => s.balanceValid),
+    diagnostics: [...diagnostics.values()],
   };
 }
 

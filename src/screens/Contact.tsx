@@ -29,7 +29,7 @@ export function Contact() {
 
       <section className="installer-card">
         <div className="brand">
-          <img src="/images/chavez-mark.webp" width={256} height={112} alt="" />
+          <img src={`${import.meta.env.BASE_URL}images/chavez-mark.webp`} width={256} height={112} alt="" />
           <div>
             <strong>{contact.businessName}</strong>
             <small>Energía limpia, vida mejor</small>

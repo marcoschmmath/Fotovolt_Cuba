@@ -1,7 +1,7 @@
 /**
  * Informe de una oferta comercial introducida por el usuario.
  *
- * Una oferta se simula EXACTAMENT igual que una instalación diseñada en la
+ * Una oferta se simula igual que una instalación diseñada en la
  * app: mismo motor, mismos 24 escenarios, mismos comportamientos de cocción.
  * Lo que cambia es que los datos vienen del vendedor y pueden faltar.
  *
@@ -12,12 +12,13 @@
  */
 
 import type { BatterySpec, DesignParams, Diagnostic, InverterSpec, PanelSpec } from '../core/types';
-import { checkInverterCompatibility } from '../calculator/inverter';
+import { checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { electricalDemand } from '../calculator/loads';
 import { systemParams, type SystemConfiguration } from '../system/types';
 import { effectivePriority } from '../household/types';
 import type { HouseholdProfile } from '../household/types';
+import { COOKING_WINDOW_EXTENDED, evaluateSystem, GRID_ASSIST_UNVERIFIED, POWER_ESTIMATE_UNVERIFIED, SIMULATION_BALANCE_INVALID, type SystemEvaluation } from './scenarioGrid';
 
 /** Equipo ofertado, tal y como lo introduce el usuario. */
 export interface OfferEquipmentForm {
@@ -46,6 +47,7 @@ export interface OfferEquipmentForm {
   inverterMaxChargeA: number;
   inverterMaxDischargeA: number;
   inverterBatteryVoltageV: number;
+  inverterAcVoltage?: 0 | 110 | 220 | 'both';
   /** Potencia de cargador AC declarada. 0 o vacío = no carga desde red. */
   inverterGridChargerW: number;
   mpptMaxV: number;
@@ -55,6 +57,7 @@ export interface OfferEquipmentForm {
 }
 
 export interface OfferCompatibilityReport {
+  status: TechnicalVerificationStatus;
   /** true sólo si TODO lo imprescindible está declarado y verificado. */
   verified: boolean;
   diagnostics: Diagnostic[];
@@ -91,7 +94,7 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       brand: '',
       model: 'Batería ofertada',
       nominalKwh: Math.max(0.01, form.batteryKwhEach),
-      nominalV: Math.max(1, form.batteryV),
+      nominalV: declared(form.batteryV),
       capacityAh: Math.max(0, form.batteryCapacityAh),
       maxChargeW: Math.max(0, form.batteryMaxChargeW),
       maxDischargeW: Math.max(0, form.batteryMaxDischargeW),
@@ -107,8 +110,8 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       brand: '',
       model: 'Inversor ofertado',
       ratedW: Math.max(1, form.inverterRatedW),
-      surgeW: Math.max(1, form.inverterSurgeW),
-      surgeSeconds: 5,
+      surgeW: declared(form.inverterSurgeW),
+      surgeSeconds: 0,
       efficiency: Math.min(1, Math.max(0.5, form.inverterEfficiency)),
       maxPvInputW: Math.max(0, form.inverterMaxPvInputW),
       maxPvVoltageV: declared(form.mpptMaxV),
@@ -120,11 +123,11 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
           maxPowerW: declared(form.mpptMaxW),
         },
       ],
-      batteryVoltageV: Math.max(1, form.inverterBatteryVoltageV),
+      batteryVoltageV: declared(form.inverterBatteryVoltageV),
       maxChargeA: Math.max(0, form.inverterMaxChargeA),
       maxDischargeA: Math.max(0, form.inverterMaxDischargeA),
       gridChargerW: declared(form.inverterGridChargerW) || undefined,
-      acVoltages: [110, 220],
+      acVoltages: form.inverterAcVoltage === 'both' ? [110, 220] : form.inverterAcVoltage ? [form.inverterAcVoltage] : [],
       isReference: false,
       note,
     },
@@ -160,6 +163,7 @@ export function checkOfferCompatibility(input: {
   panel: PanelSpec;
   battery: BatterySpec;
   inverter: InverterSpec;
+  evaluation?: SystemEvaluation | null;
 }): OfferCompatibilityReport {
   const { household, form, panel, battery, inverter } = input;
   const missing: string[] = [];
@@ -170,7 +174,14 @@ export function checkOfferCompatibility(input: {
   if (!(form.batteryMaxDischargeW > 0)) missing.push('Potencia máxima de descarga de la batería');
   if (!(form.batteryMaxChargeW > 0)) missing.push('Potencia máxima de carga de la batería');
   if (!(form.panelNoct > 0)) missing.push('NOCT del panel');
+  if (!(form.panelTempCoeffVoc < 0)) missing.push('Coeficiente térmico Voc del panel');
+  if (!(form.panelTempCoeffPmpp < 0)) missing.push('Coeficiente térmico de potencia del panel');
   if (!(form.batteryV > 0)) missing.push('Tensión nominal del banco');
+  if (!form.inverterAcVoltage) missing.push('Tensión de salida AC del inversor');
+  if (!(form.inverterBatteryVoltageV > 0)) missing.push('Tensión de batería admitida por el inversor');
+  if (!(form.inverterMaxChargeA > 0)) missing.push('Corriente máxima de carga del inversor');
+  if (!(form.inverterMaxDischargeA > 0)) missing.push('Corriente máxima de descarga del inversor');
+  if (!(form.inverterSurgeW > 0)) missing.push('Potencia de arranque del inversor');
 
   const appliances = household.appliances.map((a) => ({ ...a, priority: effectivePriority(a, household.night) }));
   // Misma potencia continua y de pico que el resto de la app (cocina incluida).
@@ -217,5 +228,19 @@ export function checkOfferCompatibility(input: {
     });
   }
 
-  return { verified: missing.length === 0, diagnostics, missing };
+  const evaluation = input.evaluation === undefined
+    ? evaluateSystem({ household, system: offerToSystem(form, household.id, 'Oferta', systemParams()), panel, battery, inverter })
+    : input.evaluation;
+  const simulationDiagnostics = Object.values(evaluation?.behaviors ?? {}).flatMap((outcome) =>
+    [...outcome.diagnostics, ...outcome.blackout.diagnostics].filter(({ code }) =>
+      [POWER_ESTIMATE_UNVERIFIED, GRID_ASSIST_UNVERIFIED, COOKING_WINDOW_EXTENDED, SIMULATION_BALANCE_INVALID].includes(code),
+    ),
+  );
+  // Sólo los errores de las comprobaciones físicas son incompatibilidades.
+  // Un fallo del balance impide verificar el resultado pero no prueba un problema eléctrico.
+  const status = diagnostics.some(({ level }) => level === 'error') ? 'incompatible'
+    : inverterCheck.status !== 'verified' || array.status !== 'verified' || missing.length > 0 || simulationDiagnostics.length > 0 || !evaluation
+      ? 'partial' : 'verified';
+  diagnostics.push(...new Map(simulationDiagnostics.map((diagnostic) => [diagnostic.message, diagnostic])).values());
+  return { status, verified: status === 'verified', diagnostics, missing };
 }

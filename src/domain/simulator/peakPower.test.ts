@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from './engine';
-import { appliance, config, grid, inverter, params } from '../../test/fixtures';
+import { appliance, battery, config, grid, inverter, params } from '../../test/fixtures';
 import type { Appliance } from '../core/types';
 
 /**
@@ -34,9 +34,9 @@ function run(appliances: Appliance[], ratedW: number, gridModel = noGrid()) {
 }
 
 describe('potencia simultánea en la simulación', () => {
-  it('una cafetera de 900 W no se sirve con un inversor de 500 W aunque sólo gaste 0,10 kWh', () => {
+  it('una cafetera de 900 W no se sirve con un inversor de 500 W aunque su energía de diseño sea sólo 0,115 kWh', () => {
     const result = run([coffee()], 500);
-    expect(result.totals.unservedKwh).toBeCloseTo(0.1, 2);
+    expect(result.totals.unservedKwh).toBeCloseTo(0.1 * 1.15, 6);
     expect(result.totals.coverage).toBeLessThan(1);
     expect(result.intervals.some((interval) => (interval.shedW ?? 0) > 0)).toBe(true);
     expect(result.diagnostics.map((item) => item.code)).toContain('POWER_LIMIT');
@@ -48,9 +48,9 @@ describe('potencia simultánea en la simulación', () => {
     expect(result.diagnostics.map((item) => item.code)).not.toContain('POWER_LIMIT');
   });
 
-  it('una lavadora de 2.100 W y 3 ciclos/semana no cabe en un inversor de 500 W aunque su media sea 257 W', () => {
+  it('una lavadora de 2.100 W y 3 ciclos/semana no cabe en un inversor de 500 W aunque consuma menos de 0,3 kWh por día en promedio', () => {
     const small = run([washer()], 500);
-    expect(small.totals.unservedKwh).toBeCloseTo((0.6 * 3) / 7, 3);
+    expect(small.totals.unservedKwh).toBeCloseTo((0.6 * 3 * 1.15) / 7, 6);
     const large = run([washer()], 3000);
     expect(large.totals.unservedKwh).toBeLessThan(1e-6);
   });
@@ -64,21 +64,22 @@ describe('potencia simultánea en la simulación', () => {
   });
 
   it('dos aparatos en momentos distintos del mismo intervalo no se tratan como simultáneos', () => {
-    // 08:00–08:06,7 y 08:12–08:18,7: ambos dentro del tramo de 15 min de las 08:00.
+    // 08:00–08:07:40 y 08:12–08:19:40: comparten intervalo, pero no se solapan.
     const separate = run([coffee(), coffee({ id: 'cafe2', name: 'Otra cafetera', startHour: 8.2 })], 1000);
     expect(separate.totals.unservedKwh).toBeLessThan(1e-6);
   });
 
   it('si coinciden en el tiempo, lo que no cabe en el inversor no se atiende', () => {
-    // La segunda empieza a las 08:03 y la primera acaba a las 08:06,7: 3,7 min a 1.800 W.
+    // La segunda empieza a las 08:03; la primera dura 0,115 kWh / 0,9 kW.
+    // Sólo se pierde el consumo de una cafetera durante el solapamiento.
     const together = run([coffee(), coffee({ id: 'cafe2', name: 'Otra cafetera', startHour: 8.05 })], 1000);
-    expect(together.totals.unservedKwh).toBeCloseTo((900 * (3.67 / 60)) / 1000, 2);
+    expect(together.totals.unservedKwh).toBeCloseTo(0.1 * 1.15 - 0.9 * (3 / 60), 6);
   });
 
   it('cuando algo no cabe, se atiende primero lo crítico', () => {
     const result = run([coffee({ priority: 'critical' }), coffee({ id: 'cafe2', name: 'Otra', priority: 'discretionary', startHour: 8 })], 1000);
     expect(result.totals.unservedByPriorityKwh.critical).toBeLessThan(1e-9);
-    expect(result.totals.unservedByPriorityKwh.discretionary).toBeCloseTo(0.1, 2);
+    expect(result.totals.unservedByPriorityKwh.discretionary).toBeCloseTo(0.1 * 1.15, 6);
   });
 
   it('la red también entrega potencia: con red disponible el mismo caso sí se sirve', () => {
@@ -91,4 +92,19 @@ describe('potencia simultánea en la simulación', () => {
     expect(result.totals.unservedKwh).toBeLessThan(1e-9);
     expect(result.intervals.every((interval) => (interval.shedW ?? 0) === 0)).toBe(true);
   });
+});
+
+
+it('una carga breve no usa energía de batería recargada más tarde en su intervalo', () => {
+  const p = params({ stepMinutes: 15, dod: 0.8, minSoc: 0.2, chargerEfficiency: 1 });
+  const result = simulate(config({
+    params: p, panelCount: 0, appliances: [coffee()],
+    grid: grid({ available: Array.from({ length: 96 }, (_, index) => index === 32), maxPowerW: 800 }, p),
+    inverter: inverter({ efficiency: 1, gridChargerW: 800, maxChargeA: 100, maxDischargeA: 100 }),
+    battery: battery({ nominalV: 50, nominalKwh: 5, dod: 0.8, maxChargeW: 1000, maxDischargeW: 1000, chargeEff: 1, dischargeEff: 1 }),
+  }), { startSoc: 0.2 });
+  expect(result.valid).toBe(true);
+  expect(result.totals.batteryChargeKwh).toBeGreaterThan(0);
+  expect(result.totals.batteryDischargeKwh).toBe(0);
+  expect(result.totals.unservedKwh).toBeCloseTo(0.115, 9);
 });

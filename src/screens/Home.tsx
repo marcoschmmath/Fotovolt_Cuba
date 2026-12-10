@@ -1,11 +1,7 @@
-import { useState } from 'react';
+import { copyName, MAX_NAME_LENGTH } from '../domain/core/names';
+import { coveragePercent } from '../ui/coverageText';
+import { lazy, useState } from 'react';
 import { useApp } from '../app/AppContext';
-import { DEFAULT_PARAMS } from '../domain/core/defaults';
-import { householdEnergySummary } from '../domain/calculator/loads';
-import { electricalDemand } from '../domain/calculator/loads';
-import { checkInverterCompatibility } from '../domain/calculator/inverter';
-import { systemVerdict } from '../app/verdict';
-import { useEvaluation } from '../app/useCalculation';
 import { currentSelection } from '../app/selection';
 import { PUBLIC_INSTALLER_CONTACT } from '../domain/config/installerContact';
 import { Button, Note, fmtKwh, fmtW, plural } from '../ui/components';
@@ -13,6 +9,12 @@ import { Icon } from '../ui/icons';
 import { KitPromo } from '../ui/KitPromo';
 import { LearnPromo } from '../ui/LearnPromo';
 import { uid } from '../domain/persistence/storage';
+
+import { ScreenBoundary } from '../ui/ScreenBoundary';
+
+const HomeEnergy = lazy(() => import('./home/HomeEnergy'));
+const HomeVerdict = lazy(() => import('./home/HomeVerdict'));
+const RESULT_HINT = 'Te decimos si alcanza y cuándo fallaría.';
 
 /**
  * Inicio: un recorrido de tres pasos (casa → sistema → resultado) que muestra
@@ -41,7 +43,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     const created = {
       ...source,
       id: uid('hogar'),
-      name: `${source.name} (copia)`,
+      name: copyName(source.name),
       appliances,
       night: { essentialIds: source.night.essentialIds.map((x) => idMap.get(x)).filter((x): x is string => Boolean(x)) },
       createdAt: new Date().toISOString(),
@@ -77,20 +79,6 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const current = currentSelection(state);
   const home = current.household;
   const chosen = current.installation;
-  const { evaluation, active } = useEvaluation(state, chosen?.id);
-  const energy = home ? householdEnergySummary(home, chosen?.params ?? DEFAULT_PARAMS) : null;
-  const usual = chosen && evaluation ? evaluation.behaviors.usual : null;
-  let verdictTitle = '';
-  if (usual && home && chosen && active.panel && active.battery && active.inverter) {
-    const profile = active.household ?? home;
-    const check = checkInverterCompatibility({
-      inverter: active.inverter, battery: active.battery, panel: active.panel,
-      panelCount: chosen.panelCount, batteryCount: chosen.batteryCount,
-      ...electricalDemand(profile, chosen.params),
-      voltage: home.voltage, params: chosen.params,
-    });
-    verdictTitle = systemVerdict(usual, check.status).title;
-  }
   const equipmentLine = (inst: (typeof installations)[number]) => {
     const panel = state.panels.find((p) => p.id === inst.panelId);
     const battery = state.batteries.find((b) => b.id === inst.batteryId);
@@ -104,9 +92,11 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const steps = [
     {
       title: 'Tu casa',
-      detail: home && energy
-        ? `${home.appliances.length} ${plural(home.appliances.length, 'equipo')} · ${fmtKwh(energy.dailyKwh)} al día`
-        : 'Marca los equipos que quieres mantener encendidos.',
+      detail: home ? (
+        <ScreenBoundary inline={`${home.appliances.length} ${plural(home.appliances.length, 'equipo')}`}>
+          <HomeEnergy home={home} params={chosen?.params} />
+        </ScreenBoundary>
+      ) : 'Marca los equipos que quieres mantener encendidos.',
       action: home ? 'Cambiar' : 'Empezar',
       run: openHousehold,
       enabled: true,
@@ -120,9 +110,11 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     },
     {
       title: 'Resultado',
-      detail: verdictTitle
-        ? `${verdictTitle}.`
-        : 'Te decimos si alcanza y cuándo fallaría.',
+      detail: home && chosen && chosen.panelCount > 0 && chosen.batteryCount > 0 ? (
+        <ScreenBoundary inline={RESULT_HINT}>
+          <HomeVerdict home={home} installation={chosen} fallback={RESULT_HINT} />
+        </ScreenBoundary>
+      ) : RESULT_HINT,
       action: 'Ver',
       run: () => chosen && navigate(`/resultado?id=${chosen.id}`),
       enabled: Boolean(chosen),
@@ -138,7 +130,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
             ? 'Comprueba si tu sistema aguanta los apagones antes de comprarlo.'
             : 'Calcula si un sistema aguanta tus apagones antes de comprarlo. Funciona sin internet y sin registro.'}
         </p>
-        <img src="/images/solar-home-hero.webp" alt="Casa tropical cubana con paneles solares, batería y palmas" />
+        <img src={`${import.meta.env.BASE_URL}images/solar-home-hero.webp`} width={1456} height={720} {...{ fetchpriority: 'high' }} alt="Casa tropical cubana con paneles solares, batería y palmas" />
       </section>
 
       <div className="home-col">
@@ -222,7 +214,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
                   <button type="button" className="linkish" onClick={() => navigate(`/instalacion?id=${inst.id}`)}>Editar</button>
                   <button type="button" className="linkish" onClick={() => {
                     patch((now) => ({
-                      installations: [...now.installations, { ...inst, id: uid('inst'), name: `${inst.name} (copia)`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
+                      installations: [...now.installations, { ...inst, id: uid('inst'), name: copyName(inst.name), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
                     }));
                   }}>Duplicar</button>
                   {confirmDelete === inst.id ? (
@@ -248,7 +240,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
 
       <section className="installer-banner">
         <div className="brand">
-          <img src="/images/chavez-mark.webp" width={256} height={112} alt="" />
+          <img src={`${import.meta.env.BASE_URL}images/chavez-mark.webp`} width={256} height={112} alt="" />
           <div>
             <strong>{PUBLIC_INSTALLER_CONTACT.businessName}</strong>
             <small>Energía limpia, vida mejor</small>
@@ -271,6 +263,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
                   <div className="rename-row">
                     <input
                       className="text-field"
+                      maxLength={MAX_NAME_LENGTH}
                       value={nameDraft}
                       onChange={(event) => setNameDraft(event.target.value)}
                       aria-label="Nuevo nombre de la vivienda"
@@ -313,7 +306,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
                   <strong>{snapshot.systemName}</strong>
                   <small>{snapshot.householdName} · {new Date(snapshot.createdAt).toLocaleDateString('es-CU')} · {fmtKwh(snapshot.householdKwhPerDay)}/día</small>
                 </span>
-                <span className={`tag ${snapshot.metrics.coverageWorst >= 0.7 ? '' : 'tag--warn'}`}>{Math.round(snapshot.metrics.coverageWorst * 100)} % peor caso</span>
+                <span className={`tag ${snapshot.metrics.coverageWorst >= 0.7 ? '' : 'tag--warn'}`}>{coveragePercent(snapshot.metrics.coverageWorst)} peor caso al guardar</span>
               </li>
             ))}
           </ul>

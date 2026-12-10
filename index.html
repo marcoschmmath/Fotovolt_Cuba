@@ -3,17 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#08301f" />
+    <meta name="theme-color" content="#f5f4ec" />
     <meta name="color-scheme" content="light" />
+    <style>
+      html, body { margin: 0; background: #f5f4ec; color: #0f2a1f; }
+      .initial { min-height: 100vh; font: 1rem/1.5 system-ui, sans-serif; }
+      .initial__header { padding-top: env(safe-area-inset-top, 0px); border-bottom: 1px solid #d8d6c8; }
+      .initial__inner { box-sizing: border-box; max-width: 40rem; margin: 0 auto; padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
+      .initial__brand { display: flex; align-items: center; min-height: 3.25rem; gap: .6rem; }
+      .initial__mark { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 9px; background: #0f4a33; color: #c9f169; }
+      .initial__mark svg { display: block; width: 1.25rem; height: 1.25rem; }
+      .initial__brand small { display: block; color: #4f6056; font-size: .75rem; }
+      .initial__content { padding-block: 1.5rem; }
+      .initial__content h1 { max-width: 18ch; margin: 0 0 .75rem; color: #08301f; font: 400 clamp(2.1rem, 6vw, 3.5rem)/1.06 Georgia, serif; }
+      .initial__content p { max-width: 42ch; margin: 0 0 .75rem; color: #4f6056; }
+      @media (min-width: 1024px) {
+        .initial { border-left: 14rem solid #08301f; }
+        .initial__inner { max-width: 80rem; padding-inline: 2.5rem; }
+      }
+    </style>
     <meta name="description" content="Calcula cuántos paneles solares y baterías necesitas para tu vivienda en Cuba. Simula apagones, compara opciones y contacta con el instalador." />
     <meta name="google-site-verification" content="U5MumZ5-8vuKi4YRF66vB5VQLmRdEEc2Kllxz7nvJrk" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <link rel="preload" href="./fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="./fonts/instrument-serif-regular.woff2" as="font" type="font/woff2" crossorigin />
     <title>Fotovolt Cuba | Calculadora de paneles solares pensada para Cuba</title>
     <link rel="canonical" href="https://fotovolt-cuba.pages.dev/" />
     <meta property="og:type" content="website" />
@@ -42,14 +57,27 @@
   </head>
   <body>
     <div id="root">
-      <!-- Contenido inicial para buscadores y conexiones lentas; React lo reemplaza al cargar. -->
-      <main style="max-width: 40rem; margin: 0 auto; padding: 1rem; font-family: sans-serif">
-        <h1>Fotovolt Cuba: calculadora de paneles solares pensada para Cuba</h1>
-        <p>Calcula cuántos paneles solares, baterías y qué inversor necesita tu casa, y comprueba si el sistema aguanta los apagones antes de comprarlo. Es gratis y sin registro.</p>
-        <p>Instalación de sistemas fotovoltaicos en La Habana: Marcos Chávez Mesa.</p>
-      </main>
+      <!-- Contenido legible antes de React, también disponible sin JavaScript. -->
+      <div class="initial">
+        <header class="initial__header">
+          <div class="initial__inner initial__brand">
+            <span class="initial__mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19" />
+              </svg>
+            </span>
+            <span><strong>Fotovolt Cuba</strong><small>Calculadora de paneles solares pensada para Cuba</small></span>
+          </div>
+        </header>
+        <main class="initial__inner initial__content">
+          <h1>¿Qué sistema solar necesita tu casa?</h1>
+          <p>Calcula cuántos paneles solares, baterías y qué inversor necesita tu casa, y comprueba si el sistema aguanta los apagones antes de comprarlo. Es gratis y sin registro.</p>
+          <p>Instalación de sistemas fotovoltaicos en La Habana: Marcos Chávez Mesa.</p>
+          <noscript>Necesitas JavaScript para usar la calculadora de Fotovolt Cuba.</noscript>
+        </main>
+      </div>
     </div>
-    <noscript>Necesitas JavaScript para usar Fotovolt Cuba.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

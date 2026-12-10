@@ -5,7 +5,7 @@
  */
 
 import type { Appliance, DesignParams, Priority, Schedule } from '../core/types';
-import { hasCookingAppliances } from '../catalog/appliances';
+import { hasCookingAppliances } from './applianceClass';
 
 /** Identificador estable de las tres comidas modeladas. */
 export type MealId = 'breakfast' | 'lunch' | 'dinner';
@@ -176,9 +176,14 @@ export const SUBSTITUTION_LABELS: Record<CookingSubstitution, string> = {
 export type { Appliance, DesignParams, Schedule };
 /** Hora de preparación preferida: servir la comida menos la duración del proceso, dentro de la ventana. */
 export function preferredPrepStartHour(activity: CookingActivity): number {
-  const durationHours = activity.durationMinutes / 60;
-  const raw = activity.mealHour - durationHours;
-  return Math.max(activity.windowStartHour, Math.min(activity.windowEndHour - durationHours, raw));
+  const durationHours = Math.max(0, activity.durationMinutes / 60);
+  const start = ((activity.windowStartHour % 24) + 24) % 24;
+  const end = ((activity.windowEndHour % 24) + 24) % 24;
+  const windowHours = end === start ? 24 : ((end - start + 24) % 24);
+  const latestOffset = Math.max(0, windowHours - durationHours);
+  const raw = ((activity.mealHour - durationHours - start) % 24 + 24) % 24;
+  const offset = Math.min(latestOffset, raw);
+  return ((start + offset) % 24 + 24) % 24;
 }
 
 /**

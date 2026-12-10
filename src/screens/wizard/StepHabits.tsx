@@ -56,6 +56,9 @@ export function StepHabits({
   // En perfiles guardados antes de esta versión, 'gas' era un valor por
   // defecto y no prueba que la familia realmente disponga de él.
   const confirmedFuel = household.cooking.fuelKind !== null && household.cooking.fuelConfirmed;
+  const electricalActivities = confirmedFuel
+    ? household.activities.filter((activity) => activity.enabled)
+    : household.activities;
   const toggleNight = (appliance: Appliance) => {
     const next = household.night.essentialIds.includes(appliance.id)
       ? household.night.essentialIds.filter((id) => id !== appliance.id)
@@ -75,13 +78,6 @@ export function StepHabits({
       activities: nextActivities,
       appliances: appliances.map((item) => {
         const mealIds = nextActivities.filter((meal) => meal.applianceIds.includes(item.id)).map((meal) => meal.id);
-        if (item.usage?.kind === 'per-use' && mealIds.length > 0) {
-          return {
-            ...item,
-            usage: { ...item.usage, usesPerDay: mealIds.length },
-            cookingMealIds: mealIds,
-          };
-        }
         return { ...item, cookingMealIds: mealIds };
       }),
     });
@@ -238,7 +234,7 @@ export function StepHabits({
           <div className="check-list">
             {household.activities.map((activity) => {
               // Con equipos asociados, la potencia, la duración y la energía salen de ellos.
-              const resolved = resolveCookingEquipment(activity, appliances, household.activities);
+              const resolved = resolveCookingEquipment(activity, appliances, electricalActivities);
               return (
               <details key={activity.id} className="meal">
                 <summary className="meal__summary">

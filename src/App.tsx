@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { prepareOfflineFlow } from './app/prepareOfflineFlow';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './ui/icons';
 import { useApp } from './app/AppContext';
 import { Home } from './screens/Home';
-import { HouseholdWizard } from './screens/HouseholdWizard';
-import { SystemWizard } from './screens/SystemWizard';
-import { Simulation } from './screens/Simulation';
-import { Result } from './screens/Result';
-import { Catalog } from './screens/Catalog';
-import { Showcase } from './screens/Showcase';
-import { Learn } from './screens/Learn';
-import { Contact } from './screens/Contact';
-import { OfferCheck } from './screens/OfferCheck';
-import { Recommendations } from './screens/Recommendations';
 import { householdPath, resultPath, systemPath } from './app/selection';
 import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
+import { ScreenBoundary } from './ui/ScreenBoundary';
+
+const HouseholdWizard = lazy(() => import('./screens/HouseholdWizard').then((m) => ({ default: m.HouseholdWizard })));
+const SystemWizard = lazy(() => import('./screens/SystemWizard').then((m) => ({ default: m.SystemWizard })));
+const Simulation = lazy(() => import('./screens/Simulation').then((m) => ({ default: m.Simulation })));
+const Result = lazy(() => import('./screens/Result').then((m) => ({ default: m.Result })));
+const Catalog = lazy(() => import('./screens/Catalog').then((m) => ({ default: m.Catalog })));
+const Showcase = lazy(() => import('./screens/Showcase').then((m) => ({ default: m.Showcase })));
+const Learn = lazy(() => import('./screens/Learn').then((m) => ({ default: m.Learn })));
+const Contact = lazy(() => import('./screens/Contact').then((m) => ({ default: m.Contact })));
+const OfferCheck = lazy(() => import('./screens/OfferCheck').then((m) => ({ default: m.OfferCheck })));
+const Recommendations = lazy(() => import('./screens/Recommendations').then((m) => ({ default: m.Recommendations })));
 
 /**
  * La barra sigue el recorrido real: mi casa → mi sistema → resultado. Cada
@@ -35,6 +38,8 @@ const parse = (hash: string) => {
   return {
     path: path || '/',
     id: params.get('id'),
+    kit: params.get('kit'),
+    vista: params.get('vista'),
     hogar: params.get('hogar'),
     nuevo: params.get('nuevo'),
     tema: params.get('tema'),
@@ -43,7 +48,6 @@ const parse = (hash: string) => {
   };
 };
 
-const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 function useHashRoute() {
   const read = () => parse(window.location.hash || '#/');
@@ -61,7 +65,7 @@ function useHashRoute() {
       const main = document.querySelector<HTMLElement>('main.app__body');
       main?.focus({ preventScroll: true });
       if (programmatic.current) {
-        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
       }
       programmatic.current = false;
     };
@@ -70,11 +74,8 @@ function useHashRoute() {
   }, []);
 
   const navigate = (path: string) => {
-    const target = parse(`#${path}`);
-    const now = read();
-    // `tema` y `desde` cuentan: pasar de un tema de «Aprender» a otro es otra pantalla.
-    if (now.path === target.path && now.id === target.id && now.hogar === target.hogar && now.tema === target.tema && now.desde === target.desde) {
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    if (window.location.hash === `#${path}`) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
       return;
     }
     programmatic.current = true;
@@ -100,14 +101,15 @@ function headerTitle(path: string): string {
 }
 
 /** Con `desde` (un enlace rápido de otra zona), «Aprender» devuelve a esa zona. */
-function backTarget(path: string, id: string | null, desde: string | null): string {
+function backTarget({ path, id, desde, kit }: ReturnType<typeof parse>): string {
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
-  if (path === '/equipos' && id) return '/equipos';
+  if (path === '/equipos' && (id !== null || kit !== null)) return '/equipos';
   return '/';
 }
 
 export default function App() {
+  useEffect(prepareOfflineFlow, []);
   const { route, navigate } = useHashRoute();
   const { state, persistenceError } = useApp();
   // `/mas` era un menú intermedio: los enlaces antiguos llevan al inicio.
@@ -129,7 +131,7 @@ export default function App() {
             </>
           ) : (
             <>
-              <button type="button" className="topbar__back topbar__back--icon" onClick={() => navigate(backTarget(route.path, route.id, route.desde))} aria-label="Volver">
+              <button type="button" className="topbar__back topbar__back--icon" onClick={() => navigate(backTarget(route))} aria-label="Volver">
                 <Icon name="chevron" size={22} />
               </button>
               <strong className="topbar__page-title">{headerTitle(route.path)}</strong>
@@ -147,16 +149,20 @@ export default function App() {
 
       <main className={`app__body ${route.path === '/simulacion' ? 'app__body--fit' : ''}`} tabIndex={-1}>
         {isHome && <Home navigate={navigate} />}
-        {route.path === '/hogar' && <HouseholdWizard key={route.id ?? 'nueva'} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
-        {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
-        {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} />}
-        {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
-        {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
-        {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
-        {route.path === '/catalogo' && <Catalog />}
-        {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
-        {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} />}
-        {route.path === '/contacto' && <Contact />}
+        {!isHome && (
+          <ScreenBoundary key={route.path}>
+            {route.path === '/hogar' && <HouseholdWizard key={route.id ?? 'nueva'} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
+            {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
+            {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} />}
+            {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
+            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
+            {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
+            {route.path === '/catalogo' && <Catalog />}
+            {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
+            {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} />}
+            {route.path === '/contacto' && <Contact />}
+          </ScreenBoundary>
+        )}
       </main>
 
       <nav className="bottom-nav" aria-label="Navegación principal">

@@ -11,16 +11,19 @@ import type {
 import {
   buildDailyDemand,
   emptyPriorityRecord,
+  hasKnownInstantaneousPower,
   intervalCount,
+  maxSimultaneousW,
   PRIORITIES,
-  shedBeyondCapacity,
   stepHours,
   type DemandSpan,
 } from '../calculator/energy';
 import { eventSegments } from '../core/time';
 import { ordinaryAppliances } from '../calculator/loads';
+import { resolveCookingEquipment, usageDailyKwh } from '../calculator/consumption';
 import { batteryPack } from '../calculator/battery';
-import { pvDcPowerAt } from '../calculator/pv';
+import { conservativePvDcPowerBetween } from '../calculator/pv';
+import { sourceCapacity } from './sourceCapacity';
 import { planCooking, type CookingMode } from './cooking';
 import type { CookingActivity, CookingSubstitution } from '../household/types';
 
@@ -75,10 +78,10 @@ export const UNSERVED_EPSILON_KWH = 1e-9;
  * (`maxChargeA·V`/`maxDischargeA·V`) están expresados en el LADO DE LA
  * BATERÍA y actúan sobre la energía DC que entra o sale del almacén:
  *
- *   - Descarga: UN presupuesto por intervalo, compartido entre las tres
+ *   - Descarga: UN presupuesto por subtramo, compartido entre las tres
  *     prioridades (antes cada prioridad recibía el presupuesto completo y en
  *     un solo intervalo se podían extraer hasta 3× la potencia nominal).
- *   - Carga: UN presupuesto por intervalo, compartido entre la fuente
+ *   - Carga: UN presupuesto por subtramo, compartido entre la fuente
  *     fotovoltaica y la red (antes cada fuente usaba el presupuesto completo
  *     y la ruta por red omitía además el límite del BMS).
  *
@@ -86,6 +89,20 @@ export const UNSERVED_EPSILON_KWH = 1e-9;
  * `kWh = potencia[W] × kwhPerWatt` (no es ni el paso en horas ni un energía).
  */
 export function simulate(config: EnergySystemConfig, options: SimulationOptions = {}): SimulationResult {
+  const failed = new Set<string>();
+  const primary = dispatch(config, options, undefined, failed);
+  if (!options.cooking?.hasFuel || options.cooking.substitution === 'never' || failed.size === 0 || !primary.valid) return primary;
+  // Se sustituye cada evento completo. Se vuelve a ejecutar desde el mismo
+  // estado inicial; el intento eléctrico no aporta energía al resultado final.
+  return dispatch(config, options, failed);
+}
+
+function dispatch(
+  config: EnergySystemConfig,
+  options: SimulationOptions,
+  forceFuelIds?: ReadonlySet<string>,
+  failed?: Set<string>,
+): SimulationResult {
   const { params, inverter, panel, battery, grid, solar } = config;
   const days = Math.max(1, Math.floor(options.days ?? 1));
   const count = intervalCount(params);
@@ -106,13 +123,14 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
   const baseDemand = dailyDemand.map((d) => ({ ...d.byPriority }));
 
   const pack = batteryPack(battery, config.batteryCount, params);
-  const nominalKwh = Math.max(0.001, pack.nominalKwh);
+  const nominalKwh = Math.max(0, pack.nominalKwh);
+  const socOf = (kwh: number) => nominalKwh > 0 ? kwh / nominalKwh : 0;
 
   const etaInverter = eff(inverter.efficiency) || eff(params.inverterEfficiency) || 0.92;
   const etaCharge = eff(pack.chargeEff);
   const etaDischarge = eff(pack.dischargeEff);
   const etaCharger = eff(params.chargerEfficiency) || 0.95;
-  const acPerStoreKwh = Math.max(0.1, etaDischarge * etaInverter);
+  const acPerStoreKwh = etaDischarge * etaInverter;
 
   const maxChargePowerW = Math.min(
     Math.max(0, pack.maxChargeW),
@@ -122,17 +140,19 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
     Math.max(0, pack.maxDischargeW),
     Math.max(0, inverter.maxDischargeA) * Math.max(0, battery.nominalV),
   );
-  const maxChargeEnergyKwh = maxChargePowerW * kwhPerWatt;
-  const maxDischargeEnergyKwh = maxDischargePowerW * kwhPerWatt;
-  const maxAcOutputKwh = Math.max(0, inverter.ratedW) * kwhPerWatt;
-  const maxPvInputKwh = Math.max(0, inverter.maxPvInputW) * kwhPerWatt;
-  const maxGridImportKwh = Math.max(0, grid.maxPowerW) * kwhPerWatt;
   // §7: la batería sólo se carga desde la red si el inversor declara cargador
   // AC. Sin dato (o 0) no se da por hecho: la simulación nunca inventa la
   // capacidad de carga en red.
   const gridChargerW = Math.max(0, inverter.gridChargerW ?? 0);
-  const maxGridChargeKwh = Math.min(gridChargerW, Math.max(0, grid.maxPowerW)) * kwhPerWatt;
+  const gridImportW = Math.max(0, grid.maxPowerW);
+  const ratedW = Math.max(0, inverter.ratedW);
   const installedW = Math.max(0, config.panelCount) * Math.max(0, panel.powerW);
+
+  const pvByInterval = Array.from({ length: count }, (_, index) => {
+    const rawW = conservativePvDcPowerBetween(index * dtHours, (index + 1) * dtHours, installedW, solar);
+    const dcW = Math.min(rawW, Math.max(0, inverter.maxPvInputW));
+    return { rawW, dcW, acW: Math.min(ratedW, dcW * etaInverter) };
+  });
 
   const demand = baseDemand;
   const floorSoc = options.socFloorByInterval
@@ -153,6 +173,7 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
   let firstCriticalFailure: number | null = null;
   let hitMinSoc = false;
   let hitFullSoc = false;
+  let assistedGrid = false;
 
   const totals: SimulationTotals = {
     demandKwh: 0,
@@ -190,17 +211,13 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
   const cooking: CookingPlanSummary | undefined = options.cooking
     ? (() => {
         const baseDemandW = baseDemand.map((d) => PRIORITIES.reduce((sum, p) => sum + d[p], 0));
-        const pvAvailableAcW = Array.from({ length: count }, (_, i) =>
-          Math.min(
-            pvDcPowerAt((i + 0.5) * dtHours, installedW, solar) * etaInverter,
-            Math.max(0, inverter.ratedW),
-          ),
-        );
         const plan = planCooking({
           activities: options.cooking!.activities,
+          forceFuelIds,
           appliances: config.appliances,
           baseDemandW,
-          pvAvailableAcW,
+          baseDemandSpans: dailyDemand.map((interval) => interval.spans ?? []),
+          pvAvailableAcW: pvByInterval.map(({ acW }) => acW),
           gridAvailable: grid.available,
           inverterAcLimitW: Math.max(0, inverter.ratedW),
           batteryAcLimitW: maxDischargePowerW * acPerStoreKwh,
@@ -210,8 +227,14 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
           substitution: options.cooking!.substitution,
           hasFuel: options.cooking!.hasFuel,
         });
+        const allocationActivities = options.cooking!.hasFuel
+          ? options.cooking!.activities.filter((activity) => activity.enabled)
+          : options.cooking!.activities;
         const essentialIds = new Set<string>(
-          options.cooking!.activities.filter((a) => a.enabled && a.powerW > 0 && a.essential).map((a) => a.id),
+          allocationActivities
+            .filter((activity) => activity.essential)
+            .filter((activity) => resolveCookingEquipment(activity, config.appliances, allocationActivities).powerW > 0)
+            .map((activity) => activity.id),
         );
         for (const placement of plan.placements) {
           if (placement.coveredByFuel) continue;
@@ -228,7 +251,7 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
               baseDemand[index][priority] += energyKwh / kwhPerWatt;
               cookingSpans[index].push({
                 placement,
-                span: { id: `meal-${placement.activityId}`, name: placement.label, priority, powerW: placement.powerW, known: true, energyKwh, from, to },
+                span: { id: `meal-${placement.activityId}`, name: placement.label, priority, powerW: placement.powerW, known: placement.powerKnown === true, energyKwh, from, to },
               });
             }
           }
@@ -264,8 +287,7 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
     const demandTotalW = PRIORITIES.reduce((sum, p) => sum + demandStep[p], 0);
     // Suelo de este intervalo: de día protege la reserva de la noche; de noche
     // baja al mínimo del banco (DoD/manufacturero).
-    const mandatoryCookingNow = options.cooking?.hasFuel === false && cookingByClockIndex[clockIndex].length > 0;
-    const floorKwh = (mandatoryCookingNow ? pack.minSoc : floorSoc[clockIndex]) * nominalKwh;
+    const floorKwh = floorSoc[clockIndex] * nominalKwh;
     const activeLoads = [
       ...dailyDemand[clockIndex].activeLoads.map((load) => ({ ...load, kind: 'appliance' as const })),
       ...cookingByClockIndex[clockIndex].map((meal) => ({
@@ -276,203 +298,154 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
       })),
     ];
 
-    // ── Producción fotovoltaica en el bus DC ──
-    const pvDcRawKwh = pvDcPowerAt(hour, installedW, solar) * kwhPerWatt;
-    const pvDcAvailableKwh = Math.min(pvDcRawKwh, maxPvInputKwh);
-    const clippedDcKwh = Math.max(0, pvDcRawKwh - pvDcAvailableKwh);
-
-    // ── Potencia que el sistema puede ENTREGAR en este intervalo ──
-    // La energía no basta: un equipo de 900 W que sólo gasta 0,10 kWh pide
-    // 900 W mientras funciona, no la media del intervalo. La red entrega hasta
-    // su límite; PV y batería salen por el inversor, que tiene su propio tope
-    // y cuya batería sólo entrega su potencia de descarga (ya en AC).
-    const ratedW = Math.max(0, inverter.ratedW);
-    const pvAcCapW = Math.min((pvDcAvailableKwh / kwhPerWatt) * etaInverter, ratedW);
-    const inverterCapW = Math.min(ratedW, pvAcCapW + maxDischargePowerW * acPerStoreKwh);
-    const capacityW = (gridOn ? Math.max(0, grid.maxPowerW) : 0) + inverterCapW;
-    const spans = [...(dailyDemand[clockIndex].spans ?? []), ...cookingSpans[clockIndex].map((meal) => meal.span)];
-    const shedBySpanKwh = shedBeyondCapacity(spans, capacityW);
-    const shedByPriorityKwh = emptyPriorityRecord();
-    let shedTotalKwh = 0;
-    spans.forEach((span, k) => {
-      if (shedBySpanKwh[k] <= 0) return;
-      shedByPriorityKwh[span.priority] += shedBySpanKwh[k];
-      shedTotalKwh += shedBySpanKwh[k];
-      if (!span.id.startsWith('meal-')) shedByAppliance.set(span.name, (shedByAppliance.get(span.name) ?? 0) + shedBySpanKwh[k]);
-    });
-    // Lo que no cabe no se sirve desde ninguna fuente: no llega al reparto.
-    const admittedKwh = Math.max(0, demandKwh - shedTotalKwh);
-
-    // PV DC → AC: sólo la fracción que la carga AC puede absorber y sin
-    // superar la potencia nominal. El resto permanece en el bus DC y puede
-    // recargar la batería sin invertir y volver a rectificar.
-    const dcForAcKwh = Math.min(
-      pvDcAvailableKwh,
-      Math.min(admittedKwh, maxAcOutputKwh) / Math.max(0.1, etaInverter),
+    const { rawW, dcW, acW } = pvByInterval[clockIndex];
+    const { grid: gridW, direct: directW, total: capacityW } = sourceCapacity(
+      ratedW, acW, maxDischargePowerW * acPerStoreKwh, gridOn ? gridImportW : 0,
     );
-    const pvAcProducedKwh = dcForAcKwh * etaInverter;
-    let pvAcKwh = pvAcProducedKwh;
-    let pvDcKwh = pvDcAvailableKwh - dcForAcKwh;
-
-    let gridUsedKwh = 0;
-    let gridToLoadKwh = 0;
+    const pvDcRawKwh = rawW * kwhPerWatt;
+    const clippedDcKwh = (rawW - dcW) * kwhPerWatt;
+    const meals = cookingSpans[clockIndex];
+    const spans = [...(dailyDemand[clockIndex].spans ?? []), ...meals.map(({ span }) => span)];
+    const mealBySpan = new Map(meals.map(({ placement, span }) => [span, placement]));
+    const servedByPriorityKwh = emptyPriorityRecord();
+    const unservedByPriorityKwh = emptyPriorityRecord();
+    let shedTotalKwh = 0;
+    let pvAcProducedKwh = 0;
     let pvToLoadKwh = 0;
+    let gridToLoadKwh = 0;
     let gridChargeAcKwh = 0;
     let battAcKwh = 0;
     let battDrawnDcKwh = 0;
     let chargedFromPvKwh = 0;
     let chargedFromGridKwh = 0;
-    const servedByPriorityKwh = emptyPriorityRecord();
-    const unservedByPriorityKwh = emptyPriorityRecord();
-    const dispatchUnservedShare = emptyPriorityRecord();
+    let curtailedDcKwh = 0;
+    let inverterLossKwh = 0;
+    let batteryLossKwh = 0;
 
-    // ── Reparto de demanda por prioridad: críticas primero ──
-    let dischargeBudgetKwh = maxDischargeEnergyKwh;
-    for (const priority of PRIORITIES) {
-      const shedKwh = Math.min(shedByPriorityKwh[priority], demandStep[priority] * kwhPerWatt);
-      let need = demandStep[priority] * kwhPerWatt - shedKwh;
-      const admittedNeedKwh = need;
-      totals.demandKwh += need + shedKwh;
-      if (shedKwh > UNSERVED_EPSILON_KWH) {
-        unservedByPriorityKwh[priority] += shedKwh;
-        if (priority === 'critical' && firstCriticalFailure === null) firstCriticalFailure = hour;
+    const fromHour = clockIndex * dtHours;
+    const toHour = (clockIndex + 1) * dtHours;
+    const cuts = [...new Set([fromHour, toHour, ...spans.flatMap(({ from, to }) => [from, to])])].sort((a, b) => a - b);
+    for (let cut = 1; cut < cuts.length; cut += 1) {
+      const from = cuts[cut - 1];
+      const to = cuts[cut];
+      const scale = (to - from) / 1000;
+      if (scale < 1e-13) continue;
+      const midpoint = (from + to) / 2;
+      const active = spans.filter((span) => span.from <= midpoint && midpoint < span.to)
+        .sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) || a.powerW - b.powerW);
+      let reservedW = 0;
+      let pvRemaining = acW * scale;
+      let gridRemaining = gridW * scale;
+      let outputRemaining = ratedW * scale;
+      let dischargeRemaining = maxDischargePowerW * scale;
+      const storeBefore = storedKwh;
+      let segmentDraw = 0;
+      let segmentGridLoad = 0;
+      let segmentPv = 0;
+      let segmentBatteryAc = 0;
+      for (const span of active) {
+        const expected = span.energyKwh * (to - from) / (span.to - span.from);
+        const meal = mealBySpan.get(span);
+        const mandatoryMeal = meal && options.cooking && (!options.cooking.hasFuel || options.cooking.substitution === 'never');
+        const floor = mandatoryMeal ? pack.minSoc * nominalKwh : floorKwh;
+        // El pico se comprueba aunque su energía media sea menor. No se
+        // admite asistencia de batería cuando no hay SOC utilizable para la carga.
+        const availableW = storedKwh > floor + 1e-12 ? capacityW : directW;
+        let missing = expected;
+        if (reservedW + span.powerW <= availableW + 1e-6) {
+          reservedW += span.powerW;
+          const pv = Math.min(missing, pvRemaining, outputRemaining);
+          missing -= pv;
+          pvRemaining -= pv;
+          outputRemaining -= pv;
+          segmentPv += pv;
+          const gridAc = Math.min(missing, gridRemaining);
+          missing -= gridAc;
+          gridRemaining -= gridAc;
+          segmentGridLoad += gridAc;
+          const draw = acPerStoreKwh > 0 ? Math.min(
+            Math.max(0, storedKwh - floor), dischargeRemaining,
+            outputRemaining / acPerStoreKwh, missing / acPerStoreKwh,
+          ) : 0;
+          const batteryAc = draw * acPerStoreKwh;
+          missing = Math.max(0, missing - batteryAc);
+          storedKwh -= draw;
+          dischargeRemaining -= draw;
+          outputRemaining = Math.max(0, outputRemaining - batteryAc);
+          segmentDraw += draw;
+          segmentBatteryAc += batteryAc;
+        } else {
+          shedTotalKwh += expected;
+          shedByAppliance.set(span.name, (shedByAppliance.get(span.name) ?? 0) + expected);
+        }
+        servedByPriorityKwh[span.priority] += expected - missing;
+        unservedByPriorityKwh[span.priority] += missing;
+        if (missing > 0 && meal) {
+          placementUnservedKwh.set(meal, (placementUnservedKwh.get(meal) ?? 0) + missing);
+        }
+        if (missing > UNSERVED_EPSILON_KWH && span.priority === 'critical' && firstCriticalFailure === null) {
+          firstCriticalFailure = from;
+        }
       }
 
-      const fromPv = Math.min(pvAcKwh, need);
-      pvAcKwh -= fromPv;
-      need -= fromPv;
-      servedByPriorityKwh[priority] += fromPv;
-      pvToLoadKwh += fromPv;
-
-      if (need > 1e-12 && gridOn) {
-        // Política híbrida (§7): con red disponible, la red sirve la carga.
-        // La red es barata y la batería se reserva para los apagones.
-        const fromGrid = Math.min(need, Math.max(0, maxGridImportKwh - gridUsedKwh));
-        gridUsedKwh += fromGrid;
-        gridToLoadKwh += fromGrid;
-        need -= fromGrid;
-        servedByPriorityKwh[priority] += fromGrid;
-      }
-
-      if (need > 1e-12) {
-        // Batería: sólo cuando la red no está (o no alcanza su límite).
-        const availableStoreKwh = Math.max(0, storedKwh - floorKwh);
-        // Límite aplicado en el lado DC del almacén y consumido una sola vez
-        // para todas las prioridades del intervalo.
-        // El inversor también limita lo que puede entregar a AC: la energía
-        // que ya sale por él (PV directo) consume su capacidad nominal.
-        const acLeftKwh = Math.max(0, maxAcOutputKwh - pvAcProducedKwh - battAcKwh);
-        const storeDrawnKwh = Math.min(
-          availableStoreKwh,
-          dischargeBudgetKwh,
-          need / acPerStoreKwh,
-          acLeftKwh / acPerStoreKwh,
-        );
-        const fromBattery = storeDrawnKwh * acPerStoreKwh;
-        storedKwh = Math.max(0, storedKwh - storeDrawnKwh);
-        battDrawnDcKwh += storeDrawnKwh;
-        battAcKwh += fromBattery;
-        dischargeBudgetKwh = Math.max(0, dischargeBudgetKwh - storeDrawnKwh);
-        need -= fromBattery;
-        servedByPriorityKwh[priority] += fromBattery;
-      }
-
-      if (need > 1e-12) {
-        unservedByPriorityKwh[priority] += need;
-        if (priority === 'critical' && firstCriticalFailure === null) firstCriticalFailure = hour;
-      }
-      dispatchUnservedShare[priority] = admittedNeedKwh > 1e-12 ? need / admittedNeedKwh : 0;
-    }
-
-    // Reparte lo no servido entre las comidas del intervalo: lo que se dejó de
-    // atender por potencia es suyo; el resto del déficit, a partes iguales
-    // con las demás cargas de su misma prioridad. Así una comida no paga los
-    // fallos de una lavadora y dos comidas solapadas no cuentan dos veces.
-    cookingSpans[clockIndex].forEach((meal) => {
-      const k = spans.indexOf(meal.span);
-      const shed = k >= 0 ? shedBySpanKwh[k] : 0;
-      const lost = shed + (meal.span.energyKwh - shed) * dispatchUnservedShare[meal.span.priority];
-      placementUnservedKwh.set(meal.placement, (placementUnservedKwh.get(meal.placement) ?? 0) + lost);
-    });
-
-    // ── Carga de la batería: un único presupuesto por intervalo ──
-    const chargeRoomKwh = Math.max(0, nominalKwh - storedKwh);
-    let chargeBudgetKwh = maxChargeEnergyKwh;
-    let storedNowKwh = 0;
-
-    // (a) Excedente del array por el bus DC (η_carga, sin η_inv).
-    if (pvDcKwh > 1e-12 && etaCharge > 0) {
-      const inputFromPvKwh = Math.min(
-        pvDcKwh,
-        chargeBudgetKwh / etaCharge,
-        Math.max(0, chargeRoomKwh - storedNowKwh) / etaCharge,
+      // La importación junto a salida AC del inversor se modela, pero no
+      // acredita que un equipo concreto soporte ese modo de funcionamiento.
+      assistedGrid ||= gridW > 0 && (
+        (segmentGridLoad > 1e-9 && segmentPv + segmentBatteryAc > 1e-9) ||
+        reservedW > ratedW + 1e-6 || reservedW > Math.max(gridW, Math.min(ratedW, acW + maxDischargePowerW * acPerStoreKwh)) + 1e-6
       );
-      chargedFromPvKwh = inputFromPvKwh * etaCharge;
-      pvDcKwh -= inputFromPvKwh;
-      storedNowKwh += chargedFromPvKwh;
-      chargeBudgetKwh = Math.max(0, chargeBudgetKwh - chargedFromPvKwh);
-    }
-
-    // (b) Desde la red: cargador (η_rectificador) y batería (η_carga),
-    //     además del límite del cargador en AC y del resto de importación.
-    if (gridOn && gridChargerW > 0 && etaCharge > 0 && etaCharger > 0) {
-      const acPerStored = 1 / Math.max(0.1, etaCharger * etaCharge);
-      const gridSpareKwh = Math.max(0, maxGridImportKwh - gridUsedKwh);
-      const inputFromGridKwh = Math.min(
-        gridSpareKwh,
-        maxGridChargeKwh,
-        chargeBudgetKwh * acPerStored,
-        Math.max(0, chargeRoomKwh - storedNowKwh) * acPerStored,
+      const pvDcForLoad = segmentPv / etaInverter;
+      const unusedPv = Math.max(0, dcW * scale - pvDcForLoad);
+      // No se presume que el banco pueda cargar y descargar a la vez.
+      const room = segmentDraw > 0 ? 0 : Math.max(0, nominalKwh - storedKwh);
+      const chargeBudget = maxChargePowerW * scale;
+      const pvStored = Math.min(room, chargeBudget, unusedPv * etaCharge);
+      const gridEfficiency = etaCharger * etaCharge;
+      const gridInput = gridEfficiency > 0 ? Math.max(0, Math.min(
+        gridRemaining, gridChargerW * scale,
+        (room - pvStored) / gridEfficiency, (chargeBudget - pvStored) / gridEfficiency,
+      )) : 0;
+      const gridStored = gridInput * gridEfficiency;
+      const pvChargeInput = etaCharge > 0 ? pvStored / etaCharge : 0;
+      storedKwh += pvStored + gridStored;
+      const spilled = Math.max(0, unusedPv - pvChargeInput);
+      curtailedDcKwh += spilled;
+      pvAcProducedKwh += segmentPv;
+      pvToLoadKwh += segmentPv;
+      gridToLoadKwh += segmentGridLoad;
+      gridChargeAcKwh += gridInput;
+      battDrawnDcKwh += segmentDraw;
+      battAcKwh += segmentBatteryAc;
+      chargedFromPvKwh += pvStored;
+      chargedFromGridKwh += gridStored;
+      inverterLossKwh += pvDcForLoad - segmentPv + gridInput * (1 - etaCharger)
+        + segmentDraw * etaDischarge * (1 - etaInverter);
+      batteryLossKwh += segmentDraw * (1 - etaDischarge) + pvChargeInput + gridInput * etaCharger - pvStored - gridStored;
+      maxBalanceErrorKwh = Math.max(maxBalanceErrorKwh,
+        Math.abs(storedKwh - storeBefore - (pvStored + gridStored - segmentDraw)),
+        Math.abs(dcW * scale - pvDcForLoad - pvChargeInput - spilled),
+        segmentGridLoad + gridInput - gridW * scale,
+        segmentPv + segmentBatteryAc - ratedW * scale,
+        segmentDraw - maxDischargePowerW * scale,
+        pvStored + gridStored - chargeBudget,
       );
-      chargedFromGridKwh = inputFromGridKwh * etaCharger * etaCharge;
-      gridChargeAcKwh = inputFromGridKwh;
-      gridUsedKwh += inputFromGridKwh;
-      storedNowKwh += chargedFromGridKwh;
-      chargeBudgetKwh = Math.max(0, chargeBudgetKwh - chargedFromGridKwh);
+      if (storedKwh <= floorKwh + 1e-9) hitMinSoc = true;
+      if (storedKwh >= nominalKwh - 1e-9) hitFullSoc = true;
+      totals.minSoc = Math.min(totals.minSoc, socOf(storedKwh));
     }
-    storedKwh += storedNowKwh;
 
-    // ── Excedente DC: vertido (§9, no hay exportación) ──
-    // La instalación es de autoconsumo: lo que no se consume ni se almacena
-    // se reporta como energía desaprovechada, nunca como ingreso.
-    const curtailedDcKwh = pvDcKwh > 1e-9 ? pvDcKwh : 0;
-
-    storedKwh = Math.min(nominalKwh, Math.max(0, storedKwh));
-    if (storedKwh <= floorKwh + 1e-9) hitMinSoc = true;
-    if (storedKwh >= nominalKwh - 1e-9) hitFullSoc = true;
-    const soc = storedKwh / nominalKwh;
-
+    const gridUsedKwh = gridToLoadKwh + gridChargeAcKwh;
+    const storedNowKwh = chargedFromPvKwh + chargedFromGridKwh;
+    const dcForAcKwh = pvToLoadKwh / etaInverter;
+    const soc = socOf(storedKwh);
     const servedKwh = PRIORITIES.reduce((sum, p) => sum + servedByPriorityKwh[p], 0);
     const unservedKwh = PRIORITIES.reduce((sum, p) => sum + unservedByPriorityKwh[p], 0);
-
-    // ── Balance independiente ──
-    // Se comparan magnitudes conocidas por separado, no la misma expresión
-    // algebraica a ambos lados:
-    //   · demanda construida desde los electrodomésticos vs. servida + no servida
-    //   · ΔSOC observado vs. (almacenado − retirado)
-    //   · límites de potencia declarados vs. energía realmente usada
-    const demandErrorKwh = Math.abs(servedKwh + unservedKwh - demandKwh);
-    const storeErrorKwh = Math.abs(
-      storedKwh - previousStoredKwh - (storedNowKwh - battDrawnDcKwh),
+    totals.demandKwh += demandKwh;
+    maxBalanceErrorKwh = Math.max(maxBalanceErrorKwh,
+      Math.abs(servedKwh + unservedKwh - demandKwh),
+      Math.abs(servedKwh - pvToLoadKwh - gridToLoadKwh - battAcKwh),
+      Math.abs(storedKwh - previousStoredKwh - (storedNowKwh - battDrawnDcKwh)),
     );
-    const limitErrorKwh = Math.max(
-      0,
-      gridUsedKwh - maxGridImportKwh,
-      battDrawnDcKwh - maxDischargeEnergyKwh,
-      storedNowKwh - maxChargeEnergyKwh,
-      dcForAcKwh - pvDcAvailableKwh,
-    );
-    const balanceErrorKwh = Math.max(demandErrorKwh, storeErrorKwh, limitErrorKwh);
-    maxBalanceErrorKwh = Math.max(maxBalanceErrorKwh, balanceErrorKwh);
-
-    // ── Pérdidas, sin dobles conteos ──
-    const inverterLossKwh =
-      dcForAcKwh * (1 - etaInverter) +
-      gridChargeAcKwh * (1 - etaCharger) +
-      battDrawnDcKwh * etaDischarge * (1 - etaInverter);
-    const batteryLossKwh =
-      battDrawnDcKwh * (1 - etaDischarge) +
-      (chargedFromPvKwh + chargedFromGridKwh) * (1 / Math.max(0.1, etaCharge) - 1);
 
     totals.pvProducedKwh += pvDcRawKwh;
     totals.pvUsedKwh += dcForAcKwh + (etaCharge > 0 ? chargedFromPvKwh / etaCharge : 0);
@@ -518,15 +491,23 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
   }
 
   // ── Comidas que el sistema no pudo servir eléctricamente ──
-  // Se mide sobre el evento real: si más de la mitad de la energía de cocción
-  // quedó sin servir, la comida no se hizo con electricidad. No se culpa a la
-  // comida de fallos ajenos (menos del 50% se considera cocción lograda).
+  // Cualquier déficit material cuenta como comida no cubierta: no usamos un
+  // umbral del 50 % que pudiera ocultar una interrupción parcial real.
   const cookingUnmetMeals: string[] = [];
   if (cooking) {
     for (const placement of cooking.placements) {
       if (placement.coveredByFuel || placement.energyKwh <= 0) continue;
       const unservedKwh = placementUnservedKwh.get(placement) ?? 0;
-      if (unservedKwh >= placement.energyKwh * days * 0.5) cookingUnmetMeals.push(placement.label);
+      if (unservedKwh > UNSERVED_EPSILON_KWH) {
+        cookingUnmetMeals.push(placement.label);
+        failed?.add(placement.activityId);
+      }
+    }
+    const runtime = options.cooking!;
+    for (const activity of runtime.activities) {
+      if ((!runtime.hasFuel || runtime.substitution === 'never' || activity.enabled) && !cooking.placements.some((p) => p.activityId === activity.id)) {
+        cookingUnmetMeals.push(activity.label);
+      }
     }
     totals.cookingMealsUnmet = cookingUnmetMeals.length;
   }
@@ -537,8 +518,40 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
   // con la política híbrida esa batería puede no llegar a usarse nunca.
   totals.solarFraction = totals.demandKwh > 0 ? totals.pvToLoadKwh / totals.demandKwh : 0;
   totals.finalSoc = socOfLast(intervals, 1);
-  totals.minSoc = intervals.reduce((min, x) => Math.min(min, x.soc), 1);
-  totals.peakSurgeW = peakDesignWFromConfig(config);
+  totals.peakSurgeW = peakDesignWFromConfig(config, cooking, options.cooking?.activities ?? []);
+
+  const unverifiedApplianceNames = config.appliances
+    .filter((appliance) => {
+      if (appliance.quantity <= 0 || hasKnownInstantaneousPower(appliance, params)) return false;
+      const hasDeclaredEnergy = usageDailyKwh(appliance) > 0 ||
+        (appliance.hoursPerDay > 0 && appliance.powerW > 0) ||
+        Boolean(appliance.consumption && appliance.consumption.kwh > 0);
+      return hasDeclaredEnergy;
+    })
+    .map((appliance) => appliance.name);
+  for (const interval of dailyDemand) {
+    for (const span of interval.spans ?? []) {
+      if (!span.known) unverifiedApplianceNames.push(span.name);
+    }
+  }
+  const unverifiedMealNames = (cooking?.placements ?? [])
+    .filter((placement) => !placement.coveredByFuel && placement.powerKnown !== true)
+    .map((placement) => `${placement.label} (cocción)`);
+  const unverifiedPowerNames = [...new Set([...unverifiedApplianceNames, ...unverifiedMealNames])];
+  if (assistedGrid) {
+    diagnostics.push({
+      level: 'warning',
+      code: 'GRID_ASSIST_UNVERIFIED',
+      message: 'La simulación requiere paso de red por encima de la potencia nominal o combinar red y salida del inversor. Confirma que el equipo y la instalación admiten el modo y la potencia necesarios.',
+    });
+  }
+  if (unverifiedPowerNames.length > 0) {
+    diagnostics.push({
+      level: 'warning',
+      code: 'POWER_ESTIMATE_UNVERIFIED',
+      message: `La potencia instantánea no está confirmada para: ${unverifiedPowerNames.slice(0, 5).join(', ')}${unverifiedPowerNames.length > 5 ? ', …' : ''}. Se aplica un margen de diseño del 25 % a la potencia de referencia y del 15 % a la energía estimada; si no existe una potencia de referencia, la simulación no puede garantizar el pico real. Comprueba las placas antes de dar por compatible el inversor.`,
+    });
+  }
 
   if (totals.unservedByPriorityKwh.critical > UNSERVED_EPSILON_KWH) {
     diagnostics.push({
@@ -577,6 +590,16 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
       message: `Algunos equipos (${names.join(', ')}) piden a la vez más potencia de la que el sistema puede entregar en ese momento: ${shedTotal.toFixed(2)} kWh quedaron sin atender aunque hubiera energía. Un inversor con más potencia o no usarlos a la vez lo evita.`,
     });
   }
+  const extendedCookingWindows = (cooking?.placements ?? [])
+    .filter((placement) => placement.windowExceeded && !placement.coveredByFuel)
+    .map((placement) => placement.label);
+  if (extendedCookingWindows.length > 0) {
+    diagnostics.push({
+      level: 'warning',
+      code: 'COOKING_WINDOW_EXTENDED',
+      message: `La preparación no cabe en el horario declarado con el paso actual. La demanda se conservó y se extendió fuera de la ventana para no subestimar el consumo: ${[...new Set(extendedCookingWindows)].join(', ')}. Revisa los horarios de comida.`,
+    });
+  }
   if (cookingUnmetMeals.length > 0) {
     diagnostics.push({
       level: 'warning',
@@ -598,7 +621,7 @@ export function simulate(config: EnergySystemConfig, options: SimulationOptions 
     diagnostics,
     cooking,
     maxBalanceErrorKwh,
-    valid: maxBalanceErrorKwh < 1e-6 * Math.max(1, days),
+    valid: maxBalanceErrorKwh < 1e-6,
   };
 }
 
@@ -617,8 +640,37 @@ function formatHour(hour: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-function peakDesignWFromConfig(config: EnergySystemConfig): number {
-  return peakDesignW(analyzeEnergy(config.appliances, config.params));
+function peakDesignWFromConfig(
+  config: EnergySystemConfig,
+  cooking?: CookingPlanSummary,
+  cookingActivities: CookingActivity[] = [],
+): number {
+  const ordinary = ordinaryAppliances(config.appliances, cookingActivities);
+  const demand = ordinary.length ? buildDailyDemand(ordinary, config.params) : [];
+  // `analyzeEnergy` mantiene los factores de arranque de todos los aparatos,
+  // incluidos los asociados a comidas. La demanda base, en cambio, excluye
+  // esos aparatos porque se incorporan mediante sus placements reales.
+  const energy = analyzeEnergy(config.appliances, config.params, demand);
+  let simultaneousPeakW = energy.peakSimultaneousW;
+  if (cooking?.placements.length) {
+    const dt = stepHours(config.params);
+    const count = intervalCount(config.params);
+    for (let index = 0; index < count; index += 1) {
+      const from = index * dt;
+      const to = (index + 1) * dt;
+      const mealSpans = cooking.placements
+        .filter((placement) => !placement.coveredByFuel)
+        .flatMap((placement) => eventSegments(placement.startIndex * dt, placement.durationHours, from, to)
+          .map(([start, end]) => ({ powerW: placement.powerW, from: start, to: end })));
+      if (mealSpans.length > 0) {
+        simultaneousPeakW = Math.max(simultaneousPeakW, maxSimultaneousW([...(demand[index]?.spans ?? []), ...mealSpans]));
+      }
+    }
+  }
+  // Se suman todos los excedentes de arranque declarados. Aunque los motores
+  // no coincidan en el tiempo, la envolvente superior contempla que puedan
+  // arrancar juntos y evita infra-dimensionar el inversor.
+  return peakDesignW({ ...energy, peakSimultaneousW: simultaneousPeakW });
 }
 
 export function unservedEvents(

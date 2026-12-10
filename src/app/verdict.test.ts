@@ -1,20 +1,35 @@
 import { describe, expect, it } from 'vitest';
+import type { BehaviorOutcome } from '../domain/simulator/scenarioGrid';
 import { systemVerdict } from './verdict';
 
-const outcome = (change: object) => ({
+const outcome = (change: Partial<BehaviorOutcome> = {}): BehaviorOutcome => ({
+  mode: 'usual',
+  scenarios: [],
+  blackout: { coverage: 0, balanceValid: false } as BehaviorOutcome['blackout'],
   coverageMedian: 1,
   coverageWorst: 1,
-  energySustainable: true,
+  coverageBest: 1,
+  variation: 0,
+  unservedKwhWorst: 0,
+  gridKwhMedian: 0,
+  pvKwhMedian: 0,
+  nightDeficitKwhWorst: 0,
   cookingMealsUnmetWorst: 0,
   initialSoc: 0.3,
+  energySustainable: true,
+  balanceValid: true,
+  diagnostics: [],
   ...change,
-}) as unknown as Parameters<typeof systemVerdict>[0];
+});
+
+const unverified = { code: 'POWER_ESTIMATE_UNVERIFIED', level: 'warning' as const, message: 'Falta placa' };
 
 describe('systemVerdict', () => {
-  it('no anuncia 100 % cuando el peor horario no alcanza', () => {
-    const verdict = systemVerdict(outcome({ coverageWorst: 0.996 }), 'verified');
-    expect(verdict.title).toBe('A ciertas horas no le alcanza');
-    expect(verdict.text).toContain('99 %');
+  it('no anuncia 100 % en el peor horario ni siquiera con un déficit menor al 0,1 %', () => {
+    const verdict = systemVerdict(outcome({ coverageWorst: 0.9999, unservedKwhWorst: 0.0001 }), 'verified');
+    expect(verdict.tone).toBe('warn');
+    expect(verdict.title).toBe('Falta energía en algunos escenarios');
+    expect(verdict.text).toContain('es < 100 %');
   });
 
   it('avisa de comidas sin preparar aunque la cobertura sea completa', () => {
@@ -22,6 +37,25 @@ describe('systemVerdict', () => {
   });
 
   it('una incompatibilidad eléctrica manda sobre la energía', () => {
-    expect(systemVerdict(outcome({}), 'incompatible').tone).toBe('bad');
+    expect(systemVerdict(outcome({ balanceValid: false, diagnostics: [unverified] }), 'incompatible').tone).toBe('bad');
+  });
+
+  it('no afirma suficiencia si el balance es inválido o si la batería pierde carga', () => {
+    expect(systemVerdict(outcome({ balanceValid: false }), 'verified').title).toBe('No se pudo validar la simulación');
+    expect(systemVerdict(outcome({ energySustainable: false }), 'verified').title).toBe('La batería no se recupera');
+  });
+
+  it('no da el visto bueno con potencia estimada aunque el equipo sea eléctricamente verificable', () => {
+    expect(systemVerdict(outcome({ diagnostics: [unverified] }), 'verified')).toMatchObject({ tone: 'warn', title: 'Falta confirmar la potencia de tus equipos' });
+  });
+
+  it.each(['GRID_ASSIST_UNVERIFIED', 'COOKING_WINDOW_EXTENDED'])('no aprueba con %s', (code) => {
+    expect(systemVerdict(outcome({ diagnostics: [{ ...unverified, code }] }), 'verified').tone).toBe('warn');
+  });
+
+  it('delimita el resultado positivo a los escenarios con retorno; no avala el apagón', () => {
+    const verdict = systemVerdict(outcome(), 'verified');
+    expect(verdict.tone).toBe('good');
+    expect(verdict.text).toContain('El apagón total de 24 h se evalúa aparte.');
   });
 });

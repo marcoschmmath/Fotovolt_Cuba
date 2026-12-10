@@ -164,6 +164,26 @@ describe('reserva nocturna derivada del consumo real (§6)', () => {
     // Abanico: 70 W × 10 h por la noche.
     expect(kwh).toBeCloseTo((70 * 10) / 1000, 6);
   });
+
+
+  it('sin franja nocturna nunca permite descargar por debajo del SOC mínimo', () => {
+    const bank = battery({ nominalKwh: 5, dod: 0.8 });
+    const floors = socFloorByInterval(household({ night: { essentialIds: [] } }), { ...design, nightStart: 0, nightEnd: 0 }, bank, 1);
+    expect(floors).toHaveLength(96);
+    expect(Math.min(...floors)).toBeCloseTo(0.2, 6);
+    expect(Math.max(...floors)).toBeCloseTo(0.2, 6);
+  });
+
+  it('un intervalo que sólo toca parcialmente la noche conserva la reserva diurna', () => {
+    const bank = battery({ nominalKwh: 5, dod: 0.8 });
+    const q = { ...design, nightStart: 19.1, nightEnd: 7.1 };
+    const home = household();
+    const floors = socFloorByInterval(home, q, bank, 1);
+    // 19:00–19:15 incluye 6 min de día: no se libera todavía la reserva.
+    expect(floors[76]).toBeGreaterThan(0.2);
+    // 19:15–19:30 ya está completamente dentro de la noche.
+    expect(floors[77]).toBeCloseTo(0.2, 6);
+  });
 });
 
 describe('comprobación de ofertas (§10)', () => {
@@ -193,6 +213,7 @@ describe('comprobación de ofertas (§10)', () => {
     inverterMaxChargeA: 100,
     inverterMaxDischargeA: 100,
     inverterBatteryVoltageV: 51.2,
+    inverterAcVoltage: 'both',
     inverterGridChargerW: 1500,
     mpptMaxV: 450,
     mpptMinV: 120,
@@ -205,6 +226,20 @@ describe('comprobación de ofertas (§10)', () => {
     const report = checkOfferCompatibility({ household: household(), form: fullForm, ...specs });
     expect(report.verified).toBe(true);
     expect(report.missing).toEqual([]);
+  });
+
+  it('una incompatibilidad eléctrica prevalece incluso si no falta ningún dato', () => {
+    const form: OfferEquipmentForm = { ...fullForm, inverterBatteryVoltageV: 24 };
+    const report = checkOfferCompatibility({ household: household(), form, ...buildOfferSpecs(form) });
+    expect(report).toMatchObject({ status: 'incompatible', verified: false, missing: [] });
+    expect(report.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'BATT_VOLTAGE' })]));
+  });
+
+  it('no confirma la compatibilidad si falta la potencia instantánea de una carga', () => {
+    const home = household({ appliances: [appliance({ instantaneousPowerSource: 'estimated' })] });
+    const report = checkOfferCompatibility({ household: home, form: fullForm, ...buildOfferSpecs(fullForm) });
+    expect(report).toMatchObject({ status: 'partial', verified: false, missing: [] });
+    expect(report.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'POWER_ESTIMATE_UNVERIFIED' })]));
   });
 
   it('sin datos eléctricos la verificación queda explícitamente pendiente', () => {

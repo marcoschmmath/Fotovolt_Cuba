@@ -27,6 +27,12 @@ export const PERIOD_LABELS: Record<ConsumptionPeriod, string> = {
 
 const safe = (value: number) => (Number.isFinite(value) && value > 0 ? value : 0);
 
+/** Margen de diseño para potencia instantánea no confirmada por placa. */
+export const UNKNOWN_POWER_SAFETY_FACTOR = 1.25;
+
+/** Margen energético de las plantillas y hábitos estimados (no de una etiqueta). */
+export const ESTIMATED_ENERGY_SAFETY_FACTOR = 1.15;
+
 /** kWh al día equivalentes a un consumo de `kwh` por periodo. */
 export function toDailyKwh(kwh: number, per: ConsumptionPeriod): number {
   return safe(kwh) / PERIOD_DAYS[per];
@@ -155,6 +161,27 @@ export function usageDailyKwh(appliance: Appliance, ratedPowerW: number = applia
   }
 }
 
+/**
+ * Energía diaria que debe usar el dimensionamiento conservador. Los modelos
+ * estimados reciben +15 %; una lectura de etiqueta se conserva como entrada
+ * explícita. Una ventana con W de placa confirmados usa W × horas sin margen
+ * energético, porque esa operación ya está determinada por el usuario.
+ */
+export function conservativeUsageDailyKwh(
+  appliance: Appliance,
+  ratedPowerW: number = appliance.powerW,
+): number {
+  const raw = usageDailyKwh(appliance, ratedPowerW);
+  if (labelDailyKwh(appliance) > 0) return raw;
+  if (appliance.usage?.kind === 'time-window' && appliance.instantaneousPowerSource === 'known') return raw;
+  return raw * ESTIMATED_ENERGY_SAFETY_FACTOR;
+}
+
+/** Energía conservadora de un evento individual, sin alterar su potencia nominal. */
+export function conservativeUsageEventKwh(appliance: Appliance, event: UsageEvent): number {
+  return event.energyKwh * (labelDailyKwh(appliance) > 0 ? 1 : ESTIMATED_ENERGY_SAFETY_FACTOR);
+}
+
 /** Potencia instantánea adecuada para picos. Los modelos de energía no la inventan. */
 export function usageInstantaneousPowerW(appliance: Appliance): number {
   const event = usageEvent(appliance);
@@ -162,9 +189,11 @@ export function usageInstantaneousPowerW(appliance: Appliance): number {
 }
 
 export interface ResolvedCookingEquipment {
-  /** Potencia máxima de la comida: suma de los equipos asociados (W). */
+  /** Potencia de diseño de la comida: suma de los equipos asociados (W). */
   powerW: number;
-  /** Energía de UNA comida (kWh). */
+  /** true sólo si todas las potencias de placa están confirmadas. */
+  powerKnown: boolean;
+  /** Energía conservadora de UNA comida (kWh). */
   energyPerEventKwh: number;
   durationMinutes: number;
 }
@@ -185,9 +214,12 @@ export function resolveCookingEquipment(
     .map((id) => appliances.find((appliance) => appliance.id === id))
     .filter((appliance): appliance is Appliance => Boolean(appliance));
   if (selected.length === 0) {
+    // La comida genérica es una hipótesis editable, no un dato de placa. Se
+    // mantiene la duración, pero elevamos energía (+15 %) y pico (+25 %).
     return {
-      powerW: activity.powerW,
-      energyPerEventKwh: (activity.powerW * activity.durationMinutes) / 60000,
+      powerW: activity.powerW * UNKNOWN_POWER_SAFETY_FACTOR,
+      powerKnown: false,
+      energyPerEventKwh: (activity.powerW * activity.durationMinutes / 60000) * ESTIMATED_ENERGY_SAFETY_FACTOR,
       durationMinutes: activity.durationMinutes,
     };
   }
@@ -195,28 +227,59 @@ export function resolveCookingEquipment(
   let powerW = 0;
   let energyKwh = 0;
   let durationH = 0;
+  let powerKnown = true;
   for (const appliance of selected) {
     const quantity = Math.max(1, appliance.quantity);
     const event = usageEvent(appliance);
     if (event) {
       const meals = Math.max(1, activities.filter((meal) => meal.applianceIds.includes(appliance.id)).length);
-      const spreadsDailyEnergy = appliance.usage?.kind === 'weekly-cycle' || labelDailyKwh(appliance) > 0;
-      const perMeal = spreadsDailyEnergy ? (event.energyKwh * event.perDay) / meals : event.energyKwh;
+      const hasLabelEnergy = labelDailyKwh(appliance) > 0;
+      const eventEnergyKwh = conservativeUsageEventKwh(appliance, event);
+      const spreadsDailyEnergy = appliance.usage?.kind === 'weekly-cycle' || hasLabelEnergy;
+      // Una comida equivale a un uso. Los adicionales conservan su horario
+      // propio; sólo el consumo semanal o de etiqueta se reparte entre comidas.
+      const perMeal = spreadsDailyEnergy ? (eventEnergyKwh * event.perDay) / meals : eventEnergyKwh;
       const declaredMinutes = appliance.usage && 'durationMinutes' in appliance.usage ? appliance.usage.durationMinutes : 0;
-      powerW += event.powerW * quantity;
+      const source = appliance.instantaneousPowerSource;
+      const powerUnverified = event.powerW <= 0 || source !== 'known';
+      powerKnown = powerKnown && !powerUnverified;
+      const physicalReferenceW = Math.max(
+        event.powerW,
+        event.durationH > 0 ? (event.energyKwh * 1000) / event.durationH : 0,
+      );
+      const designPowerW = physicalReferenceW * (powerUnverified ? UNKNOWN_POWER_SAFETY_FACTOR : 1);
+      powerW += designPowerW * quantity;
       energyKwh += perMeal * quantity;
-      durationH = Math.max(durationH, eventDurationH(declaredMinutes, event.powerW, perMeal));
+      // La duración se deriva de la potencia física de referencia, no de la
+      // potencia inflada para dimensionamiento: así el margen no reduce tiempo
+      // ni energía del evento.
+      durationH = Math.max(durationH, eventDurationH(declaredMinutes, physicalReferenceW, perMeal));
     } else {
-      // Equipo sin modelo por evento: trabaja lo que dura la comida declarada.
-      powerW += appliance.powerW * quantity;
-      energyKwh += (appliance.powerW * quantity * activity.durationMinutes) / 60000;
-      durationH = Math.max(durationH, activity.durationMinutes / 60);
+      // Un equipo antiguo sin modelo por evento puede tener una etiqueta. Ésta
+      // fija la energía diaria y se reparte entre sus comidas asociadas; el
+      // formulario genérico no debe borrar ese consumo al entrar en la cocina.
+      const dailyLabelKwh = labelDailyKwh(appliance);
+      const perMealKwh = dailyLabelKwh > 0 ? dailyLabelKwh / Math.max(1, activities.filter((meal) => meal.applianceIds.includes(appliance.id)).length) : 0;
+      const activityHours = Math.max(1 / 60, activity.durationMinutes / 60);
+      const source = appliance.instantaneousPowerSource;
+      const energyForMealKwh = perMealKwh > 0
+        ? perMealKwh
+        : ((appliance.powerW * activity.durationMinutes) / 60000) *
+          (source === 'known' ? 1 : ESTIMATED_ENERGY_SAFETY_FACTOR);
+      const physicalReferenceW = Math.max(appliance.powerW, (energyForMealKwh * 1000) / activityHours);
+      const powerUnverified = source !== 'known';
+      powerKnown = powerKnown && !powerUnverified;
+      const designPowerW = physicalReferenceW * (powerUnverified ? UNKNOWN_POWER_SAFETY_FACTOR : 1);
+      powerW += designPowerW * quantity;
+      energyKwh += energyForMealKwh * quantity;
+      durationH = Math.max(durationH, activityHours, eventDurationH(activity.durationMinutes, physicalReferenceW, energyForMealKwh));
     }
   }
   if (durationH <= 0) durationH = activity.durationMinutes / 60;
   if (energyKwh <= 0 && powerW > 0) energyKwh = (powerW * durationH) / 1000;
   return {
     powerW: Math.max(0, powerW),
+    powerKnown,
     energyPerEventKwh: Math.max(0, energyKwh),
     durationMinutes: Math.max(1, durationH * 60),
   };

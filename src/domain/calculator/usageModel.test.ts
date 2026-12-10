@@ -16,27 +16,33 @@ const meal = (id: CookingActivity['id'], applianceIds: string[]): CookingActivit
   applianceIds,
 });
 
-/** La energía que muestra el modelo de uso es la que integra la demanda: sin dos fuentes de verdad. */
-describe('el modelo de uso y la demanda integrada dicen lo mismo', () => {
+describe('la demanda integra el modelo de uso con los márgenes de diseño', () => {
   it.each([
-    'Nevera', 'Aire acondicionado convencional', 'Split inverter', 'Televisión', 'Bombillas LED', 'Ventilador',
+    'Nevera', 'Televisión', 'Bombillas LED', 'Ventilador',
     'Lavadora', 'Cafetera', 'Hervidor de agua', 'Arrocera familiar', 'Microondas', 'Bomba de agua',
     'Plancha de ropa', 'Carga de teléfonos móviles',
   ])('%s', (name) => {
     const item = template(name);
     const modelKwh = usageDailyKwh(item, effectivePowerW(item, params()));
-    expect(analyzeEnergy([item], params()).dailyKwh).toBeCloseTo(modelKwh, 3);
+    expect(analyzeEnergy([item], params()).dailyKwh).toBeCloseTo(modelKwh * 1.15, 3);
   });
 
-  it('el aire acondicionado aplica su ciclo de trabajo: 1.200 W × 6 h × 0,85 = 6,12 kWh, no 7,2', () => {
-    expect(analyzeEnergy([template('Aire acondicionado convencional')], params()).dailyKwh).toBeCloseTo(6.12, 2);
-    expect(analyzeEnergy([template('Split inverter')], params()).dailyKwh).toBeCloseTo(3.15, 2);
+  it.each([
+    ['Aire acondicionado convencional', 6.12, 7.55735],
+    ['Split inverter', 3.15, 4.02723],
+  ])('%s: la modulación eleva el ciclo por encima de su mínimo sin superar el 100 %%', (name, nominalKwh, designKwh) => {
+    const item = template(name);
+    expect(usageDailyKwh(item, effectivePowerW(item, params()))).toBeCloseTo(nominalKwh, 3);
+    // Integración en pasos de 15 min: ciclo de plantilla como piso,
+    // crestas de modulación limitadas al 100 % y 15 % de margen energético.
+    expect(analyzeEnergy([item], params()).dailyKwh).toBeCloseTo(designKwh, 4);
   });
 
   it('cambiar los BTU/h estimados cambia la potencia que se usa en el cálculo', () => {
     const ac = template('Aire acondicionado convencional', { btuPerHour: 18000, powerIsEstimate: true });
     expect(effectivePowerW(ac, params())).toBe(1800); // 18.000 BTU/h ÷ EER 10
-    expect(analyzeEnergy([ac], params()).dailyKwh).toBeCloseTo((1800 * 6 * 0.85) / 1000, 2);
+    const originalKwh = analyzeEnergy([template('Aire acondicionado convencional')], params()).dailyKwh;
+    expect(analyzeEnergy([ac], params()).dailyKwh).toBeCloseTo(originalKwh * (1800 / 1200), 6);
   });
 
   it('una potencia corregida con la placa manda sobre los BTU/h', () => {
@@ -89,9 +95,9 @@ describe('el consumo de etiqueta manda en todos los modelos', () => {
   });
 
   it('la etiqueta no cambia la potencia máxima de un equipo por uso', () => {
-    const item = rice(label(0.4));
+    const item = rice({ ...label(0.4), instantaneousPowerSource: 'known' });
     expect(effectivePowerW(item, params())).toBe(700);
-    const [peak] = [Math.max(...buildDailyDemand([item], params()).map((i) => i.instantaneousW ?? 0))];
+    const peak = Math.max(...buildDailyDemand([item], params()).map((i) => i.instantaneousW ?? 0));
     expect(peak).toBe(700);
   });
 });
@@ -132,7 +138,7 @@ describe('equipos con ciclo semanal asociados a comidas', () => {
     const sameCycles = item.usage?.kind === 'weekly-cycle' ? item.usage.cyclesPerWeek : cycles;
     const activities = [meal('lunch', ['eq'])];
     const resolved = resolveCookingEquipment(activities[0], [item], activities);
-    expect(resolved.energyPerEventKwh).toBeCloseTo(dailyOf(item), 6);
+    expect(resolved.energyPerEventKwh).toBeCloseTo(expectedDaily * 1.15, 6);
     expect(dailyOf(item)).toBeCloseTo(expectedDaily, 3);
     expect(sameCycles).toBe(cycles);
   });
@@ -141,20 +147,21 @@ describe('equipos con ciclo semanal asociados a comidas', () => {
     const fryer = weekly('Freidora de aire', 'fryer');
     const activities = [meal('lunch', ['fryer']), meal('dinner', ['fryer'])];
     const perMeal = activities.map((activity) => resolveCookingEquipment(activity, [fryer], activities).energyPerEventKwh);
-    expect(perMeal[0] + perMeal[1]).toBeCloseTo((3 * 0.2) / 7, 6); // 0,6 kWh por semana, no 1,4
-    expect(((perMeal[0] + perMeal[1]) * 7)).toBeCloseTo(0.6, 6);
+    expect(perMeal[0]).toBeCloseTo((3 * 0.2 * 1.15) / (7 * 2), 6);
+    expect(perMeal[1]).toBeCloseTo(perMeal[0], 6);
+    expect((perMeal[0] + perMeal[1]) * 7).toBeCloseTo(0.6 * 1.15, 6);
   });
 
-  it('la potencia máxima de la comida es la del equipo en cada evento', () => {
+  it('la potencia de diseño de la comida aplica margen al equipo no verificado', () => {
     const fryer = weekly('Freidora de aire', 'fryer');
     const activities = [meal('lunch', ['fryer']), meal('dinner', ['fryer'])];
-    expect(resolveCookingEquipment(activities[0], [fryer], activities).powerW).toBe(1500);
+    expect(resolveCookingEquipment(activities[0], [fryer], activities).powerW).toBe(1500 * 1.25);
   });
 
-  it('un equipo por uso conserva su energía por uso en cada comida asociada', () => {
+  it('un equipo por uso conserva la energía de un uso con margen en cada comida asociada', () => {
     const rice = template('Arrocera familiar', { id: 'rice', usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.25, durationMinutes: 21.43, powerW: 700 } });
     const activities = [meal('lunch', ['rice']), meal('dinner', ['rice'])];
-    expect(resolveCookingEquipment(activities[0], [rice], activities).energyPerEventKwh).toBeCloseTo(0.25, 6);
+    expect(resolveCookingEquipment(activities[0], [rice], activities).energyPerEventKwh).toBeCloseTo(0.25 * 1.15, 6);
   });
 
   it('con consumo de etiqueta la energía diaria de la etiqueta se reparte entre las comidas', () => {
@@ -171,4 +178,9 @@ describe('equipos con ciclo semanal asociados a comidas', () => {
     expect(resolved.powerW).toBe(1000);
     expect(resolved.durationMinutes).toBe(lunch.durationMinutes);
   });
+});
+
+it('una etiqueta conserva sus kWh aunque el Split sea modulado', () => {
+  const split = template('Split inverter', { consumption: { kwh: 3, per: 'day' } });
+  expect(analyzeEnergy([split], params()).dailyKwh).toBeCloseTo(3, 8);
 });
