@@ -1,158 +1,105 @@
 ---
 name: Fotovolt Cuba
-description: Planificador de instalaciones fotovoltaicas para viviendas en Cuba
-colors:
-  paper: "#f5f4ec"
-  paper-2: "#ebe9dd"
-  surface: "#ffffff"
-  forest-900: "#08301f"
-  forest-800: "#0f4a33"
-  forest-700: "#1a5a45"
-  lime: "#c9f169"
-  lime-ink: "#416b16"
-  sun: "#825b08"
-  sun-bg: "#f2b83e"
-  storage: "#23766c"
-  pv: "#825b08"
-  demand: "#a94f2f"
-  demand-on-dark: "#eba08a"
-  grid: "#5c7186"
-  ink: "#0f2a1f"
-  muted: "#4f6056"
-  control-border: "#8f8d7c"
+description: Planificador de instalaciones fotovoltaicas para viviendas en Cuba — Solar Cell Design
+themes:
+  cobalt:
+    background: "#164a78"
+    background-deep: "#0c2948"
+    background-elevated: "#194a75"
+    surface: "#0e2e4d"
+    surface-raised: "#173b5d"
+    surface-subtle: "#102641"
+    border: "#4c7599"
+    control-border: "#83a9ca"
+    accent-text: "#a0e8fb"
+    disabled-ink: "#a6bdd1"
+    text: "#f5faff"
+    muted: "#d0deea"
+    primary: "#20bceb"
+    primary-ink: "#062033"
+    solar: "#ffc857"
+    solar-ink: "#261a00"
+    storage: "#38d6b8"
+    demand: "#ff8c69"
+    grid: "#7da8d6"
+  black:
+    background: "#080d15"
+    background-deep: "#05080d"
+    background-elevated: "#101b28"
+    surface: "#111d2a"
+    surface-raised: "#192a3b"
+    surface-subtle: "#0c1520"
+    border: "#2d4359"
+    control-border: "#4a6580"
+    text: "#f3f6fa"
+    muted: "#b2c2d2"
+    primary: "#27bce7"
+    primary-ink: "#041521"
+    solar: "#ffc857"
+    solar-ink: "#261a00"
+    storage: "#38d6b8"
+    demand: "#ff8c69"
+    grid: "#7da8d6"
 typography:
-  display:
-    fontFamily: "'Instrument Serif', Georgia, serif"
-    fontSize: "2.25rem"
-    fontWeight: 400
-    lineHeight: 1.05
-    letterSpacing: "-0.02em"
-  display-hero:
-    fontFamily: "'Instrument Serif', Georgia, serif"
-    fontSize: "clamp(2.1rem, 7vw, 3.2rem)"
-    fontWeight: 400
-    lineHeight: 1.05
-    letterSpacing: "-0.02em"
-  stat:
-    fontFamily: "'Instrument Serif', Georgia, serif"
-    fontSize: "1.85rem"
-    fontWeight: 400
-    lineHeight: 1
-    letterSpacing: "-0.015em"
   body:
     fontFamily: "'Space Grotesk', system-ui, sans-serif"
     fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.45
-  body-emphasis:
+    lineHeight: 1.5
+  heading:
     fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "1.2rem"
-    fontWeight: 400
-    lineHeight: 1.45
-  label:
-    fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.9rem"
-    fontWeight: 400
-    lineHeight: 1.45
-  hint:
-    fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.85rem"
-    fontWeight: 400
-    lineHeight: 1.45
-  caption:
-    fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.75rem"
-    fontWeight: 400
-    lineHeight: 1.45
-  eyebrow:
-    fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.75rem"
     fontWeight: 700
-    lineHeight: 1.45
-    letterSpacing: "0.06em"
-  micro:
-    fontFamily: "'Space Grotesk', system-ui, sans-serif"
-    fontSize: "0.75rem"
-    fontWeight: 400
-    lineHeight: 1.45
+    letterSpacing: "-0.02em"
   data:
-    fontFamily: "'Space Grotesk', monospace"
+    fontFamily: "'Space Grotesk', system-ui, sans-serif"
     fontVariantNumeric: "tabular-nums"
 rounded:
   sm: "10px"
   md: "16px"
   button: "12px"
   pill: "999px"
-spacing:
-  xs: "0.35rem"
-  sm: "0.7rem"
-  md: "1.15rem"
-  lg: "1.5rem"
-components:
-  btn-primary:
-    backgroundColor: "{colors.lime}"
-    textColor: "{colors.forest-900}"
-    rounded: "{rounded.button}"
-    padding: "0.6rem 1.1rem"
-    height: "3rem"
-  btn-quiet:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.button}"
-    padding: "0.6rem 1.1rem"
-    height: "3rem"
-  panel-paper:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "1.15rem"
-  panel-dark:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "1.15rem"
-  coverage-pill-good:
-    backgroundColor: "#dcefc4"
-    textColor: "#1f4d1c"
-    rounded: "{rounded.pill}"
-    padding: "0.15rem 0.45rem"
-  coverage-pill-mid:
-    backgroundColor: "#fbe5ad"
-    textColor: "#5f4300"
-    rounded: "{rounded.pill}"
-    padding: "0.15rem 0.45rem"
-  coverage-pill-bad:
-    backgroundColor: "#f4cfc3"
-    textColor: "#7d2411"
-    rounded: "{rounded.pill}"
-    padding: "0.15rem 0.45rem"
 ---
-## Propósito y alcance
 
-Fotovolt Cuba es una PWA orientada a personas que necesitan estimar y comparar instalaciones fotovoltaicas residenciales en Cuba. La interfaz debe permitir que un cliente entienda los resultados sin perder el acceso a los datos técnicos que necesita quien dimensiona la instalación.
+# Solar Cell Design — Fotovolt Cuba
 
-Este documento describe la dirección visual y las reglas de interfaz. No sustituye la inspección de la implementación ni demuestra por sí mismo que una pantalla, interacción o criterio de accesibilidad esté terminado.
+## Propósito y dirección visual
 
-## Dirección visual
+Fotovolt Cuba adopta la identidad **Solar Cell Design**, inspirada en los módulos y celdas de un panel solar fotovoltaico visto de cerca. El sistema combina una superficie fotovoltaica continua con dos variantes cromáticas (**Azul Cobalto** por defecto y **Negro**) y acentos luminosos de energía solar (`#ffc857`) y acción principal (`#20bceb` / `#27bce7`).
 
-La dirección «Luz solar editorial» combina papel cálido, verde bosque, acentos solares y tipografía editorial. La jerarquía visual debe priorizar legibilidad, confianza y comprensión de los resultados. Evitar interfaces genéricas compuestas por tarjetas idénticas, gradientes decorativos o grandes superficies oscuras sin función.
+## Patrón de celdas fotovoltaicas
 
-## Tokens
+El fondo general (`body` y portada inicial en `index.html`) utiliza un patrón SVG inline (`--pv-pattern`, `240px × 288px`) con tres niveles visuales:
 
-Los colores, escalas tipográficas, radios y espaciado de referencia se documentan en este frontmatter. Los valores operativos se declaran como variables en `:root` de `src/styles.css`; ambos archivos deben mantenerse sincronizados. Al modificar tokens, comprobar contraste sobre la superficie real donde se utilizan.
+1. **Módulos fotovoltaicos:** contorno exterior de `240 × 288` con trazo de `1.5px` que agrupa un módulo completo de 16 celdas.
+2. **Celdas individuales:** retícula regular de `4 × 4` celdas rectangulares (`60 × 72`), con ligeras variaciones tonales entre obleas, separaciones continuas y chaflanes en las esquinas donde convergen cuatro celdas.
+3. **Detalles internos:** dos pistas conductoras verticales por celda (`x = 20` y `x = 40`, `0.7px`). En Cobalto sus trazos tienen una opacidad de `0.09`, las divisiones de celda de `0.28` y el marco del módulo conserva `0.42`. Negro mantiene sus valores originales.
 
-- El verde bosque identifica la marca y estructura la navegación.
-- El lima se reserva para acciones y acentos con contraste suficiente.
-- Los tonos de demanda y almacenamiento deben conservar significados consistentes en tablas y gráficos.
-- Los números técnicos deben utilizar cifras tabulares para facilitar comparaciones.
+### Aplicación en superficies y tarjetas
 
-## Tipografía
+- El patrón se mantiene continuo en `body` entre todas las rutas.
+- Las tarjetas (`.block`, `.panel`, `.slot`, `.route__card`, `.menu-list`) utilizan fondos sólidos (`--surface` / `--surface-raised`) para garantizar máxima legibilidad en formularios, tablas y gráficas.
+- Los botones nunca muestran el patrón directamente detrás del texto.
 
-- **Titulares y cifras destacadas:** Instrument Serif.
-- **Texto, etiquetas y controles:** Space Grotesk.
-- **Valores técnicos:** cifras tabulares, evitando cambios de ancho visual en tablas.
+## Variantes de tema y persistencia
 
-Las fuentes se sirven desde `public/fonts`. Mantener alternativas del sistema y evitar que la carga de fuentes bloquee la lectura.
+- **Azul Cobalto (`cobalt`):** variante principal y predeterminada. El fondo azul es más luminoso que las tarjetas; las superficies elevadas quedan entre ambos. `--border` separa superficies, `--control-border` delimita controles, `--accent-text` se usa para texto cian sobre el fondo y `--primary` se reserva para acciones y estados activos.
+- **Negro (`black`):** variante oscura de grafito y carbón con idéntica geometría y jerarquía.
+- La preferencia se guarda en `localStorage` bajo la clave independiente `fotovolt:theme:v1` (`src/app/theme.ts`) y se aplica antes del primer render mediante un script inline en `index.html`, actualizando `data-theme` y `<meta name="theme-color">`.
+
+## Navegación móvil y escritorio
+
+- **Escritorio (`>= 1024px`, `src/desktop.css`):** barra superior horizontal (`.topbar`) con marca a la izquierda, 5 destinos principales centrados (`Inicio`, `Mi casa`, `Sistema`, `Resultado`, `Instalador`) y selector de tema a la derecha. El botón de simulación en la cabecera se conserva solo en rutas interiores.
+- **Móvil (`< 1024px`, `src/styles.css`):** cabecera compacta con selector de tema y botón de menú (`.mobile-drawer` accesible con `Escape` y clic exterior para rutas secundarias: `Revisar una oferta`, `Catálogo de equipos`, `Mis equipos`, `Aprender`, `Kits recomendados`), más barra inferior (`.bottom-nav`) con `env(safe-area-inset-bottom)`: al final del contenido en Inicio, fija en las rutas interiores.
+
+## Portada de Inicio
+
+El bloque inicial reúne el título, la acción para iniciar o retomar, los tres pasos y «Ya tengo una oferta». Si hay una instalación seleccionada, incluye el acceso al reproductor. «Recomiéndame un kit» aparece inmediatamente después de los pasos si la vivienda seleccionada tiene al menos un equipo registrado. La portada sigue la altura de su contenido, sin reservar una pantalla completa para la simulación. Los datos guardados siguen en ese flujo; después de una línea divisoria, «Equipos y servicios» muestra dos tarjetas equivalentes para Catálogo y Aprende. El contacto tiene un bloque independiente con el logo existente y los canales configurados; «Administrar casas» cierra Inicio en un acordeón discreto. No hay ilustración en la portada; el diagrama interactivo se conserva en Simulación.
+
+## Contraste, responsive y recursos offline
+
+- Todos los estados (`good`, `mid`, `bad`, `info`, `storage`, `demand`, `grid`) se comunican mediante color, borde, icono y texto explícito.
+- Las cifras técnicas utilizan `font-variant-numeric: tabular-nums`.
+- Probado para anchuras desde `320 px` hasta `1440 px` sin desplazamiento horizontal.
+- La fuente `Space Grotesk`, los iconos SVG (`src/ui/icons.tsx`), el patrón fotovoltaico y el diagrama de la pantalla Simulación son locales y funcionan sin conexión tras la precarga del service worker (`build/offlineFlow.ts`, `public/sw.js`).
 
 ## Navegación y estructura implementadas
 
@@ -224,3 +171,7 @@ La sección «Aprender» acompaña el recorrido principal de la aplicación. Se 
 - La información de seguridad se presenta como orientación, sin sustituir la revisión de un instalador cualificado.
 - Las fuentes externas ampliadas son opcionales; el contenido principal debe poder entenderse sin salir de la aplicación.
 - La vista debe comprobarse en móvil y escritorio. Los tests y el build no sustituyen la evidencia visual.
+
+### Vistas React
+
+Los encabezados de trabajo comparten `ScreenHeading` y `src/ui/solar-views.css`: identifican el paso o herramienta sin perder la textura del fondo entre secciones. En escritorio, Mi casa separa la selección de equipos y la lista de la vivienda en dos columnas; en móvil se conserva el orden del asistente. Sistema da una lectura destacada a la potencia o capacidad de cada bloque. Resultado muestra el diagnóstico antes de los indicadores, y etiqueta el intervalo de cálculo de cada métrica. La simulación conserva su reproductor y reserva las proporciones del diagrama, incluso en pantallas pequeñas. Las vistas de oferta, biblioteca, kits, guía y contacto comparten las superficies y los tokens del mismo tema.

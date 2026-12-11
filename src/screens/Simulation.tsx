@@ -98,7 +98,10 @@ function SimulationScreen({
 
   return (
     <div className="simulation-screen">
-      <h1 className="sr-only">Así trabaja tu sistema</h1>
+      <header className="simulation-heading">
+        <span className="eyebrow">03 / Simulación · Día estimado</span>
+        <h1>Así trabaja tu sistema</h1>
+      </header>
       <div className="simulation-scenario">
         <label htmlFor="simulation-scenario">La corriente viene</label>
         <select id="simulation-scenario" value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>

@@ -16,7 +16,7 @@ import { checkInverterCompatibility } from '../domain/calculator/inverter';
 import { batteryPack } from '../domain/calculator/battery';
 import { SocChart } from '../ui/charts';
 import { Icon } from '../ui/icons';
-import { Button, Panel, SectionTitle, Segmented, Toast, fmtKwh, fmtW } from '../ui/components';
+import { Button, Panel, SectionTitle, Segmented, Stat, Toast, fmtKwh, fmtW } from '../ui/components';
 
 type Behavior = 'usual' | 'flexible';
 
@@ -98,8 +98,8 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
   const nightKwh = nightEssentialKwh(household, system.params);
 
+  const energy = householdEnergySummary(household, system.params);
   const save = () => {
-    const energy = householdEnergySummary(household, system.params);
     saveSnapshot({
       householdProfileId: household.id,
       systemConfigurationId: system.id,
@@ -161,12 +161,20 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   return (
     <div className="stack wizard-page result-screen">
       <section className={`verdict verdict--${verdict.tone}`}>
+        <span className="eyebrow verdict__label">03 / Evaluación del sistema</span>
         <p className="verdict__context">{household.name}, {system.name.toLowerCase()}</p>
         <h1>{verdict.title}</h1>
         <p>{verdict.text}</p>
         <p className="verdict__kit">
           {system.panelCount} × {panel.powerW} W de paneles, {system.batteryCount} × {battery.nominalKwh} kWh de batería e inversor de {fmtW(inverter.ratedW)}.
         </p>
+      </section>
+
+      <section className="result-overview" aria-label="Indicadores de la evaluación">
+        <Stat label="Cobertura típica" value={outcome.balanceValid ? cents(outcome.coverageMedian) : 'No válida'} sub="24 horarios con retorno de red" />
+        <Stat label="Demanda diaria estimada" value={fmtKwh(energy.dailyKwh)} tone="demand" />
+        <Stat label="Energía no suministrada" value={outcome.balanceValid ? fmtKwh(outcome.unservedKwhWorst) : 'No válida'} tone="demand" sub="Peor horario con retorno de red" />
+        <Stat label="Batería mínima" value={outcome.balanceValid ? `${Math.round(Math.min(...outcome.scenarios.map((scenario) => scenario.minSoc)) * 100)} %` : 'No válida'} tone="storage" sub="Estado de carga en el peor caso" />
       </section>
 
       {system.recommendationTier && system.recommendationTier !== 'blackout' && (

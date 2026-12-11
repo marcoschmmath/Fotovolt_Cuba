@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../app/AppContext';
@@ -224,12 +225,12 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
     addLabel: string,
     children: ReactNode,
   ) => (
-    <section className="slot">
+    <section className={`slot slot--${kind}`}>
       <div className="slot__head">
         <span className="icon-tile"><Icon name={icon} size={20} /></span>
         <h2>{title}</h2>
-        <strong>{total}</strong>
       </div>
+      <strong className="slot__rating">{total}</strong>
       {children}
       {manualKind === kind ? (
         <ManualEquipmentForm kind={kind} onCancel={() => setManualKind(null)} onSave={(equipment) => addManualEquipment(kind, equipment)} />
@@ -241,10 +242,9 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
 
   return (
     <div className="stack wizard-page system-wizard">
-      <header className="screen-head">
-        <h1>Tu sistema solar</h1>
-        <p>Elige los equipos que piensas comprar o que te ofrecen. Se prueban con el consumo de «{household.name}».</p>
-      </header>
+      <ScreenHeading label="02 / Configuración eléctrica" icon="inverter" title="Tu sistema solar">
+        Elige los equipos que piensas comprar o que te ofrecen. Se prueban con el consumo de «{household.name}».
+      </ScreenHeading>
 
       {draft.recommendationTier && draft.recommendationTier !== 'blackout' && (
         <Note level="info" title={`Kit «${TIER_INFO[draft.recommendationTier].label}»`}>

@@ -3,22 +3,20 @@ import { coveragePercent } from '../ui/coverageText';
 import { lazy, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { currentSelection } from '../app/selection';
-import { PUBLIC_INSTALLER_CONTACT } from '../domain/config/installerContact';
 import { Button, Note, fmtKwh, fmtW, plural } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { KitPromo } from '../ui/KitPromo';
-import { LearnPromo } from '../ui/LearnPromo';
 import { uid } from '../domain/persistence/storage';
 
 import { ScreenBoundary } from '../ui/ScreenBoundary';
+import { HomeCommercial } from './home/HomeCommercial';
 
 const HomeEnergy = lazy(() => import('./home/HomeEnergy'));
 const HomeVerdict = lazy(() => import('./home/HomeVerdict'));
 const RESULT_HINT = 'Te decimos si alcanza y cuándo fallaría.';
 
 /**
- * Inicio: un recorrido de tres pasos (casa → sistema → resultado) que muestra
- * qué hay hecho y cuál es el siguiente. La gestión de datos queda debajo.
+ * Inicio: portada centrada, seguida del recorrido de tres
+ * pasos (casa → sistema → resultado) y gestión de datos guardados.
  */
 export function Home({ navigate }: { navigate: (path: string) => void }) {
   const { state, patch } = useApp();
@@ -87,16 +85,31 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   };
   const openHousehold = () => navigate(home ? `/hogar?id=${home.id}` : '/hogar');
   const openSystem = () => home && navigate(chosen ? `/instalacion?id=${chosen.id}` : `/instalacion?hogar=${home.id}`);
+  const openResult = () => chosen && navigate(`/resultado?id=${chosen.id}`);
   const step = !home ? 1 : !chosen ? 2 : 3;
+
+  const primaryCta = !home
+    ? { label: 'Comenzar', run: openHousehold }
+    : !chosen
+      ? { label: 'Elegir sistema', run: openSystem }
+      : { label: 'Ver resultado', run: openResult };
+
+  const energyNode = home ? (
+    <ScreenBoundary inline={`${home.appliances.length} ${plural(home.appliances.length, 'equipo')}`}>
+      <HomeEnergy home={home} params={chosen?.params} />
+    </ScreenBoundary>
+  ) : undefined;
+
+  const verdictNode = home && chosen && chosen.panelCount > 0 && chosen.batteryCount > 0 ? (
+    <ScreenBoundary inline={RESULT_HINT}>
+      <HomeVerdict home={home} installation={chosen} fallback={RESULT_HINT} />
+    </ScreenBoundary>
+  ) : undefined;
 
   const steps = [
     {
       title: 'Tu casa',
-      detail: home ? (
-        <ScreenBoundary inline={`${home.appliances.length} ${plural(home.appliances.length, 'equipo')}`}>
-          <HomeEnergy home={home} params={chosen?.params} />
-        </ScreenBoundary>
-      ) : 'Marca los equipos que quieres mantener encendidos.',
+      detail: energyNode ?? 'Marca los equipos que quieres mantener encendidos.',
       action: home ? 'Cambiar' : 'Empezar',
       run: openHousehold,
       enabled: true,
@@ -110,149 +123,146 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     },
     {
       title: 'Resultado',
-      detail: home && chosen && chosen.panelCount > 0 && chosen.batteryCount > 0 ? (
-        <ScreenBoundary inline={RESULT_HINT}>
-          <HomeVerdict home={home} installation={chosen} fallback={RESULT_HINT} />
-        </ScreenBoundary>
-      ) : RESULT_HINT,
+      detail: verdictNode ?? RESULT_HINT,
       action: 'Ver',
-      run: () => chosen && navigate(`/resultado?id=${chosen.id}`),
+      run: openResult,
       enabled: Boolean(chosen),
     },
   ];
 
   return (
     <div className="stack home">
-      <section className={`home-hero ${home ? 'home-hero--compact' : ''}`}>
-        <h1>{home ? home.name : '¿Qué sistema solar necesita tu casa?'}</h1>
-        <p>
-          {home
-            ? 'Comprueba si tu sistema aguanta los apagones antes de comprarlo.'
-            : 'Calcula si un sistema aguanta tus apagones antes de comprarlo. Funciona sin internet y sin registro.'}
-        </p>
-        <img src={`${import.meta.env.BASE_URL}images/solar-home-hero.webp`} width={1456} height={720} {...{ fetchpriority: 'high' }} alt="Casa tropical cubana con paneles solares, batería y palmas" />
-      </section>
-
-      <div className="home-col">
-      {households.length > 1 && (
-        <div className="chip-grid" role="group" aria-label="Elegir casa">
-          {households.map((h) => (
-            <button
-              type="button"
-              key={h.id}
-              className={`chip ${h.id === home?.id ? 'chip--active' : ''}`}
-              aria-pressed={h.id === home?.id}
-              onClick={() => patch({ activeHouseholdId: h.id, activeInstallationId: null })}
-            >
-              {h.name}
-            </button>
-          ))}
+      <section className="home-simulator" aria-labelledby="home-title">
+        <div className="home-hero">
+          <span className="eyebrow">Simulador fotovoltaico residencial en Cuba</span>
+          <h1 id="home-title">{home ? home.name : '¿Qué sistema solar necesita tu casa?'}</h1>
+          <p>Calcula la autonomía ante apagones y dimensiona los paneles, las baterías y el inversor para tu vivienda.</p>
+          <Button icon="bolt" onClick={primaryCta.run}>{primaryCta.label}</Button>
         </div>
-      )}
-
-      {home && home.appliances.length > 0 && !chosen && (
-        <KitPromo onClick={() => navigate(`/recomendar?hogar=${home.id}`)} />
-      )}
-
-      <ol className="route">
-        {steps.map((item, index) => {
-          const position = index + 1;
-          const status = position < step ? 'done' : position === step ? 'now' : 'later';
-          return (
-            <li key={item.title} className={`route__step is-${status}`}>
-              <span className="route__dot" aria-hidden="true">{status === 'done' ? <Icon name="check" size={16} /> : position}</span>
-              <button type="button" className="route__card" onClick={item.run} disabled={!item.enabled}>
-                <span className="route__text">
-                  <strong>{item.title}</strong>
-                  <small>{item.detail}</small>
-                </span>
-                {item.enabled && <span className={status === 'now' ? 'route__cta' : 'route__link'}>{item.action}</span>}
+        {households.length > 1 && (
+          <div className="chip-grid home-households" role="group" aria-label="Elegir casa">
+            {households.map((h) => (
+              <button
+                type="button"
+                key={h.id}
+                className={`chip ${h.id === home?.id ? 'chip--active' : ''}`}
+                aria-pressed={h.id === home?.id}
+                onClick={() => patch({ activeHouseholdId: h.id, activeInstallationId: null })}
+              >
+                {h.name}
               </button>
-            </li>
-          );
-        })}
-      </ol>
-      <LearnPromo onClick={() => navigate('/aprender')} />
-
-      {home && home.appliances.length > 0 && chosen && (
-        <KitPromo onClick={() => navigate(`/recomendar?hogar=${home.id}`)} />
-      )}
-
-      </div>
-
-      <div className="home-col">
-      <div className="menu-list">
-        <button type="button" onClick={() => navigate('/oferta')}>
-          <Icon name="shield" size={20} />
-          <span>Ya tengo una oferta<small>Comprueba si te sirve antes de pagar</small></span>
-        </button>
-        <button type="button" onClick={() => navigate('/equipos')}>
-          <Icon name="catalog" size={20} />
-          <span>Catálogo de equipos<small>Características y precios</small></span>
-        </button>
-      </div>
-
-
-      {current.installations.length > 0 && (
-        <section className="block" aria-labelledby="mis-instalaciones">
-          <div className="block__head">
-            <h2 id="mis-instalaciones">Sistemas de esta casa</h2>
-            <button type="button" className="linkish" onClick={() => home && navigate(`/instalacion?hogar=${home.id}`)}>Añadir otro</button>
-          </div>
-          <ul className="saved-list">
-            {current.installations.map((inst) => (
-              <li key={inst.id} className={inst.id === chosen?.id ? 'is-current' : ''}>
-                <button
-                  type="button"
-                  className="saved-list__main"
-                  onClick={() => { patch({ activeHouseholdId: inst.householdProfileId, activeInstallationId: inst.id }); navigate(`/resultado?id=${inst.id}`); }}
-                >
-                  <strong>{inst.name}{inst.origin === 'offer' ? ' (oferta)' : ''}</strong>
-                  <small>{equipmentLine(inst)}</small>
-                </button>
-                <div className="link-row">
-                  <button type="button" className="linkish" onClick={() => navigate(`/instalacion?id=${inst.id}`)}>Editar</button>
-                  <button type="button" className="linkish" onClick={() => {
-                    patch((now) => ({
-                      installations: [...now.installations, { ...inst, id: uid('inst'), name: copyName(inst.name), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
-                    }));
-                  }}>Duplicar</button>
-                  {confirmDelete === inst.id ? (
-                    <>
-                      <button type="button" className="linkish linkish--danger" onClick={() => {
-                        patch((now) => ({
-                          installations: now.installations.filter((i) => i.id !== inst.id),
-                          activeInstallationId: now.activeInstallationId === inst.id ? null : now.activeInstallationId,
-                        }));
-                        setConfirmDelete(null);
-                      }}>Confirmar borrado</button>
-                      <button type="button" className="linkish" onClick={() => setConfirmDelete(null)}>No borrar</button>
-                    </>
-                  ) : (
-                    <button type="button" className="linkish linkish--danger" onClick={() => setConfirmDelete(inst.id)}>Eliminar</button>
-                  )}
-                </div>
-              </li>
             ))}
-          </ul>
-        </section>
+          </div>
+        )}
+
+        <ol className="route home-route" aria-label="Tu simulación, paso a paso">
+          {steps.map((item, index) => {
+            const position = index + 1;
+            const status = position < step ? 'done' : position === step ? 'now' : 'later';
+            return (
+              <li key={item.title} className={`route__step is-${status}`}>
+                <span className="route__dot" aria-hidden="true">{status === 'done' ? <Icon name="check" size={16} /> : position}</span>
+                <button type="button" className="route__card" onClick={item.run} disabled={!item.enabled}>
+                  <span className="route__text">
+                    <strong>{item.title}</strong>
+                    <small>{item.detail}</small>
+                  </span>
+                  {item.enabled && <span className={status === 'now' ? 'route__cta' : 'route__link'}>{item.action}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        {home && home.appliances.length > 0 && (
+          <div className="home-kit">
+            <div>
+              <h2>Recomendación de compra</h2>
+              <p>Compara tres opciones de respaldo según el consumo de tu vivienda.</p>
+            </div>
+            <Button variant="quiet" className="home-solar-action" icon="layers" onClick={() => navigate(`/recomendar?hogar=${home.id}`)}>
+              Recomiéndame un kit
+            </Button>
+          </div>
+        )}
+
+        <div className="home-simulator__actions">
+          <Button variant="quiet" icon="shield" onClick={() => navigate('/oferta')}>Ya tengo una oferta</Button>
+          {chosen && <Button variant="quiet" icon="bolt" onClick={() => navigate(`/simulacion?id=${chosen.id}`)}>Abrir simulación</Button>}
+        </div>
+      </section>
+
+      {(current.installations.length > 0 || simulations.length > 0) && (
+        <div className="home-saved">
+          {current.installations.length > 0 && (
+            <section className="block" aria-labelledby="mis-instalaciones">
+              <div className="block__head">
+                <h2 id="mis-instalaciones">Sistemas de esta casa</h2>
+                <button type="button" className="linkish" onClick={() => home && navigate(`/instalacion?hogar=${home.id}`)}>Añadir otro</button>
+              </div>
+              <ul className="saved-list">
+                {current.installations.map((inst) => (
+                  <li key={inst.id} className={inst.id === chosen?.id ? 'is-current' : ''}>
+                    <button
+                      type="button"
+                      className="saved-list__main"
+                      onClick={() => { patch({ activeHouseholdId: inst.householdProfileId, activeInstallationId: inst.id }); navigate(`/resultado?id=${inst.id}`); }}
+                    >
+                      <strong>{inst.name}{inst.origin === 'offer' ? ' (oferta)' : ''}</strong>
+                      <small>{equipmentLine(inst)}</small>
+                    </button>
+                    <div className="link-row">
+                      <button type="button" className="linkish" onClick={() => navigate(`/instalacion?id=${inst.id}`)}>Editar</button>
+                      <button type="button" className="linkish" onClick={() => {
+                        patch((now) => ({
+                          installations: [...now.installations, { ...inst, id: uid('inst'), name: copyName(inst.name), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
+                        }));
+                      }}>Duplicar</button>
+                      {confirmDelete === inst.id ? (
+                        <>
+                          <button type="button" className="linkish linkish--danger" onClick={() => {
+                            patch((now) => ({
+                              installations: now.installations.filter((i) => i.id !== inst.id),
+                              activeInstallationId: now.activeInstallationId === inst.id ? null : now.activeInstallationId,
+                            }));
+                            setConfirmDelete(null);
+                          }}>Confirmar borrado</button>
+                          <button type="button" className="linkish" onClick={() => setConfirmDelete(null)}>No borrar</button>
+                        </>
+                      ) : (
+                        <button type="button" className="linkish linkish--danger" onClick={() => setConfirmDelete(inst.id)}>Eliminar</button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {simulations.length > 0 && (
+            <details className="more-info">
+              <summary>Resultados guardados ({simulations.length})</summary>
+              <p>Son fotos del momento: no cambian aunque edites la casa o el sistema. Se conservan las últimas 50.</p>
+              <ul className="plain-list">
+                {simulations.map((snapshot) => (
+                  <li key={snapshot.id}>
+                    <span>
+                      <strong>{snapshot.systemName}</strong>
+                      <small>{snapshot.householdName} · {new Date(snapshot.createdAt).toLocaleDateString('es-CU')} · {fmtKwh(snapshot.householdKwhPerDay)}/día</small>
+                    </span>
+                    <span className={`tag ${snapshot.metrics.coverageWorst >= 0.7 ? '' : 'tag--warn'}`}>{coveragePercent(snapshot.metrics.coverageWorst)} peor caso al guardar</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
 
-      <section className="installer-banner">
-        <div className="brand">
-          <img src={`${import.meta.env.BASE_URL}images/chavez-mark.webp`} width={256} height={112} alt="" />
-          <div>
-            <strong>{PUBLIC_INSTALLER_CONTACT.businessName}</strong>
-            <small>Energía limpia, vida mejor</small>
-          </div>
-        </div>
-        <h2>¿Quieres que te lo instalen?</h2>
-        <p>{PUBLIC_INSTALLER_CONTACT.installerName} monta sistemas fotovoltaicos en {PUBLIC_INSTALLER_CONTACT.zones} y te asesora antes de comprar.</p>
-        <Button icon="phone" onClick={() => navigate('/contacto')}>Contactar</Button>
-      </section>
+      <HomeCommercial navigate={navigate} />
 
       {home && (
-        <details className="more-info">
+        <details className="more-info home-manage">
           <summary>Administrar casas</summary>
           {households.map((household) => {
             const forThis = installations.filter((i) => i.householdProfileId === household.id);
@@ -294,25 +304,6 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           <Button variant="quiet" icon="plus" onClick={() => navigate('/hogar?nuevo=1')}>Añadir otra casa</Button>
         </details>
       )}
-
-      {simulations.length > 0 && (
-        <details className="more-info">
-          <summary>Resultados guardados ({simulations.length})</summary>
-          <p>Son fotos del momento: no cambian aunque edites la casa o el sistema. Se conservan las últimas 50.</p>
-          <ul className="plain-list">
-            {simulations.map((snapshot) => (
-              <li key={snapshot.id}>
-                <span>
-                  <strong>{snapshot.systemName}</strong>
-                  <small>{snapshot.householdName} · {new Date(snapshot.createdAt).toLocaleDateString('es-CU')} · {fmtKwh(snapshot.householdKwhPerDay)}/día</small>
-                </span>
-                <span className={`tag ${snapshot.metrics.coverageWorst >= 0.7 ? '' : 'tag--warn'}`}>{coveragePercent(snapshot.metrics.coverageWorst)} peor caso al guardar</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      </div>
     </div>
   );
 }

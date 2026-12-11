@@ -1,37 +1,85 @@
-/* Distribución para pantallas anchas. Todo queda dentro del media query,
- * así que el móvil no cambia. Para quitarla, borra su import en main.tsx. */
+/* Distribución para pantallas anchas (>= 1024px): navegación superior horizontal,
+ * hero centrado y pasos en fila. */
 @media (min-width: 1024px) {
-  :root { --nav-h: 0px; --side-w: 14rem; }
-  .app { padding-left: var(--side-w); }
+  :root { --nav-h: 0px; }
+  .app { padding-bottom: 2.5rem; }
 
-  /* La barra inferior pasa a ser un menú lateral */
-  .bottom-nav {
-    inset: 0 auto 0 0;
+  /* Navegación superior horizontal en lugar de barra lateral o inferior */
+  .bottom-nav,
+  .topbar__menu-btn,
+  .topbar__back,
+  .topbar__page-title { display: none; }
+
+  .topbar__brand.is-desktop-only,
+  .topbar__brand.is-visible-mobile { display: flex; }
+
+  .topbar__inner {
+    max-width: 78rem;
+    min-height: 4rem;
+    padding-inline: 2rem;
+    gap: 1.25rem;
+  }
+
+  .topbar__nav {
     display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 0.35rem;
-    width: var(--side-w);
-    height: 100%;
-    padding: 4.5rem 0.75rem 1rem;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline: auto;
   }
-  .bottom-nav__item { flex-direction: row; justify-content: flex-start; gap: 0.75rem; min-height: 3rem; padding: 0 1rem; font-size: 0.95rem; }
+  .topbar__nav-item {
+    min-height: 2.5rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--nav-ink);
+    font-size: 0.92rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .topbar__nav-item.is-active {
+    background: var(--surface-raised);
+    border-color: var(--border);
+    color: var(--primary);
+  }
   @media (hover: hover) and (pointer: fine) {
-    .bottom-nav__item:not(.is-active):hover { background: rgba(255, 255, 255, 0.08); }
+    .topbar__nav-item:not(.is-active):hover {
+      background: var(--surface);
+      color: var(--text);
+    }
   }
 
-  .topbar__inner, .app__body { max-width: 80rem; padding-inline: 2.5rem; }
-  .topbar__inner { min-height: 3.25rem; }
-  .toast { left: calc(50% + var(--side-w) / 2); }
+  .topbar__cta {
+    display: inline-flex;
+    min-height: 2.5rem;
+    padding: 0.4rem 1rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
 
-  /* Portada: titular junto a la imagen y dos columnas debajo */
-  .stack.home { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.5rem; align-items: start; }
-  .home > * { grid-column: 1 / -1; }
-  .home > .home-col { grid-column: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .home-hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: 1fr 1fr; column-gap: 2rem; }
-  .home-hero h1 { align-self: end; font-size: 3.5rem; }
-  .home-hero p { grid-column: 1; font-size: 1.1rem; }
-  .home-hero img { grid-column: 2; grid-row: 1 / span 2; }
+  .app__body { max-width: 78rem; padding-inline: 2rem; padding-top: 1.5rem; }
+  .toast { left: 50%; bottom: 2rem; }
+
+  /* Tres pasos horizontales debajo del hero */
+  .home-route {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: stretch;
+  }
+  .home-route .route__step {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+  .home-route .route__step:not(:last-child)::after { display: none; }
+  .home-route .route__card {
+    height: 100%;
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1.1rem;
+  }
 
   /* Sistema y oferta: paneles, batería e inversor lado a lado */
   .system-wizard.stack, .app__body > .stack:has(> .slot) { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
@@ -42,8 +90,6 @@
   .result-screen.stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .result-screen > * { grid-column: 1 / -1; }
   .result-screen > .block:not([aria-labelledby='segun-hora'], [aria-labelledby='siguiente'], [aria-labelledby='comparar']) { grid-column: auto; align-self: stretch; align-content: start; }
-
-  /* Sin tope, el gráfico crece en proporción al ancho y ocupa toda la pantalla */
   .result-screen .chart { width: 100%; max-width: 40rem; justify-self: center; }
 
   .kits-screen.stack { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
@@ -52,19 +98,20 @@
 
   .catalog-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 
-  .learn-promo { padding: 1.25rem 1.5rem; }
-  .learn-promo__chain { grid-template-columns: repeat(4, auto); gap: 0.35rem; padding: 0.6rem 0.8rem; }
-  .learn-promo__chain i { display: block; width: 0.6rem; height: 2px; margin-left: 0.35rem; background: var(--line); }
-  .learn-promo__text strong { font-size: 1.15rem; }
-  .learn-promo__text small { font-size: 0.95rem; }
   .learn { width: 100%; max-width: 56rem; margin-inline: auto; }
   .learn-demos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 
-  /* Formularios y texto: un ancho cómodo de leer, centrados */
-  .household-wizard, .contact-screen { width: 100%; max-width: 48rem; margin-inline: auto; }
+  /* Formularios y texto: ancho cómodo de lectura, centrados */
+  .household-wizard, .contact-screen { width: 100%; max-width: 50rem; margin-inline: auto; }
 
   /* Simulación: el diagrama aprovecha toda la altura */
-  .simulation-screen { width: 100%; max-width: 56rem; margin-inline: auto; }
+  .simulation-screen {
+    width: 100%;
+    max-width: 58rem;
+    margin-inline: auto;
+    height: calc(100vh - 4rem - 1px - 2rem);
+    height: calc(100dvh - 4rem - 1px - 2rem);
+  }
   .simulation-scenario select { flex: 0 1 20rem; }
   .sim-player .energy-diagram { max-width: none; }
 }

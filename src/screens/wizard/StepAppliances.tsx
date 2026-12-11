@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../../ui/ScreenHeading';
 import { MAX_NAME_LENGTH } from '../../domain/core/names';
 import { useState } from 'react';
 import { APPLIANCE_TEMPLATES, CLASS_CATEGORY, CLASS_LABELS, applianceClass, templateToAppliance, type ApplianceClass, type ApplianceTemplate } from '../../domain/catalog/appliances';
@@ -427,12 +428,13 @@ export function StepAppliances({
 
   return (
     <>
-      <header className="screen-head">
-        <h1>¿Qué quieres mantener encendido?</h1>
-        <p>Los valores son los habituales. Si conoces los de tu equipo, ajústalos.</p>
-      </header>
+      <ScreenHeading label="01 / Mi casa · Equipos" icon="plug" title="¿Qué quieres mantener encendido?">
+        Los valores son los habituales. Si conoces los de tu equipo, ajústalos.
+      </ScreenHeading>
 
-      {startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
+      <div className="household-equipment">
+        {startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
+      </div>
 
       {appliances.some((a) => a.powerIsEstimate) && (
         <Note level="warning" title="Hay potencias aproximadas">

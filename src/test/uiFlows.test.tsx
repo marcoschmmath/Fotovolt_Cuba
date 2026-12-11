@@ -69,6 +69,27 @@ const click = async (element: HTMLElement) => {
 };
 const withHome = (): AppState => ({ ...createInitialState(), households: [home], activeHouseholdId: 'h1' });
 
+describe('recursos y administración en Inicio', () => {
+  it.each([['Explorar catálogo', '#/equipos'], ['Contactar al instalador', '#/contacto']])('«%s» abre %s', async (label, hash) => {
+    await start(withHome());
+    await click(button(label));
+    expect(window.location.hash).toBe(hash);
+  });
+
+  it('deja la administración al final y permite duplicar una casa', async () => {
+    await start(withHome());
+    const summary = [...host.querySelectorAll('summary')].find((node) => node.textContent === 'Administrar casas')!;
+    const details = summary.closest('details')!;
+    expect(details.previousElementSibling?.getAttribute('aria-labelledby')).toBe('home-commercial-title');
+    expect(details.nextElementSibling).toBeNull();
+    expect(details.open).toBe(false);
+    await click(summary);
+    expect(details.open).toBe(true);
+    await click(button('Duplicar'));
+    expect(details.textContent).toContain('Casa de prueba (copia)');
+  });
+});
+
 describe('navegación inferior', () => {
   it('«Mi casa» abre la casa guardada en lugar de crear otra', async () => {
     await start(withHome());
@@ -116,7 +137,7 @@ describe('guardar ofertas', () => {
     await click(button('Comprobar esta oferta'));
     await click(button('Guardar'));
     await click(button('Inicio'));
-    await click([...host.querySelectorAll<HTMLElement>('.menu-list button')].find((b) => b.textContent!.startsWith('Ya tengo una oferta'))!);
+    await click(button('Ya tengo una oferta'));
 
     const power = [...host.querySelectorAll<HTMLLabelElement>('label')].find((l) => l.textContent === 'Potencia por panel')!;
     const input = host.querySelector<HTMLInputElement>(`[id="${power.htmlFor}"]`)!;
@@ -136,6 +157,20 @@ describe('guardar ofertas', () => {
 });
 
 describe('kits recomendados', () => {
+  it('no ofrece kits si la vivienda todavía no tiene equipos', async () => {
+    await start({ ...withHome(), households: [{ ...home, appliances: [] }] });
+    expect(host.textContent).not.toContain('Recomiéndame un kit');
+  });
+
+  it('ofrece un kit justo después de los pasos y abre la recomendación de esa casa', async () => {
+    await start(withHome());
+    const workflow = host.querySelector('[aria-label="Tu simulación, paso a paso"]')!;
+    const kit = button('Recomiéndame un kit');
+    expect(workflow.nextElementSibling?.contains(kit)).toBe(true);
+    await click(kit);
+    expect(window.location.hash).toBe('#/recomendar?hogar=h1');
+  });
+
   it('propone un kit desde la casa guardada y lo evalúa con los consumos de su nivel', async () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);

@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { offlineFlow } from './build/offlineFlow';
+import { devServiceWorker } from './build/devServiceWorker';
 
 export default defineConfig({
-  plugins: [react(), {
+  plugins: [react(), devServiceWorker(), {
     name: 'non-blocking-app-css',
     apply: 'build',
     transformIndexHtml: {

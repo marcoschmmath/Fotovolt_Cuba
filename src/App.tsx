@@ -3,10 +3,11 @@ import { lazy, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './ui/icons';
 import { useApp } from './app/AppContext';
 import { Home } from './screens/Home';
-import { householdPath, resultPath, systemPath } from './app/selection';
+import { currentSelection, householdPath, resultPath, systemPath } from './app/selection';
 import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
 import { ScreenBoundary } from './ui/ScreenBoundary';
+import { THEME_META, useTheme } from './app/theme';
 
 const HouseholdWizard = lazy(() => import('./screens/HouseholdWizard').then((m) => ({ default: m.HouseholdWizard })));
 const SystemWizard = lazy(() => import('./screens/SystemWizard').then((m) => ({ default: m.SystemWizard })));
@@ -47,7 +48,6 @@ const parse = (hash: string) => {
     paso: Number.isInteger(pasoRaw) && pasoRaw >= 1 ? pasoRaw : undefined,
   };
 };
-
 
 function useHashRoute() {
   const read = () => parse(window.location.hash || '#/');
@@ -112,33 +112,183 @@ export default function App() {
   useEffect(prepareOfflineFlow, []);
   const { route, navigate } = useHashRoute();
   const { state, persistenceError } = useApp();
+  const [theme, setTheme] = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+
   // `/mas` era un menú intermedio: los enlaces antiguos llevan al inicio.
   const isHome = route.path === '/' || route.path === '/mas';
+  const selection = currentSelection(state);
+
+  const startSimulationPath = () => {
+    if (selection.installation) return `/simulacion?id=${selection.installation.id}`;
+    if (selection.household) return `/instalacion?hogar=${selection.household.id}`;
+    return '/hogar';
+  };
+
+  const secondaryLinks = [
+    { label: 'Revisar una oferta', desc: 'Comprueba compatibilidad antes de comprar', icon: 'shield' as IconName, to: '/oferta' },
+    { label: 'Catálogo de equipos', desc: 'Paneles, baterías, inversores y kits', icon: 'catalog' as IconName, to: '/equipos' },
+    { label: 'Mis equipos', desc: 'Equipos guardados y manuales', icon: 'layers' as IconName, to: '/catalogo' },
+    { label: 'Aprender', desc: 'Guía práctica sobre energía solar', icon: 'spark' as IconName, to: '/aprender' },
+    { label: 'Kits recomendados', desc: 'Propuestas según tu vivienda', icon: 'calculator' as IconName, to: selection.household ? `/recomendar?hogar=${selection.household.id}` : '/recomendar' },
+  ];
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [route.path]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
+  const navigateAndClose = (path: string) => {
+    setMenuOpen(false);
+    navigate(path);
+  };
 
   return (
-    <div className="app">
+    <div className={`app${isHome ? ' app--home' : ''}`}>
       <header className={`topbar ${isHome ? 'topbar--home' : 'topbar--inner-page'}`}>
         <div className="topbar__inner">
-          {isHome ? (
-            <>
-              <span className="topbar__brand">
-                <span className="topbar__mark"><Icon name="sun" size={20} /></span>
-                <span className="topbar__name">
-                  <strong>Fotovolt Cuba</strong>
-                  <small>Calculadora de paneles solares pensada para Cuba</small>
-                </span>
-              </span>
-            </>
-          ) : (
-            <>
-              <button type="button" className="topbar__back topbar__back--icon" onClick={() => navigate(backTarget(route))} aria-label="Volver">
+          <div className="topbar__left">
+            {!isHome && (
+              <button
+                type="button"
+                className="topbar__back topbar__back--icon"
+                onClick={() => navigate(backTarget(route))}
+                aria-label="Volver"
+              >
                 <Icon name="chevron" size={22} />
               </button>
-              <strong className="topbar__page-title">{headerTitle(route.path)}</strong>
-            </>
-          )}
+            )}
+            {!isHome && <strong className="topbar__page-title">{headerTitle(route.path)}</strong>}
+
+            <button
+              type="button"
+              className={`topbar__brand ${isHome ? 'is-visible-mobile' : 'is-desktop-only'}`}
+              onClick={() => navigate('/')}
+            >
+              <span className="topbar__mark" aria-hidden="true"><Icon name="sun" size={19} /></span>
+              <span className="topbar__name">
+                <strong>Fotovolt Cuba</strong>
+                <small>Simulador fotovoltaico</small>
+              </span>
+            </button>
+          </div>
+
+          <nav className="topbar__nav" aria-label="Navegación principal de escritorio">
+            {NAV.map((item) => {
+              const active = item.activePaths.includes(route.path);
+              return (
+                <button
+                  type="button"
+                  key={item.label}
+                  className={`topbar__nav-item ${active ? 'is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => navigate(item.to(state))}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="topbar__right">
+            <div className="theme-switch" role="group" aria-label="Tema visual">
+              {(['cobalt', 'black'] as const).map((variant) => (
+                <button
+                  type="button"
+                  key={variant}
+                  className={`theme-switch__btn ${theme === variant ? 'is-active' : ''}`}
+                  aria-pressed={theme === variant}
+                  aria-label={`Tema ${THEME_META[variant].label}`}
+                  onClick={() => setTheme(variant)}
+                >
+                  <span className={`theme-swatch theme-swatch--${variant}`} aria-hidden="true" />
+                  <span className="theme-switch__label">{THEME_META[variant].shortLabel}</span>
+                </button>
+              ))}
+            </div>
+
+            {!isHome && (
+              <button type="button" className="btn btn--primary topbar__cta" onClick={() => navigate(startSimulationPath())}>
+                Iniciar simulación
+              </button>
+            )}
+
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="topbar__menu-btn"
+              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-menu"
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              <Icon name={menuOpen ? 'close' : 'menu'} size={20} />
+            </button>
+          </div>
         </div>
       </header>
+
+      {menuOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          onClick={() => {
+            setMenuOpen(false);
+            menuBtnRef.current?.focus();
+          }}
+        >
+          <div
+            id="mobile-menu"
+            className="mobile-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Secciones secundarias"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mobile-drawer__head">
+              <strong>Más secciones</strong>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Cerrar menú"
+                onClick={() => {
+                  setMenuOpen(false);
+                  menuBtnRef.current?.focus();
+                }}
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+            <div className="mobile-drawer__list">
+              {secondaryLinks.map((item) => (
+                <button
+                  type="button"
+                  key={item.to}
+                  className={`mobile-drawer__item ${route.path === item.to.split('?')[0] ? 'is-active' : ''}`}
+                  onClick={() => navigateAndClose(item.to)}
+                >
+                  <Icon name={item.icon} size={20} />
+                  <span>
+                    <strong>{item.label}</strong>
+                    <small>{item.desc}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {persistenceError && (
         <div className="persistence-notice" role="alert" aria-live="assertive">

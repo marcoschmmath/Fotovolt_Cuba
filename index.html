@@ -1,31 +1,109 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="cobalt">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f5f4ec" />
-    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#164a78" />
+    <meta name="color-scheme" content="dark" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('fotovolt:theme:v1') === 'black' ? 'black' : 'cobalt';
+          document.documentElement.dataset.theme = t;
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.content = t === 'black' ? '#080d15' : '#164a78';
+        } catch (e) {}
+      })();
+    </script>
     <style>
-      html, body { margin: 0; background: #f5f4ec; color: #0f2a1f; }
+      :root, :root[data-theme="cobalt"] {
+        --init-bg: #164a78;
+        --init-deep: #0c2948;
+        --init-surface: #0e2e4d;
+        --init-border: #4c7599;
+        --init-text: #f5faff;
+        --init-muted: #d0deea;
+        --init-primary: #20bceb;
+        --init-primary-ink: #062033;
+        --init-solar: #ffc857;
+        --init-pv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%2363a4db' stroke-width='.7' stroke-opacity='.09'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%23376e9a' stroke-width='1' stroke-opacity='.28'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%233a75a3' stroke-width='1' stroke-opacity='.24'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%23184e7c'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23144672'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23144672'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%23174b79'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%23174b79'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%23184e7c'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23144672'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%23184e7c'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%2329608c' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
+      }
+      :root[data-theme="black"] {
+        --init-bg: #080d15;
+        --init-deep: #05080d;
+        --init-surface: #111d2a;
+        --init-border: #2d4359;
+        --init-text: #f3f6fa;
+        --init-muted: #b2c2d2;
+        --init-primary: #27bce7;
+        --init-primary-ink: #041521;
+        --init-solar: #ffc857;
+        --init-pv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%234d7094' stroke-width='.7' stroke-opacity='.15'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%23304860' stroke-width='1' stroke-opacity='.45'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%233c5975' stroke-width='1' stroke-opacity='.38'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%230a111b'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23070b12'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23070b12'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%230c1420'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%230c1420'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%230a111b'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23070b12'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%230a111b'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%23446482' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
+      }
+      html, body {
+        margin: 0;
+        background-color: var(--init-bg);
+        background-image: var(--init-pv);
+        background-repeat: repeat;
+        background-size: 240px 288px;
+        background-position: top center;
+        color: var(--init-text);
+      }
       .initial { min-height: 100vh; font: 1rem/1.5 system-ui, sans-serif; }
-      .initial__header { padding-top: env(safe-area-inset-top, 0px); border-bottom: 1px solid #d8d6c8; }
-      .initial__inner { box-sizing: border-box; max-width: 40rem; margin: 0 auto; padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
-      .initial__brand { display: flex; align-items: center; min-height: 3.25rem; gap: .6rem; }
-      .initial__mark { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 9px; background: #0f4a33; color: #c9f169; }
+      .initial__header {
+        padding-top: env(safe-area-inset-top, 0px);
+        background: var(--init-deep);
+        border-bottom: 1px solid var(--init-border);
+      }
+      .initial__inner {
+        box-sizing: border-box;
+        max-width: 78rem;
+        margin: 0 auto;
+        padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+      }
+      .initial__brand { display: flex; align-items: center; min-height: 3.5rem; gap: .65rem; }
+      .initial__mark {
+        display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: none;
+        border-radius: 9px; background: var(--init-surface); border: 1px solid var(--init-border); color: var(--init-solar);
+      }
       .initial__mark svg { display: block; width: 1.25rem; height: 1.25rem; }
-      .initial__brand small { display: block; color: #4f6056; font-size: .75rem; }
-      .initial__content { padding-block: 1.5rem; }
-      .initial__content h1 { max-width: 18ch; margin: 0 0 .75rem; color: #08301f; font: 400 clamp(2.1rem, 6vw, 3.5rem)/1.06 Georgia, serif; }
-      .initial__content p { max-width: 42ch; margin: 0 0 .75rem; color: #4f6056; }
+      .initial__brand small { display: block; color: var(--init-muted); font-size: .75rem; }
+      .initial__content {
+        display: grid; justify-items: center; align-content: start; text-align: center;
+        gap: clamp(.55rem, 1.6vh, 1rem); padding-block: clamp(.75rem, 3.5vh, 2.5rem) .25rem;
+        min-height: calc(100vh - 3.5rem - 1px - env(safe-area-inset-top, 0px));
+        min-height: calc(100svh - 3.5rem - 1px - env(safe-area-inset-top, 0px));
+      }
+      .initial__content p { max-width: 48ch; margin: 0; color: var(--init-muted); }
+      .initial__content .initial__eyebrow {
+        font-size: .75rem; font-weight: 700; letter-spacing: .08em;
+        color: var(--init-primary);
+      }
+      .initial__content h1 {
+        max-width: 20ch; margin: 0; color: var(--init-text); text-wrap: balance;
+        font: 700 clamp(1.85rem, 4.2vw, 3.75rem)/1.06 system-ui, sans-serif; letter-spacing: -.04em;
+      }
+      .initial__cta {
+        display: inline-flex; align-items: center; gap: .5rem; box-sizing: border-box;
+        min-height: 3rem; padding: .6rem 1.15rem; border: 1px solid transparent;
+        border-radius: 12px; background: var(--init-primary); color: var(--init-primary-ink);
+        text-decoration: none; font-weight: 600; line-height: 1.25;
+      }
       @media (min-width: 1024px) {
-        .initial { border-left: 14rem solid #08301f; }
-        .initial__inner { max-width: 80rem; padding-inline: 2.5rem; }
+        .initial__inner { padding-inline: 2rem; }
+        .initial__brand { min-height: 4rem; }
+        .initial__content {
+          min-height: calc(100vh - 4rem - 1px - env(safe-area-inset-top, 0px));
+          min-height: calc(100svh - 4rem - 1px - env(safe-area-inset-top, 0px));
+          font-size: 1.125rem;
+        }
+        .initial__cta { font-size: 1rem; }
       }
     </style>
     <meta name="description" content="Calcula cuántos paneles solares y baterías necesitas para tu vivienda en Cuba. Simula apagones, compara opciones y contacta con el instalador." />
     <meta name="google-site-verification" content="U5MumZ5-8vuKi4YRF66vB5VQLmRdEEc2Kllxz7nvJrk" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -67,13 +145,14 @@
                 <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19" />
               </svg>
             </span>
-            <span><strong>Fotovolt Cuba</strong><small>Calculadora de paneles solares pensada para Cuba</small></span>
+            <span><strong>Fotovolt Cuba</strong><small>Simulador fotovoltaico residencial</small></span>
           </div>
         </header>
         <main class="initial__inner initial__content">
+          <p class="initial__eyebrow">SIMULADOR FOTOVOLTAICO RESIDENCIAL EN CUBA</p>
           <h1>¿Qué sistema solar necesita tu casa?</h1>
-          <p>Calcula cuántos paneles solares, baterías y qué inversor necesita tu casa, y comprueba si el sistema aguanta los apagones antes de comprarlo. Es gratis y sin registro.</p>
-          <p>Instalación de sistemas fotovoltaicos en La Habana: Marcos Chávez Mesa.</p>
+          <p>Calcula la autonomía ante apagones y dimensiona los paneles, las baterías y el inversor para tu vivienda.</p>
+          <a class="initial__cta" href="#/hogar">Comenzar</a>
           <noscript>Necesitas JavaScript para usar la calculadora de Fotovolt Cuba.</noscript>
         </main>
       </div>

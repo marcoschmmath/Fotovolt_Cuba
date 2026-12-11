@@ -10,11 +10,8 @@ const BUILD_ASSETS = ['__BUILD_ASSETS__'];
 const CORE = [
   'index.html',
   'manifest.webmanifest',
-  'images/solar-home-hero.webp',
   'images/chavez-mark.webp',
   'fonts/space-grotesk.woff2',
-  'fonts/instrument-serif-regular.woff2',
-  'fonts/instrument-serif-italic.woff2',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable.png',

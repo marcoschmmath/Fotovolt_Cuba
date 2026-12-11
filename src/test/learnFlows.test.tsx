@@ -88,22 +88,24 @@ const outcome = (id: string) => {
 const loadCheckbox = (name: string) =>
   [...section('calc-inversor').querySelectorAll<HTMLLabelElement>('label')].find((label) => label.textContent?.includes(name))!.querySelector<HTMLInputElement>('input')!;
 
+const learnEntries = () => [...host.querySelectorAll('button')].filter((entry) => entry.textContent?.trim() === 'Aprender lo básico');
+
 describe('acceso desde Inicio', () => {
-  it('muestra la tarjeta «Aprende lo básico» (versión móvil y de escritorio)', async () => {
+  it('muestra la tarjeta «Aprender lo básico» (versión móvil y de escritorio)', async () => {
     await start(withHome());
-    const promos = [...host.querySelectorAll('.learn-promo')];
+    const promos = learnEntries();
     expect(promos).toHaveLength(1);
-    expect(promos[0].textContent).toContain('Aprende lo básico');
+    expect(promos[0].textContent).toContain('Aprender lo básico');
   });
 
   it('también aparece sin ninguna casa guardada', async () => {
     await start(createInitialState());
-    expect(host.querySelectorAll('.learn-promo')).toHaveLength(1);
+    expect(learnEntries()).toHaveLength(1);
   });
 
   it('abre la pantalla Aprender', async () => {
     await start(withHome());
-    await click(host.querySelector<HTMLElement>('.learn-promo')!);
+    await click(learnEntries()[0]);
     expect(window.location.hash).toBe('#/aprender');
   });
 });

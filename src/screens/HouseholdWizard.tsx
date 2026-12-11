@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../ui/ScreenHeading';
 import { MAX_NAME_LENGTH } from '../domain/core/names';
 import { KitPromo } from '../ui/KitPromo';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -149,10 +150,9 @@ export function HouseholdWizard({
 
       {step === 3 && (
         <div className="stack">
-          <header className="screen-head">
-            <h1>Revisa tu casa</h1>
-            <p>Con estos datos se prueban todos los sistemas que quieras comparar.</p>
-          </header>
+          <ScreenHeading label="01 / Mi casa · Revisión" icon="check" title="Revisa tu casa">
+        Con estos datos se prueban todos los sistemas que quieras comparar.
+      </ScreenHeading>
 
           <section className="block">
             <Field label="Nombre de la casa" htmlFor="household-name">

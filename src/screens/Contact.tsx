@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../ui/ScreenHeading';
 import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
 import { Button, Note, Toast, useClipboard } from '../ui/components';
 
@@ -22,10 +23,9 @@ export function Contact() {
 
   return (
     <div className="stack contact-screen">
-      <header className="screen-head">
-        <h1>Hablemos de tu instalación</h1>
-        <p>{contact.services}</p>
-      </header>
+      <ScreenHeading label="Contacto · Instalador" icon="phone" title="Hablemos de tu instalación">
+        {contact.services}
+      </ScreenHeading>
 
       <section className="installer-card">
         <div className="brand">

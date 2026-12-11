@@ -1,0 +1,49 @@
+/* React workspaces: the panel surface stays outside the reading areas. */
+.screen-head.screen-heading, .learn-redesign .learn-hero, .showcase .showcase__intro {
+  position: relative;
+  gap: .65rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: var(--radius);
+  background: linear-gradient(112deg, var(--surface) 60%, var(--surface-raised));
+}
+.screen-heading__label { display: flex; align-items: center; gap: .65rem; }
+.screen-heading__label svg { flex: none; }
+.screen-heading h1 { max-width: 24ch; font-size: clamp(1.8rem, 4vw, 2.85rem); }
+.household-equipment { display: grid; gap: 1rem; align-items: start; }
+.system-wizard .slot { --component-ink: var(--primary); border-block-start: 3px solid var(--component-ink); }
+.system-wizard .slot--panels { --component-ink: var(--solar); }
+.system-wizard .slot--batteries { --component-ink: var(--storage); }
+.system-wizard .slot__rating { color: var(--component-ink); font-size: clamp(1.45rem, 3vw, 2rem); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.result-screen .verdict { margin-inline: 0; border: 1px solid; border-inline-start-width: 4px; border-radius: var(--radius); }
+.verdict__label { color: inherit; }
+.result-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.result-overview .stat { padding: clamp(.75rem, 2vw, 1.15rem); align-content: start; gap: .3rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
+.result-overview .stat strong { font-size: clamp(1.1rem, 2.4vw, 1.75rem); }
+.simulation-heading { display: grid; gap: .25rem; padding: .75rem 0; }
+.simulation-heading h1 { font-size: clamp(1.45rem, 2.6vw, 2.2rem); }
+.app__body .simulation-screen { height: auto; min-height: 0; gap: .65rem; }
+.simulation-screen .simulation-scenario { padding: .75rem; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); }
+.contact-screen .installer-card { border-block-start: 3px solid var(--solar); }
+.learn-index__item:focus-visible { outline-offset: -2px; }
+@media (min-width: 1024px) {
+  .app__body .household-wizard { max-width: 67rem; }
+  .household-equipment { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .result-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .app__body .contact-screen { max-width: 67rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+  .contact-screen > .field__hint { grid-column: 2; }
+}
+
+/* In a scrolling layout the SVG must reserve height instead of flexing from zero. */
+.simulation-screen .sim-player .energy-diagram {
+  flex: 0 0 auto;
+  width: min(100%, 26rem);
+  height: auto;
+  aspect-ratio: 380 / 420;
+  --ed-load: var(--demand);
+}
+@media (max-width: 359px) {
+  .topbar__inner { gap: .4rem; padding-inline: max(.5rem, env(safe-area-inset-left, 0px)) max(.5rem, env(safe-area-inset-right, 0px)); }
+  .topbar__name strong, .topbar__name small { white-space: normal; }
+}

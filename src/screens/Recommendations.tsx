@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
@@ -94,10 +95,9 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
 
   return (
     <div className="stack kits-screen">
-      <header className="screen-head">
-        <h1>Kits para tu casa</h1>
-        <p>Para «{household.name}», probados con la corriente volviendo 3 horas a cualquier hora del día.</p>
-      </header>
+      <ScreenHeading label="Comparador · Kits recomendados" icon="layers" title="Kits para tu casa">
+        Para «{household.name}», probados con la corriente volviendo 3 horas a cualquier hora del día.
+      </ScreenHeading>
 
       {results.length === 0 && (
         <p className="field__hint" role="status">Calculando…</p>

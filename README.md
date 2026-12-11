@@ -48,6 +48,8 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
+Si `dev` muestra un diseño antiguo, comprueba la URL que imprime Vite. Si usaste `preview` en ese mismo origen, abre las herramientas del navegador, anula el registro de `sw.js` y cierra las pestañas de ese origen antes de volver a abrirlo. No borres todos los datos del sitio: las viviendas e instalaciones se guardan en `localStorage`. Para evitar que ambas pruebas compartan caché, usa puertos distintos (`5173` para `dev`, `4173` para `preview`).
+
 Comandos de verificación:
 
 ```bash

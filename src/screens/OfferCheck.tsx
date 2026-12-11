@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../ui/ScreenHeading';
 import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
 import { coveragePercent } from '../ui/coverageText';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -155,10 +156,9 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
 
   return (
     <div className="stack">
-      <header className="screen-head">
-        <h1>¿Te sirve lo que te ofrecen?</h1>
-        <p>Cambia los valores de ejemplo por los de la oferta. En los datos técnicos, deja en 0 lo que no sepas.</p>
-      </header>
+      <ScreenHeading label="Comprobación de oferta" icon="shield" title="¿Te sirve lo que te ofrecen?">
+        Cambia los valores de ejemplo por los de la oferta. En los datos técnicos, deja en 0 lo que no sepas.
+      </ScreenHeading>
 
       <Panel tone="paper">
         <Field label="Vivienda" htmlFor="offer-household">

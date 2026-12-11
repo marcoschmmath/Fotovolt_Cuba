@@ -6,7 +6,7 @@ export type IconName =
   | 'microwave' | 'stove' | 'rice' | 'pump' | 'fan' | 'washer' | 'plug'
   | 'bolt' | 'clock' | 'shield' | 'check' | 'plus' | 'minus' | 'trash'
   | 'chevron' | 'info' | 'warning' | 'phone' | 'whatsapp' | 'doc' | 'settings'
-  | 'play' | 'pause' | 'share' | 'close' | 'lock' | 'spark' | 'slider';
+  | 'play' | 'pause' | 'share' | 'close' | 'lock' | 'spark' | 'slider' | 'menu' | 'moon';
 
 const paths: Record<IconName, ReactElement> = {
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9.5V20h13V9.5" /><path d="M9.5 20v-6h5v6" /></>,
@@ -52,6 +52,8 @@ const paths: Record<IconName, ReactElement> = {
   lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
   spark: <><path d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5L10 13l-6.5-2L10 9l2-6.5Z" /></>,
   slider: <><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="2" /><circle cx="16" cy="17" r="2" /></>,
+  menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
+  moon: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />,
 };
 
 export function Icon({ name, size = 20, ...props }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {

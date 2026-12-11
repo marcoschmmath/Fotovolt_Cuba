@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
@@ -363,10 +364,9 @@ function CatalogScreen() {
 
   return (
     <>
-      <header className="screen-head">
-        <h1>Equipos que piensas comprar</h1>
-        <p>El instalador no vende equipos. Añade los modelos que te interesan: se guardan sólo en este teléfono.</p>
-      </header>
+      <ScreenHeading label="Biblioteca técnica · Mis equipos" icon="catalog" title="Equipos que piensas comprar">
+        El instalador no vende equipos. Añade los modelos que te interesan: se guardan sólo en este teléfono.
+      </ScreenHeading>
       <Toast message={clipboard.message} tone={clipboard.error ? 'error' : 'info'} />
 
       <div className="segmented" role="group" aria-label="Tipo de equipo">

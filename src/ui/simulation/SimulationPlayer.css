@@ -1,10 +1,10 @@
 .sim-player {
-  --sp-ink: var(--color-ink, #1d2b24);
-  --sp-accent: var(--color-forest, #1f4d3a);
-  --sp-on-accent: #ffffff;
-  --sp-surface: var(--color-surface, #fffdf7);
-  --sp-line: var(--color-line, #d9d4c5);
-  --sp-focus: var(--color-lime, #9fd23c);
+  --sp-ink: var(--color-ink, #f4f8fd);
+  --sp-accent: var(--color-forest, #20bceb);
+  --sp-on-accent: var(--primary-ink, #062033);
+  --sp-surface: var(--color-surface, #153858);
+  --sp-line: var(--color-line, #3d6385);
+  --sp-focus: var(--color-lime, #20bceb);
 
   display: grid;
   gap: 12px;
@@ -39,7 +39,7 @@
   text-align: center;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #a8380c;
+  color: var(--bad-ink, #ff9ea3);
 }
 
 /* Equipos encendidos: se despliega por encima del diagrama */

@@ -5,19 +5,19 @@ html, body { overscroll-behavior-y: none; }
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-:where(.btn, .chip, .bottom-nav__item, .stepper button, .segmented button, .route__card, .pick, .topbar__back, .icon-btn, .qty__box button) {
+:where(.btn, .chip, .bottom-nav__item, .topbar__nav-item, .topbar__menu-btn, .theme-switch__btn, .mobile-drawer__item, .stepper button, .segmented button, .route__card, .pick, .topbar__back, .icon-btn, .qty__box button) {
   user-select: none;
   transition: scale 160ms var(--ease-out);
 }
 :where(button:enabled:not([aria-disabled='true']), summary, .showcase__card):active { opacity: 0.78; }
-:where(.btn, .chip, .bottom-nav__item, .stepper button, .segmented button, .route__card, .pick, .topbar__back, .icon-btn, .qty__box button):enabled:not([aria-disabled='true']):active {
+:where(.btn, .chip, .bottom-nav__item, .topbar__nav-item, .topbar__menu-btn, .theme-switch__btn, .mobile-drawer__item, .stepper button, .segmented button, .route__card, .pick, .topbar__back, .icon-btn, .qty__box button):enabled:not([aria-disabled='true']):active {
   scale: 0.97;
 }
 
 .screen-head, .manage-row, .gear-row__main, .route__text, .home-hero h1, .home-hero p, .topbar__page-title { overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(.btn, .chip, .bottom-nav__item, .stepper button, .segmented button, .route__card, .pick, .topbar__back, .icon-btn, .qty__box button):enabled:not([aria-disabled='true']):active { scale: none; }
+  :where(.btn, .chip, .bottom-nav__item, .topbar__nav-item, .topbar__menu-btn, .theme-switch__btn, .mobile-drawer__item, .stepper button, .segmented button, .route__card, .pick, .topbar__back, .icon-btn, .qty__box button):enabled:not([aria-disabled='true']):active { scale: none; }
   .more-btn svg { transition: none; }
   .toast, .toast[data-visible='true'] { translate: none; transition-property: opacity, visibility; transition-duration: 200ms, 0s; transition-delay: 0s, 200ms; }
   .toast[data-visible='true'] { transition-delay: 0s; }

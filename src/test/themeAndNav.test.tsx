@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import App from '../App';
+import { AppProvider } from '../app/AppContext';
+import { THEME_STORAGE_KEY } from '../app/theme';
+
+let host: HTMLDivElement;
+let root: Root;
+
+async function mountApp(hash = '#/') {
+  window.location.hash = hash;
+  await act(async () => {
+    root.render(
+      <AppProvider>
+        <App />
+      </AppProvider>,
+    );
+  });
+}
+
+async function click(el: Element) {
+  await act(async () => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+}
+
+describe('Solar Cell Design — tema y navegación', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.dataset.theme = 'cobalt';
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = '';
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    host.remove();
+  });
+
+  it('usa Azul Cobalto por defecto, cambia a Negro y persiste en localStorage', async () => {
+    await mountApp();
+    expect(document.documentElement.dataset.theme).toBe('cobalt');
+    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#164a78');
+
+    const blackBtn = host.querySelector<HTMLButtonElement>('[aria-label="Tema Negro"]')!;
+    await click(blackBtn);
+
+    expect(document.documentElement.dataset.theme).toBe('black');
+    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#080d15');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('black');
+
+    // Simular recarga desmontando y volviendo a montar
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    await mountApp();
+    expect(document.documentElement.dataset.theme).toBe('black');
+  });
+
+  it('abre el menú móvil, navega a secciones secundarias y cierra con Escape', async () => {
+    await mountApp();
+    const menuBtn = host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!;
+    await click(menuBtn);
+
+    const drawer = host.querySelector<HTMLElement>('#mobile-menu')!;
+    expect(drawer).toBeTruthy();
+    expect(drawer.textContent).toContain('Revisar una oferta');
+    expect(drawer.textContent).toContain('Catálogo de equipos');
+    expect(drawer.textContent).toContain('Mis equipos');
+    expect(drawer.textContent).toContain('Aprender');
+    expect(drawer.textContent).toContain('Kits recomendados');
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(host.querySelector('#mobile-menu')).toBeNull();
+  });
+
+  it('separa los pasos y la revisión de ofertas del catálogo, la guía y el contacto', async () => {
+    await mountApp();
+    const simulator = host.querySelector('section[aria-labelledby="home-title"]')!;
+    const commercial = host.querySelector('section[aria-labelledby="home-commercial-title"]')!;
+    expect(Array.from(simulator.querySelectorAll('ol button strong'), (node) => node.textContent))
+      .toEqual(['Tu casa', 'Tu sistema solar', 'Resultado']);
+    expect(commercial.textContent).toContain('Catálogo de equipos');
+    expect(commercial.querySelector('h3')?.textContent).toBe('Catálogo de equipos');
+    expect(commercial.textContent).toContain('Aprender lo básico');
+    expect(commercial.textContent).toContain('Contactar');
+    expect(commercial.textContent).not.toContain('Ya tengo una oferta');
+    const offer = Array.from(simulator.querySelectorAll('button')).find((button) => button.textContent?.includes('Ya tengo una oferta'))!;
+    await click(offer);
+    expect(window.location.hash).toBe('#/oferta');
+  });
+
+  it('mantiene una sola acción principal de simulación en la portada', async () => {
+    await mountApp();
+    const hero = host.querySelector('.home-hero')!;
+    expect(hero.querySelector('h1')?.textContent).toBe('¿Qué sistema solar necesita tu casa?');
+    expect(hero.querySelector('.hero-diagram')).toBeNull();
+    expect(host.querySelector('.topbar__cta')).toBeNull();
+    expect(hero.querySelector('.btn--primary')?.textContent).toBe('Comenzar');
+
+    await click(hero.querySelector('.btn--primary')!);
+    expect(window.location.hash).toBe('#/hogar');
+  });
+
+  it('sincroniza el estado activo en navegación superior e inferior', async () => {
+    await mountApp('#/contacto');
+    const bottomActive = host.querySelector('.bottom-nav [aria-current="page"]');
+    const topActive = host.querySelector('.topbar__nav [aria-current="page"]');
+    expect(bottomActive?.textContent).toBe('Instalador');
+    expect(topActive?.textContent).toBe('Instalador');
+  });
+});

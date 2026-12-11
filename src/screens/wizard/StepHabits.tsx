@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../../ui/ScreenHeading';
 import { useMemo } from 'react';
 import type { CookingActivity, CookingFuelKind, CookingSubstitution, HouseholdProfile } from '../../domain/household/types';
 import { SUBSTITUTION_LABELS } from '../../domain/household/types';
@@ -91,10 +92,9 @@ export function StepHabits({
 
   return (
     <div className="stack">
-      <header className="screen-head">
-        <h1>Tus costumbres</h1>
-        <p>{cooks ? 'Dos preguntas que cambian mucho el tamaño de la batería.' : 'Una pregunta que cambia mucho el tamaño de la batería.'}</p>
-      </header>
+      <ScreenHeading label="01 / Mi casa · Horarios" icon="clock" title="Tus costumbres">
+        {cooks ? 'Dos preguntas que cambian mucho el tamaño de la batería.' : 'Una pregunta que cambia mucho el tamaño de la batería.'}
+      </ScreenHeading>
 
       <section className="block" aria-labelledby="de-noche">
         <h2 id="de-noche">¿Qué debe seguir encendido de noche?</h2>
