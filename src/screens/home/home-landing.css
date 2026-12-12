@@ -9,6 +9,19 @@
   align-content: start;
   gap: clamp(0.85rem, 2.5vh, 1.5rem);
 }
+.home-route {
+  padding: clamp(0.65rem, 1.2vw, 0.95rem);
+  border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border));
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--surface);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--shadow-color) 48%, transparent);
+}
+
+.home-route .route__step.is-now .route__card {
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
+  background: var(--surface-raised);
+}
+
 .home-hero {
   display: grid;
   justify-items: center;
@@ -64,9 +77,10 @@
   justify-items: start;
   gap: 0.75rem;
   padding: clamp(1rem, 3vw, 1.75rem);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--resource-accent) 24%, var(--border));
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--shadow-color) 45%, transparent);
 }
 .home-resource--solar { --resource-accent: var(--solar); }
 .home-resource h3 { font-size: clamp(1.25rem, 2vw, 1.5rem); }
@@ -92,7 +106,10 @@
 }
 .home-resource__topics li + li { border-inline-start: 1px solid var(--border); }
 .home-resource__topics svg, .home-resource .btn svg { color: var(--resource-accent); }
-.home-resource .btn { border-color: var(--control-border); }
+.home-resource .btn {
+  border-color: color-mix(in srgb, var(--resource-accent) 32%, var(--control-border));
+  font-weight: 600;
+}
 .home-resource .btn, .home-solar-action, .home-manage summary { scroll-margin-block-start: 5rem; }
 .home-installer {
   display: grid;
