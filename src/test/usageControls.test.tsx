@@ -16,12 +16,13 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v6';
+const KEY = 'calculadora-solar-cuba:v7';
 let root: Root | null = null;
 let host: HTMLElement;
 
 const equipment = (name: string, id: string, over: Partial<Appliance> = {}): Appliance => ({
   ...templateToAppliance(APPLIANCE_TEMPLATES.find((item) => item.name === name)!, id),
+  voltage: 110,
   ...over,
 });
 
@@ -30,7 +31,7 @@ function homeWith(appliances: Appliance[], mealMap: Record<string, string[]> = {
   const home: HouseholdProfile = {
     id: 'h1', name: 'Casa de prueba',
     appliances: appliances.map((item) => ({ ...item, cookingMealIds: Object.entries(mealMap).filter(([, ids]) => ids.includes(item.id)).map(([meal]) => meal) })),
-    cooking: { ...DEFAULT_COOKING }, activities, night: { essentialIds: [] }, voltage: 'both',
+    cooking: { ...DEFAULT_COOKING }, activities, night: { essentialIds: [] },
     createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
   };
   return { ...createInitialState(), households: [home], activeHouseholdId: 'h1' };
@@ -68,6 +69,22 @@ const openEditor = async () => {
   await act(() => vi.dynamicImportSettled());
 };
 const hasField = (labelStart: string) => [...host.querySelectorAll('label')].some((item) => item.textContent?.trim().startsWith(labelStart));
+
+describe('voltaje obligatorio por equipo', () => {
+  it('exige elegir 110 V o 220 V antes de continuar', async () => {
+    await start(homeWith([equipment('Nevera', 'a1', { voltage: null })]), '#/hogar?id=h1');
+    await openEditor();
+    expect(host.textContent).toContain('Voltaje de alimentación (obligatorio)');
+    const blocked = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Indica el voltaje de cada equipo');
+    expect(blocked?.hasAttribute('disabled')).toBe(true);
+    const voltage220 = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === '220 V');
+    expect(voltage220).toBeDefined();
+    act(() => voltage220!.click());
+    await wait(40);
+    const next = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Continuar');
+    expect(next?.hasAttribute('disabled')).toBe(false);
+  });
+});
 
 describe('horario del equipo', () => {
   it('un equipo sin modelo de uso conserva el selector de franja «Cuándo lo usas»', async () => {

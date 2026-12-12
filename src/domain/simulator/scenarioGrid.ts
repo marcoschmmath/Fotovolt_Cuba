@@ -16,6 +16,7 @@ import { batteryPack } from '../calculator/battery';
 import {
   BLACKOUT_SCENARIO_ID,
   GRID_RETURN_SCENARIO_COUNT,
+  GRID_RETURN_WINDOW_HOURS,
   blackoutScenario,
   gridReturnScenarios,
   type GridReturnScenario,
@@ -103,6 +104,7 @@ export interface BehaviorOutcome {
 export interface SystemEvaluation {
   behaviors: Record<CookingMode, BehaviorOutcome>;
   scenarios: GridReturnScenario[];
+  blackoutScenario: GridReturnScenario;
 }
 
 export function median(values: number[]): number {
@@ -193,55 +195,69 @@ function aggregate(
   };
 }
 
-/**
- * Evalúa una instalación sobre los 24 escenarios + apagón total, para los dos
- * comportamientos de cocción. Devuelve el conjunto completo (el motor corre
- * 50 veces sobre series de 96 intervalos: sigue siendo análisis instantáneo).
- */
-export function evaluateSystem(input: EvaluationInput): SystemEvaluation {
-  const { household, system } = input;
-  const params = system.params;
-  const floor = socFloorByInterval(household, params, input.battery, system.batteryCount, input.inverter);
-  const pack = batteryPack(input.battery, system.batteryCount, params);
-  const initialSoc = Math.min(1, Math.max(pack.minSoc, 0.30));
-  const scenarios = gridReturnScenarios(params);
-  const blackout = blackoutScenario(params);
-  const cooking: CookingRuntimeInput = {
-    activities: cookingActivities(household),
-    mode: 'usual',
-    substitution: household.cooking.substitution,
-    hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,
-  };
-  const run = (bridge: BridgeInput, mode: 'usual' | 'flexible'): SimulationResult =>
-    simulate(buildEnergySystemConfig(bridge), {
-      cooking: { ...cooking, mode },
-      socFloorByInterval: floor,
-      startHour: 8,
-      startSoc: initialSoc,
-    });
+export const EVALUATION_START_HOUR = 8;
 
-  const evaluateMode = (mode: 'usual' | 'flexible'): BehaviorOutcome => {
-    const nightWindow = { start: params.nightStart, end: params.nightEnd };
-    const bridge = (gridAvailable: boolean[]): BridgeInput => ({
-      household,
-      system,
-      panel: input.panel,
-      battery: input.battery,
-      inverter: input.inverter,
-      gridAvailable,
-    });
-    const outcomes = scenarios.map((scenario) => outcomeOf(scenario, run(bridge(scenario.available), mode), nightWindow));
-    const blackoutOutcome = outcomeOf(blackout, run(bridge(blackout.available), mode), nightWindow);
-    return aggregate(mode, outcomes, blackoutOutcome, initialSoc);
-  };
-
+function evaluationSetup(input: EvaluationInput) {
+  const { household, system, battery, inverter } = input;
+  const pack = batteryPack(battery, system.batteryCount, system.params);
   return {
-    behaviors: {
-      usual: evaluateMode('usual'),
-      flexible: evaluateMode('flexible'),
-    },
-    scenarios,
+    startHour: EVALUATION_START_HOUR,
+    startSoc: Math.min(1, Math.max(0.30, pack.minSoc)),
+    socFloorByInterval: socFloorByInterval(household, system.params, battery, system.batteryCount, inverter),
+    cooking: {
+      activities: cookingActivities(household),
+      substitution: household.cooking.substitution,
+      hasFuel: household.cooking.hasAlternativeFuel,
+    } satisfies Omit<CookingRuntimeInput, 'mode'>,
   };
+}
+
+function runScenario(input: EvaluationInput, scenario: GridReturnScenario, mode: CookingMode, setup: ReturnType<typeof evaluationSetup>): SimulationResult {
+  const bridge: BridgeInput = { ...input, gridAvailable: scenario.available };
+  return simulate(buildEnergySystemConfig(bridge), { ...setup, cooking: { ...setup.cooking, mode } });
+}
+
+/**
+ * Evaluador compartido por el recomendador y la pantalla de resultados.
+ * Centraliza hora/SOC inicial, reserva y política de cocina para que un kit
+ * no pueda aprobarse con unas condiciones y reprobarse con otras distintas.
+ */
+export function createScenarioEvaluator(input: EvaluationInput) {
+  const setup = evaluationSetup(input);
+  return {
+    startHour: setup.startHour,
+    initialSoc: setup.startSoc,
+    simulate: (scenario: GridReturnScenario, mode: CookingMode = 'usual') =>
+      runScenario(input, scenario, mode, setup),
+  };
+}
+
+/** Reconstruye la serie con las mismas condiciones que su resumen. */
+export function simulateEvaluationScenario(input: EvaluationInput, scenario: GridReturnScenario, mode: CookingMode): SimulationResult {
+  return createScenarioEvaluator(input).simulate(scenario, mode);
+}
+
+/** Menor cobertura; en empate, más déficit, más comidas sin cubrir y menor carga final. */
+export function worstReturnScenario(scenarios: readonly ScenarioOutcome[]): ScenarioOutcome | undefined {
+  const compare = (a: ScenarioOutcome, b: ScenarioOutcome) =>
+    a.coverage - b.coverage || b.unservedKwh - a.unservedKwh ||
+    b.cookingMealsUnmet - a.cookingMealsUnmet || a.finalSoc - b.finalSoc || a.minSoc - b.minSoc;
+  return scenarios.reduce<ScenarioOutcome | undefined>((worst, current) =>
+    !worst || compare(current, worst) < 0 ? current : worst, undefined);
+}
+
+/** Evalúa los horarios de la ventana elegida y, por separado, un día sin red. */
+export function evaluateSystem(input: EvaluationInput, gridWindowHours = GRID_RETURN_WINDOW_HOURS): SystemEvaluation {
+  const { params } = input.system;
+  const scenarios = gridReturnScenarios(params, gridWindowHours);
+  const blackout = blackoutScenario(params);
+  const evaluator = createScenarioEvaluator(input);
+  const nightWindow = { start: params.nightStart, end: params.nightEnd };
+  const evaluateMode = (mode: CookingMode) => {
+    const summarize = (scenario: GridReturnScenario) => outcomeOf(scenario, evaluator.simulate(scenario, mode), nightWindow);
+    return aggregate(mode, scenarios.map(summarize), summarize(blackout), evaluator.initialSoc);
+  };
+  return { behaviors: { usual: evaluateMode('usual'), flexible: evaluateMode('flexible') }, scenarios, blackoutScenario: blackout };
 }
 
 /** Resumen compacto de una evaluación, para guardar como foto (snapshot). */

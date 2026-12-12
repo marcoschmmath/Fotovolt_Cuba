@@ -3,6 +3,7 @@ import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import type { BatterySpec, InverterSpec, PanelSpec } from '../domain/core/types';
+import { batteryModuleDischargeW } from '../domain/calculator/battery';
 import { CATALOG_SOURCES } from '../domain/catalog/verifiedEquipment';
 import { SPEC_PROMPT } from '../domain/config/prompt';
 import { uid, type AppState } from '../domain/persistence/storage';
@@ -43,7 +44,8 @@ const FIELDS: Record<Kind, FieldDef[]> = {
     { key: 'nominalV', label: 'Tensión nominal', unit: 'V', min: 1, required: true, hint: 'Dato básico: por ejemplo 12,8 V, 25,6 V o 51,2 V.' },
     { key: 'capacityAh', label: 'Capacidad', unit: 'Ah', min: 0, hint: 'Opcional: informativa; si ya conoces kWh no es necesaria para estimar energía.' },
     { key: 'maxChargeW', label: 'Potencia máxima de carga', unit: 'W', step: 100, min: 0, hint: 'Opcional: si no se conoce se estima un límite conservador de 0,2 C.' },
-    { key: 'maxDischargeW', label: 'Potencia máxima de descarga', unit: 'W', step: 100, min: 0, hint: 'Opcional: si no se conoce se estima un límite conservador de 0,2 C.' },
+    { key: 'maxDischargeA', label: 'Corriente máxima de descarga continua por módulo', unit: 'A', min: 0, max: 10000, hint: 'Indica el límite continuo del BMS, no el pico. Los A se convierten sólo con la tensión nominal del módulo.' },
+    { key: 'maxDischargeW', label: 'Potencia máxima de descarga continua por módulo', unit: 'W', step: 100, min: 0, hint: 'Alternativa si la ficha da W. Si declaras ambos y se pueden convertir los A, se usa el menor límite.' },
     { key: 'dod', label: 'Profundidad de descarga (DoD)', step: 0.05, min: 0.05, max: 1, hint: 'Opcional: si no se conoce se utiliza la hipótesis de DoD de la instalación.' },
     { key: 'chargeEff', label: 'Eficiencia de carga', step: 0.01, min: 0.5, max: 1, hint: 'Opcional: si falta se utiliza la hipótesis general del sistema.' },
     { key: 'dischargeEff', label: 'Eficiencia de descarga', step: 0.01, min: 0.5, max: 1, hint: 'Opcional: si falta se utiliza la hipótesis general del sistema.' },
@@ -57,9 +59,11 @@ const FIELDS: Record<Kind, FieldDef[]> = {
     { key: 'surgeSeconds', label: 'Duración del pico', unit: 's', min: 0, hint: 'Opcional: duración admitida de la sobrecarga.' },
     { key: 'efficiency', label: 'Eficiencia máxima', step: 0.01, min: 0.5, max: 1, hint: 'Opcional: si falta se utiliza la hipótesis editable del sistema.' },
     { key: 'maxPvVoltageV', label: 'Tensión PV máxima absoluta', unit: 'V', min: 0, hint: 'Opcional para energía; necesaria para verificar que la serie no excede la tensión máxima.' },
-    { key: 'maxChargeA', label: 'Corriente máxima de carga de batería', unit: 'A', step: 1, min: 0, hint: 'Opcional: si falta se limita por la hipótesis de potencia del BMS.' },
-    { key: 'maxDischargeA', label: 'Corriente máxima de descarga de batería', unit: 'A', step: 1, min: 0, hint: 'Opcional: si falta se limita por la potencia estimada del BMS y la potencia AC del inversor.' },
-    { key: 'gridChargerW', label: 'Potencia del cargador desde red', unit: 'W', step: 100, min: 0, hint: 'Opcional: si no se conoce, SolarAPP no supondrá que el inversor puede cargar la batería desde la red.' },
+    { key: 'maxChargeA', label: 'Corriente máxima combinada de carga (PV + red)', unit: 'A', step: 1, min: 0, hint: 'Límite total DC de carga cuando PV y red cargan simultáneamente.' },
+    { key: 'maxPvChargeA', label: 'Corriente máxima de carga desde PV', unit: 'A', step: 1, min: 0, hint: 'Opcional: límite específico del MPPT hacia el banco.' },
+    { key: 'gridChargerA', label: 'Corriente máxima de carga desde red', unit: 'A', step: 1, min: 0, hint: 'Opcional: salida DC del cargador AC hacia el banco.' },
+    { key: 'maxDischargeA', label: 'Corriente máxima de descarga de batería', unit: 'A', step: 1, min: 0, hint: 'Si no se declara, la simulación no cuenta con descarga desde la batería.' },
+    { key: 'gridChargerW', label: 'Potencia de entrada AC del cargador desde red', unit: 'W', step: 100, min: 0, hint: 'Límite de entrada AC opcional; se combina con la corriente DC si ambos datos están disponibles.' },
     { key: 'price', label: 'Precio de referencia', unit: 'USD/CUP', step: 1, min: 0, hint: 'Opcional: precio observado o anunciado.' },
   ],
 };
@@ -127,7 +131,8 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec): Draf
     const b = item as BatterySpec;
     Object.assign(base, {
       nominalKwh: editable(b.nominalKwh), nominalV: editable(b.nominalV), capacityAh: editable(b.capacityAh),
-      maxChargeW: editable(b.maxChargeW), maxDischargeW: editable(b.maxDischargeW), dod: editable(b.dod),
+      maxChargeW: editable(b.maxChargeW), maxDischargeA: editable(b.maxDischargeA ?? 0),
+      maxDischargeW: editable(b.maxDischargeW), dod: editable(b.dod),
       chargeEff: editable(b.chargeEff), dischargeEff: editable(b.dischargeEff), chemistry: b.chemistry, price: b.price ?? '',
     });
   } else {
@@ -139,7 +144,8 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec): Draf
       ratedW: editable(i.ratedW), surgeW: editable(i.surgeW), surgeSeconds: editable(i.surgeSeconds),
       efficiency: editable(i.efficiency), maxPvInputW: editable(i.maxPvInputW),
       maxPvVoltageV: editable(i.maxPvVoltageV), batteryVoltageV: editable(i.batteryVoltageV),
-      maxChargeA: editable(i.maxChargeA), maxDischargeA: editable(i.maxDischargeA),
+      maxChargeA: editable(i.maxChargeA), maxPvChargeA: editable(i.maxPvChargeA ?? 0),
+      gridChargerA: editable(i.gridChargerA ?? 0), maxDischargeA: editable(i.maxDischargeA),
       gridChargerW: editable(i.gridChargerW ?? 0),
       mppt, acVoltages: [...i.acVoltages], price: i.price ?? '',
     });
@@ -185,7 +191,8 @@ function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpe
     return {
       ...common,
       nominalKwh: num('nominalKwh'), nominalV: num('nominalV'), capacityAh: num('capacityAh'),
-      maxChargeW: num('maxChargeW'), maxDischargeW: num('maxDischargeW'), dod: num('dod'),
+      maxChargeW: num('maxChargeW'), maxDischargeA: num('maxDischargeA') || undefined,
+      maxDischargeW: num('maxDischargeW'), dod: num('dod'),
       chargeEff: num('chargeEff'), dischargeEff: num('dischargeEff'),
       chemistry: String(draft.chemistry ?? '').trim(),
     } as BatterySpec;
@@ -204,7 +211,8 @@ function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpe
     ...common,
     ratedW: num('ratedW'), surgeW: num('surgeW'), surgeSeconds: num('surgeSeconds'), efficiency: num('efficiency'),
     maxPvInputW: num('maxPvInputW'), maxPvVoltageV: num('maxPvVoltageV'), batteryVoltageV: num('batteryVoltageV'),
-    maxChargeA: num('maxChargeA'), maxDischargeA: num('maxDischargeA'),
+    maxChargeA: num('maxChargeA'), maxPvChargeA: num('maxPvChargeA') || undefined,
+    gridChargerA: num('gridChargerA') || undefined, maxDischargeA: num('maxDischargeA'),
     gridChargerW: num('gridChargerW'),
     mppt,
     acVoltages,
@@ -265,10 +273,11 @@ function catalogDataQuality(kind: Kind, item: PanelSpec | BatterySpec | Inverter
   if (kind === 'batteries') {
     const battery = item as BatterySpec;
     if (!(battery.nominalKwh > 0) || !(battery.nominalV > 0)) return { label: 'Faltan datos básicos', tone: 'warning' };
-    const declaredLimits = battery.maxChargeW > 0 && battery.maxDischargeW > 0 && battery.dod > 0 && battery.chargeEff > 0 && battery.dischargeEff > 0;
+    const hasDeclaredDischarge = (batteryModuleDischargeW(battery) ?? 0) > 0;
+    const declaredLimits = battery.maxChargeW > 0 && hasDeclaredDischarge && battery.dod > 0 && battery.chargeEff > 0 && battery.dischargeEff > 0;
     return declaredLimits
       ? { label: 'Simulable · límites declarados', tone: 'solar' }
-      : { label: 'Simulable · límites estimados', tone: 'warning' };
+      : { label: 'Simulable · datos técnicos parciales', tone: 'warning' };
   }
 
   const inverter = item as InverterSpec;

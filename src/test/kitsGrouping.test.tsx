@@ -16,11 +16,22 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
   return {
     ...actual,
     // Con `sameKit`, todos los niveles devuelven el kit del primero (catálogo sin margen para crecer).
-    recommend: (...args: Parameters<typeof actual.recommend>) => {
-      const [household, catalog, params, tier, options] = args;
-      return mock.sameKit
-        ? { ...actual.recommend(household, catalog, params, 'essential'), tier }
-        : actual.recommend(household, catalog, params, tier, options);
+    createRecommendationSequence: (...args: Parameters<typeof actual.createRecommendationSequence>) => {
+      const [household, catalog, params] = args;
+      const tiers = ['essential', 'normal', 'blackout'] as const;
+      let index = 0;
+      const done: ReturnType<typeof actual.recommend>[] = [];
+      return {
+        next: () => {
+          const tier = tiers[index++];
+          if (!tier) return undefined;
+          const result = mock.sameKit
+            ? { ...actual.recommend(household, catalog, params, 'essential'), tier }
+            : actual.recommend(household, catalog, params, tier, { previous: actual.lastKit(done) });
+          done.push(result);
+          return result;
+        },
+      };
     },
   };
 });
@@ -30,7 +41,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v6';
+const KEY = 'calculadora-solar-cuba:v7';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -41,7 +52,6 @@ const home: HouseholdProfile = {
   cooking: { ...DEFAULT_COOKING },
   activities: defaultCookingActivities(),
   night: { essentialIds: ['a1'] },
-  voltage: 'both',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -75,13 +85,21 @@ async function start(state: AppState, hash: string) {
 }
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string }> };
-const titles = () => [...host.querySelectorAll('section.block')].map((card) => card.querySelector('h2')?.textContent);
+const titles = () => [...host.querySelectorAll('.rec-kit--featured h2, .rec-rail[aria-labelledby] .rec-kit h3')]
+  .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
 describe('tarjetas de kits recomendados', () => {
   it('muestra un kit por nivel cuando son distintos', async () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
     expect(titles()).toEqual(['Lo imprescindible', 'Casa normal', 'Todo, aun sin corriente']);
+    const feature = host.querySelector('.rec-kit--featured')!;
+    expect(feature.textContent).toContain('Recomendación principal');
+    expect(feature.querySelectorAll('dt')).toHaveLength(3);
+    expect(feature.textContent).toContain('kWp');
+    expect(host.textContent).toContain('Alternativas de tamaño similar');
+    expect(host.textContent).toContain('Otros niveles de cobertura');
+    expect(host.textContent).toContain('Prueba de 24 h sin corriente:');
     expect(host.textContent).not.toContain('Calculando');
   }, 30_000);
 
@@ -91,7 +109,7 @@ describe('tarjetas de kits recomendados', () => {
     await wait(1500);
     expect(titles()).toEqual(['Tu kit recomendado']);
     expect(host.textContent).toContain('los tres niveles');
-    const buttons = [...host.querySelectorAll('section.block button')];
+    const buttons = [...host.querySelectorAll('.rec-kit--featured button')];
     expect(buttons).toHaveLength(1);
   }, 30_000);
 
@@ -99,7 +117,7 @@ describe('tarjetas de kits recomendados', () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
-    act(() => host.querySelector<HTMLElement>('section.block button')!.click());
+    act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
     await wait(450);
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('blackout');

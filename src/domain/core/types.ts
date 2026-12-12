@@ -28,6 +28,8 @@ export interface Appliance {
   category: string;
   icon: string;
   quantity: number;
+  /** Tensión nominal de alimentación. null/undefined significa que falta confirmarla. */
+  voltage?: 110 | 220 | null;
   /** Potencia eléctrica activa en W (no térmica). */
   powerW: number;
   /** Horas de uso al día. */
@@ -128,7 +130,12 @@ export interface InverterSpec {
   mppt: MpptSpec[];
   /** Tensión nominal del banco de baterías (V). */
   batteryVoltageV: number;
+  /** Máxima corriente DC COMBINADA hacia batería (PV + cargador AC), en A. */
   maxChargeA: number;
+  /** Límite específico de corriente DC de carga desde PV hacia la batería, en A. */
+  maxPvChargeA?: number;
+  /** Límite específico de corriente DC de carga desde red/AC hacia la batería, en A. */
+  gridChargerA?: number;
   maxDischargeA: number;
   /**
    * Potencia del cargador AC→DC interno (red → batería) en W, declarada por el
@@ -154,6 +161,8 @@ export interface BatterySpec {
   capacityAh: number;
   maxChargeW: number;
   maxDischargeW: number;
+  /** Corriente DC continua por módulo; ausente si no está declarada. */
+  maxDischargeA?: number;
   dod: number;
   chargeEff: number;
   dischargeEff: number;

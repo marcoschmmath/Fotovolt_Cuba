@@ -1,10 +1,9 @@
 /**
  * Recomendador de kits como búsqueda con restricciones:
  *  1. se descartan sin simular las combinaciones eléctricamente inválidas;
- *  2. los candidatos (panel, batería, inversor, nº de baterías) se ordenan por
- *     su coste mínimo posible;
+ *  2. los candidatos se ordenan por menor almacenamiento AC utilizable;
  *  3. en cada uno se busca por bisección el menor número de paneles que cumple;
- *  4. se para cuando el siguiente candidato ya no puede ser más barato.
+ *  4. se detiene cuando el siguiente candidato no puede mejorar el orden de capacidad.
  *
  * La optimalidad supone que añadir paneles nunca empeora el cumplimiento (lo
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
@@ -17,28 +16,52 @@
  * anterior y la pantalla lo muestra una sola vez (ver `groups.ts`).
  */
 
-import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
+import type { BatterySpec, DesignParams } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
-import { checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
-import { checkBalancedArrayConfiguration } from '../calculator/pv';
+import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
-import { createRequirement, type Kit } from './meets';
+import { batteryPack } from '../calculator/battery';
+import { effectiveInverterEfficiency } from '../simulator/bridge';
+import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
+import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
+import { assessBlackout, createRequirement, type BlackoutAssessment, type Kit } from './meets';
+import { kitPrice } from './kitPrice';
 
-export const RECOMMENDER_LIMITS = { maxPanels: 30, maxBatteries: 8 };
-
-export interface CatalogInput {
-  panels: PanelSpec[];
-  batteries: BatterySpec[];
-  inverters: InverterSpec[];
-}
+export { electricalCandidates, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
 
 export interface RecommendedKit extends Kit {
   status: TechnicalVerificationStatus;
-  /** Precio total sólo si todo el catálogo utilizable tiene precio en una misma moneda. */
+  /** Precio total de los equipos cuando todos tienen precio en la misma moneda. */
   price?: { amount: number; currency: 'USD' | 'CUP' };
   /** Baterías con los mismos datos eléctricos, intercambiables en este kit. */
   equivalentBatteries: BatterySpec[];
+  /** Diagnóstico orientativo de equilibrio; nunca sustituye la simulación obligatoria. */
+  batteryBalance?: BatteryBalanceAssessment;
+  /** Prueba independiente de 24 h continuas sin red, siempre calculada. */
+  blackoutAssessment?: BlackoutAssessment;
+}
+
+export const BATTERY_STORAGE_REFERENCE = { minimum: 1 / 3, maximum: 2 } as const;
+
+export interface BatteryBalanceAssessment {
+  /** Energía AC aproximada entregable dentro del SOC utilizable (kWh). */
+  usableAcStorageKwh: number;
+  /** Demanda nocturna de referencia multiplicada por la autonomía solicitada (kWh). */
+  targetNightKwh: number;
+  /** `usableAcStorageKwh / targetNightKwh`; null cuando no hay demanda nocturna. */
+  nightStorageRatio: number | null;
+  /** Energía diaria aproximada del campo PV, después de la eficiencia del sistema. */
+  estimatedPvDailyKwh: number;
+  /** Aporte AC→DC máximo estimado durante la ventana diaria de red (kWh). */
+  estimatedGridChargeDailyKwh: number;
+  /** Energía que aún debe aportar PV tras descontar el cargador AC (kWh). */
+  requiredPvDailyKwh: number;
+  /** `estimatedPvDailyKwh / requiredPvDailyKwh`; null si no hay demanda. */
+  dailyPvRatio: number | null;
+  withinStorageReference: boolean;
+  enoughEstimatedDailyPv: boolean;
+  preferred: boolean;
 }
 
 export interface Recommendation {
@@ -62,64 +85,113 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
   };
 }
 
-function pricing(catalog: CatalogInput): { currency?: 'USD' | 'CUP'; cost: (kit: Kit) => number } {
+function commonPriceCurrency(catalog: CatalogInput): 'USD' | 'CUP' | undefined {
   const all = [...catalog.panels, ...catalog.batteries, ...catalog.inverters];
   const currency = all[0]?.currency;
-  if (currency && all.every((item) => (item.price ?? 0) > 0 && item.currency === currency)) {
-    return { currency, cost: (k) => k.panelCount * k.panel.price! + k.batteryCount * k.battery.price! + k.inverter.price! };
-  }
-  // Sin precios completos se ordena por TAMAÑO con pesos relativos internos.
-  // No son precios y nunca se muestran.
-  return { cost: (k) => k.panelCount * k.panel.powerW * 0.25 + k.batteryCount * k.battery.nominalKwh * 250 + k.inverter.ratedW * 0.18 };
+  return currency && all.every((item) => (item.price ?? 0) > 0 && item.currency === currency)
+    ? currency
+    : undefined;
+}
+
+/**
+ * Evalúa el equilibrio del banco y del campo FV. Son referencias de
+ * dimensionamiento, no límites físicos: el veredicto obligatorio sigue
+ * siendo la simulación exacta de los 24 horarios.
+ */
+export function assessBatteryBalance(
+  household: HouseholdProfile,
+  params: DesignParams,
+  kit: Kit,
+): BatteryBalanceAssessment {
+  const energy = householdEnergySummary(household, params);
+  const pack = batteryPack(kit.battery, kit.batteryCount, params);
+  const inverterEfficiency = effectiveInverterEfficiency(kit.inverter, params);
+  const usableAcStorageKwh = pack.usableKwh * pack.dischargeEff * inverterEfficiency;
+  const targetNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
+  const nightStorageRatio = targetNightKwh > 0 ? usableAcStorageKwh / targetNightKwh : null;
+  const withinStorageReference = nightStorageRatio === null || (
+    nightStorageRatio >= BATTERY_STORAGE_REFERENCE.minimum - 1e-9 &&
+    nightStorageRatio <= BATTERY_STORAGE_REFERENCE.maximum + 1e-9
+  );
+
+  // Para entregar de nuevo la energía nocturna en AC, el banco debe reponer
+  // E_n/(η_descarga·η_inversor·η_carga). Los paneles y el cargador AC pueden
+  // aportar simultáneamente; se descuenta una estimación conservadora del
+  // aporte AC disponible durante la ventana diaria de red (3 h). La
+  // simulación horaria, no esta aproximación, decide la factibilidad real.
+  const rechargeEfficiency = pack.dischargeEff * inverterEfficiency * pack.chargeEff;
+  const rechargeKwh = energy.nightKwh > 0
+    ? energy.nightKwh / Math.max(0.1, rechargeEfficiency)
+    : 0;
+  const safetyFactor = Math.max(0, params.safetyFactor);
+  const combinedChargeLimitW = Math.min(
+    pack.maxChargeW,
+    Math.max(0, kit.inverter.maxChargeA) * Math.max(0, kit.battery.nominalV),
+  );
+  const chargerEfficiency = params.chargerEfficiency > 0 && params.chargerEfficiency <= 1
+    ? params.chargerEfficiency : 0.95;
+  const gridAcInputLimitW = Math.max(0, Math.min(
+    params.gridMaxPowerW,
+    kit.inverter.gridChargerW && kit.inverter.gridChargerW > 0 ? kit.inverter.gridChargerW : Number.POSITIVE_INFINITY,
+    kit.inverter.gridChargerA && kit.inverter.gridChargerA > 0
+      ? kit.inverter.gridChargerA * kit.battery.nominalV / chargerEfficiency
+      : Number.POSITIVE_INFINITY,
+  ));
+  const gridDcCurrentLimitW = kit.inverter.gridChargerA && kit.inverter.gridChargerA > 0
+    ? kit.inverter.gridChargerA * kit.battery.nominalV
+    : Number.POSITIVE_INFINITY;
+  const hasGridCharger = Boolean(
+    (kit.inverter.gridChargerW && kit.inverter.gridChargerW > 0) ||
+    (kit.inverter.gridChargerA && kit.inverter.gridChargerA > 0),
+  );
+  const estimatedGridChargeDailyKwh = hasGridCharger
+    ? Math.min(combinedChargeLimitW, pack.maxChargeW, gridDcCurrentLimitW, gridAcInputLimitW * chargerEfficiency)
+      * GRID_RETURN_WINDOW_HOURS / 1000 * pack.chargeEff
+    : 0;
+  const requiredPvDailyKwh = Math.max(0, (energy.dayKwh + rechargeKwh) * safetyFactor - estimatedGridChargeDailyKwh);
+  const estimatedPvDailyKwh =
+    (kit.panelCount * kit.panel.powerW / 1000) * Math.max(0, params.hsp) * Math.max(0, params.systemEfficiency);
+  const dailyPvRatio = requiredPvDailyKwh > 0 ? estimatedPvDailyKwh / requiredPvDailyKwh : null;
+  const enoughEstimatedDailyPv = dailyPvRatio === null || dailyPvRatio >= 1 - 1e-9;
+
+  return {
+    usableAcStorageKwh,
+    targetNightKwh,
+    nightStorageRatio,
+    estimatedPvDailyKwh,
+    estimatedGridChargeDailyKwh,
+    requiredPvDailyKwh,
+    dailyPvRatio,
+    withinStorageReference,
+    enoughEstimatedDailyPv,
+    preferred: withinStorageReference && enoughEstimatedDailyPv,
+  };
+}
+
+/**
+ * Orden lexicográfico expresado como escalar seguro: primero menor energía
+ * AC utilizable del banco, después menor potencia FV y por último menor
+ * inversor. El precio comercial nunca decide qué kit es el recomendado.
+ */
+export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
+  const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;
+  const maxInverterW = Math.max(...catalog.inverters.map((inverter) => inverter.ratedW), 0);
+  const pvWeight = maxInverterW + 1;
+  // Una diferencia de 1 Wh de almacenamiento utilizable domina cualquier
+  // diferencia posible de paneles e inversor dentro de los límites actuales.
+  const batteryWeight = (maxPvW + 1) * pvWeight + maxInverterW + 1;
+  return (kit) => {
+    const pack = batteryPack(kit.battery, kit.batteryCount, params);
+    const usableAcWh = Math.round(
+      pack.usableKwh * pack.dischargeEff * effectiveInverterEfficiency(kit.inverter, params) * 1000,
+    );
+    const pvW = kit.panelCount * kit.panel.powerW;
+    return usableAcWh * batteryWeight + pvW * pvWeight + kit.inverter.ratedW;
+  };
 }
 
 const batterySignature = (b: BatterySpec, priced: boolean) =>
-  [b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
-
-export interface Candidate {
-  base: Omit<Kit, 'panelCount'>;
-  /** Cantidades de paneles eléctricamente válidas, de menor a mayor. */
-  panelCounts: number[];
-  lowerBound: number;
-}
-
-/** Fase sin simulación: combinaciones que superan las comprobaciones eléctricas. */
-export function electricalCandidates(
-  household: HouseholdProfile,
-  catalog: CatalogInput,
-  params: DesignParams,
-  cost: (kit: Kit) => number,
-): Candidate[] {
-  const { continuousW, peakW } = electricalDemand(household, params);
-  const candidates: Candidate[] = [];
-  const arrays = new Map<string, boolean>();
-  for (const panel of catalog.panels) {
-    for (const inverter of catalog.inverters) {
-      for (const battery of catalog.batteries) {
-        for (let batteryCount = 1; batteryCount <= RECOMMENDER_LIMITS.maxBatteries; batteryCount += 1) {
-          const panelCounts: number[] = [];
-          for (let panelCount = 1; panelCount <= RECOMMENDER_LIMITS.maxPanels; panelCount += 1) {
-            const key = `${panel.id}|${inverter.id}|${panelCount}`;
-            let connectable = arrays.get(key);
-            if (connectable === undefined) {
-              connectable = checkBalancedArrayConfiguration(panel, inverter, panelCount, params).status === 'verified';
-              arrays.set(key, connectable);
-            }
-            if (!connectable) continue;
-            const check = checkInverterCompatibility({
-              inverter, battery, panel, panelCount, batteryCount, continuousW, peakW, voltage: household.voltage, params,
-            });
-            if (check.compatible) panelCounts.push(panelCount);
-          }
-          if (!panelCounts.length) continue;
-          const base = { panel, inverter, battery, batteryCount };
-          candidates.push({ base, panelCounts, lowerBound: cost({ ...base, panelCount: panelCounts[0] }) });
-        }
-      }
-    }
-  }
-  return candidates.sort((a, b) => a.lowerBound - b.lowerBound);
-}
+  [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
 
 /** Tamaño de un kit en las tres magnitudes que se comparan entre niveles. */
 export interface KitSize {
@@ -173,17 +245,17 @@ interface Floor {
   step: number;
 }
 
-/** El kit más barato que cumple, con sus paneles mínimos; `floor` fija el tamaño mínimo. */
-function cheapest(
+/** El kit de menor capacidad que cumple, con sus paneles mínimos. */
+function bestByCapacity(
   candidates: Candidate[],
-  cost: (kit: Kit) => number,
+  priority: (kit: Kit) => number,
   check: ReturnType<typeof createRequirement>['check'],
   floor?: Floor,
 ): { kit: Kit; powerStatus: 'verified' | 'partial' } | null {
   let best: { kit: Kit; powerStatus: 'verified' | 'partial' } | null = null;
-  let bestCost = Infinity;
+  let bestPriority = Infinity;
   for (const { base, panelCounts, lowerBound } of candidates) {
-    if (lowerBound >= bestCost) break;
+    if (lowerBound >= bestPriority) break;
     if (floor) {
       const size = baseSize(base);
       if (!notSmaller(size, floor.size)) continue;
@@ -191,7 +263,7 @@ function cheapest(
     }
     const counts = panelCounts.filter(
       (panelCount) =>
-        cost({ ...base, panelCount }) < bestCost &&
+        priority({ ...base, panelCount }) < bestPriority &&
         (!floor || panelCount * base.panel.powerW >= floor.size.pvW - EPS),
     );
     if (!counts.length) continue;
@@ -209,7 +281,7 @@ function cheapest(
       }
     }
     best = { kit: { ...base, panelCount: counts[high] }, powerStatus };
-    bestCost = cost(best.kit);
+    bestPriority = priority(best.kit);
   }
   return best;
 }
@@ -229,10 +301,26 @@ export function recommend(
   tier: RecommendationTierId,
   options: RecommendOptions = {},
 ): Recommendation {
+  return recommendTier(household, catalog, params, tier, options, createCandidateGenerator(params));
+}
+
+function recommendTier(
+  household: HouseholdProfile,
+  catalog: CatalogInput,
+  params: DesignParams,
+  tier: RecommendationTierId,
+  options: RecommendOptions,
+  generate: ReturnType<typeof createCandidateGenerator>,
+): Recommendation {
   const profile = householdForTier(household, tier);
   const included = new Set(profile.appliances.map((a) => a.id));
   const excluded = household.appliances.filter((a) => !included.has(a.id)).map((a) => a.name);
   const none = (reason: string, simulations = 0): Recommendation => ({ tier, kit: null, reason, excluded, simulations });
+
+  const voltageRequirements = applianceVoltageRequirements(profile.appliances);
+  if (voltageRequirements.unassignedVoltageCount > 0) {
+    return none('Selecciona 110 V o 220 V en todos los equipos antes de recomendar un inversor.');
+  }
 
   if (!(householdEnergySummary(profile, params).dailyKwh > 0)) {
     return none('Ningún equipo de tu casa entra en este nivel.');
@@ -241,28 +329,63 @@ export function recommend(
   if (!eligible.panels.length || !eligible.batteries.length || !eligible.inverters.length) {
     return none('Faltan equipos con datos completos en el catálogo.');
   }
-  const { cost, currency } = pricing(eligible);
+  const currency = commonPriceCurrency(eligible);
+  const priority = createKitSelectionPriority(eligible, params);
   const groups = new Map<string, BatterySpec[]>();
   for (const battery of eligible.batteries) {
     const key = batterySignature(battery, Boolean(currency));
     groups.set(key, [...(groups.get(key) ?? []), battery]);
   }
   const batteries = [...groups.values()].map((group) => group[0]);
-  const candidates = electricalCandidates(profile, { ...eligible, batteries }, params, cost);
+  const candidates = generate(profile, { ...eligible, batteries }, priority);
   if (!candidates.length) {
     return none('Ningún inversor del catálogo admite a la vez la potencia de tus equipos, la batería y los paneles.');
   }
 
   const { check, stats } = createRequirement(profile, params, tier === 'blackout');
-  // Con kit anterior: 1.º el más barato que sea mayor (MIN_SIZE_STEP más inversor
-  // o batería); 2.º si no hay, el más barato que no sea menor (suele ser el mismo
-  // kit). Si tampoco existe, no se recomienda un nivel menor.
+  const balanceCache = new Map<string, BatteryBalanceAssessment>();
+  const balanceOf = (kit: Kit) => {
+    const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+    const cached = balanceCache.get(key);
+    if (cached) return cached;
+    const assessment = assessBatteryBalance(profile, params, kit);
+    balanceCache.set(key, assessment);
+    return assessment;
+  };
+  // Primera pasada: sólo candidatos equilibrados que además superan TODOS los
+  // escenarios. Segunda pasada: si no existe ninguno, se permite un candidato
+  // físicamente válido, que llevará una advertencia de equilibrio en la UI.
+  const balancedCheck: typeof check = (kit) => balanceOf(kit).preferred ? check(kit) : 'fails';
+
+  // La escalera sigue creciendo si el catálogo lo permite. Dentro de cada
+  // fase se prioriza el menor almacenamiento utilizable, luego PV e inversor.
   const floorSize = options.previous ? kitSize(options.previous) : null;
-  const best =
-    floorSize
-      ? cheapest(candidates, cost, check, { size: floorSize, step: MIN_SIZE_STEP }) ||
-        cheapest(candidates, cost, check, { size: floorSize, step: 0 })
-      : cheapest(candidates, cost, check);
+  const strictFloor: Floor | undefined = floorSize
+    ? { size: floorSize, step: MIN_SIZE_STEP }
+    : undefined;
+  const nonSmallerFloor: Floor | undefined = floorSize
+    ? { size: floorSize, step: 0 }
+    : undefined;
+  let best: ReturnType<typeof bestByCapacity> = null;
+
+  // No repetir el kit anterior antes de buscar una alternativa mayor válida.
+  // Orden de preferencia: kit mayor equilibrado, kit mayor físicamente válido,
+  // luego repetir/no reducir el kit si el catálogo realmente no permite crecer.
+  const searches: Array<{ check: typeof check; floor?: Floor }> = floorSize
+    ? [
+        { check: balancedCheck, floor: strictFloor },
+        { check, floor: strictFloor },
+        { check: balancedCheck, floor: nonSmallerFloor },
+        { check, floor: nonSmallerFloor },
+      ]
+    : [
+        { check: balancedCheck },
+        { check },
+      ];
+  for (const search of searches) {
+    best = bestByCapacity(candidates, priority, search.check, search.floor);
+    if (best) break;
+  }
 
   if (!best) {
     return none(
@@ -273,16 +396,22 @@ export function recommend(
     );
   }
   const { kit, powerStatus } = best;
+  const batteryBalance = balanceOf(kit);
+  // La prueba de 24 h sin red se calcula para cada kit que llega a la interfaz.
+  // Sólo el nivel blackout la usa como condición obligatoria de selección.
+  const blackoutAssessment = assessBlackout(profile, params, kit);
   const { continuousW, peakW } = electricalDemand(profile, params);
-  const { status: technicalStatus } = checkInverterCompatibility({ ...kit, continuousW, peakW, voltage: household.voltage, params });
+  const { status: technicalStatus } = checkInverterCompatibility({ ...kit, continuousW, peakW, ...voltageRequirements, params });
   const status = technicalStatus === 'verified' && powerStatus !== 'verified' ? 'partial' : technicalStatus;
   return {
     tier,
     kit: {
       ...kit,
       status,
-      price: currency ? { amount: cost(kit), currency } : undefined,
+      price: kitPrice(kit),
       equivalentBatteries: (groups.get(batterySignature(kit.battery, Boolean(currency))) ?? []).slice(1),
+      batteryBalance,
+      blackoutAssessment,
     },
     reason: null,
     excluded,
@@ -299,11 +428,37 @@ export function lastKit(results: Recommendation[]): RecommendedKit | undefined {
   return undefined;
 }
 
+/**
+ * Secuencia incremental para calcular un nivel por turno del navegador sin
+ * regenerar las combinaciones eléctricas en cada nivel. `next()` devuelve
+ * undefined después del último nivel.
+ */
+export function createRecommendationSequence(
+  household: HouseholdProfile,
+  catalog: CatalogInput,
+  params: DesignParams,
+): { next: () => Recommendation | undefined } {
+  const results: Recommendation[] = [];
+  const generate = createCandidateGenerator(params);
+  return {
+    next: () => {
+      const tier = TIER_IDS[results.length];
+      if (!tier) return undefined;
+      const result = recommendTier(household, catalog, params, tier, { previous: lastKit(results) }, generate);
+      results.push(result);
+      return result;
+    },
+  };
+}
+
 /** Los tres niveles en orden, cada uno mayor que el anterior. */
 export function recommendAll(household: HouseholdProfile, catalog: CatalogInput, params: DesignParams): Recommendation[] {
+  const sequence = createRecommendationSequence(household, catalog, params);
   const results: Recommendation[] = [];
-  for (const tier of TIER_IDS) {
-    results.push(recommend(household, catalog, params, tier, { previous: lastKit(results) }));
+  let next = sequence.next();
+  while (next) {
+    results.push(next);
+    next = sequence.next();
   }
   return results;
 }

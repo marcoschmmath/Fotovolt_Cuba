@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { AppProvider } from '../app/AppContext';
-import { SHOWCASE_FEATURED, SHOWCASE_KITS, SHOWCASE_PHOTOS } from '../domain/catalog/showcaseMerchandising';
+import { SHOWCASE_FEATURED, SHOWCASE_PHOTOS } from '../domain/catalog/showcaseMerchandising';
+import { SHOWCASE } from '../domain/catalog/showcase';
 
 let host: HTMLDivElement;
 let root: Root;
@@ -46,8 +47,10 @@ const click = async (element: HTMLElement) => {
 const heading = () => host.querySelector('main h1')?.textContent;
 
 describe('vitrina pública', () => {
-  it('navega del destacado a la explicación, ficha, kit y consulta con modelos exactos', async () => {
-    const kit = SHOWCASE_KITS[0];
+  it('navega del destacado a la explicación y la ficha de una oferta sin inventar un kit', async () => {
+    const featured = SHOWCASE_FEATURED[0];
+    const item = SHOWCASE.find(({ id }) => id === featured.equipmentId)!;
+    expect(featured.kitId).toBeUndefined();
     await render();
     expect(host.querySelectorAll('.showcase__feature')).toHaveLength(SHOWCASE_FEATURED.length);
     await click(link('Ver cómo funciona'));
@@ -57,19 +60,11 @@ describe('vitrina pública', () => {
     await click(host.querySelector<HTMLButtonElement>('button[aria-label="Volver"]')!);
     expect(heading()).toBe('Cómo funciona');
     await click(link('Ver ficha, fotos y precios'));
-    expect(heading()).toContain(kit.inverter.model);
+    expect(heading()).toContain(item.model);
     expect(host.textContent).toContain('Características');
     expect(host.textContent).toContain('Precios');
-    expect(new URL(link('Consultar este equipo').href).searchParams.get('text')).toContain(kit.inverter.model);
-    await click(link(`Ver el kit: ${kit.title}`));
-    expect(heading()).toBe(kit.title);
-    expect(host.textContent).toContain(`${kit.panelCount} × ${kit.panel.brand} ${kit.panel.model}`);
-    expect(host.textContent).toContain('Qué confirmar antes de comprar');
-    const url = new URL(link('Consultar este kit por WhatsApp').href);
-    expect(url.hostname).toBe('wa.me');
-    expect(url.searchParams.get('text')).toContain(kit.battery.model);
-    await click(host.querySelector<HTMLButtonElement>('button[aria-label="Volver"]')!);
-    expect(heading()).toContain('próximo apagón');
+    expect(new URL(link('Consultar este equipo').href).searchParams.get('text')).toContain(item.model);
+    expect(host.textContent).not.toContain('Kits con este equipo');
   });
 
   it('muestra la foto registrada y vuelve a la ilustración cuando falla', async () => {

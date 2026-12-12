@@ -163,7 +163,6 @@ describe('A5 — una sola definición de autonomía (C5)', () => {
       panel: panel(),
       battery: battery(),
       inverters: [inverter()],
-      voltage: 'both',
       grid: grid({}, p),
       solar: solarFromParams(p),
     });
@@ -249,7 +248,6 @@ describe('A8 — sin cargas no se emite «ningún inversor compatible» (M17)', 
       panel: panel(),
       battery: battery(),
       inverters: [inverter()],
-      voltage: 'both',
       grid: grid({}, p),
       solar: solarFromParams(p),
     });

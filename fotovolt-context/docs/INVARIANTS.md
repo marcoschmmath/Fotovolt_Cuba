@@ -70,6 +70,19 @@ Se han discutido los siguientes requisitos de búsqueda/optimización. Antes de 
 
 Estos límites son objetivos de diseño previamente solicitados, no una afirmación de que el algoritmo actual ya los cumpla. Los tests del recomendador son la autoridad para conocer el contrato activo.
 
+### Contrato activo de cobertura y selección (diciembre de 2026)
+
+- Un kit recomendado debe superar **los 24 escenarios** de retorno de red: una ventana de 3 h que empieza en cada hora del día. No se acepta por mediana, promedio ni por una muestra parcial.
+- En cada uno de esos escenarios se exige balance válido, energía no servida no superior a la tolerancia numérica del motor, cero comidas sin preparar y recuperación del SOC inicial (08:00, 30 % o el mínimo físico si es mayor).
+- El nivel `blackout` añade el escenario de 24 h sin red. En ese escenario se exige atender las cargas y comidas, pero no recuperar el SOC inicial porque no hay red.
+- El recomendador y la pantalla de resultados deben usar el mismo constructor/evaluador de escenarios. No duplicar la configuración inicial, el cálculo de reserva ni la política de cocina.
+- En `essential`, si no hay alternativa para cocinar o la política de sustitución es `never`, se conservan todas las comidas del hogar. Sólo se pueden retirar comidas no esenciales cuando existe una alternativa y la política permite sustituirlas.
+- La selección prioriza menor energía AC utilizable del banco; después, menor potencia FV y menor inversor. Los precios se muestran, pero no determinan qué kit se recomienda.
+- Se prefiere un banco cuya energía AC utilizable esté entre 1/3 y 2 veces la demanda nocturna de referencia (ajustada por la autonomía configurada) y un campo FV cuya producción diaria estimada alcance para la carga diurna y la reposición nocturna con el margen de diseño.
+- Ese rango de batería y el balance diario PV son **preferencias de dimensionamiento**, no límites físicos ni sustitutos de la simulación temporal. Si ningún candidato equilibrado supera la simulación, puede ofrecerse un candidato desequilibrado sólo si supera todos los escenarios obligatorios; la tarjeta debe advertirlo explícitamente.
+- La estimación diaria FV usa HSP, eficiencia global del sistema, demanda diurna y eficiencia de la cadena de carga/descarga. Es un filtro orientativo; la simulación de 24 horarios sigue siendo la autoridad para aceptar/rechazar.
+- Al pasar un kit a Resultado, se conserva su `recommendationTier`. Si se quita ese nivel para evaluar toda la vivienda, se está cambiando deliberadamente la demanda y el resultado debe explicarlo.
+
 ## 7. Compatibilidad de componentes y estaciones integradas
 
 - No recomendar componentes que incumplan las restricciones eléctricas conocidas.

@@ -1,21 +1,21 @@
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
 import { LearnLink } from '../ui/LearnLink';
 import { learnPath } from '../domain/learn/topics';
-import { groupDescription, groupRecommendations, groupTitle } from '../domain/recommender/groups';
-import { lastKit, recommend, type Recommendation } from '../domain/recommender/recommend';
+import { groupDescription, groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
+import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
-import { Button, Note, fmtKwh, fmtMoney, fmtW } from '../ui/components';
+import { Button, Note } from '../ui/components';
 
-/**
- * Hasta tres kits, cada uno mayor que el anterior, calculados en el teléfono a
- * partir de la casa guardada. Si varios niveles acaban en el mismo kit, se
- * muestra una sola tarjeta.
- */
+import { KitCard } from './recommendations/KitCard';
+import { KitRail } from './recommendations/KitRail';
+import { KitAlternatives } from './recommendations/KitAlternatives';
+import './recommendations/kits.css';
+
 function RecommendationsScreen({ navigate, householdId }: { navigate: (path: string) => void; householdId?: string }) {
   const { state, patch } = useApp();
   const household = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
@@ -28,21 +28,27 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
     if (!household) return;
     let timer = 0;
     const done: Recommendation[] = [];
-    const next = (index: number) => {
-      if (index >= TIER_IDS.length) {
-        setResults(done);
-        return;
-      }
+    const sequence = createRecommendationSequence(household, { panels, batteries, inverters }, systemParams());
+    const next = () => {
       timer = window.setTimeout(() => {
-        // Cada nivel parte del kit del anterior para ser mayor que él.
-        const result = recommend(household, { panels, batteries, inverters }, systemParams(), TIER_IDS[index], { previous: lastKit(done) });
+        // Se comparte la generación de candidatos y se pinta cada nivel al terminarlo.
+        const result = sequence.next();
+        if (!result) return;
         done.push(result);
-        next(index + 1);
+        setResults([...done]);
+        if (done.length < TIER_IDS.length) next();
       }, 30);
     };
-    next(0);
+    next();
     return () => window.clearTimeout(timer);
   }, [household, panels, batteries, inverters]);
+
+  const groups = useMemo(() => groupRecommendations(results), [results]);
+  const configurations = groups.flatMap(({ tiers, result }) =>
+    result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier }, excluded: result.excluded }] : []);
+  const omittedKeys = useMemo(() => groups.flatMap(({ result }) => result.kit ? [kitKey(result.kit)] : []), [groups]);
+  const [main, ...otherLevels] = configurations;
+  const complete = results.length === TIER_IDS.length;
 
   if (!household) {
     return (
@@ -53,7 +59,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
     );
   }
 
-  const use = ({ kit, tier }: Recommendation) => {
+  const select = ({ kit, tier }: Pick<Recommendation, 'kit' | 'tier'>) => {
     if (!kit) return;
     // El mismo kit ya guardado se abre; no se duplica.
     const existing = state.installations.find((i) =>
@@ -95,51 +101,50 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
 
   return (
     <div className="stack kits-screen">
-      <ScreenHeading label="Comparador · Kits recomendados" icon="layers" title="Kits para tu casa">
-        Para «{household.name}», probados con la corriente volviendo 3 horas a cualquier hora del día.
+      <ScreenHeading label="Kits recomendados" icon="layers" title="Kits para tu casa">
+        Configuraciones calculadas con los equipos y hábitos de «{household.name}».
       </ScreenHeading>
 
-      {results.length === 0 && (
-        <p className="field__hint" role="status">Calculando…</p>
+      {!complete && (
+        <p className="field__hint" role="status">{results.length === 0 ? 'Calculando…' : `Calculando nivel ${results.length + 1} de ${TIER_IDS.length}…`}</p>
       )}
 
-      {groupRecommendations(results).map(({ tiers, result }) => {
-        const title = groupTitle(tiers);
-        const { kit } = result;
-        return (
-          <section className="block" key={tiers.join('-')} aria-label={title}>
-            <h2>{title}</h2>
-            <p className="field__hint">{groupDescription(tiers)}</p>
-            {kit ? (
-              <>
-                <ul className="kit-list">
-                  <li><strong>{kit.panelCount} × {kit.panel.powerW} W</strong>{kit.panel.brand} {kit.panel.model}</li>
-                  <li><strong>{kit.batteryCount} × {fmtKwh(kit.battery.nominalKwh)}</strong>{kit.battery.brand} {kit.battery.model}</li>
-                  <li><strong>Inversor de {fmtW(kit.inverter.ratedW)}</strong>{kit.inverter.brand} {kit.inverter.model}</li>
-                </ul>
-                {kit.equivalentBatteries.length > 0 && (
-                  <p className="field__hint">Con los mismos datos sirve: {kit.equivalentBatteries.map((b) => `${b.brand} ${b.model}`).join('; ')}.</p>
-                )}
-                {kit.price && <p><strong>Equipos: {fmtMoney(kit.price.amount, kit.price.currency)}</strong></p>}
-                {result.excluded.length > 0 && <p className="field__hint">No incluye: {result.excluded.join(', ')}.</p>}
-                {kit.status !== 'verified' && <Note level="warning">Faltan datos para confirmar la conexión eléctrica. Que lo revise un instalador.</Note>}
-                <Button full onClick={() => use(result)}>Ver cómo funciona</Button>
-              </>
-            ) : (
-              <Note level="info">{result.reason}</Note>
-            )}
-          </section>
-        );
-      })}
+      {main && (
+        <KitCard feature kit={main.choice.kit} title={groupTitle(main.tiers)}
+          description={groupDescription(main.tiers)} excluded={main.excluded} onSelect={() => select(main.choice)} />
+      )}
+
+      {main && complete && (
+        <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
+          main={main.choice} omittedKeys={omittedKeys} onSelect={select} />
+      )}
+
+      {otherLevels.length > 0 && (
+        <KitRail title="Otros niveles de cobertura" description="Kits calculados para cubrir más consumos de tu casa."
+          count={otherLevels.length}>
+          {otherLevels.map(({ tiers, choice, excluded }) => (
+            <li key={kitKey(choice.kit)}>
+              <KitCard kit={choice.kit} title={groupTitle(tiers)} description={groupDescription(tiers)}
+                excluded={excluded} onSelect={() => select(choice)} />
+            </li>
+          ))}
+        </KitRail>
+      )}
+
+      {groups.filter(({ result }) => !result.kit).map(({ tiers, result }) => (
+        <section className="block" key={tiers.join('-')}>
+          <h2>{groupTitle(tiers)}</h2>
+          <Note level="info">{result.reason}</Note>
+        </section>
+      ))}
 
       <LearnLink topic="sistema" onOpen={(topic) => navigate(learnPath(topic, `/recomendar?hogar=${household.id}`))} />
 
-      {results.length === TIER_IDS.length && (
+      {complete && (
         <>
           <p className="field__hint">
-            Es una orientación calculada con tu catálogo, no un presupuesto.
-            {results.some((r) => r.kit?.price) ? '' : ' Como faltan precios, se elige el conjunto más pequeño, que puede no ser el más barato.'}
-            {' '}Confirma disponibilidad y fichas antes de comprar.
+            Los precios, cuando están disponibles, son solo de los equipos. No incluyen instalación ni accesorios.
+            Confirma disponibilidad y fichas antes de comprar.
           </p>
           <Button variant="quiet" full icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
         </>

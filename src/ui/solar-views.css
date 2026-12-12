@@ -13,7 +13,7 @@
 .screen-heading h1 { max-width: 24ch; font-size: clamp(1.8rem, 4vw, 2.85rem); }
 .household-equipment { display: grid; gap: 1rem; align-items: start; }
 .system-wizard .slot { --component-ink: var(--primary); border-block-start: 3px solid var(--component-ink); }
-.system-wizard .slot--panels { --component-ink: var(--solar); }
+.system-wizard .slot--panels { --component-ink: var(--solar-line); }
 .system-wizard .slot--batteries { --component-ink: var(--storage); }
 .system-wizard .slot__rating { color: var(--component-ink); font-size: clamp(1.45rem, 3vw, 2rem); font-variant-numeric: tabular-nums; line-height: 1.15; }
 .result-screen .verdict { margin-inline: 0; border: 1px solid; border-inline-start-width: 4px; border-radius: var(--radius); }

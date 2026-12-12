@@ -2,7 +2,7 @@ import { useApp } from '../../app/AppContext';
 import { EquipmentBoundary } from '../../app/EquipmentBoundary';
 import { useEvaluation } from '../../app/useCalculation';
 import { systemVerdict } from '../../app/verdict';
-import { checkInverterCompatibility } from '../../domain/calculator/inverter';
+import { applianceVoltageRequirements, checkInverterCompatibility } from '../../domain/calculator/inverter';
 import { electricalDemand } from '../../domain/calculator/loads';
 import type { HouseholdProfile } from '../../domain/household/types';
 import type { SystemConfiguration } from '../../domain/system/types';
@@ -19,7 +19,7 @@ function Verdict({ home, installation, fallback }: {
     inverter: active.inverter, battery: active.battery, panel: active.panel,
     panelCount: installation.panelCount, batteryCount: installation.batteryCount,
     ...electricalDemand(active.household ?? home, installation.params),
-    voltage: home.voltage, params: installation.params,
+    ...applianceVoltageRequirements((active.household ?? home).appliances), params: installation.params,
   });
   return `${systemVerdict(evaluation.behaviors.usual, check.status).title}.`;
 }

@@ -32,12 +32,18 @@ export function householdForTier(household: HouseholdProfile, tier?: Recommendat
       : priority !== 'discretionary';
   });
   const ids = new Set(appliances.map((appliance) => appliance.id));
+  // Si no existe una alternativa para cocinar, o la familia ha elegido no
+  // sustituir nunca la cocina eléctrica, TODAS las comidas siguen siendo
+  // obligatorias incluso en el nivel «Lo imprescindible». El nivel sólo puede
+  // reducir comidas opcionales cuando realmente se permite usar combustible.
+  const mealsMustBeElectrical =
+    !household.cooking.hasAlternativeFuel || household.cooking.substitution === 'never';
   const result: HouseholdProfile = {
     ...household,
     appliances,
-    // Sin combustible el simulador mantiene todas las comidas, así que sólo
-    // se pueden quitar de la lista, no desactivar.
-    activities: tier === 'essential' ? household.activities.filter((activity) => activity.essential) : household.activities,
+    activities: tier === 'essential' && !mealsMustBeElectrical
+      ? household.activities.filter((activity) => activity.essential)
+      : household.activities,
     night: { essentialIds: household.night.essentialIds.filter((id) => ids.has(id)) },
   };
   cache.set(household, { ...cache.get(household), [tier]: result });

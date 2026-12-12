@@ -1,3 +1,4 @@
+import { BatteryDischargeSummary } from '../ui/BatteryDischargeSummary';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -7,7 +8,7 @@ import { DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W } from '../domain/core/defaults';
 import { batteryPack } from '../domain/calculator/battery';
 import { electricalDemand } from '../domain/calculator/loads';
 import { householdForTier, TIER_INFO } from '../domain/household/tiers';
-import { checkInverterCompatibility } from '../domain/calculator/inverter';
+import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../domain/calculator/pv';
 import { learnPath, type LearnTopicId } from '../domain/learn/topics';
 import { uid } from '../domain/persistence/storage';
@@ -149,14 +150,17 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
     ? checkBalancedArrayConfiguration(panel, inverter, draft.panelCount, draft.params)
     : null;
   const profile = householdForTier(household, draft.recommendationTier);
+  const voltageRequirements = applianceVoltageRequirements(profile.appliances);
+  const missingApplianceVoltage = voltageRequirements.unassignedVoltageCount > 0;
   const technicalCheck = panel && battery && inverter && draft.panelCount > 0 && draft.batteryCount > 0
     ? checkInverterCompatibility({
         inverter, battery, panel, panelCount: draft.panelCount, batteryCount: draft.batteryCount,
         ...electricalDemand(profile, draft.params),
-        voltage: household.voltage, params: draft.params,
+        ...voltageRequirements, params: draft.params,
       })
     : null;
   const gridChargerW = inverter?.gridChargerW ?? 0;
+  const gridChargerA = inverter?.gridChargerA ?? 0;
   const basicDataReady = Boolean(
     panel && panel.powerW > 0 && battery && battery.nominalKwh > 0 && battery.nominalV > 0 &&
     inverter && inverter.ratedW > 0 && inverter.maxPvInputW > 0 && inverter.batteryVoltageV > 0
@@ -181,6 +185,11 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
   }
 
   function save() {
+    if (missingApplianceVoltage) {
+      setSaved('Selecciona 110 V o 220 V en todos los equipos antes de guardar el sistema.');
+      navigate(`/hogar?id=${householdId}&paso=1`);
+      return;
+    }
     const now = new Date().toISOString();
     const record: SystemConfiguration = {
       ...draft,
@@ -246,6 +255,13 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
         Elige los equipos que piensas comprar o que te ofrecen. Se prueban con el consumo de «{household.name}».
       </ScreenHeading>
 
+      {missingApplianceVoltage && (
+        <Note level="warning" title="Falta indicar el voltaje de algunos equipos">
+          Completa la tensión de cada equipo antes de validar la instalación.{' '}
+          <button type="button" className="linkish" onClick={() => navigate(`/hogar?id=${householdId}&paso=1`)}>Completar voltajes</button>
+        </Note>
+      )}
+
       {draft.recommendationTier && draft.recommendationTier !== 'blackout' && (
         <Note level="info" title={`Kit «${TIER_INFO[draft.recommendationTier].label}»`}>
           Se calcula sólo con los consumos de ese nivel.{' '}
@@ -303,6 +319,7 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
           <p className="field__hint">
             {pack ? `Energía utilizable: ${fmtKwh(pack.usableKwh)}. ` : ''}Se calculan como baterías iguales conectadas en paralelo.
           </p>
+          {battery && <BatteryDischargeSummary battery={battery} count={draft.batteryCount} inverter={inverter} />}
           <LearnLink topic="sistema" label="¿Qué significan Wh y kWh en una batería?" onOpen={learn} />
         </>
       ))}
@@ -317,9 +334,11 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
             </select>
           </Field>
           <p className="field__hint">
-            {gridChargerW > 0
-              ? `Puede cargar la batería desde la red (${gridChargerW} W).`
-              : 'No declara cargador desde la red: la simulación no contará con esa recarga.'}
+            {gridChargerA > 0
+              ? `Puede cargar la batería desde la red hasta ${gridChargerA} A en el lado DC${gridChargerW > 0 ? ` (entrada AC máxima ${gridChargerW} W)` : ''}.`
+              : gridChargerW > 0
+                ? `Puede cargar la batería desde la red (${gridChargerW} W de entrada AC).`
+                : 'No declara cargador desde la red: la simulación no contará con esa recarga.'}
           </p>
           {inverter && inverter.acVoltages.length === 0 && (
             <Note level="info">No se conoce la tensión de salida de este inversor: queda sin verificar.</Note>
@@ -403,7 +422,7 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
       <div className="action-bar">
         {missingQuantity && <p className="action-bar__summary">Indica al menos un panel y una batería.</p>}
         <div className="action-bar__buttons">
-          <Button icon="chevron" trailing onClick={save} disabled={missingQuantity || !basicDataReady}>
+          <Button icon="chevron" trailing onClick={save} disabled={missingQuantity || !basicDataReady || missingApplianceVoltage}>
             Ver resultado
           </Button>
         </div>

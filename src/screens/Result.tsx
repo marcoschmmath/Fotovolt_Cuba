@@ -1,38 +1,42 @@
+import { BatteryDischargeSummary } from '../ui/BatteryDischargeSummary';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { coveragePercent } from '../ui/coverageText';
-import { useMemo, useState } from 'react';
-import { cookingActivities } from '../domain/household/types';
+import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { useEvaluation, useHouseholdComparison } from '../app/useCalculation';
 import { systemVerdict } from '../app/verdict';
-import { type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
-import { scenarioById, HIGHLIGHT_SCENARIO_IDS } from '../domain/simulator/gridScenarios';
-import { buildEnergySystemConfig, socFloorByInterval, nightEssentialKwh } from '../domain/simulator/bridge';
-import { simulate } from '../domain/simulator/engine';
+import { worstReturnScenario, type CookingMode, type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
+import { GRID_RETURN_WINDOW_HOURS } from '../domain/simulator/gridScenarios';
+import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { householdEnergySummary } from '../domain/calculator/loads';
 import { electricalDemand } from '../domain/calculator/loads';
 import { TIER_INFO } from '../domain/household/tiers';
-import { checkInverterCompatibility } from '../domain/calculator/inverter';
-import { batteryPack } from '../domain/calculator/battery';
-import { SocChart } from '../ui/charts';
+import { cookingActivities } from '../domain/household/types';
+import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
+import { ResultScenario } from './ResultScenario';
 import { Icon } from '../ui/icons';
-import { Button, Panel, SectionTitle, Segmented, Stat, Toast, fmtKwh, fmtW } from '../ui/components';
+import { Button, Note, Panel, SectionTitle, Segmented, Toast, fmtW } from '../ui/components';
 
-type Behavior = 'usual' | 'flexible';
+type View = 'worst' | 'blackout';
+const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
+  { value: 'worst', label: 'Peor caso con red' },
+  { value: 'blackout', label: 'Apagón de 24 h' },
+];
 
-const BEHAVIOR_LABELS: Array<{ value: Behavior; label: string }> = [
+const BEHAVIOR_LABELS: Array<{ value: CookingMode; label: string }> = [
   { value: 'usual', label: 'Cocino como siempre' },
   { value: 'flexible', label: 'Adelanto la cocción' },
 ];
 const cents = (value: number) => coveragePercent(value);
 const level = (coverage: number) => (coverage >= 0.95 ? 'good' : coverage >= 0.7 ? 'mid' : 'bad');
-const DAY_PARTS = ['Madrugada', 'Mañana', 'Tarde', 'Noche'];
+const GRID_HOURS = Array.from({ length: 24 }, (_, index) => index + 1);
 
 function ResultScreen({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
   const { state, saveSnapshot } = useApp();
-  const { evaluation, active } = useEvaluation(state, installationId);
-  const [behavior, setBehavior] = useState<Behavior>('usual');
-  const [focusScenarioId, setFocusScenarioId] = useState<string | null>(null);
+  const [gridHours, setGridHours] = useState(GRID_RETURN_WINDOW_HOURS);
+  const [view, setView] = useState<View>('worst');
+  const [behavior, setBehavior] = useState<CookingMode>('usual');
+  const { evaluation, active } = useEvaluation(state, installationId, gridHours);
   const [toast, setToast] = useState('');
 
   const household = active.household;
@@ -40,29 +44,10 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const panel = active.panel;
   const battery = active.battery;
   const inverter = active.inverter;
-  const comparison = useHouseholdComparison(state, household?.id ?? '');
-  const initialSoc = system && battery
-    ? Math.min(1, Math.max(0.30, batteryPack(battery, system.batteryCount, system.params).minSoc))
-    : 0.30;
-
-  const intervals = useMemo(() => {
-    if (!household || !system || !panel || !battery || !inverter) return null;
-    const scenario = scenarioById(focusScenarioId ?? 'rt-09', system.params);
-    return simulate(
-      buildEnergySystemConfig({ household, system, panel, battery, inverter, gridAvailable: scenario.available }),
-      {
-        cooking: {
-          activities: cookingActivities(household),
-          mode: behavior,
-          substitution: household.cooking.substitution,
-          hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,
-        },
-        socFloorByInterval: socFloorByInterval(household, system.params, battery, system.batteryCount, inverter),
-        startHour: 8,
-        startSoc: initialSoc,
-      },
-    );
-  }, [household, system, panel, battery, inverter, focusScenarioId, behavior, initialSoc]);
+  const fullHousehold = system
+    ? state.households.find((candidate) => candidate.id === system.householdProfileId) ?? household
+    : household;
+  const comparison = useHouseholdComparison(state, household?.id ?? '', gridHours);
 
   const outcome: BehaviorOutcome | null = evaluation ? evaluation.behaviors[behavior] : null;
 
@@ -97,6 +82,12 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   }
 
   const nightKwh = nightEssentialKwh(household, system.params);
+  const excludedAppliances = fullHousehold?.appliances
+    .filter((appliance) => !household.appliances.some((included) => included.id === appliance.id))
+    .map(({ name }) => name) ?? [];
+  const meals = cookingActivities(household);
+  const mealsMandatory = meals.length > 0 &&
+    (!household.cooking.hasAlternativeFuel || household.cooking.substitution === 'never');
 
   const energy = householdEnergySummary(household, system.params);
   const save = () => {
@@ -113,6 +104,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         inverterEfficiency: system.params.inverterEfficiency,
         chargerEfficiency: system.params.chargerEfficiency,
         gridImportLimitW: system.params.gridMaxPowerW,
+        gridWindowHours: gridHours,
       },
       metrics: {
         coverageMedian: outcome.coverageMedian,
@@ -142,21 +134,15 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const technicalCheck = checkInverterCompatibility({
     inverter, battery, panel, panelCount: system.panelCount, batteryCount: system.batteryCount,
     ...electricalDemand(household, system.params),
-    voltage: household.voltage, params: system.params,
+    ...applianceVoltageRequirements(household.appliances), params: system.params,
   });
   const technicalIncompatibility = technicalCheck.status === 'incompatible';
 
   const verdict = systemVerdict(outcome, technicalCheck.status);
 
-  const selectedId = focusScenarioId ?? 'rt-09';
-  const selected = outcome.scenarios.find((s) => s.scenarioId === selectedId) ?? outcome.scenarios[0];
-  const why = HIGHLIGHT_SCENARIO_IDS.find((h) => h.id === selected.scenarioId)?.why;
-  const fuelName = household.cooking.fuelKind === 'charcoal' ? 'carbón' : household.cooking.fuelKind === 'gas' ? 'gas' : 'otro combustible';
-  const meals = selected.cookingMealsUnmet > 0
-    ? `${selected.cookingMealsUnmet} sin cocinar`
-    : selected.cookingMealsSubstituted > 0
-      ? `${selected.cookingMealsSubstituted} con ${fuelName}`
-      : 'Todas eléctricas';
+  const isBlackout = view === 'blackout';
+  const selected = isBlackout ? outcome.blackout : worstReturnScenario(outcome.scenarios);
+  const scenario = isBlackout ? evaluation.blackoutScenario : evaluation.scenarios.find(({ id }) => id === selected?.scenarioId);
 
   return (
     <div className="stack wizard-page result-screen">
@@ -164,95 +150,43 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         <span className="eyebrow verdict__label">03 / Evaluación del sistema</span>
         <p className="verdict__context">{household.name}, {system.name.toLowerCase()}</p>
         <h1>{verdict.title}</h1>
-        <p>{verdict.text}</p>
+        <p><strong>Evaluación con {gridHours} h de corriente al día.</strong> {verdict.text}</p>
         <p className="verdict__kit">
           {system.panelCount} × {panel.powerW} W de paneles, {system.batteryCount} × {battery.nominalKwh} kWh de batería e inversor de {fmtW(inverter.ratedW)}.
         </p>
+        <BatteryDischargeSummary battery={battery} count={system.batteryCount} inverter={inverter} />
       </section>
 
-      <section className="result-overview" aria-label="Indicadores de la evaluación">
-        <Stat label="Cobertura típica" value={outcome.balanceValid ? cents(outcome.coverageMedian) : 'No válida'} sub="24 horarios con retorno de red" />
-        <Stat label="Demanda diaria estimada" value={fmtKwh(energy.dailyKwh)} tone="demand" />
-        <Stat label="Energía no suministrada" value={outcome.balanceValid ? fmtKwh(outcome.unservedKwhWorst) : 'No válida'} tone="demand" sub="Peor horario con retorno de red" />
-        <Stat label="Batería mínima" value={outcome.balanceValid ? `${Math.round(Math.min(...outcome.scenarios.map((scenario) => scenario.minSoc)) * 100)} %` : 'No válida'} tone="storage" sub="Estado de carga en el peor caso" />
-      </section>
-
-      {system.recommendationTier && system.recommendationTier !== 'blackout' && (
-        <p className="field__hint">
-          Calculado sólo con «{TIER_INFO[system.recommendationTier].label.toLowerCase()}»: {household.appliances.map((a) => a.name).join(', ')}.
-        </p>
+      {system.recommendationTier && (
+        <Note level="info" title={`Alcance evaluado: ${TIER_INFO[system.recommendationTier].label}`}>
+          <p>Electrodomésticos incluidos: {household.appliances.map((appliance) => appliance.name).join(', ') || 'ninguno'}.</p>
+          {excludedAppliances.length > 0 && (
+            <p>No incluye estos equipos opcionales: {excludedAppliances.join(', ')}. Por tanto, la cobertura indicada no certifica esos consumos.</p>
+          )}
+          {mealsMandatory && <p>Como no hay sustitución de cocina, todas las comidas programadas se consideran obligatorias y están incluidas en esta evaluación.</p>}
+          {system.recommendationTier === 'blackout' && <p>Este nivel incluye todos los equipos registrados; además se comprueba por separado un apagón de 24 horas.</p>}
+        </Note>
       )}
 
-      <section className="block" aria-labelledby="segun-hora">
-        <h2 id="segun-hora">¿Y según a qué hora venga la corriente?</h2>
-        <p className="field__hint">Cada casilla supone 3 horas de corriente al día que empiezan a esa hora. El número es lo que queda cubierto.</p>
+      <section className="block" aria-labelledby="simulated-conditions">
+        <h2 id="simulated-conditions">Condiciones de la simulación</h2>
+        <Segmented value={view} options={VIEW_OPTIONS} label="Escenario a mostrar" onChange={setView} />
+        {!isBlackout && (
+          <label className="field">
+            <span>Horas de corriente al día</span>
+            <select value={gridHours} onChange={(event) => setGridHours(Number(event.target.value))}>
+              {GRID_HOURS.map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hora' : 'horas'}</option>)}
+            </select>
+            <small className="field__hint">Una sola ventana continua. Se muestra el horario que deja menos demanda cubierta.</small>
+          </label>
+        )}
         <Segmented value={behavior} options={BEHAVIOR_LABELS} label="Comportamiento de cocina" onChange={setBehavior} />
-        <div className="day-grid">
-          {DAY_PARTS.map((part, row) => (
-            <div className="day-grid__row" key={part}>
-              <span className="day-grid__part">{part}</span>
-              {outcome.scenarios.slice(row * 6, row * 6 + 6).map((item) => (
-                <button
-                  type="button"
-                  key={item.scenarioId}
-                  className={`hour is-${level(item.coverage)}`}
-                  aria-pressed={item.scenarioId === selected.scenarioId}
-                  aria-label={`Corriente de ${item.label}: cobertura ${cents(item.coverage)}`}
-                  onClick={() => setFocusScenarioId(item.scenarioId)}
-                >
-                  <small>{item.label.slice(0, 2)} h</small>
-                  <strong>{cents(item.coverage).replace(' %', '')}</strong>
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-        <p className="day-legend">
-          <span className="is-good">95 % o más</span>
-          <span className="is-mid">70 a 94 %</span>
-          <span className="is-bad">Menos de 70 %</span>
-        </p>
-
-        <div className="hour-detail" aria-live="polite">
-          <h3>Corriente de {selected.label}</h3>
-          {why && <p className="field__hint">{why}</p>}
-          <dl className="figures">
-            <div><dt>Cubierto</dt><dd>{cents(selected.coverage)}</dd></div>
-            <div><dt>Te faltaría</dt><dd>{fmtKwh(selected.unservedKwh)}</dd></div>
-            <div><dt>Tomado de la red</dt><dd>{fmtKwh(selected.gridKwh)}</dd></div>
-          </dl>
-          <p className="field__hint">Comidas: {meals}.</p>
-          {intervals && (
-            <>
-              <h4>Carga de la batería durante el día</h4>
-              <SocChart intervals={intervals.intervals} minSoc={system.params.minSoc + (household.night.essentialIds.length ? 0.01 : 0)} startHour={8} />
-              <p className="field__hint">Termina con {Math.round(intervals.totals.finalSoc * 100)} % de carga.</p>
-            </>
-          )}
-        </div>
       </section>
 
-      <section className="block" aria-labelledby="apagon">
-        <h2 id="apagon">Si no viene la corriente en todo el día</h2>
-        <p className="field__hint">Sólo cuentan los paneles y la batería.</p>
-        <dl className="figures">
-          <div><dt>Cubierto</dt><dd>{cents(outcome.blackout.coverage)}</dd></div>
-          <div><dt>Te faltaría</dt><dd>{fmtKwh(outcome.blackout.unservedKwh)}</dd></div>
-          <div><dt>Comidas sin cocinar</dt><dd>{outcome.blackout.cookingMealsUnmet}</dd></div>
-        </dl>
-        <p className="field__hint">Aprovechado del sol: {fmtKwh(outcome.blackout.pvUsedKwh)}. Sacado de la batería: {fmtKwh(outcome.blackout.batteryDischargeKwh)}.</p>
-      </section>
-
-      <section className="block" aria-labelledby="la-noche">
-        <h2 id="la-noche">La noche</h2>
-        <p>
-          {nightKwh <= 0
-            ? 'No marcaste equipos para la noche, así que no se reserva energía.'
-            : outcome.nightDeficitKwhWorst > 0
-              ? `Necesitas ${fmtKwh(nightKwh)} y en el peor caso te faltan ${fmtKwh(outcome.nightDeficitKwhWorst)}.`
-              : `Los ${fmtKwh(nightKwh)} que necesitas de noche quedan cubiertos.`}
-        </p>
-      </section>
+      {selected && scenario && (
+        <ResultScenario input={{ household, system, panel, battery, inverter }} outcome={selected}
+          scenario={scenario} behavior={behavior} blackout={isBlackout} initialSoc={outcome.initialSoc} nightKwh={nightKwh} />
+      )}
 
       {technicalCheck.status !== 'verified' && (
         <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'}`}>
@@ -272,7 +206,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           <button type="button" onClick={() => navigate(`/instalacion?hogar=${household.id}`)}><Icon name="plus" size={20} />Probar otro sistema y compararlo</button>
           <button type="button" onClick={() => navigate(`/instalacion?id=${system.id}`)}><Icon name="settings" size={20} />Cambiar los equipos de este sistema</button>
           <button type="button" onClick={() => navigate(`/hogar?id=${household.id}`)}><Icon name="house" size={20} />Cambiar mi casa</button>
-          <button type="button" onClick={() => navigate(`/simulacion?id=${system.id}`)}><Icon name="play" size={20} />Ver el día animado</button>
+          <button type="button" onClick={() => navigate(`/simulacion?id=${system.id}&escenario=${scenario?.id ?? ''}&red=${gridHours}&cocina=${behavior}`)}><Icon name="play" size={20} />Abrir simulación animada</button>
           <button type="button" onClick={save}><Icon name="doc" size={20} />Guardar este resultado</button>
         </div>
       </section>
@@ -287,7 +221,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
                   <strong>{row.inst.name}</strong>
                   <small>{row.panels} × {row.panelW} W · {row.kwh} kWh</small>
                 </div>
-                <span className={`pill is-${level(row.outcome!.coverageWorst)}`}><small>Peor hora</small>{cents(row.outcome!.coverageWorst)}</span>
+                <span className={`pill is-${level(row.outcome!.coverageWorst)}`}><small>Peor caso</small>{cents(row.outcome!.coverageWorst)}</span>
                 <span className={`pill is-${level(row.outcome!.blackout.coverage)}`}><small>Sin red</small>{cents(row.outcome!.blackout.coverage)}</span>
                 {row.inst.id === system.id
                   ? <span className="tag">Este</span>
@@ -300,9 +234,8 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
       <details className="more-info">
         <summary>Cómo se calculó</summary>
-        <p>La prueba comienza a las 08:00 con la batería al {Math.round(outcome.initialSoc * 100)} % y termina a las 08:00 del día siguiente. Cobertura típica: {cents(outcome.coverageMedian)}. Peor escenario: {cents(outcome.coverageWorst)}. Energía no suministrada en el peor caso: {fmtKwh(outcome.unservedKwhWorst)}.</p>
-        <p>«Le sirve» significa que cubre la demanda, repone la carga inicial en los 24 horarios y no presenta incompatibilidades conocidas con los datos declarados. El apagón de 24 horas se muestra aparte como prueba de estrés.</p>
-        <p>Es una estimación, no sustituye la comprobación de tensiones, corrientes y protecciones por un instalador.</p>
+        <p>Para una ventana de menos de 24 horas se ensayan 24 inicios, uno por hora. Se elige el de menor cobertura; si empatan, se priorizan el déficit de energía, las comidas sin cubrir y la menor carga de batería.</p>
+        <p>El diagnóstico del sistema comprueba también si la batería recupera la carga inicial en todos los horarios con red. El apagón de 24 horas es una prueba de estrés separada.</p>
       </details>
 
       <Toast message={toast} tone="info" />

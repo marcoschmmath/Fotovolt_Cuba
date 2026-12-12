@@ -41,6 +41,9 @@ const parse = (hash: string) => {
     id: params.get('id'),
     kit: params.get('kit'),
     vista: params.get('vista'),
+    scenario: params.get('escenario'),
+    gridHours: params.get('red') ? Number(params.get('red')) : undefined,
+    cookingMode: params.get('cocina') === 'flexible' ? 'flexible' as const : 'usual' as const,
     hogar: params.get('hogar'),
     nuevo: params.get('nuevo'),
     tema: params.get('tema'),
@@ -204,7 +207,7 @@ export default function App() {
 
           <div className="topbar__right">
             <div className="theme-switch" role="group" aria-label="Tema visual">
-              {(['cobalt', 'black'] as const).map((variant) => (
+              {(['white', 'black'] as const).map((variant) => (
                 <button
                   type="button"
                   key={variant}
@@ -213,17 +216,15 @@ export default function App() {
                   aria-label={`Tema ${THEME_META[variant].label}`}
                   onClick={() => setTheme(variant)}
                 >
-                  <span className={`theme-swatch theme-swatch--${variant}`} aria-hidden="true" />
+                  <Icon name={variant === 'white' ? 'sun' : 'moon'} size={18} />
                   <span className="theme-switch__label">{THEME_META[variant].shortLabel}</span>
                 </button>
               ))}
             </div>
 
-            {!isHome && (
-              <button type="button" className="btn btn--primary topbar__cta" onClick={() => navigate(startSimulationPath())}>
-                Iniciar simulación
-              </button>
-            )}
+            <button type="button" className="btn btn--primary topbar__cta" onClick={() => navigate(startSimulationPath())}>
+              Iniciar simulación
+            </button>
 
             <button
               ref={menuBtnRef}
@@ -303,7 +304,7 @@ export default function App() {
           <ScreenBoundary key={route.path}>
             {route.path === '/hogar' && <HouseholdWizard key={route.id ?? 'nueva'} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
-            {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} />}
+            {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
             {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
             {route.path === '/oferta' && <OfferCheck navigate={navigate} />}

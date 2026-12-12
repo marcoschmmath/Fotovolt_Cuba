@@ -19,4 +19,38 @@ describe('catálogo público', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const offer of OFFERS) expect(ids).toContain(offer.equipmentId);
   });
+
+  it('incorpora los equipos y precios de la publicación, sin inventar fichas completas', () => {
+    expect(SHOWCASE.some((item) => item.id === 'post-batt-must-25v-200ah')).toBe(true);
+    expect(SHOWCASE.some((item) => item.id === 'post-batt-felicity-23-5')).toBe(true);
+    expect(SHOWCASE.some((item) => item.id === 'post-inv-powmr-12')).toBe(true);
+    expect(OFFERS).toHaveLength(22);
+    for (const offer of OFFERS) {
+      expect(offer.seller).toContain('Energía Solar Cuba');
+      expect(offer.currency).toBe('USD');
+      expect(offer.date).toBe('2026-12-11');
+      expect(offer.phone).toBeUndefined();
+    }
+
+    const powmr = SHOWCASE.find((item) => item.id === 'post-inv-powmr-8');
+    expect(powmr?.kind).toBe('inverter');
+    expect(powmr).not.toHaveProperty('acVoltages');
+    expect(powmr?.note).toContain('modelo');
+  });
+
+  it('registra los valores coincidentes con fichas de fabricante y deja las variantes sin SKU como pendientes', () => {
+    expect(SHOWCASE.find((item) => item.id === 'post-batt-must-25v-200ah')).toMatchObject({
+      nominalKwh: 5.12, nominalV: 25.6, capacityAh: 200, maxDischargeW: 3500,
+    });
+    expect(SHOWCASE.find((item) => item.id === 'post-batt-felicity-11-7')).toMatchObject({
+      nominalKwh: 11.7, nominalV: 51.2, capacityAh: 230, chemistry: 'LiFePO₄', dod: 0.95,
+    });
+    expect(SHOWCASE.find((item) => item.id === 'post-batt-felicity-16')).toMatchObject({
+      nominalKwh: 16, nominalV: 51.2, capacityAh: 314, maxDischargeW: 8192,
+    });
+    expect(SHOWCASE.find((item) => item.id === 'post-inv-felicity-5-110')).toMatchObject({
+      ratedW: 5000, acVoltages: [110],
+    });
+    expect(SHOWCASE.find((item) => item.id === 'post-inv-felicity-8')).not.toHaveProperty('acVoltages');
+  });
 });

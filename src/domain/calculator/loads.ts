@@ -31,17 +31,16 @@ export function ordinaryAppliances(appliances: Appliance[], activities: CookingA
 }
 
 /**
- * Actividades que realmente pueden generar demanda eléctrica. Con combustible
- * confirmado, las desactivadas no se cocinan eléctricamente y tampoco deben
- * reducir la energía diaria repartida entre las comidas que sí siguen activas.
- * Sin combustible se conservan todas: el motor no puede borrar una comida.
+ * Actividades que realmente pueden generar demanda eléctrica. Con una
+ * alternativa disponible, las desactivadas no se cocinan eléctricamente y
+ * tampoco deben reducir la energía diaria repartida entre las comidas activas.
+ * Sin alternativa se conservan todas: el motor no puede borrar una comida.
  */
 function electricalCookingActivities(
   household: Pick<HouseholdProfile, 'cooking'>,
   activities: CookingActivity[],
 ): CookingActivity[] {
-  const hasFuel = household.cooking.fuelKind !== null && household.cooking.fuelConfirmed;
-  return hasFuel && household.cooking.substitution !== 'never'
+  return household.cooking.hasAlternativeFuel && household.cooking.substitution !== 'never'
     ? activities.filter((activity) => activity.enabled) : activities;
 }
 
@@ -130,9 +129,8 @@ export function nightCookingReserveKwh(
 ): number {
   const allActivities = cookingActivities(household);
   if (params.nightStart === params.nightEnd) return 0;
-  const hasFuel = household.cooking.fuelKind !== null && household.cooking.fuelConfirmed;
   const activities = electricalCookingActivities(household, allActivities);
-  const reserveAll = !hasFuel || household.cooking.substitution !== 'fuel-first';
+  const reserveAll = !household.cooking.hasAlternativeFuel || household.cooking.substitution !== 'fuel-first';
   const night = eventSegments(params.nightStart, hoursBetween(params.nightStart, params.nightEnd), 0, 24);
   let total = 0;
   for (const activity of activities) {

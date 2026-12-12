@@ -1,0 +1,143 @@
+import { describe, expect, it, vi } from 'vitest';
+import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
+import { electricalDemand } from '../calculator/loads';
+import { checkBalancedArrayConfiguration } from '../calculator/pv';
+import { appliance } from '../../test/fixtures';
+import { recommenderCatalog, recommenderHouse, sampleKits } from '../../test/recommenderFixtures';
+import { householdForTier } from '../household/tiers';
+import type { HouseholdProfile } from '../household/types';
+import { systemParams } from '../system/types';
+import { createCandidateGenerator } from './candidateGeneration';
+import { createRequirement, type Kit } from './meets';
+import { electricalCandidates, recommendAll, RECOMMENDER_LIMITS, type CatalogInput } from './recommend';
+
+vi.mock('../calculator/pv', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../calculator/pv')>();
+  return { ...original, checkBalancedArrayConfiguration: vi.fn(original.checkBalancedArrayConfiguration) };
+});
+
+const params = systemParams();
+const voltageBoundary = { ...recommenderCatalog.batteries[0], id: 'test-53.75v', nominalV: 53.75 };
+const smallCatalog: CatalogInput = {
+  panels: [recommenderCatalog.panels[1], { ...recommenderCatalog.panels[0], tempCoeffVoc: -0.001 }],
+  batteries: [recommenderCatalog.batteries[0], voltageBoundary, { ...voltageBoundary, id: 'test-54.1v', nominalV: 54.1 }],
+  inverters: recommenderCatalog.inverters.slice(1),
+};
+
+/** Enumeración exhaustiva acotada: sin índices ni comprobaciones precalculadas. */
+function bruteForce(household: HouseholdProfile, catalog: CatalogInput, cost: (kit: Kit) => number) {
+  const demand = electricalDemand(household, params);
+  const found = [];
+  for (const panel of catalog.panels) {
+    for (const inverter of catalog.inverters) {
+      for (const battery of catalog.batteries) {
+        for (let batteryCount = 1; batteryCount <= RECOMMENDER_LIMITS.maxBatteries; batteryCount += 1) {
+          const base = { panel, inverter, battery, batteryCount };
+          const panelCounts = [];
+          for (let panelCount = 1; panelCount <= RECOMMENDER_LIMITS.maxPanels; panelCount += 1) {
+            if (checkBalancedArrayConfiguration(panel, inverter, panelCount, params).status !== 'verified') continue;
+            if (checkInverterCompatibility({ ...base, panelCount, ...demand, ...applianceVoltageRequirements(household.appliances), params }).compatible) {
+              panelCounts.push(panelCount);
+            }
+          }
+          if (panelCounts.length) found.push({ base, panelCounts, lowerBound: cost({ ...base, panelCount: panelCounts[0] }) });
+        }
+      }
+    }
+  }
+  return found.sort((a, b) => a.lowerBound - b.lowerBound);
+}
+
+const composition = (kit: Kit) => [
+  { productId: kit.inverter.id, quantity: 1 },
+  { productId: kit.battery.id, quantity: kit.batteryCount },
+  { productId: kit.panel.id, quantity: kit.panelCount },
+];
+
+describe('generación eléctrica por restricciones', () => {
+  it.each([220, 110] as const)('conserva candidatos y desempates para tensión %s', (voltage) => {
+    const household = { ...recommenderHouse, appliances: recommenderHouse.appliances.map((item) => ({ ...item, voltage })) };
+    const cost = ({ panelCount, batteryCount }: Kit) => panelCount + batteryCount;
+    const actual = electricalCandidates(household, smallCatalog, params, cost);
+    expect(actual.length).toBeGreaterThan(0);
+    expect(actual).toEqual(bruteForce(household, smallCatalog, cost));
+    expect(actual.some(({ base }) => base.battery.id === voltageBoundary.id)).toBe(true);
+    expect(actual.every(({ base }) => base.battery.id !== 'test-54.1v')).toBe(true);
+  });
+
+  it('mantiene el límite estricto de potencia del inversor aunque el MPPT acepte por tolerancia', () => {
+    const [candidate] = electricalCandidates(recommenderHouse, recommenderCatalog, params, () => 0);
+    const { panel, inverter, battery } = candidate.base;
+    const count = candidate.panelCounts[0];
+    const limited = { ...inverter, maxPvInputW: panel.powerW * count - 0.0000005 };
+    expect(checkBalancedArrayConfiguration(panel, limited, count, params).status).toBe('verified');
+    const catalog = { panels: [panel], batteries: [battery], inverters: [limited] };
+    const actual = electricalCandidates(recommenderHouse, catalog, params, () => 0);
+    expect(actual.every(({ panelCounts }) => !panelCounts.includes(count))).toBe(true);
+  });
+
+  it('calcula cada combinación FV a lo sumo una vez, aunque haya varios bancos', () => {
+    const check = vi.mocked(checkBalancedArrayConfiguration);
+    check.mockClear();
+    expect(electricalCandidates(recommenderHouse, smallCatalog, params, () => 0).length).toBeGreaterThan(1);
+    expect(check.mock.calls.length).toBeGreaterThan(0);
+    const keys = check.mock.calls.map(([panel, inverter, count]) => JSON.stringify([panel.id, inverter.id, count]));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('reutiliza los strings al cambiar la demanda sin conservar los veredictos del banco', () => {
+    const { panel, battery, inverter } = sampleKits(42, 1)[0];
+    const catalog = { panels: [panel], batteries: [battery], inverters: [inverter] };
+    const generate = createCandidateGenerator(params);
+    const cost = () => 0;
+    const check = vi.mocked(checkBalancedArrayConfiguration);
+    check.mockClear();
+    const first = generate(recommenderHouse, catalog, cost);
+    expect(first.length).toBeGreaterThan(0);
+    expect(check.mock.calls.length).toBeGreaterThan(0);
+    check.mockClear();
+    const overload = { ...recommenderHouse, appliances: [appliance({ powerW: inverter.ratedW, hoursPerDay: 24 })] };
+    expect(generate(overload, catalog, cost)).toEqual([]);
+    expect(generate(recommenderHouse, catalog, cost)).toEqual(first);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('contrasta 256 kits sintéticos reproducibles con los validadores del simulador', () => {
+    const samples = sampleKits(20261212, 256);
+    const key = (kit: Kit) => JSON.stringify(composition(kit));
+    const demand = electricalDemand(recommenderHouse, params);
+    const verdicts = samples.map((kit) => {
+      const catalog = { panels: [kit.panel], batteries: [kit.battery], inverters: [kit.inverter] };
+      const candidates = electricalCandidates(recommenderHouse, catalog, params, () => 0);
+      const generated = new Set(candidates.flatMap(({ base, panelCounts }) => panelCounts.map((panelCount) => key({ ...base, panelCount }))));
+      const verifiedArray = checkBalancedArrayConfiguration(kit.panel, kit.inverter, kit.panelCount, params).status === 'verified';
+      const accepted = verifiedArray && checkInverterCompatibility({ ...kit, ...demand, ...applianceVoltageRequirements(recommenderHouse.appliances), params }).compatible;
+      expect(generated.has(key(kit))).toBe(accepted);
+      return accepted;
+    });
+    expect(verdicts).toContain(true);
+    expect(verdicts).toContain(false);
+  });
+
+  it('recomienda y simula configuraciones a partir de un catálogo sintético', () => {
+    const samples = sampleKits(42, 4);
+    const catalog = {
+      panels: samples.map(({ panel }) => panel),
+      batteries: samples.map(({ battery }) => battery),
+      inverters: samples.map(({ inverter }) => inverter),
+    };
+    const results = recommendAll(recommenderHouse, catalog, params);
+    expect(results).toHaveLength(3);
+    for (const { kit, tier, reason, simulations } of results) {
+      if (!kit) throw new Error(`Falta el kit del nivel ${tier}: ${reason}`);
+      expect(simulations).toBeGreaterThan(0);
+      expect(kit.panel.id).toMatch(/^test-panel-/);
+      const profile = householdForTier(recommenderHouse, tier);
+      const electrical = checkInverterCompatibility({ ...kit, ...electricalDemand(profile, params), ...applianceVoltageRequirements(profile.appliances), params });
+      const simulated = createRequirement(profile, params, tier === 'blackout').check(kit);
+      expect(electrical.compatible).toBe(true);
+      expect(simulated).not.toBe('fails');
+      expect(kit.status).toBe(electrical.status === 'partial' || simulated === 'partial' ? 'partial' : 'verified');
+    }
+  });
+});

@@ -1,11 +1,15 @@
 import type { BatterySpec, InverterSpec, PanelSpec, DesignParams } from '../core/types';
-import { cookingActivities, type HouseholdProfile } from '../household/types';
+import type { HouseholdProfile } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
-import { batteryPack } from '../calculator/battery';
-import { buildEnergySystemConfig, socFloorByInterval } from '../simulator/bridge';
-import { simulate } from '../simulator/engine';
-import { blackoutScenario, gridReturnScenarios } from '../simulator/gridScenarios';
-import { COOKING_WINDOW_EXTENDED, GRID_ASSIST_UNVERIFIED, hasUnservedEnergy, POWER_ESTIMATE_UNVERIFIED, recoversInitialSoc } from '../simulator/scenarioGrid';
+import {
+  COOKING_WINDOW_EXTENDED,
+  GRID_ASSIST_UNVERIFIED,
+  POWER_ESTIMATE_UNVERIFIED,
+  createScenarioEvaluator,
+  hasUnservedEnergy,
+  recoversInitialSoc,
+} from '../simulator/scenarioGrid';
+import { BLACKOUT_SCENARIO_ID, blackoutScenario, gridReturnScenarios, type GridReturnScenario } from '../simulator/gridScenarios';
 
 export interface Kit {
   panel: PanelSpec;
@@ -15,19 +19,90 @@ export interface Kit {
   inverter: InverterSpec;
 }
 
+const kitKey = (kit: Kit) =>
+  [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+
+
+/** Resultado explícito de la prueba de autonomía continua sin red durante 24 h. */
+export interface BlackoutAssessment {
+  passed: boolean;
+  coverage: number;
+  unservedKwh: number;
+  cookingMealsUnmet: number;
+  balanceValid: boolean;
+  initialSoc: number;
+  finalSoc: number;
+  minSoc: number;
+}
+
+/**
+ * Todos los kits que se muestran al usuario reciben esta evaluación,
+ * independientemente del nivel que los haya generado. No exige recuperar el
+ * SOC inicial: durante un apagón de 24 h no existe una fuente externa para ello.
+ */
+export function assessBlackout(
+  household: HouseholdProfile,
+  params: DesignParams,
+  kit: Kit,
+): BlackoutAssessment {
+  const system: SystemConfiguration = {
+    id: 'candidato-apagon',
+    householdProfileId: household.id,
+    name: '',
+    panelId: kit.panel.id,
+    panelCount: kit.panelCount,
+    batteryId: kit.battery.id,
+    batteryCount: kit.batteryCount,
+    inverterId: kit.inverter.id,
+    installationType: 'hybrid',
+    params,
+    origin: 'user',
+    createdAt: '',
+    updatedAt: '',
+  };
+  const evaluator = createScenarioEvaluator({ household, system, ...kit });
+  const result = evaluator.simulate(blackoutScenario(params), 'usual');
+  const { totals, valid } = result;
+  const passed = valid && totals.demandKwh > 0 &&
+    !hasUnservedEnergy(totals.unservedKwh) && totals.cookingMealsUnmet === 0;
+  return {
+    passed,
+    coverage: totals.coverage,
+    unservedKwh: totals.unservedKwh,
+    cookingMealsUnmet: totals.cookingMealsUnmet,
+    balanceValid: valid,
+    initialSoc: evaluator.initialSoc,
+    finalSoc: totals.finalSoc,
+    minSoc: totals.minSoc,
+  };
+}
+
 /**
  * Devuelve un comprobador «¿este kit cumple?» con salida en el primer
- * escenario que falla. Usa las mismas condiciones de partida que
- * `evaluateSystem` (08:00, SOC 30 % o el mínimo físico, cocina habitual).
+ * escenario que falla. Comparte el MISMO evaluador que `evaluateSystem`, de
+ * modo que la recomendación y la pantalla de resultados usan exactamente la
+ * misma hora/SOC inicial, reserva, cocina y motor de simulación.
+ *
+ * Para aceptar un kit se deben superar TODOS los 24 horarios de retorno de
+ * red (3 h disponibles, con inicio cada hora), no una mediana ni una muestra.
+ * En el nivel blackout se añade además el día completo sin red.
  */
 export function createRequirement(household: HouseholdProfile, params: DesignParams, requireBlackout: boolean) {
-  const normal = gridReturnScenarios(params).map((scenario) => ({ available: scenario.available, blackout: false }));
-  // El que falló la última vez se prueba primero: suele volver a fallar.
-  const order = requireBlackout ? [{ available: blackoutScenario(params).available, blackout: true }, ...normal] : normal;
+  const returnScenarios = gridReturnScenarios(params);
+  // Los 24 horarios de retorno son siempre el criterio base. Sólo el nivel
+  // más amplio exige además superar el apagón total; los kits de los otros
+  // niveles reciben esa evaluación por separado para informar al usuario.
+  const order: GridReturnScenario[] = requireBlackout
+    ? [...returnScenarios, blackoutScenario(params)]
+    : [...returnScenarios];
   const stats = { simulations: 0 };
+  const cache = new Map<string, 'verified' | 'partial' | 'fails'>();
 
   const check = (kit: Kit): 'verified' | 'partial' | 'fails' => {
-    let powerUnverified = false;
+    const key = kitKey(kit);
+    const cached = cache.get(key);
+    if (cached) return cached;
+
     const system: SystemConfiguration = {
       id: 'candidato',
       householdProfileId: household.id,
@@ -43,35 +118,36 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
       createdAt: '',
       updatedAt: '',
     };
-    const floor = socFloorByInterval(household, params, kit.battery, kit.batteryCount, kit.inverter);
-    const startSoc = Math.min(1, Math.max(batteryPack(kit.battery, kit.batteryCount, params).minSoc, 0.3));
+    const evaluator = createScenarioEvaluator({ household, system, ...kit });
+    let powerUnverified = false;
+
     for (let index = 0; index < order.length; index += 1) {
       const scenario = order[index];
       stats.simulations += 1;
-      const { totals, valid, diagnostics } = simulate(
-        buildEnergySystemConfig({ household, system, ...kit, gridAvailable: scenario.available }),
-        {
-          cooking: {
-            activities: cookingActivities(household),
-            mode: 'usual',
-            substitution: household.cooking.substitution,
-            hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,
-          },
-          socFloorByInterval: floor,
-          startHour: 8,
-          startSoc,
-        },
-      );
-      const covered = totals.demandKwh > 0 && !hasUnservedEnergy(totals.unservedKwh) && totals.cookingMealsUnmet === 0;
-      // Un apagón total sólo exige cubrir el día; no recuperar la batería.
-      const sustainable = scenario.blackout || recoversInitialSoc(totals.finalSoc, startSoc);
+      const result = evaluator.simulate(scenario, 'usual');
+      const { totals, valid, diagnostics } = result;
+      // No se permite compensar un horario deficitario con otro de mayor
+      // cobertura: cada horario debe cubrir la demanda y todas las comidas.
+      const covered = totals.demandKwh > 0 &&
+        !hasUnservedEnergy(totals.unservedKwh) &&
+        totals.cookingMealsUnmet === 0;
+      // Un apagón total exige cubrir el día; no se exige recuperar el SOC sin red.
+      const sustainable = scenario.id === BLACKOUT_SCENARIO_ID ||
+        recoversInitialSoc(totals.finalSoc, evaluator.initialSoc);
+
       if (!valid || !covered || !sustainable) {
         if (index > 0) order.unshift(...order.splice(index, 1));
+        cache.set(key, 'fails');
         return 'fails';
       }
-      powerUnverified ||= diagnostics.some((diagnostic) => [POWER_ESTIMATE_UNVERIFIED, GRID_ASSIST_UNVERIFIED, COOKING_WINDOW_EXTENDED].includes(diagnostic.code));
+      powerUnverified ||= diagnostics.some((diagnostic) =>
+        [POWER_ESTIMATE_UNVERIFIED, GRID_ASSIST_UNVERIFIED, COOKING_WINDOW_EXTENDED].includes(diagnostic.code),
+      );
     }
-    return powerUnverified ? 'partial' : 'verified';
+
+    const status = powerUnverified ? 'partial' : 'verified';
+    cache.set(key, status);
+    return status;
   };
 
   return { check, meets: (kit: Kit) => check(kit) !== 'fails', stats };

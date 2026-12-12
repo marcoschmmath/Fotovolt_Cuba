@@ -12,7 +12,6 @@ function household(overrides: Partial<HouseholdProfile> = {}): HouseholdProfile 
     cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
     night: { essentialIds: [] },
-    voltage: 'both',
     createdAt: '2026-01-01',
     updatedAt: '2026-01-01',
     ...overrides,
@@ -96,7 +95,7 @@ describe('resumen unificado del hogar', () => {
     const summary = householdEnergySummary(household({
       appliances: [rice],
       activities,
-      cooking: { ...DEFAULT_COOKING, fuelKind: 'gas', fuelConfirmed: true },
+      cooking: { ...DEFAULT_COOKING, hasAlternativeFuel: true },
     }), params());
     // El uso vinculado al desayuno no se traslada al almuerzo.
     expect(summary.dailyKwh).toBeCloseTo(0.25 * 1.15, 6);

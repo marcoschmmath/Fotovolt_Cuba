@@ -8,13 +8,14 @@ import type { Appliance } from '../core/types';
 
 const template = (name: string, over: Partial<Appliance> = {}): Appliance => ({
   ...templateToAppliance(APPLIANCE_TEMPLATES.find((item) => item.name === name)!, name),
+  voltage: 110,
   ...over,
 });
 
 function household(appliances: Appliance[], activities = defaultCookingActivities(), over: Partial<HouseholdProfile> = {}): HouseholdProfile {
   return {
     id: 'h1', name: 'Casa', appliances, cooking: { ...DEFAULT_COOKING }, activities,
-    night: { essentialIds: [] }, voltage: 'both', createdAt: '2026-01-01', updatedAt: '2026-01-01', ...over,
+    night: { essentialIds: [] }, createdAt: '2026-01-01', updatedAt: '2026-01-01', ...over,
   };
 }
 const withMeals = (map: Record<string, string[]>) =>
@@ -80,7 +81,7 @@ describe('la comida del resumen usa la duración real de sus equipos', () => {
     const activities = defaultCookingActivities().map((activity) =>
       activity.id === 'dinner' ? { ...activity, applianceIds: ['rice'], mealHour: 19.3, windowStartHour: 17, windowEndHour: 21 } : { ...activity, enabled: false },
     );
-    const summary = householdEnergySummary(household([rice], activities, { cooking: { ...DEFAULT_COOKING, fuelKind: 'gas', fuelConfirmed: true } }), { ...p, nightStart: 19, nightEnd: 7 });
+    const summary = householdEnergySummary(household([rice], activities, { cooking: { ...DEFAULT_COOKING, hasAlternativeFuel: true } }), { ...p, nightStart: 19, nightEnd: 7 });
     const real = 0.3 / (21.43 / 60); // fracción nocturna con la duración real
     expect(summary.nightKwh / 0.25).toBeCloseTo(real, 1);
     expect(summary.nightKwh / 0.25).toBeGreaterThan(0.5); // con 60 min saldría ≈ 0,3
@@ -129,7 +130,7 @@ describe('reserva nocturna conservadora de comidas flexibles', () => {
     // Con combustible confirmado, las dos comidas desactivadas quedan fuera
     // de este caso, que aísla la reserva del evento flexible.
     const home = household([rice], activities, {
-      cooking: { ...DEFAULT_COOKING, fuelKind: 'gas', fuelConfirmed: true },
+      cooking: { ...DEFAULT_COOKING, hasAlternativeFuel: true },
     });
     const reserve = nightCookingReserveKwh(home, { ...p, nightStart: 19, nightEnd: 7 });
     // La hora preferida puede quedar antes de las 19:00, pero el modo flexible

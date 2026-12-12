@@ -2,26 +2,26 @@
 name: Fotovolt Cuba
 description: Planificador de instalaciones fotovoltaicas para viviendas en Cuba — Solar Cell Design
 themes:
-  cobalt:
-    background: "#164a78"
-    background-deep: "#0c2948"
-    background-elevated: "#194a75"
-    surface: "#0e2e4d"
-    surface-raised: "#173b5d"
-    surface-subtle: "#102641"
-    border: "#4c7599"
-    control-border: "#83a9ca"
-    accent-text: "#a0e8fb"
-    disabled-ink: "#a6bdd1"
-    text: "#f5faff"
-    muted: "#d0deea"
-    primary: "#20bceb"
-    primary-ink: "#062033"
+  white:
+    background: "#ffffff"
+    background-deep: "#f5f7fa"
+    background-elevated: "#edf2f8"
+    surface: "#ffffff"
+    surface-raised: "#f4f7fc"
+    surface-subtle: "#eef2f7"
+    border: "#cbd5e2"
+    control-border: "#78899f"
+    accent-text: "#20449f"
+    disabled-ink: "#5e6c80"
+    text: "#17263c"
+    muted: "#4b5e76"
+    primary: "#204bb7"
+    primary-ink: "#ffffff"
     solar: "#ffc857"
     solar-ink: "#261a00"
-    storage: "#38d6b8"
-    demand: "#ff8c69"
-    grid: "#7da8d6"
+    storage: "#147265"
+    demand: "#a23d21"
+    grid: "#45668e"
   black:
     background: "#080d15"
     background-deep: "#05080d"
@@ -63,7 +63,7 @@ rounded:
 
 ## Propósito y dirección visual
 
-Fotovolt Cuba adopta la identidad **Solar Cell Design**, inspirada en los módulos y celdas de un panel solar fotovoltaico visto de cerca. El sistema combina una superficie fotovoltaica continua con dos variantes cromáticas (**Azul Cobalto** por defecto y **Negro**) y acentos luminosos de energía solar (`#ffc857`) y acción principal (`#20bceb` / `#27bce7`).
+Fotovolt Cuba adopta la identidad **Solar Cell Design**, inspirada en los módulos y celdas de un panel solar fotovoltaico visto de cerca. El sistema combina una superficie fotovoltaica continua con dos variantes cromáticas (**Blanco** por defecto y **Negro**) y acentos luminosos de energía solar (`#ffc857`) y acción principal (`#204bb7` / `#27bce7`).
 
 ## Patrón de celdas fotovoltaicas
 
@@ -71,7 +71,7 @@ El fondo general (`body` y portada inicial en `index.html`) utiliza un patrón S
 
 1. **Módulos fotovoltaicos:** contorno exterior de `240 × 288` con trazo de `1.5px` que agrupa un módulo completo de 16 celdas.
 2. **Celdas individuales:** retícula regular de `4 × 4` celdas rectangulares (`60 × 72`), con ligeras variaciones tonales entre obleas, separaciones continuas y chaflanes en las esquinas donde convergen cuatro celdas.
-3. **Detalles internos:** dos pistas conductoras verticales por celda (`x = 20` y `x = 40`, `0.7px`). En Cobalto sus trazos tienen una opacidad de `0.09`, las divisiones de celda de `0.28` y el marco del módulo conserva `0.42`. Negro mantiene sus valores originales.
+3. **Detalles internos:** dos pistas conductoras verticales por celda (`x = 20` y `x = 40`, `0.7px`). En Blanco se usan obleas blancas y gris perla con líneas gris azuladas. Sus pistas tienen una opacidad de `0.09`, las divisiones de celda de `0.28` y el marco del módulo conserva `0.42`. Negro mantiene sus valores originales.
 
 ### Aplicación en superficies y tarjetas
 
@@ -81,7 +81,7 @@ El fondo general (`body` y portada inicial en `index.html`) utiliza un patrón S
 
 ## Variantes de tema y persistencia
 
-- **Azul Cobalto (`cobalt`):** variante principal y predeterminada. El fondo azul es más luminoso que las tarjetas; las superficies elevadas quedan entre ambos. `--border` separa superficies, `--control-border` delimita controles, `--accent-text` se usa para texto cian sobre el fondo y `--primary` se reserva para acciones y estados activos.
+- **Blanco (`white`):** variante predeterminada, con fondo blanco, superficies opacas y texto oscuro. El cobalto queda para acciones y estados activos. `--border` separa superficies y `--control-border` delimita controles. Las preferencias `cobalt` anteriores abren Blanco; Negro conserva su preferencia.
 - **Negro (`black`):** variante oscura de grafito y carbón con idéntica geometría y jerarquía.
 - La preferencia se guarda en `localStorage` bajo la clave independiente `fotovolt:theme:v1` (`src/app/theme.ts`) y se aplica antes del primer render mediante un script inline en `index.html`, actualizando `data-theme` y `<meta name="theme-color">`.
 

@@ -49,7 +49,7 @@
     }
   }
 
-  .topbar__cta {
+  .btn.topbar__cta {
     display: inline-flex;
     min-height: 2.5rem;
     padding: 0.4rem 1rem;
@@ -89,7 +89,6 @@
   /* Resultado: bloques en dos columnas */
   .result-screen.stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .result-screen > * { grid-column: 1 / -1; }
-  .result-screen > .block:not([aria-labelledby='segun-hora'], [aria-labelledby='siguiente'], [aria-labelledby='comparar']) { grid-column: auto; align-self: stretch; align-content: start; }
   .result-screen .chart { width: 100%; max-width: 40rem; justify-self: center; }
 
   .kits-screen.stack { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }

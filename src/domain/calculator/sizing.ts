@@ -18,7 +18,7 @@ import {
   requiredBatteryNominalKwh,
 } from './battery';
 import { checkBalancedArrayConfiguration, usablePvLimitW } from './pv';
-import { checkInverterCompatibility } from './inverter';
+import { applianceVoltageRequirements, checkInverterCompatibility } from './inverter';
 
 export interface SizingInput {
   appliances: Appliance[];
@@ -26,7 +26,6 @@ export interface SizingInput {
   panel: PanelSpec;
   battery: BatterySpec;
   inverters: InverterSpec[];
-  voltage: 110 | 220 | 'both';
   grid: GridModel;
   solar: SolarInputs;
   /** Modelo preferido por el usuario; se usa si es compatible. */
@@ -76,7 +75,8 @@ export function chooseInverterAndPanels(input: {
   panel: PanelSpec;
   battery: BatterySpec;
   params: DesignParams;
-  voltage: 110 | 220 | 'both';
+  requiredVoltages: readonly (110 | 220)[];
+  unassignedVoltageCount?: number;
   continuousW: number;
   peakW: number;
   targetPvW: number;
@@ -84,7 +84,7 @@ export function chooseInverterAndPanels(input: {
   preferredInverterId?: string;
   diagnostics: Diagnostic[];
 }): { inverter: InverterSpec | null; panelCount: number } {
-  const { inverters, panel, battery, params, voltage, continuousW, peakW, targetPvW, preferredInverterId, diagnostics } = input;
+  const { inverters, panel, battery, params, requiredVoltages, unassignedVoltageCount, continuousW, peakW, targetPvW, preferredInverterId, diagnostics } = input;
   const batteryCount = Math.max(1, Math.floor(input.batteryCount ?? 1));
   const desiredPanels = Math.ceil(targetPvW / Math.max(1, panel.powerW));
   const candidates = [...inverters].sort((a, b) => {
@@ -105,7 +105,8 @@ export function chooseInverterAndPanels(input: {
       batteryCount,
       continuousW,
       peakW,
-      voltage,
+      requiredVoltages,
+      unassignedVoltageCount,
       params,
     });
     if (check.compatible) return { inverter, panelCount };
@@ -121,7 +122,8 @@ export function chooseInverterAndPanels(input: {
 }
 
 const REJECTION_EXPLANATIONS: Record<string, string> = {
-  VOLTAGE: 'No declara la tensión que usa tu vivienda.',
+  AC_OUTPUT_110_MISSING: 'No ofrece salida de 110 V para los equipos que la necesitan.',
+  AC_OUTPUT_220_MISSING: 'No ofrece salida de 220 V para los equipos que la necesitan.',
   INV_RATED: 'Su potencia continua es menor de la que piden tus equipos a la vez.',
   INV_SURGE: 'No admite el pico de arranque de tus motores o compresores.',
   BATT_VOLTAGE: 'La tensión del banco de baterías no coincide con la que admite.',
@@ -136,7 +138,8 @@ export function explainInverterRejections(input: {
   panel: PanelSpec;
   battery: BatterySpec;
   params: DesignParams;
-  voltage: 110 | 220 | 'both';
+  requiredVoltages: readonly (110 | 220)[];
+  unassignedVoltageCount?: number;
   continuousW: number;
   peakW: number;
   panelCount: number;
@@ -158,6 +161,7 @@ export function explainInverterRejections(input: {
 export function computeSizing(input: SizingInput): SizingResult {
   const demand = buildDailyDemand(input.appliances, input.params);
   const energy = analyzeEnergy(input.appliances, input.params, demand);
+  const voltageRequirements = applianceVoltageRequirements(input.appliances);
   const diagnostics: Diagnostic[] = [];
   // Dimensionamos con la envolvente conservadora, incluso si alguna potencia
   // sólo es una referencia estimada. La advertencia UNKNOWN_INSTANT_POWER
@@ -206,6 +210,7 @@ export function computeSizing(input: SizingInput): SizingResult {
 
   const { inverter, panelCount } = chooseInverterAndPanels({
     ...input,
+    ...voltageRequirements,
     continuousW,
     peakW,
     targetPvW,
@@ -222,7 +227,7 @@ export function computeSizing(input: SizingInput): SizingResult {
       batteryCount,
       continuousW,
       peakW,
-      voltage: input.voltage,
+      ...voltageRequirements,
       params: input.params,
     });
     diagnostics.push(...check.diagnostics);
@@ -253,7 +258,7 @@ export function computeSizing(input: SizingInput): SizingResult {
     panel: input.panel,
     battery: input.battery,
     params: input.params,
-    voltage: input.voltage,
+    ...voltageRequirements,
     continuousW,
     peakW,
     panelCount,
@@ -355,6 +360,7 @@ export function buildComparison(input: SizingInput, base: SizingResult): Compare
     const targetPv = base.targetPvW * variant.pvFactor;
     const { inverter, panelCount } = chooseInverterAndPanels({
       ...input,
+      ...applianceVoltageRequirements(input.appliances),
       battery: batteryForOption,
       continuousW: base.energy.peakSimultaneousW,
       peakW: peakDesignW(base.energy),

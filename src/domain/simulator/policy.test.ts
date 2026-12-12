@@ -114,6 +114,53 @@ describe('política híbrida (§7)', () => {
     expect(result.totals.batteryChargeKwh).toBeGreaterThan(0);
     expect(result.intervals.some((i) => i.batteryChargeGridW > 0)).toBe(true);
   });
+
+  it('carga simultáneamente desde PV y red y respeta límites por fuente y combinado', () => {
+    const configuration = householdSystem({
+      panelCount: 20,
+      panel: panel({ powerW: 500 }),
+      battery: battery({ nominalKwh: 40, nominalV: 48, maxChargeW: 10000, chargeEff: 0.95 }),
+      batteryCount: 2,
+      inverter: inverter({
+        ratedW: 5000,
+        maxPvInputW: 12000,
+        batteryVoltageV: 48,
+        maxChargeA: 120,
+        maxPvChargeA: 80,
+        gridChargerA: 80,
+        gridChargerW: 2000,
+        maxDischargeA: 100,
+      }),
+      grid: gridAlwaysOn({ maxPowerW: 30000 }),
+      appliances: [appliance({ id: 'carga', name: 'Carga', powerW: 300, hoursPerDay: 24, schedule: 'both' })],
+    });
+    const result = simulate(configuration, { days: 1, startSoc: 0.2 });
+    const simultaneous = result.intervals.find((interval) =>
+      interval.batteryChargePvW > 100 && interval.batteryChargeGridW > 100,
+    );
+
+    expect(simultaneous).toBeDefined();
+    const interval = simultaneous!;
+    const etaBattery = configuration.battery.chargeEff;
+    const etaCharger = configuration.params.chargerEfficiency;
+    const voltage = configuration.battery.nominalV;
+    const pvStoredLimit = configuration.inverter.maxPvChargeA! * voltage * etaBattery;
+    const gridStoredLimit = configuration.inverter.gridChargerA! * voltage * etaCharger * etaBattery;
+    const combinedStoredLimit = configuration.inverter.maxChargeA * voltage * etaBattery;
+    const packChargeLimit = configuration.battery.maxChargeW * configuration.batteryCount * etaBattery;
+
+    expect(interval.batteryChargePvW).toBeLessThanOrEqual(pvStoredLimit + 1e-6);
+    expect(interval.batteryChargeGridW).toBeLessThanOrEqual(gridStoredLimit + 1e-6);
+    expect(interval.batteryChargePvW + interval.batteryChargeGridW)
+      .toBeLessThanOrEqual(Math.min(combinedStoredLimit, packChargeLimit) + 1e-6);
+    expect(interval.batteryChargePvW + interval.batteryChargeGridW)
+      .toBeCloseTo(interval.batteryChargeW, 9);
+    expect(interval.gridChargeW).toBeLessThanOrEqual(configuration.inverter.gridChargerW! + 1e-6);
+    expect(interval.gridChargeW).toBeLessThanOrEqual(
+      configuration.inverter.gridChargerA! * voltage / etaCharger + 1e-6,
+    );
+    expect(interval.gridW).toBeLessThanOrEqual(configuration.grid.maxPowerW + 1e-6);
+  });
 });
 
 describe('sin exportación de red (§9)', () => {
