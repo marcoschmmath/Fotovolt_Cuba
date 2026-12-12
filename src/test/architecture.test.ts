@@ -25,7 +25,6 @@ function household(overrides: Partial<HouseholdProfile> = {}): HouseholdProfile 
     cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
     night: { essentialIds: ['abanico'] },
-    voltage: 'both',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -226,6 +225,16 @@ describe('comprobación de ofertas (§10)', () => {
     const report = checkOfferCompatibility({ household: household(), form: fullForm, ...specs });
     expect(report.verified).toBe(true);
     expect(report.missing).toEqual([]);
+  });
+
+  it('acepta el límite continuo declarado sólo en A cuando hay tensión nominal', () => {
+    const form = { ...fullForm, batteryMaxDischargeA: 100, batteryMaxDischargeW: 0 };
+    const specs = buildOfferSpecs(form);
+    expect(specs.battery.maxDischargeA).toBe(100);
+    expect(checkOfferCompatibility({ household: household(), form, ...specs }).verified).toBe(true);
+    const missingVoltage = { ...form, batteryV: 0 };
+    const report = checkOfferCompatibility({ household: household(), form: missingVoltage, ...buildOfferSpecs(missingVoltage) });
+    expect(report.missing).toContain('Límite continuo de descarga de la batería (W o A con tensión nominal)');
   });
 
   it('una incompatibilidad eléctrica prevalece incluso si no falta ningún dato', () => {

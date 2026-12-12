@@ -72,6 +72,16 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
   return (
     <div className="editor">
       <div className="editor__body">
+        <div>
+          <span className="field__label">Voltaje de alimentación (obligatorio)</span>
+          <Segmented
+            value={appliance.voltage === 110 ? '110' : appliance.voltage === 220 ? '220' : ''}
+            options={[{ value: '110', label: '110 V' }, { value: '220', label: '220 V' }]}
+            label={`Voltaje de ${appliance.name}`}
+            onChange={(value) => onChange({ voltage: value === '220' ? 220 : 110 })}
+          />
+          <p className="field__hint">Selecciona la tensión indicada en la placa del equipo.</p>
+        </div>
         <div className="editor__mode">
           <span className="field__label">¿Qué dato tienes del equipo?</span>
           <Segmented
@@ -195,7 +205,7 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
           <div style={{ marginTop: '.8rem' }}>
             <span className="field__label">¿Qué tipo de equipo es?</span>
             <Segmented value={applianceClass(appliance)} options={(Object.keys(CLASS_LABELS) as ApplianceClass[]).map((value) => ({ value, label: CLASS_LABELS[value] }))} label="Tipo de equipo" onChange={(v) => onChange({ category: CLASS_CATEGORY[v] })} />
-            <p className="field__hint">Si es de cocina, te preguntaremos por las comidas y el combustible.</p>
+            <p className="field__hint">Si es de cocina, te preguntaremos por las comidas y por una alternativa para cocinar sin electricidad.</p>
           </div>
         )}
         {/* Los modelos de uso fijan su propio horario (ventana, hora de uso o comida): la franja sólo vale para los demás. */}
@@ -281,7 +291,8 @@ export function StepAppliances({
 
   const energy = household
     ? householdEnergySummary({ ...household, appliances }, params)
-    : householdEnergySummary({ appliances, activities: [], cooking: { enabled: true, fuelKind: null, fuelConfirmed: false, substitution: 'electric-first', allowFlexibleTiming: true } }, params);
+    : householdEnergySummary({ appliances, activities: [], cooking: { enabled: true, hasAlternativeFuel: false, substitution: 'electric-first', allowFlexibleTiming: true } }, params);
+  const missingVoltage = appliances.some((appliance) => appliance.voltage !== 110 && appliance.voltage !== 220);
   const peak = household
     ? electricalDemand({ ...household, appliances }, params).peakW
     : peakDesignW(analyzeEnergy(appliances, params));
@@ -312,6 +323,7 @@ export function StepAppliances({
       category: CLASS_CATEGORY[manual.kind],
       icon: manual.kind === 'cooking' ? 'stove' : manual.kind === 'refrigeration' ? 'fridge' : 'plug',
       quantity: 1,
+      voltage: null,
       powerW: manual.powerW,
       hoursPerDay: manual.hoursPerDay,
       schedule: manual.schedule,
@@ -376,7 +388,7 @@ export function StepAppliances({
           </div>
           <span className="field__label">¿Qué tipo de equipo es?</span>
           <Segmented value={manual.kind} options={(Object.keys(CLASS_LABELS) as ApplianceClass[]).map((value) => ({ value, label: CLASS_LABELS[value] }))} label="Tipo de equipo" onChange={(v) => setManual({ ...manual, kind: v })} />
-          <p className="field__hint">Si es de cocina, te preguntaremos por las comidas y el combustible.</p>
+          <p className="field__hint">Si es de cocina, te preguntaremos por las comidas y por una alternativa para cocinar sin electricidad.</p>
           <span className="field__label">Cuándo lo usas</span>
           <Segmented value={manual.schedule} options={SCHEDULE_OPTIONS.slice(0, 3)} label="Franja de uso" onChange={(v) => setManual({ ...manual, schedule: v })} />
           <span className="field__label">Prioridad</span>
@@ -405,7 +417,7 @@ export function StepAppliances({
                   aria-expanded={open}
                 >
                   <strong>{appliance.name}</strong>
-                  <small>{loadText(appliance, params)}</small>
+                  <small>{loadText(appliance, params)} · {appliance.voltage ? `${appliance.voltage} V` : 'Voltaje pendiente'}</small>
                   <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
                 </button>
                 <QtyStepper hideLabel label={`Cantidad de ${appliance.name}`} value={appliance.quantity} min={1} max={30} onChange={(v) => update(appliance.id, { quantity: v })} />
@@ -436,6 +448,12 @@ export function StepAppliances({
         {startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
       </div>
 
+      {missingVoltage && (
+        <Note level="warning" title="Falta indicar el voltaje">
+          Abre cada equipo y selecciona 110 V o 220 V según su placa. No se puede continuar con un voltaje sin confirmar.
+        </Note>
+      )}
+
       {appliances.some((a) => a.powerIsEstimate) && (
         <Note level="warning" title="Hay potencias aproximadas">
           Algunos aires acondicionados se estimaron a partir de BTU/h. Si puedes, pon la potencia que dice la placa.
@@ -449,8 +467,8 @@ export function StepAppliances({
           <span><strong>{fmtW(peak)}</strong> al arrancar</span>
         </p>
         <div className="action-bar__buttons">
-          <Button onClick={onNext} disabled={appliances.length === 0} icon="chevron" trailing>
-            {appliances.length === 0 ? 'Añade un equipo' : 'Continuar'}
+          <Button onClick={onNext} disabled={appliances.length === 0 || missingVoltage} icon="chevron" trailing>
+            {appliances.length === 0 ? 'Añade un equipo' : missingVoltage ? 'Indica el voltaje de cada equipo' : 'Continuar'}
           </Button>
         </div>
       </div>

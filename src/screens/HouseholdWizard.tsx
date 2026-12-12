@@ -8,7 +8,7 @@ import { APPLIANCE_TEMPLATES, templateToAppliance } from '../domain/catalog/appl
 import { householdEnergySummary } from '../domain/calculator/loads';
 import type { HouseholdProfile } from '../domain/household/types';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
-import { DEFAULT_COOKING, defaultCookingActivities, COOKING_FUEL_LABELS } from '../domain/household/types';
+import { DEFAULT_COOKING, defaultCookingActivities } from '../domain/household/types';
 import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { uid } from '../domain/persistence/storage';
 import { formatHour } from '../ui/charts';
@@ -50,7 +50,6 @@ export function HouseholdWizard({
         cooking: { ...DEFAULT_COOKING },
         activities: defaultCookingActivities(),
         night: { essentialIds: [] },
-        voltage: 'both',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       },
@@ -60,6 +59,7 @@ export function HouseholdWizard({
   const params = useMemo(() => state.installations[0]?.params ?? { ...DEFAULT_PARAMS }, [state.installations]);
   const energy = useMemo(() => householdEnergySummary(draft, params), [draft, params]);
   const nightKwh = useMemo(() => nightEssentialKwh(draft, params), [draft, params]);
+  const missingApplianceVoltage = draft.appliances.some((appliance) => appliance.voltage !== 110 && appliance.voltage !== 220);
 
   function persist(source: HouseholdProfile) {
     const now = new Date().toISOString();
@@ -100,6 +100,11 @@ export function HouseholdWizard({
   const hasSystem = state.installations.some((i) => i.householdProfileId === draft.id);
 
   function finish() {
+    if (missingApplianceVoltage) {
+      setStep(1);
+      setSaved('Indica 110 V o 220 V en cada equipo antes de terminar.');
+      return;
+    }
     const record = persist(draft);
     setSaved(hasSystem ? 'Casa actualizada.' : 'Casa guardada. Ahora elige tu sistema.');
     window.setTimeout(() => navigate(hasSystem ? '/' : `/instalacion?hogar=${record.id}`), 700);
@@ -164,17 +169,6 @@ export function HouseholdWizard({
                 placeholder="Ej.: Casa de Centro Habana"
               />
             </Field>
-            <Field label="Corriente de la casa" htmlFor="household-voltage">
-              <select
-                id="household-voltage"
-                value={draft.voltage}
-                onChange={(event) => setDraft({ ...draft, voltage: event.target.value as HouseholdProfile['voltage'] })}
-              >
-                <option value="110">110 V</option>
-                <option value="220">220 V</option>
-                <option value="both">110 V y 220 V</option>
-              </select>
-            </Field>
           </section>
 
           <dl className="figures">
@@ -191,7 +185,7 @@ export function HouseholdWizard({
             <ul className="plain-list">
               {draft.appliances.map((appliance) => (
                 <li key={appliance.id}>
-                  <span><strong>{appliance.name}</strong><small>{appliance.quantity} × {loadText(appliance, params)}</small></span>
+                  <span><strong>{appliance.name}</strong><small>{appliance.quantity} × {loadText(appliance, params)} · {appliance.voltage ? `${appliance.voltage} V` : 'Voltaje pendiente'}</small></span>
                   {draft.night.essentialIds.includes(appliance.id) && <span className="tag">De noche</span>}
                 </li>
               ))}
@@ -213,19 +207,19 @@ export function HouseholdWizard({
                 ))}
               </ul>
               <p className="field__hint">
-                Combustible: {draft.cooking.fuelKind ? COOKING_FUEL_LABELS[draft.cooking.fuelKind] : 'ninguno declarado'}. Puedes adelantar la cocción: {draft.cooking.allowFlexibleTiming ? 'sí' : 'no'}.
+                Alternativa para cocinar sin electricidad: {draft.cooking.hasAlternativeFuel ? 'sí' : 'no'}. Puedes adelantar la cocción: {draft.cooking.allowFlexibleTiming ? 'sí' : 'no'}.
               </p>
             </section>
           )}
 
-          <KitPromo disabled={draft.appliances.length === 0} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)} />
+          <KitPromo disabled={draft.appliances.length === 0 || missingApplianceVoltage} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)} />
 
           <LearnLink topic="basico" onOpen={learn} />
 
           <div className="action-bar">
             <div className="action-bar__buttons">
               <Button variant="quiet" onClick={() => goTo(2)}>Atrás</Button>
-              <Button icon="check" onClick={finish} disabled={draft.appliances.length === 0}>
+              <Button icon="check" onClick={finish} disabled={draft.appliances.length === 0 || missingApplianceVoltage}>
                 {hasSystem ? 'Listo' : 'Elegir mi sistema'}
               </Button>
             </div>

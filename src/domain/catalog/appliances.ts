@@ -81,6 +81,7 @@ export function templateToAppliance(template: ApplianceTemplate, uid: string): A
     category: template.category,
     icon: template.icon,
     quantity: template.quantity ?? 1,
+    voltage: null,
     powerW: template.powerW,
     hoursPerDay: template.hoursPerDay,
     schedule: template.schedule,

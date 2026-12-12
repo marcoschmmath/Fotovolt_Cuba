@@ -14,7 +14,6 @@ function sizingInput(overrides: Partial<Parameters<typeof computeSizing>[0]> = {
     panel: panel(),
     battery: battery(),
     inverters: [inverter()],
-    voltage: 'both' as const,
     grid: grid({}, p),
     solar: solarFromParams(p),
     ...overrides,

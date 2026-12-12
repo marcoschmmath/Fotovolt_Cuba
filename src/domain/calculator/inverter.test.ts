@@ -9,7 +9,7 @@ const base = {
   panelCount: 4,
   continuousW: 2000,
   peakW: 3500,
-  voltage: 'both' as const,
+  requiredVoltages: [110, 220] as const,
   params: params(),
 };
 
@@ -22,14 +22,14 @@ describe('compatibilidad del inversor', () => {
     expect(check.status).toBe('verified');
   });
 
-  it('rechaza discrepancia de tensión de la vivienda', () => {
+  it('rechaza equipos de 220 V cuando el inversor solo ofrece 110 V', () => {
     const check = checkInverterCompatibility({
       ...base,
       inverter: inverter({ acVoltages: [110] }),
-      voltage: 220,
+      requiredVoltages: [220],
     });
     expect(check.compatible).toBe(false);
-    expect(check.diagnostics.some((d) => d.code === 'VOLTAGE')).toBe(true);
+    expect(check.diagnostics.some((d) => d.code === 'AC_OUTPUT_220_MISSING' && d.message.includes('no tiene salida de 220 V'))).toBe(true);
   });
 
   it('rechaza potencia continua y arranque insuficientes', () => {
@@ -86,10 +86,17 @@ describe('compatibilidad del inversor', () => {
     expect(check.diagnostics.some((item) => item.code === 'BATT_VOLTAGE_UNKNOWN')).toBe(true);
   });
 
-  it('advierte si la vivienda tiene 110/220 V pero el inversor sólo declara una salida', () => {
-    const check = checkInverterCompatibility({ ...base, inverter: inverter({ acVoltages: [220] }), voltage: 'both' });
+  it('rechaza equipos de 110 V cuando el inversor solo ofrece 220 V', () => {
+    const check = checkInverterCompatibility({ ...base, inverter: inverter({ acVoltages: [220] }), requiredVoltages: [110] });
+    expect(check.compatible).toBe(false);
+    expect(check.diagnostics.some((d) => d.code === 'AC_OUTPUT_110_MISSING')).toBe(true);
+  });
+
+  it('marca como parcial un equipo cuyo voltaje aún no se ha seleccionado', () => {
+    const check = checkInverterCompatibility({ ...base, unassignedVoltageCount: 1 });
     expect(check.compatible).toBe(true);
-    expect(check.diagnostics.some((item) => item.code === 'AC_BOTH_UNVERIFIED')).toBe(true);
+    expect(check.status).toBe('partial');
+    expect(check.diagnostics.some((d) => d.code === 'APPLIANCE_VOLTAGE_UNKNOWN')).toBe(true);
   });
 
   it('selecciona el inversor compatible más pequeño', () => {

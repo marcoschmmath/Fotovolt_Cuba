@@ -54,16 +54,15 @@ afterAll(() => {
   host = null;
 });
 
-describe('tarjetas de combustible (política de cocción)', () => {
-  function household(fuelKind: HouseholdProfile['cooking']['fuelKind']): HouseholdProfile {
+describe('política de cocción y alternativa disponible', () => {
+  function household(hasAlternativeFuel: boolean): HouseholdProfile {
     return {
       id: 'h1',
       name: 'Casa de prueba',
       appliances: [appliance({ id: 'a1', name: 'Refrigerador', powerW: 150, hoursPerDay: 24, schedule: 'both' })],
-      cooking: { ...DEFAULT_COOKING, fuelKind, fuelConfirmed: fuelKind !== null, substitution: 'electric-first' },
+      cooking: { ...DEFAULT_COOKING, hasAlternativeFuel, substitution: 'electric-first' },
       activities: defaultCookingActivities(),
       night: { essentialIds: ['a1'] },
-      voltage: 'both',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     };
@@ -81,7 +80,7 @@ describe('tarjetas de combustible (política de cocción)', () => {
     const [value, setValue] = useState<Policy>(initial.cooking.substitution);
     const options: Array<[Policy, string]> = [
       ['electric-first', 'Eléctrico si se puede'],
-      ['fuel-first', 'Combustible si toca batería'],
+      ['fuel-first', 'Alternativa si toca batería'],
       ['never', 'Siempre eléctrico'],
     ];
     return createElement(
@@ -119,20 +118,20 @@ describe('tarjetas de combustible (política de cocción)', () => {
 
   it('la opción por defecto llega seleccionada', () => {
     // El estado inicial viene del perfil real (electric-first por defecto).
-    const el = mount(createElement(ChoiceSection, { initial: household('gas') }));
+    const el = mount(createElement(ChoiceSection, { initial: household(true) }));
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
     expect(radios[0].checked).toBe(true);
     expect(radios[1].checked).toBe(false);
   });
 
-  it('la opción por defecto llega seleccionada con carbón declarado', () => {
-    const el = mount(createElement(ChoiceSection, { initial: household('charcoal') }));
+  it('la opción por defecto llega seleccionada cuando no hay alternativa', () => {
+    const el = mount(createElement(ChoiceSection, { initial: household(false) }));
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
     expect(radios[0].checked).toBe(true);
   });
 
   it('el radio conserva su tamaño intrínseco y no se estira', () => {
-    const el = mount(createElement(ChoiceSection, { initial: household('charcoal') }));
+    const el = mount(createElement(ChoiceSection, { initial: household(false) }));
     const radio = el.querySelector<HTMLInputElement>('input[type="radio"]')!;
     expect(radio.type).toBe('radio');
     // El defecto original era que `.field input { width: 100% }` estiraba el
@@ -141,7 +140,7 @@ describe('tarjetas de combustible (política de cocción)', () => {
   });
 
   it('cada opción tiene etiqueta accesible con título y descripción', () => {
-    const el = mount(createElement(ChoiceSection, { initial: household('gas') }));
+    const el = mount(createElement(ChoiceSection, { initial: household(true) }));
     const group = el.querySelector('[role="radiogroup"]')!;
     expect(group.getAttribute('aria-label')).toBe('Política de cocción');
     const labels = [...el.querySelectorAll('.choice')];
@@ -154,7 +153,7 @@ describe('tarjetas de combustible (política de cocción)', () => {
 
   it('selecciona la política pulsada y actualiza el estado seleccionado', () => {
     const chosen: string[] = [];
-    const el = mount(createElement(ChoiceSection, { initial: household('gas'), onSelect: (v) => chosen.push(v) }));
+    const el = mount(createElement(ChoiceSection, { initial: household(true), onSelect: (v) => chosen.push(v) }));
     const before = [...el.querySelectorAll('.choice')];
     expect(before[0].classList.contains('is-on')).toBe(true);
     // Se comprueba el estado re-renderizado consultando el DOM (los nodos que

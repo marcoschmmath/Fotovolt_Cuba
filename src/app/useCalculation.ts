@@ -62,7 +62,7 @@ export function resolveInstallation(state: AppState, installationId?: string): A
  * Evalúa una instalación sobre los 24 escenarios + apagón total, con los dos
  * comportamientos de cocción. Memoizado por identidad de hogar e instalación.
  */
-export function useEvaluation(state: AppState, installationId?: string): {
+export function useEvaluation(state: AppState, installationId?: string, gridWindowHours?: number): {
   evaluation: SystemEvaluation | null;
   active: ActiveInstallation;
 } {
@@ -77,8 +77,8 @@ export function useEvaluation(state: AppState, installationId?: string): {
       battery: active.battery,
       inverter: active.inverter,
     };
-    return evaluateSystem(input);
-  }, [active.household, active.system, active.panel, active.battery, active.inverter, active.needsDesign]);
+    return evaluateSystem(input, gridWindowHours);
+  }, [active.household, active.system, active.panel, active.battery, active.inverter, active.needsDesign, gridWindowHours]);
   return { evaluation, active };
 }
 
@@ -105,6 +105,7 @@ export function useOfferEvaluation(
 export function useHouseholdComparison(
   state: AppState,
   householdId: string,
+  gridWindowHours?: number,
 ): Array<{ system: SystemConfiguration; evaluation: SystemEvaluation }> {
   return useMemo(() => {
     return state.installations
@@ -116,8 +117,8 @@ export function useHouseholdComparison(
         const inverter = state.inverters.find((i) => i.id === system.inverterId);
         if (!household || !panel || !battery || !inverter) return null;
         const profile = householdForTier(household, system.recommendationTier);
-        return { system, evaluation: evaluateSystem({ household: profile, system, panel, battery, inverter }) };
+        return { system, evaluation: evaluateSystem({ household: profile, system, panel, battery, inverter }, gridWindowHours) };
       })
       .filter((row): row is { system: SystemConfiguration; evaluation: SystemEvaluation } => row !== null);
-  }, [state]);
+  }, [state, householdId, gridWindowHours]);
 }

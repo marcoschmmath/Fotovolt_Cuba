@@ -5,7 +5,8 @@ import { useApp } from '../app/AppContext';
 import { resolveInstallation } from '../app/useCalculation';
 import { buildEnergySystemConfig, socFloorByInterval } from '../domain/simulator/bridge';
 import { simulate } from '../domain/simulator/engine';
-import { gridReturnScenarios, scenarioById } from '../domain/simulator/gridScenarios';
+import { blackoutScenario, GRID_RETURN_WINDOW_HOURS, gridReturnScenarios, scenarioById } from '../domain/simulator/gridScenarios';
+import { simulateEvaluationScenario, type CookingMode } from '../domain/simulator/scenarioGrid';
 import { batteryPack } from '../domain/calculator/battery';
 import { Button, Panel, SectionTitle } from '../ui/components';
 import { SimulationPlayer } from '../ui/simulation/SimulationPlayer';
@@ -14,9 +15,15 @@ import { toEnergyFlowFrames } from '../ui/simulation/energyFlowAdapter';
 function SimulationScreen({
   navigate,
   installationId,
+  fixedScenarioId,
+  gridHours,
+  cookingMode = 'usual',
 }: {
   navigate: (path: string) => void;
   installationId?: string;
+  fixedScenarioId?: string;
+  gridHours?: number;
+  cookingMode?: CookingMode;
 }) {
   const { state } = useApp();
   const active = resolveInstallation(state, installationId);
@@ -31,13 +38,19 @@ function SimulationScreen({
     () => (system ? gridReturnScenarios(system.params) : []),
     [system],
   );
-  const scenario = useMemo(
-    () => (system ? scenarioById(scenarioId, system.params) : null),
-    [scenarioId, system],
-  );
+  const scenario = useMemo(() => {
+    if (!system) return null;
+    if (!fixedScenarioId) return scenarioById(scenarioId, system.params);
+    if (fixedScenarioId === 'blackout') return blackoutScenario(system.params);
+    const hours = gridHours !== undefined && Number.isInteger(gridHours) && gridHours >= 1 && gridHours <= 24
+      ? gridHours : GRID_RETURN_WINDOW_HOURS;
+    const options = gridReturnScenarios(system.params, hours);
+    return options.find(({ id }) => id === fixedScenarioId) ?? options[0];
+  }, [scenarioId, system, fixedScenarioId, gridHours]);
 
   const simulation = useMemo(() => {
     if (!household || !system || !panel || !battery || !inverter || !scenario) return null;
+    if (fixedScenarioId) return simulateEvaluationScenario({ household, system, panel, battery, inverter }, scenario, cookingMode);
     return simulate(
       buildEnergySystemConfig({
         household,
@@ -52,14 +65,14 @@ function SimulationScreen({
           activities: cookingActivities(household),
           mode: household.cooking.allowFlexibleTiming ? 'flexible' : 'usual',
           substitution: household.cooking.substitution,
-          hasFuel: household.cooking.fuelKind !== null && household.cooking.fuelConfirmed,
+          hasFuel: household.cooking.hasAlternativeFuel,
         },
         socFloorByInterval: socFloorByInterval(household, system.params, battery, system.batteryCount, inverter),
         startHour: 8,
         startSoc: initialSoc,
       },
     );
-  }, [household, system, panel, battery, inverter, scenario, initialSoc]);
+  }, [household, system, panel, battery, inverter, scenario, initialSoc, fixedScenarioId, cookingMode]);
 
   const frames = useMemo(
     () => (simulation && system && scenario
@@ -102,18 +115,17 @@ function SimulationScreen({
         <span className="eyebrow">03 / Simulación · Día estimado</span>
         <h1>Así trabaja tu sistema</h1>
       </header>
-      <div className="simulation-scenario">
+      {fixedScenarioId ? <p className="field__hint">{scenario?.label}</p> : <div className="simulation-scenario">
         <label htmlFor="simulation-scenario">La corriente viene</label>
         <select id="simulation-scenario" value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>
           {scenarioOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
-      </div>
+      </div>}
 
       {frames.length > 0 && (
         <SimulationPlayer frames={frames} autoPlay baseTickMs={800} initialSpeed={4}>
           <p>
-            {system.name}: 24 horas desde las 08:00, con la batería al {Math.round(initialSoc * 100)} %. Es un solo
-            horario de ejemplo; el resultado compara los 24 y, aparte, un apagón completo.
+            {system.name}: 24 horas desde las 08:00, con la batería al {Math.round(initialSoc * 100)} %. {fixedScenarioId ? 'Se reproduce el escenario que elegiste en Resultado.' : 'Horario de ejemplo. En Resultado puedes ver el peor caso o el apagón de 24 horas.'}
           </p>
           <div className="simulation-links">
             <Button variant="quiet" onClick={() => navigate(`/instalacion?id=${system.id}`)}>Cambiar equipos</Button>

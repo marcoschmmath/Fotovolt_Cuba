@@ -1,34 +1,36 @@
 <!doctype html>
-<html lang="es" data-theme="cobalt">
+<html lang="es" data-theme="white">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#164a78" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('fotovolt:theme:v1') === 'black' ? 'black' : 'cobalt';
+          var t = localStorage.getItem('fotovolt:theme:v1') === 'black' ? 'black' : 'white';
           document.documentElement.dataset.theme = t;
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.content = t === 'black' ? '#080d15' : '#164a78';
+          if (m) m.content = t === 'black' ? '#080d15' : '#ffffff';
         } catch (e) {}
       })();
     </script>
     <style>
-      :root, :root[data-theme="cobalt"] {
-        --init-bg: #164a78;
-        --init-deep: #0c2948;
-        --init-surface: #0e2e4d;
-        --init-border: #4c7599;
-        --init-text: #f5faff;
-        --init-muted: #d0deea;
-        --init-primary: #20bceb;
-        --init-primary-ink: #062033;
-        --init-solar: #ffc857;
-        --init-pv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%2363a4db' stroke-width='.7' stroke-opacity='.09'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%23376e9a' stroke-width='1' stroke-opacity='.28'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%233a75a3' stroke-width='1' stroke-opacity='.24'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%23184e7c'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23144672'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23144672'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%23174b79'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%23174b79'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%23184e7c'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23144672'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%23184e7c'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%2329608c' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
+      :root, :root[data-theme="white"] {
+        color-scheme: light;
+        --init-bg: #ffffff;
+        --init-deep: #f5f7fa;
+        --init-surface: #ffffff;
+        --init-border: #cbd5e2;
+        --init-text: #17263c;
+        --init-muted: #4b5e76;
+        --init-primary: #204bb7;
+        --init-primary-ink: #ffffff;
+        --init-solar: #815013;
+        --init-pv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%23a9b5c3' stroke-width='.7' stroke-opacity='.09'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.28'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.24'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%23f9fafc'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%238396af' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
       }
       :root[data-theme="black"] {
+        color-scheme: dark;
         --init-bg: #080d15;
         --init-deep: #05080d;
         --init-surface: #111d2a;

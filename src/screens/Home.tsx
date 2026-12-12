@@ -108,6 +108,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
 
   const steps = [
     {
+      icon: 'house' as const,
       title: 'Tu casa',
       detail: energyNode ?? 'Marca los equipos que quieres mantener encendidos.',
       action: home ? 'Cambiar' : 'Empezar',
@@ -115,6 +116,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
       enabled: true,
     },
     {
+      icon: 'solar-panel' as const,
       title: 'Tu sistema solar',
       detail: chosen ? equipmentLine(chosen) : 'Elige paneles, batería e inversor.',
       action: chosen ? 'Cambiar' : 'Elegir',
@@ -122,6 +124,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
       enabled: Boolean(home),
     },
     {
+      icon: 'check-circle' as const,
       title: 'Resultado',
       detail: verdictNode ?? RESULT_HINT,
       action: 'Ver',
@@ -134,10 +137,19 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     <div className="stack home">
       <section className="home-simulator" aria-labelledby="home-title">
         <div className="home-hero">
-          <span className="eyebrow">Simulador fotovoltaico residencial en Cuba</span>
-          <h1 id="home-title">{home ? home.name : '¿Qué sistema solar necesita tu casa?'}</h1>
+          <span className="home-hero__badge">
+            <Icon name="bolt" size={17} />
+            <span>Simulador Fotovoltaico Residencial en Cuba</span>
+          </span>
+          <h1 id="home-title">
+            {home ? home.name : <>¿Qué sistema solar necesita <span className="home-hero__accent">tu casa?</span></>}
+          </h1>
           <p>Calcula la autonomía ante apagones y dimensiona los paneles, las baterías y el inversor para tu vivienda.</p>
-          <Button icon="bolt" onClick={primaryCta.run}>{primaryCta.label}</Button>
+          <button type="button" className="btn home-hero__cta" onClick={primaryCta.run}>
+            <Icon name="play" size={19} className="home-hero__play" />
+            <span>{primaryCta.label}</span>
+            <Icon name="chevron" size={20} />
+          </button>
         </div>
         {households.length > 1 && (
           <div className="chip-grid home-households" role="group" aria-label="Elegir casa">
@@ -163,6 +175,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
               <li key={item.title} className={`route__step is-${status}`}>
                 <span className="route__dot" aria-hidden="true">{status === 'done' ? <Icon name="check" size={16} /> : position}</span>
                 <button type="button" className="route__card" onClick={item.run} disabled={!item.enabled}>
+                  <Icon name={item.icon} size={38} className="route__icon" />
                   <span className="route__text">
                     <strong>{item.title}</strong>
                     <small>{item.detail}</small>

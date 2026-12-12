@@ -12,7 +12,8 @@
  */
 
 import type { BatterySpec, DesignParams, Diagnostic, InverterSpec, PanelSpec } from '../core/types';
-import { checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
+import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
+import { batteryModuleDischargeW } from '../calculator/battery';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { electricalDemand } from '../calculator/loads';
 import { systemParams, type SystemConfiguration } from '../system/types';
@@ -36,6 +37,7 @@ export interface OfferEquipmentForm {
   batteryV: number;
   batteryCapacityAh: number;
   batteryMaxDischargeW: number;
+  batteryMaxDischargeA?: number;
   batteryMaxChargeW: number;
   batteryDod: number;
   batteryChargeEff: number;
@@ -44,7 +46,10 @@ export interface OfferEquipmentForm {
   inverterSurgeW: number;
   inverterMaxPvInputW: number;
   inverterEfficiency: number;
+  /** Máximo combinado de carga PV + AC (salida DC a batería). */
   inverterMaxChargeA: number;
+  inverterMaxPvChargeA?: number;
+  inverterGridChargerA?: number;
   inverterMaxDischargeA: number;
   inverterBatteryVoltageV: number;
   inverterAcVoltage?: 0 | 110 | 220 | 'both';
@@ -97,7 +102,8 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       nominalV: declared(form.batteryV),
       capacityAh: Math.max(0, form.batteryCapacityAh),
       maxChargeW: Math.max(0, form.batteryMaxChargeW),
-      maxDischargeW: Math.max(0, form.batteryMaxDischargeW),
+      maxDischargeW: declared(form.batteryMaxDischargeW),
+      maxDischargeA: declared(form.batteryMaxDischargeA ?? 0) || undefined,
       dod: Math.min(1, Math.max(0.05, form.batteryDod)),
       chargeEff: Math.min(1, Math.max(0.5, form.batteryChargeEff)),
       dischargeEff: Math.min(1, Math.max(0.5, form.batteryDischargeEff)),
@@ -125,6 +131,8 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       ],
       batteryVoltageV: declared(form.inverterBatteryVoltageV),
       maxChargeA: Math.max(0, form.inverterMaxChargeA),
+      maxPvChargeA: declared(form.inverterMaxPvChargeA ?? 0) || undefined,
+      gridChargerA: declared(form.inverterGridChargerA ?? 0) || undefined,
       maxDischargeA: Math.max(0, form.inverterMaxDischargeA),
       gridChargerW: declared(form.inverterGridChargerW) || undefined,
       acVoltages: form.inverterAcVoltage === 'both' ? [110, 220] : form.inverterAcVoltage ? [form.inverterAcVoltage] : [],
@@ -171,7 +179,7 @@ export function checkOfferCompatibility(input: {
   if (!(form.panelVmppV > 0)) missing.push('Tensión Vmp del panel');
   if (!(form.panelIscA > 0)) missing.push('Corriente Isc del panel');
   if (!(form.mpptMaxV > 0) || !(form.mpptMinV > 0)) missing.push('Límites de tensión del MPPT');
-  if (!(form.batteryMaxDischargeW > 0)) missing.push('Potencia máxima de descarga de la batería');
+  if (!(batteryModuleDischargeW(battery) > 0)) missing.push('Límite continuo de descarga de la batería (W o A con tensión nominal)');
   if (!(form.batteryMaxChargeW > 0)) missing.push('Potencia máxima de carga de la batería');
   if (!(form.panelNoct > 0)) missing.push('NOCT del panel');
   if (!(form.panelTempCoeffVoc < 0)) missing.push('Coeficiente térmico Voc del panel');
@@ -215,7 +223,7 @@ export function checkOfferCompatibility(input: {
     batteryCount: Math.max(1, Math.round(form.batteryCount)),
     continuousW,
     peakW,
-    voltage: household.voltage,
+    ...applianceVoltageRequirements(household.appliances),
     params: systemParams(),
   });
   diagnostics.push(...inverterCheck.diagnostics);

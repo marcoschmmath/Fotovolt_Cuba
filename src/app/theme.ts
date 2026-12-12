@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type Theme = 'cobalt' | 'black';
+export type Theme = 'white' | 'black';
 
 export const THEME_STORAGE_KEY = 'fotovolt:theme:v1';
 
 export const THEME_META: Record<Theme, { label: string; shortLabel: string; color: string }> = {
-  cobalt: { label: 'Azul Cobalto', shortLabel: 'Cobalto', color: '#164a78' },
+  white: { label: 'Blanco', shortLabel: 'Blanco', color: '#ffffff' },
   black: { label: 'Negro', shortLabel: 'Negro', color: '#080d15' },
 };
 
 export function isTheme(value: unknown): value is Theme {
-  return value === 'cobalt' || value === 'black';
+  return value === 'white' || value === 'black';
 }
 
 export function getStoredTheme(): Theme {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isTheme(raw) ? raw : 'cobalt';
+    return isTheme(raw) ? raw : 'white';
   } catch {
-    return 'cobalt';
+    return 'white';
   }
 }
 

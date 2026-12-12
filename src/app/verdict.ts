@@ -4,7 +4,7 @@ import type { TechnicalVerificationStatus } from '../domain/calculator/inverter'
 
 export type VerdictTone = 'good' | 'warn' | 'bad';
 
-/** Traduce el resultado de los 24 retornos de red; no certifica el apagón total. */
+/** Traduce el resultado de los escenarios con red; no certifica el apagón total. */
 export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerificationStatus): { tone: VerdictTone; title: string; text: string } {
   if (status === 'incompatible') {
     return { tone: 'bad', title: 'No lo instales así todavía', text: 'Hay una incompatibilidad eléctrica que corregir. La cobertura simulada no sustituye esta comprobación.' };
@@ -19,7 +19,7 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
     return {
       tone: 'warn',
       title: 'Falta energía en algunos escenarios',
-      text: `La cobertura típica simulada es ${coveragePercent(outcome.coverageMedian)} y en el peor escenario de retorno de red es ${coveragePercent(outcome.coverageWorst, true)}.`,
+      text: `La cobertura en el peor escenario con red es ${coveragePercent(outcome.coverageWorst, true)}.`,
     };
   }
   if (outcome.coverageWorst === 0) {
@@ -29,7 +29,7 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
     return { tone: 'warn', title: 'La batería no se recupera', text: 'La demanda se cubre ese día, pero en algún escenario de retorno de red la batería termina por debajo de su carga inicial. No se puede dar por repetible ese día.' };
   }
   const fuel = outcome.scenarios.some((scenario) => scenario.cookingMealsSubstituted > 0) ? ' Hay comidas cubiertas por el combustible declarado, no por el sistema eléctrico.' : '';
-  const scope = 'En los 24 escenarios con retorno de red se cubre la demanda simulada y la batería recupera su carga inicial. El apagón total de 24 h se evalúa aparte.' + fuel;
+  const scope = `${outcome.scenarios.length === 1 ? 'Con corriente todo el día' : 'En todos los horarios ensayados'} se cubre la demanda simulada y la batería recupera su carga inicial. El apagón total de 24 h se evalúa aparte.` + fuel;
   if (outcome.diagnostics.some(({ code }) => code === POWER_ESTIMATE_UNVERIFIED)) {
     return { tone: 'warn', title: 'Falta confirmar la potencia de tus equipos', text: `${scope} Comprueba las placas: el margen aplicado a las estimaciones no confirma el pico real.` };
   }

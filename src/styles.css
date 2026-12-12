@@ -6,58 +6,58 @@
   font-display: swap;
 }
 /* ==========================================================================
-   Solar Cell Design — Tokens semánticos (Azul Cobalto y Negro)
+   Solar Cell Design — Tokens semánticos (Blanco y Negro)
    ========================================================================== */
 :root,
-:root[data-theme="cobalt"] {
-  --background: #164a78;
-  --background-deep: #0c2948;
-  --background-elevated: #194a75;
-  --surface: #0e2e4d;
-  --surface-raised: #173b5d;
-  --surface-subtle: #102641;
-  --border: #4c7599;
-  --control-border: #83a9ca;
-  --text: #f5faff;
-  --muted: #d0deea;
-  --primary: #20bceb;
-  --accent-text: #a0e8fb;
+:root[data-theme="white"] {
+  --background: #ffffff;
+  --background-deep: #f5f7fa;
+  --background-elevated: #edf2f8;
+  --surface: #ffffff;
+  --surface-raised: #f4f7fc;
+  --surface-subtle: #eef2f7;
+  --border: #cbd5e2;
+  --control-border: #78899f;
+  --text: #17263c;
+  --muted: #4b5e76;
+  --primary: #204bb7;
+  --accent-text: #20449f;
   --secondary-control-border: var(--control-border);
-  --primary-hover: #48caf1;
-  --primary-ink: #062033;
+  --primary-hover: #183b96;
+  --primary-ink: #ffffff;
   --solar: #ffc857;
   --solar-ink: #261a00;
-  --solar-text: #ffd478;
+  --solar-text: #815013;
 
   /* Estados y flujos energéticos */
-  --good-bg: #133b2e;
-  --good-ink: #7ce8b5;
-  --good-border: #266b52;
-  --mid-bg: #3b2f12;
-  --mid-ink: #ffd478;
-  --mid-border: #755b1e;
-  --bad-bg: #441b20;
-  --bad-ink: #ff9ea3;
-  --bad-border: #8a353f;
-  --selected: #1c4e78;
-  --info-bg: #143d5e;
-  --storage: #38d6b8;
-  --storage-bg: #133d3a;
-  --storage-ink: #7ce8d8;
-  --demand: #ff8c69;
+  --good-bg: #e8f7ee;
+  --good-ink: #14593d;
+  --good-border: #60a485;
+  --mid-bg: #fff4d7;
+  --mid-ink: #75480a;
+  --mid-border: #ba8e42;
+  --bad-bg: #fff0ef;
+  --bad-ink: #932636;
+  --bad-border: #ce7884;
+  --selected: #e6eefc;
+  --info-bg: #eaf2ff;
+  --storage: #147265;
+  --storage-bg: #e7f5f1;
+  --storage-ink: #105c51;
+  --demand: #a23d21;
   --demand-on-dark: #ff9e80;
-  --grid: #7da8d6;
-  --disabled-ink: #a6bdd1;
-  --nav-ink: #d0deea;
+  --grid: #45668e;
+  --disabled-ink: #5e6c80;
+  --nav-ink: #4b5e76;
   --on-dark: #f5faff;
   --on-dark-muted: #d0deea;
-  --alert-border: #d97706;
-  --alert-bg: #33230c;
-  --alert-ink: #fde68a;
-  --shadow-color: rgba(5, 16, 30, 0.45);
+  --alert-border: #a85b11;
+  --alert-bg: #fff4de;
+  --alert-ink: #75480a;
+  --shadow-color: rgba(23, 38, 60, 0.15);
 
   /* Patrón de celdas fotovoltaicas (módulo 240×288 con 4×4 celdas, chaflanes y busbars) */
-  --pv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%2363a4db' stroke-width='.7' stroke-opacity='.09'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%23376e9a' stroke-width='1' stroke-opacity='.28'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%233a75a3' stroke-width='1' stroke-opacity='.24'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%23184e7c'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23144672'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23144672'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%23174b79'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%23174b79'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%23184e7c'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23144672'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%23184e7c'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%2329608c' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
+  --pv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%23a9b5c3' stroke-width='.7' stroke-opacity='.09'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.28'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.24'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%23f9fafc'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%238396af' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
 
   /* Aliases semánticos y compatibilidad con diagramas */
   --paper: var(--background);
@@ -97,15 +97,18 @@
   --color-surface: var(--surface);
   --color-line: var(--border);
   --color-lime: var(--primary);
-  --color-pv: var(--solar);
+  --color-pv: var(--solar-line);
   --color-pv-ink: var(--solar-text);
   --color-grid: var(--grid);
   --color-battery: var(--storage);
   --color-danger: var(--demand);
-  color-scheme: dark;
+  --solar-line: var(--solar-text);
+  color-scheme: light;
 }
 
 :root[data-theme="black"] {
+  --solar-line: var(--solar);
+  color-scheme: dark;
   --background: #080d15;
   --background-deep: #05080d;
   --background-elevated: #101b28;
@@ -231,7 +234,7 @@ img { max-width: 100%; }
   border-radius: 9px;
   background: var(--surface);
   border: 1px solid var(--border);
-  color: var(--solar);
+  color: var(--solar-line);
 }
 .topbar__name { display: grid; line-height: 1.2; min-width: 0; }
 .topbar__name strong { font-size: 0.98rem; color: var(--text); white-space: nowrap; }
@@ -242,7 +245,7 @@ img { max-width: 100%; }
 
 .topbar__nav { display: none; }
 .topbar__right { display: flex; align-items: center; gap: 0.5rem; flex: none; }
-.topbar__cta { display: none; }
+.btn.topbar__cta { display: none; }
 .topbar__menu-btn {
   display: grid;
   place-items: center;
@@ -268,9 +271,11 @@ img { max-width: 100%; }
 .theme-switch__btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: center;
+  gap: 0;
+  min-width: 2.25rem;
   min-height: 2rem;
-  padding: 0.2rem 0.55rem;
+  padding: 0.2rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -280,20 +285,10 @@ img { max-width: 100%; }
 }
 .theme-switch__btn.is-active {
   background: var(--surface-raised);
-  color: var(--text);
+  color: var(--primary);
 }
-.theme-swatch {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-}
-.theme-swatch--cobalt { background: #1e5b96; }
-.theme-swatch--black { background: #0a1019; }
 .theme-switch__label { display: none; }
-@media (min-width: 420px) {
-  .theme-switch__label { display: inline; }
-}
+.theme-switch__btn svg { display: block; flex: none; }
 
 /* Menú móvil */
 .mobile-drawer-backdrop {
@@ -666,7 +661,7 @@ img { max-width: 100%; }
 .route__card { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 5rem; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-align: left; width: 100%; }
 .route__card:disabled { background: var(--surface-subtle); border-style: dashed; color: var(--muted); opacity: 0.85; }
 .is-now .route__card { border: 2px solid var(--primary); background: var(--surface-raised); }
-:root[data-theme="cobalt"] .route__card:disabled { opacity: 1; }
+:root[data-theme="white"] .route__card:disabled { opacity: 1; }
 .route__text { display: grid; gap: 0.15rem; min-width: 0; }
 .route__text strong { font-size: 1.05rem; color: var(--text); }
 .route__text small { color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
@@ -724,21 +719,9 @@ img { max-width: 100%; }
 .verdict__context { font-size: 0.9rem; font-weight: 600; }
 .verdict__kit { padding-top: 0.6rem; border-top: 1px solid currentColor; font-size: 0.85rem; }
 
-/* La franja del día: 24 horas posibles de corriente, 6 por parte del día. */
-.day-grid { display: grid; gap: 0.5rem; }
-.day-grid__row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.day-grid__part { grid-column: 1 / -1; font-size: 0.82rem; color: var(--muted); }
-.hour { display: grid; justify-items: center; min-width: 0; min-height: 3.25rem; padding: 0.3rem 0; border: 2px solid transparent; border-radius: 8px; line-height: 1.1; align-content: center; }
-.hour small { font-size: var(--text-xs); }
-.hour strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-.hour[aria-pressed='true'] { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--background-deep); }
-.is-good.hour, .day-legend .is-good::before, .pill.is-good { background: var(--good-bg); color: var(--good-ink); border-color: var(--good-border); }
-.is-mid.hour, .day-legend .is-mid::before, .pill.is-mid { background: var(--mid-bg); color: var(--mid-ink); border-color: var(--mid-border); }
-.is-bad.hour, .day-legend .is-bad::before, .pill.is-bad { background: var(--bad-bg); color: var(--bad-ink); border-color: var(--bad-border); }
-.day-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.8rem; color: var(--muted); }
-.day-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
-.day-legend span::before { content: ''; width: 0.85rem; height: 0.85rem; border: 1px solid currentColor; border-radius: 3px; }
-.hour-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; padding-top: 0.75rem; border-top: 2px solid var(--border); }
+.pill.is-good { background: var(--good-bg); color: var(--good-ink); border-color: var(--good-border); }
+.pill.is-mid { background: var(--mid-bg); color: var(--mid-ink); border-color: var(--mid-border); }
+.pill.is-bad { background: var(--bad-bg); color: var(--bad-ink); border-color: var(--bad-border); }
 
 .compare-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 3.25rem; align-items: center; gap: 0.5rem; padding: 0.6rem 0; border-top: 1px solid var(--border); }
 .compare-list__name { display: grid; min-width: 0; }
@@ -761,14 +744,14 @@ img { max-width: 100%; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart__grid { stroke: var(--border); }
 .chart__line { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.chart__line--pv { stroke: var(--solar); }
+.chart__line--pv { stroke: var(--solar-line); }
 .chart__line--demand { stroke: var(--demand); stroke-dasharray: 6 5; }
 .chart__line--soc { stroke: var(--storage); }
 .chart__limit { stroke: var(--solar-text); stroke-width: 2; stroke-dasharray: 4 4; }
 .chart__axis { fill: var(--muted); font-size: 12px; }
 .chart__legend { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--muted); }
 .dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.3rem; border-radius: 50%; }
-.dot--solar { background: var(--solar); }
+.dot--solar { background: var(--solar-line); }
 .dot--demand { background: var(--demand); }
 .dot--storage { background: var(--storage); }
 .dot--limit { background: var(--solar-text); }
@@ -792,6 +775,9 @@ img { max-width: 100%; }
 /* ---------- Catálogo ---------- */
 .list-row__main { display: grid; flex: 1; min-width: 0; gap: 0.15rem; overflow-wrap: anywhere; }
 .list-row__main > span { font-size: 0.85rem; color: var(--muted); }
+@media (max-width: 22em) {
+  .catalog-list .list-row__main .badge { max-width: 100%; }
+}
 .prompt-box { max-height: 11rem; margin: 0; padding: 0.75rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-subtle); font-family: var(--font-body); font-size: 0.8rem; white-space: pre-wrap; }
 .more-info .panel { padding: 0; border: 0; }
 .catalog-optional-details { padding-top: 0.75rem; border-top: 1px solid var(--border); }
@@ -806,8 +792,6 @@ img { max-width: 100%; }
 
 @media (min-width: 640px) {
   .pick-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .day-grid__row { grid-template-columns: 6rem repeat(6, minmax(0, 1fr)); align-items: center; }
-  .day-grid__part { grid-column: 1; }
   .installer-card__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .installer-card__actions .btn:first-child { grid-column: auto; }
   .verdict { margin: 0; border-radius: var(--radius); padding: 1.75rem; }

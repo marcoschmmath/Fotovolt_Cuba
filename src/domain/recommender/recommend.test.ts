@@ -9,7 +9,7 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { electricalCandidates, recommend } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, electricalCandidates, recommend } from './recommend';
 import { createRequirement, type Kit } from './meets';
 
 const params = systemParams();
@@ -20,14 +20,13 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
     id: 'h',
     name: 'Casa',
     appliances: [
-      appliance({ id: 'nevera', powerW: 150, hoursPerDay: 24, schedule: 'both' }),
-      appliance({ id: 'tv', powerW: 120, hoursPerDay: 4, schedule: 'night', priority: 'discretionary' }),
-      appliance({ id: 'arrocera', name: 'Arrocera', category: 'Cocina', powerW: 500, hoursPerDay: 0.7, schedule: 'day' }),
+      appliance({ id: 'nevera', voltage: 220, powerW: 150, hoursPerDay: 24, schedule: 'both' }),
+      appliance({ id: 'tv', voltage: 220, powerW: 120, hoursPerDay: 4, schedule: 'night', priority: 'discretionary' }),
+      appliance({ id: 'arrocera', voltage: 220, name: 'Arrocera', category: 'Cocina', powerW: 500, hoursPerDay: 0.7, schedule: 'day' }),
     ],
     cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
     night: { essentialIds: ['nevera'] },
-    voltage: 220,
     createdAt: '',
     updatedAt: '',
     ...change,
@@ -54,7 +53,7 @@ describe('recommend', () => {
     const { kit } = recommend(house(), catalog, params, 'normal');
     expect(kit).not.toBeNull();
     const household = householdForTier(house(), 'normal');
-    const usual = evaluateSystem({
+    const evaluation = evaluateSystem({
       household,
       system: {
         id: 's', householdProfileId: 'h', name: '', panelId: kit!.panel.id, panelCount: kit!.panelCount,
@@ -62,7 +61,17 @@ describe('recommend', () => {
         installationType: 'hybrid', params, origin: 'user', createdAt: '', updatedAt: '',
       },
       panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
-    }).behaviors.usual;
+    });
+    const usual = evaluation.behaviors.usual;
+    const blackout = usual.blackout;
+    expect(kit!.blackoutAssessment).toBeDefined();
+    expect(kit!.blackoutAssessment).toMatchObject({
+      passed: blackout.balanceValid && !hasUnservedEnergy(blackout.unservedKwh) && blackout.cookingMealsUnmet === 0,
+      coverage: blackout.coverage,
+      unservedKwh: blackout.unservedKwh,
+      cookingMealsUnmet: blackout.cookingMealsUnmet,
+      balanceValid: blackout.balanceValid,
+    });
     expect(hasUnservedEnergy(usual.unservedKwhWorst)).toBe(false);
     expect(usual.balanceValid).toBe(true);
     expect(usual.energySustainable).toBe(true);
@@ -103,6 +112,11 @@ describe('recommend', () => {
     expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
   });
 
+  it('el nivel esencial conserva todas las comidas cuando no hay alternativa para cocinar', () => {
+    const profile = householdForTier(house(), 'essential');
+    expect(profile.activities.map(({ id }) => id)).toEqual(['breakfast', 'lunch', 'dinner']);
+  });
+
   it('no recomienda plantillas genéricas ni equipos de ofertas', () => {
     const result = recommend(
       house(),
@@ -116,7 +130,7 @@ describe('recommend', () => {
   // Vigila la suposición de la bisección: más paneles no empeoran el cumplimiento.
   const variants: Array<[string, HouseholdProfile, number]> = [
     ['sin combustible', house(), 0],
-    ['con gas', house({ cooking: { ...DEFAULT_COOKING, fuelKind: 'gas', fuelConfirmed: true, substitution: 'fuel-first' } }), 0],
+    ['con alternativa', house({ cooking: { ...DEFAULT_COOKING, hasAlternativeFuel: true, substitution: 'fuel-first' } }), 0],
     ['con cargador de red', house(), 1500],
   ];
   it.each(variants)('el cumplimiento es monótono en paneles (%s)', (_name, household, gridChargerW) => {
@@ -138,21 +152,70 @@ describe('recommend', () => {
       batteries: VERIFIED_BATTERIES.slice(0, 1),
       inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-growatt-5' || i.id === 'ver-inv-solis-8').map((i) => ({ ...i, gridChargerW })),
     };
-    // Mismos pesos que usa el recomendador cuando no hay precios.
-    const weight = (k: Kit) =>
-      k.panelCount * k.panel.powerW * 0.25 + k.batteryCount * k.battery.nominalKwh * 250 + k.inverter.ratedW * 0.18;
-    const { meets } = createRequirement(household, params, false);
-    let brute = Infinity;
-    for (const { base, panelCounts } of electricalCandidates(household, small, params, weight)) {
+    // El nivel «normal» recibe la casa completa de este test. La fuerza bruta
+    // debe evaluar exactamente ese mismo perfil y priorizar primero los kits
+    // equilibrados; sólo recurre a cualquier kit válido si no hay uno así.
+    const complete = { ...household, appliances: household.appliances.map((a) => ({ ...a, priority: 'critical' as const })) };
+    const weight = createKitSelectionPriority(small, params);
+    const { meets } = createRequirement(complete, params, false);
+    let bruteBalanced = Infinity;
+    let bruteAny = Infinity;
+    for (const { base, panelCounts } of electricalCandidates(complete, small, params, weight)) {
       for (const panelCount of panelCounts) {
         const kit = { ...base, panelCount };
-        if (weight(kit) < brute && meets(kit)) brute = weight(kit);
+        if (!meets(kit)) continue;
+        const score = weight(kit);
+        bruteAny = Math.min(bruteAny, score);
+        if (assessBatteryBalance(complete, params, kit).preferred) {
+          bruteBalanced = Math.min(bruteBalanced, score);
+        }
       }
     }
-    // El nivel «normal» sólo difiere de la casa completa por lo opcional.
-    const complete = { ...household, appliances: household.appliances.map((a) => ({ ...a, priority: 'critical' as const })) };
+    const expected = Number.isFinite(bruteBalanced) ? bruteBalanced : bruteAny;
     const found = recommend(complete, small, params, 'normal').kit;
-    expect(brute).toBeLessThan(Infinity);
-    expect(weight(found!)).toBeCloseTo(brute, 6);
+    expect(expected).toBeLessThan(Infinity);
+    expect(weight(found!)).toBe(expected);
   }, 60_000);
+
+  it('prioriza el menor almacenamiento utilizable aunque el banco grande sea mucho más barato', () => {
+    const [panel] = VERIFIED_PANELS;
+    const [inverter] = VERIFIED_INVERTERS;
+    const [base] = VERIFIED_BATTERIES;
+    const smallBattery = { ...base, id: 'test-small-battery', nominalKwh: 5.12, price: 5000, currency: 'USD' as const };
+    const largeBattery = { ...base, id: 'test-large-battery', nominalKwh: 10.24, price: 1, currency: 'USD' as const };
+    const priority = createKitSelectionPriority({ panels: [panel], batteries: [smallBattery, largeBattery], inverters: [inverter] }, params);
+    const smallKit: Kit = { panel, panelCount: 5, battery: smallBattery, batteryCount: 1, inverter };
+    const largeKit: Kit = { ...smallKit, battery: largeBattery };
+    expect(priority(smallKit)).toBeLessThan(priority(largeKit));
+  });
+
+  it('reconoce la corriente del cargador AC del SRNE y la descuenta de la energía PV exigida', () => {
+    const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
+    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
+    const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
+    const kit: Kit = { panel, panelCount: 6, battery, batteryCount: 1, inverter };
+    const balance = assessBatteryBalance(house(), params, kit);
+    const withoutGridCharge = assessBatteryBalance(house(), params, {
+      ...kit,
+      inverter: { ...inverter, gridChargerA: undefined, gridChargerW: undefined },
+    });
+
+    expect(balance.estimatedGridChargeDailyKwh).toBeGreaterThan(0);
+    expect(balance.requiredPvDailyKwh).toBeLessThan(withoutGridCharge.requiredPvDailyKwh);
+  });
+
+  it('marca como desequilibrado un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
+    const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
+    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
+    const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
+    const balance = assessBatteryBalance(house(), params, {
+      panel, panelCount: 5, battery, batteryCount: 5, inverter,
+    });
+
+    expect(balance.usableAcStorageKwh).toBeGreaterThan(30);
+    expect(balance.nightStorageRatio).toBeGreaterThan(2);
+    expect(balance.withinStorageReference).toBe(false);
+    expect(balance.estimatedPvDailyKwh).toBeCloseTo(2.1 * params.hsp * params.systemEfficiency, 6);
+    expect(balance.preferred).toBe(false);
+  });
 });

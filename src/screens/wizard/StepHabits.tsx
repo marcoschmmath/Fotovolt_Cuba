@@ -1,6 +1,6 @@
 import { ScreenHeading } from '../../ui/ScreenHeading';
 import { useMemo } from 'react';
-import type { CookingActivity, CookingFuelKind, CookingSubstitution, HouseholdProfile } from '../../domain/household/types';
+import type { CookingActivity, CookingSubstitution, HouseholdProfile } from '../../domain/household/types';
 import { SUBSTITUTION_LABELS } from '../../domain/household/types';
 import type { Appliance, DesignParams } from '../../domain/core/types';
 import { nightEssentialKwh } from '../../domain/simulator/bridge';
@@ -15,19 +15,13 @@ import { resolveCookingEquipment } from '../../domain/calculator/consumption';
 import { loadText } from '../../ui/applianceText';
 
 /**
- * Paso 2 del hogar: cocina, comodidad nocturna y combustible alternativo.
+ * Paso 2 del hogar: cocina, comodidad nocturna y alternativa para cocinar sin electricidad.
  * Nada de esto depende de la instalación: son hábitos de la vivienda.
  */
 
-const FUEL_OPTIONS: Array<{ value: CookingFuelKind | 'none'; label: string }> = [
-  { value: 'gas', label: 'Gas' },
-  { value: 'charcoal', label: 'Carbón' },
-  { value: 'none', label: 'No tengo' },
-];
-
 const SUBSTITUTION_OPTIONS: Array<{ value: CookingSubstitution; label: string }> = [
   { value: 'electric-first', label: 'Eléctrico si se puede' },
-  { value: 'fuel-first', label: 'Combustible si toca batería' },
+  { value: 'fuel-first', label: 'Alternativa si toca batería' },
   { value: 'never', label: 'Siempre eléctrico' },
 ];
 
@@ -54,10 +48,8 @@ export function StepHabits({
 
   const appliances = household.appliances;
   const cooks = hasCookingAppliances(appliances);
-  // En perfiles guardados antes de esta versión, 'gas' era un valor por
-  // defecto y no prueba que la familia realmente disponga de él.
-  const confirmedFuel = household.cooking.fuelKind !== null && household.cooking.fuelConfirmed;
-  const electricalActivities = confirmedFuel
+  const hasAlternativeFuel = household.cooking.hasAlternativeFuel;
+  const electricalActivities = hasAlternativeFuel
     ? household.activities.filter((activity) => activity.enabled)
     : household.activities;
   const toggleNight = (appliance: Appliance) => {
@@ -137,76 +129,49 @@ export function StepHabits({
       {cooks && (
         <>
         <section className="block" aria-labelledby="combustible">
-          <h2 id="combustible">¿Tienes gas o carbón para cocinar?</h2>
-          <p className="field__hint">Marca sólo lo que de verdad tienes. Sin combustible, las comidas se calculan siempre con electricidad.</p>
-          {household.cooking.fuelKind !== null && !household.cooking.fuelConfirmed && (
-            <Note level="warning" title="Confirma el combustible de esta vivienda">
-              Una versión anterior de SolarAPP guardaba «Gas» por defecto. No lo contamos como disponible hasta que vuelvas a tocar la opción correspondiente y confirmes que realmente tienes ese combustible. Si no tienes gas ni carbón, selecciona «No tengo».
-            </Note>
-          )}
+          <h2 id="combustible">¿Tienes alguna alternativa para cocinar sin electricidad?</h2>
+          <p className="field__hint">Solo necesitamos saber si existe una alternativa. No hace falta indicar cuál.</p>
           <div className="chip-grid fuel-options">
-            {FUEL_OPTIONS.map((option) => (
-              <Chip
-                key={option.value}
-                active={option.value === 'none' ? household.cooking.fuelKind === null : household.cooking.fuelKind === option.value}
-                onClick={() => onHousehold({
-                  cooking: {
-                    ...household.cooking,
-                    fuelKind: option.value === 'none' ? null : option.value,
-                    fuelConfirmed: true,
-                  },
-                  ...(option.value === 'none' ? { activities: household.activities.map((activity) => ({ ...activity, enabled: true })) } : {}),
-                })}
-              >
-                {option.label}
-              </Chip>
-            ))}
+            <Chip
+              active={hasAlternativeFuel}
+              onClick={() => onHousehold({ cooking: { ...household.cooking, hasAlternativeFuel: true } })}
+            >Sí</Chip>
+            <Chip
+              active={!hasAlternativeFuel}
+              onClick={() => onHousehold({
+                cooking: { ...household.cooking, hasAlternativeFuel: false },
+                activities: household.activities.map((activity) => ({ ...activity, enabled: true })),
+              })}
+            >No</Chip>
           </div>
-          <button
-            type="button"
-            className={`linkish fuel-other ${household.cooking.fuelKind === 'other' ? 'is-active' : ''}`}
-            aria-pressed={household.cooking.fuelKind === 'other'}
-            onClick={() => onHousehold({
-              cooking: {
-                ...household.cooking,
-                fuelKind: household.cooking.fuelKind === 'other' ? null : 'other',
-                fuelConfirmed: true,
-              },
-              ...(household.cooking.fuelKind === 'other' ? { activities: household.activities.map((activity) => ({ ...activity, enabled: true })) } : {}),
-            })}
-          >
-            {household.cooking.fuelKind === 'other' ? 'Otro combustible seleccionado' : 'Tengo otro combustible'}
-          </button>
-          {confirmedFuel && (
-            <>
-              <fieldset className="field field--group">
-                <legend className="field__label">Cuando la cocción eléctrica no se pueda cubrir con el sol o la red</legend>
-                <div
-                  className="choice-list"
-                  role="radiogroup"
-                  aria-label="Política de cocción cuando falta el sol o la red"
-                >
-                  {SUBSTITUTION_OPTIONS.map((option) => {
-                    const selected = household.cooking.substitution === option.value;
-                    return (
-                      <label key={option.value} className={`choice ${selected ? 'is-on' : ''}`}>
-                        <input
-                          type="radio"
-                          name="cooking-policy"
-                          value={option.value}
-                          checked={selected}
-                          onChange={() => onHousehold({ cooking: { ...household.cooking, substitution: option.value } })}
-                        />
-                        <span className="choice__body">
-                          <strong className="choice__title">{option.label}</strong>
-                          <span className="choice__desc">{SUBSTITUTION_LABELS[option.value]}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            </>
+          {hasAlternativeFuel && (
+            <fieldset className="field field--group">
+              <legend className="field__label">Cuando la cocción eléctrica no se pueda cubrir con el sol o la red</legend>
+              <div
+                className="choice-list"
+                role="radiogroup"
+                aria-label="Política de cocción cuando falta el sol o la red"
+              >
+                {SUBSTITUTION_OPTIONS.map((option) => {
+                  const selected = household.cooking.substitution === option.value;
+                  return (
+                    <label key={option.value} className={`choice ${selected ? 'is-on' : ''}`}>
+                      <input
+                        type="radio"
+                        name="cooking-policy"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() => onHousehold({ cooking: { ...household.cooking, substitution: option.value } })}
+                      />
+                      <span className="choice__body">
+                        <strong className="choice__title">{option.label}</strong>
+                        <span className="choice__desc">{SUBSTITUTION_LABELS[option.value]}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
           )}
           <label className="flex-toggle">
             <span>
@@ -221,8 +186,8 @@ export function StepHabits({
               onChange={(event) => onHousehold({ cooking: { ...household.cooking, allowFlexibleTiming: event.target.checked } })}
             />
           </label>
-          {!confirmedFuel && (
-            <Note level="warning" title="Sin combustible alternativo">
+          {!hasAlternativeFuel && (
+            <Note level="warning" title="Sin alternativa para cocinar">
               Las comidas se mantienen como demanda eléctrica obligatoria. El simulador puede usar la batería hasta su límite físico, incluso por debajo de la reserva nocturna; si aun así faltan potencia o energía, registrará el déficit en lugar de eliminar la comida del cálculo.
             </Note>
           )}
@@ -249,12 +214,12 @@ export function StepHabits({
                   <label className="meal__toggle">
                     <input
                       type="checkbox"
-                      checked={activity.enabled || !confirmedFuel}
-                      disabled={!confirmedFuel}
+                      checked={activity.enabled || !hasAlternativeFuel}
+                      disabled={!hasAlternativeFuel}
                       onChange={(event) => patchActivity(activity.id, { enabled: event.target.checked })}
                       aria-label={`Simular ${activity.label}`}
                     />
-                    <span>{!confirmedFuel ? 'Comida obligatoria: se modela con electricidad' : 'Incluir esta comida en la simulación'}</span>
+                    <span>{!hasAlternativeFuel ? 'Comida obligatoria: se modela con electricidad' : 'Incluir esta comida en la simulación'}</span>
                   </label>
                   {cookingAppliances.length > 0 && (
                     <fieldset className="field field--group" style={{ marginTop: '.7rem' }}>

@@ -359,6 +359,25 @@ describe('cobertura de cocina saliendo del despacho real', () => {
     expect(result.totals.unservedKwh).toBeCloseTo(0.1, 9);
   });
 
+  it('permite cargas ordinarias usar la batería si el ciclo empieza por debajo de la reserva, hasta recuperarla', () => {
+    const p = designParams({ stepMinutes: 15, minSoc: 0.2, dod: 0.8 });
+    const load = appliance({
+      id: 'ordinary', name: 'Carga ordinaria', powerW: 200,
+      schedule: 'custom', startHour: 12, hoursPerDay: 0.5, priority: 'critical',
+    });
+    const result = simulate(config({
+      params: p, panelCount: 0, appliances: [load],
+      grid: grid({ available: Array(96).fill(false) }, p),
+      inverter: inverter({ efficiency: 1, ratedW: 2500, maxDischargeA: 100 }),
+      battery: battery({ nominalV: 50, nominalKwh: 5, maxDischargeW: 2500, dischargeEff: 1, dod: 0.8 }),
+    }), { startSoc: 0.3, socFloorByInterval: Array(96).fill(0.5) });
+
+    expect(result.totals.servedKwh).toBeCloseTo(0.1, 9);
+    expect(result.totals.unservedKwh).toBeCloseTo(0, 9);
+    expect(result.totals.batteryDischargeKwh).toBeCloseTo(0.1, 9);
+    expect(result.totals.finalSoc).toBeCloseTo(0.28, 9);
+  });
+
   it('avisa cuando el redondeo saca la preparación de una ventana de duración suficiente', () => {
     const activity = lunchWith(['hornilla'], { mealHour: 12.35, windowStartHour: 12.1, windowEndHour: 12.35, durationMinutes: 15 });
     const hornilla = appliance({ id: 'hornilla', powerW: 1800 });

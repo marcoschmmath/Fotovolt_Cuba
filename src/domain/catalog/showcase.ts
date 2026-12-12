@@ -2,7 +2,8 @@
  * Catálogo público de equipos. LO EDITAS TÚ y se publica con cada despliegue.
  * No usa cuentas ni servidor, y nada de aquí entra en los cálculos.
  *
- * - Los equipos verificados de verifiedEquipment.ts aparecen solos.
+ * - Los paneles y baterías verificados aparecen solos; los inversores verificados
+ *   solo se publican si declaran salida 110 V además de los demás datos.
  * - Equipos nuevos: añádelos a EXTRA_EQUIPMENT. Basta con id, kind, brand y model;
  *   lo que falte se muestra como «Ficha incompleta».
  * - Precios de vendedores: añádelos a OFFERS usando el id del equipo.
@@ -31,23 +32,194 @@ export interface Offer {
   details?: string;
 }
 
-/*
- * Ejemplo:
- * { id: 'cat-inv-marca-3k', kind: 'inverter', brand: 'Marca', model: 'Modelo 3 kW', ratedW: 3000 },
+/**
+ * Anuncios de Energía Solar Cuba (Rivaldo Martínez Pérez), vistos el 11-12-2026.
+ * Los datos no confirmados por una ficha exacta se dejan ausentes; la nota explica
+ * qué afirma el vendedor y qué identificación falta. Estos registros son del
+ * escaparate comercial: no se incorporan al catálogo técnico del recomendador.
  */
-export const EXTRA_EQUIPMENT: ShowcaseItem[] = [];
+export const EXTRA_EQUIPMENT: ShowcaseItem[] = [
+  {
+    id: 'post-batt-must-25v-200ah', kind: 'battery', brand: 'MUST',
+    model: 'LP16-24200 (coincidencia probable; comprobar etiqueta)',
+    nominalKwh: 5.12, nominalV: 25.6, capacityAh: 200,
+    maxChargeW: 3840, maxDischargeW: 3500, chemistry: 'LiFePO₄', dod: 0.8,
+    sourceUrl: 'https://www.mustups.com/product/lp1600-rack-mounted-25-6-51-2v-100-200-300ah/',
+    note: 'El anuncio dice 25 V, 200 Ah y «4,8 k». La ficha MUST LP16-24200 declara 25,6 V, 200 Ah y 5,12 kWh nominales, con 150 A máximos continuos, 40 A de carga recomendada, 3,5 kW máximos de salida y 6000 ciclos al 80 % DoD. Los 4,8 kWh podrían ser una cifra útil, pero el anuncio no lo aclara. Confirmar que la etiqueta sea LP16-24200.',
+  },
+  {
+    id: 'post-batt-felicity-4-38', kind: 'battery', brand: 'Felicitysolar',
+    model: '4,38 kWh · clase 24 V (modelo exacto por confirmar)',
+    nominalKwh: 4.38, nominalV: 25.6,
+    note: 'Capacidad y clase de tensión tomadas del anuncio (que escribe kW). No se identifica el SKU. Felicity publica la FLA24171-EU como batería LiFePO₄ de 5 kWh y rango operativo 22,4–28,8 V; no hay evidencia suficiente para afirmar que sea exactamente esta unidad. Confirmar etiqueta y capacidad nominal.',
+    sourceUrl: 'https://www.felicitysolar.com/product/fla24171-eu/',
+  },
+  {
+    id: 'post-batt-felicity-5-12', kind: 'battery', brand: 'Felicitysolar',
+    model: 'FLA48100 (coincidencia probable; comprobar etiqueta)',
+    nominalKwh: 5.12, nominalV: 51.2, capacityAh: 100,
+    chemistry: 'LiFePO₄', dod: 0.95,
+    maxChargeW: 5000, maxDischargeW: 5000,
+    sourceUrl: 'https://www.felicitysolar.com/product/fla48100/',
+    note: 'La ficha FLA48100 declara 5,12 kWh, 51,2 V, LiFePO₄, DoD ≥95 % y potencia recomendada de carga/descarga ≤5 kW. Los 100 Ah se obtienen de 5,12 kWh / 51,2 V. El anuncio no muestra el SKU: confirmar etiqueta antes de dar por segura la identificación.',
+  },
+  {
+    id: 'post-batt-felicity-7-5', kind: 'battery', brand: 'Felicitysolar',
+    model: 'LPBF24300 (coincidencia probable; comprobar etiqueta)',
+    nominalKwh: 7.5, nominalV: 25.6, chemistry: 'LiFePO₄', dod: 0.95,
+    sourceUrl: 'https://www.felicitysolar.com/product/lpbf24300/',
+    note: 'La ficha LPBF24300 declara 7,5 kWh, 25,6 V, química LiFePO₄ y DoD ≥95 %. El anuncio coincide en capacidad y clase de tensión, pero no aporta el modelo; verificar la etiqueta.',
+  },
+  {
+    id: 'post-batt-felicity-11-7', kind: 'battery', brand: 'Felicitysolar',
+    model: 'FLB48230WG1-H (coincidencia probable; comprobar etiqueta)',
+    nominalKwh: 11.7, nominalV: 51.2, capacityAh: 230,
+    chemistry: 'LiFePO₄', dod: 0.95,
+    maxChargeW: 7680, maxDischargeW: 7680,
+    sourceUrl: 'https://www.felicitysolar.com/product/flb48230wg1-h/',
+    note: 'La ficha FLB48230WG1-H declara 11,7 kWh, 51,2 V, 230 Ah, LiFePO₄ y DoD ≥95 %. Recomienda 100 A y admite hasta 150 A continuos según temperatura y estado de carga; las potencias mostradas son cálculos a 51,2 V usando el límite continuo de 150 A. Confirmar el SKU del anuncio.',
+  },
+  {
+    id: 'post-batt-infinisolar-15', kind: 'battery', brand: 'Infinisolar',
+    model: '15 kWh (modelo exacto por confirmar)', nominalKwh: 15,
+    note: 'El anuncio indica 15k, interpretado como 15 kWh por estar en el apartado de baterías. No se identifica modelo, tensión, química, Ah ni límites del BMS. No usar para comprobar compatibilidad hasta recibir foto de la etiqueta y ficha.',
+  },
+  {
+    id: 'post-batt-infinisolar-15-touch', kind: 'battery', brand: 'Infinisolar',
+    model: '15 kWh · pantalla táctil (modelo exacto por confirmar)', nominalKwh: 15,
+    note: 'El vendedor distingue esta unidad por la pantalla táctil. No se demuestra que la capacidad o el BMS sean distintos de la otra batería Infinisolar de 15 kWh. Faltan tensión, química, Ah, límites y SKU.',
+  },
+  {
+    id: 'post-batt-zeneogk-16', kind: 'battery', brand: 'Zeneogk',
+    model: '16 kWh anunciados (modelo exacto por confirmar)', nominalKwh: 16,
+    note: 'El anuncio escribe «16k» en el apartado de baterías; se registra provisionalmente como 16 kWh. No se pudo identificar una ficha técnica fiable para confirmar marca/modelo, tensión, química, Ah ni límites del BMS.',
+  },
+  {
+    id: 'post-batt-felicity-16', kind: 'battery', brand: 'Felicitysolar',
+    model: 'FLA48314-PLUS (coincidencia probable; comprobar etiqueta)',
+    nominalKwh: 16, nominalV: 51.2, capacityAh: 314,
+    chemistry: 'LiFePO₄', dod: 0.95,
+    maxChargeW: 8192, maxDischargeW: 8192,
+    sourceUrl: 'https://www.felicitysolar.com/product/fla48314-plus/',
+    note: 'La ficha FLA48314-PLUS declara 16 kWh, 51,2 V, 314 Ah, LiFePO₄, DoD ≥95 % y 160 A continuos. Las potencias de 8192 W son 160 A × 51,2 V nominales, no una constante en todo el rango de tensión. El anuncio no incluye SKU: verificar la placa.',
+  },
+  {
+    id: 'post-batt-milexus-16', kind: 'battery', brand: 'MILEXUS',
+    model: '51,2 V / 320 Ah (modelo exacto por confirmar)',
+    nominalKwh: 16.384, nominalV: 51.2, capacityAh: 320,
+    note: 'Tensión y capacidad Ah transcritas del anuncio; 16,384 kWh se calcula como 51,2 V × 320 Ah (el vendedor redondea a 16 k). No se confirmó química, DoD, corriente o potencia BMS ni fabricante/modelo exacto.',
+  },
+  {
+    id: 'post-batt-must-16', kind: 'battery', brand: 'MUST',
+    model: '16 kWh anunciados (modelo exacto por confirmar)', nominalKwh: 16,
+    note: 'El anuncio solo informa «MUST 16k». La familia LP1600 incluye la LP16-48320 de 51,2 V, 320 Ah y 16,384 kWh, pero no se puede afirmar que sea esa unidad sin comprobar la etiqueta. No se completan tensión, Ah ni potencia.',
+    sourceUrl: 'https://www.mustups.com/product/lp1600-rack-mounted-25-6-51-2v-100-200-300ah/',
+  },
+  {
+    id: 'post-batt-felicity-23-5', kind: 'battery', brand: 'Felicitysolar',
+    model: 'FLA48460TG2-EU (coincidencia probable; comprobar etiqueta)',
+    nominalKwh: 23.5, nominalV: 51.2, capacityAh: 460,
+    chemistry: 'LiFePO₄', dod: 0.95,
+    maxChargeW: 12500, maxDischargeW: 12500,
+    sourceUrl: 'https://www.felicitysolar.com/product/fla48460tg2-eu/',
+    note: 'La ficha FLA48460TG2-EU coincide con 23,5 kWh y 51,2 V; especifica 460 Ah, LiFePO₄, DoD ≥95 % y 250 A / 12,5 kW continuos. La publicación no muestra el SKU. Felicity también tiene la variante FLA48460-EU de 23,6 kWh; confirmar la etiqueta antes de atribuir estos límites.',
+  },
+  {
+    id: 'post-inv-must-3-110', kind: 'inverter', brand: 'MUST',
+    model: '3 kW · 110 V según anuncio (modelo exacto por confirmar)',
+    ratedW: 3000, acVoltages: [110],
+    note: 'La publicación afirma 110 V. No muestra SKU. MUST tiene series de 3 kW con salida 110 V monofásica y otras con salida split-phase 110/220 V; no se puede identificar cuál es esta unidad sin la placa.',
+  },
+  {
+    id: 'post-inv-generic-3-dual', kind: 'inverter', brand: 'Sin marca indicada',
+    model: '3 kW · 110/220 V según anuncio (modelo por confirmar)',
+    ratedW: 3000, acVoltages: [110, 220],
+    note: 'Potencia y tensiones copiadas del anuncio; no se aporta fabricante, SKU ni ficha. La presencia de ambas tensiones en la publicidad no demuestra que puedan alimentarse simultáneamente ni la topología de salida.',
+  },
+  {
+    id: 'post-inv-felicity-5-110', kind: 'inverter', brand: 'Felicitysolar',
+    model: 'IVEM5048-LV (coincidencia probable; comprobar etiqueta)',
+    ratedW: 5000, acVoltages: [110],
+    sourceUrl: 'https://www.felicitysolar.com/product/ivem3-5048-lv/',
+    note: 'La ficha de la familia IVEM3048/5048-LV especifica 5 kW para el IVEM5048-LV y salida senoidal de 110 Vac. Declara 48 V DC, 6 kW de entrada PV máxima y 100 A de carga máxima. El anuncio no da el SKU; solo se registra la potencia y la tensión anunciadas hasta confirmar la etiqueta.',
+  },
+  {
+    id: 'post-inv-must-6', kind: 'inverter', brand: 'MUST',
+    model: '6 kW (modelo y tensión de salida por confirmar)', ratedW: 6000,
+    sourceUrl: 'https://www.mustpower.com/product/pv3300-tlv-series-36kw/',
+    note: 'MUST ofrece la familia PV3300 TLV hasta 6 kW con salida split-phase 110/220 V, pero el anuncio no identifica la serie ni declara la salida. No asumir compatibilidad: comprobar SKU, tensión, fase y frecuencia en la placa.',
+  },
+  {
+    id: 'post-inv-felicity-8', kind: 'inverter', brand: 'Felicitysolar',
+    model: '8 kW · 110/220 V según anuncio (modelo exacto por confirmar)', ratedW: 8000,
+    sourceUrl: 'https://www.felicitysolar.com/product/ivgm8klp2g1/',
+    note: 'La publicación anuncia 110 y 220 V. Un modelo oficial Felicity de 8 kW, IVGM8KLP2G1, declara 120/240 V split-phase, 208 V en 2/3 fases y 220/230 V monofásico; no declara 110 V. No se atribuyen esas propiedades al equipo del vendedor sin confirmar que el SKU sea ese.',
+  },
+  {
+    id: 'post-inv-powmr-8', kind: 'inverter', brand: 'PowMr',
+    model: '8 kW (modelo y salida AC por confirmar)', ratedW: 8000,
+    sourceUrl: 'https://community.powmr.com/wp-content/uploads/2025/08/2025-PowMr-Solar-Product-Catalogue_EN.pdf#page=24',
+    note: 'No se indica el SKU. La familia POW-SunSmart 8KPL3 aparece en el catálogo de PowMr como 230/400 Vac trifásico; si este es ese modelo no equivale a una salida doméstica 110/220 V. Confirmar modelo, fases y tensión antes de ofrecerlo como compatible.',
+  },
+  {
+    id: 'post-inv-powmr-10', kind: 'inverter', brand: 'PowMr',
+    model: '10 kW (modelo y salida AC por confirmar)', ratedW: 10000,
+    sourceUrl: 'https://community.powmr.com/wp-content/uploads/2025/08/2025-PowMr-Solar-Product-Catalogue_EN.pdf#page=24',
+    note: 'No se indica el SKU. La familia POW-SunSmart 10KPL3 aparece en el catálogo de PowMr como 230/400 Vac trifásico; si este es ese modelo no equivale a una salida doméstica 110/220 V. Confirmar modelo, fases y tensión.',
+  },
+  {
+    id: 'post-inv-powmr-12', kind: 'inverter', brand: 'PowMr',
+    model: '12 kW (modelo y salida AC por confirmar)', ratedW: 12000,
+    sourceUrl: 'https://community.powmr.com/wp-content/uploads/2025/08/2025-PowMr-Solar-Product-Catalogue_EN.pdf#page=24',
+    note: 'No se indica el SKU. La familia POW-SunSmart 12KPL3 aparece en el catálogo de PowMr como 230/400 Vac trifásico; si este es ese modelo no equivale a una salida doméstica 110/220 V. Confirmar modelo, fases y tensión.',
+  },
+  {
+    id: 'post-inv-must-12', kind: 'inverter', brand: 'MUST',
+    model: '12 kW (modelo y tensión de salida por confirmar)', ratedW: 12000,
+    sourceUrl: 'https://www.mustpower.com/product/pv3900-tlv-series-812kw/',
+    note: 'MUST ofrece la familia PV3900 TLV de 8–12 kW split-phase 120/240 V y con salidas nominales seleccionables 100/110/120 y 200/220/240 Vac; otras series PV3900 son de 220/230/240 V monofásica. El anuncio no indica SKU: no asumir que es la versión TLV.',
+  },
+];
 
-/*
- * Ejemplo:
- * { equipmentId: 'ver-panel-ja-550', seller: 'Nombre del vendedor', price: 100, currency: 'USD',
- *   date: '2026-11-29', phone: '+53 50000000', details: 'La Habana' },
- */
-export const OFFERS: Offer[] = [];
+const seller = 'Rivaldo Martínez Pérez · Energía Solar Cuba';
+const offerDetails = 'Precio transcrito de la publicación de Facebook del 11-12-2026. Confirmar vigencia, existencia, modelo exacto, accesorios y ficha antes de comprar.';
+const offer = (equipmentId: string, price: number): Offer => ({
+  equipmentId, seller, price, currency: 'USD', date: '2026-12-11', details: offerDetails,
+});
+
+export const OFFERS: Offer[] = [
+  offer('post-batt-must-25v-200ah', 1100),
+  offer('post-batt-felicity-4-38', 1100),
+  offer('post-batt-felicity-5-12', 1150),
+  offer('post-batt-felicity-7-5', 1500),
+  offer('ver-batt-must-10', 2250),
+  offer('post-batt-felicity-11-7', 2100),
+  offer('post-batt-infinisolar-15', 2600),
+  offer('post-batt-infinisolar-15-touch', 2700),
+  offer('post-batt-zeneogk-16', 2450),
+  offer('post-batt-felicity-16', 2650),
+  offer('post-batt-milexus-16', 2600),
+  offer('post-batt-must-16', 2800),
+  offer('post-batt-felicity-23-5', 4600),
+  offer('post-inv-must-3-110', 600),
+  offer('post-inv-generic-3-dual', 740),
+  offer('post-inv-felicity-5-110', 800),
+  offer('post-inv-must-6', 900),
+  offer('post-inv-felicity-8', 1700),
+  offer('post-inv-powmr-8', 1200),
+  offer('post-inv-powmr-10', 1550),
+  offer('post-inv-powmr-12', 1800),
+  offer('post-inv-must-12', 2250),
+];
 
 export const SHOWCASE: ShowcaseItem[] = [
   ...VERIFIED_PANELS.map((item) => ({ ...item, kind: 'panel' as const })),
   ...VERIFIED_BATTERIES.map((item) => ({ ...item, kind: 'battery' as const })),
-  ...VERIFIED_INVERTERS.map((item) => ({ ...item, kind: 'inverter' as const })),
+  // El escaparate comercial no ofrece inversores cuya ficha solo declare 220 V.
+  // Se conservan en VERIFIED_INVERTERS para referencias de instalaciones ya existentes.
+  ...VERIFIED_INVERTERS
+    .filter((item) => item.acVoltages.includes(110))
+    .map((item) => ({ ...item, kind: 'inverter' as const })),
   ...EXTRA_EQUIPMENT,
 ];
 
@@ -75,8 +247,8 @@ const ROWS: Record<ShowcaseKind, Row[]> = {
     ['capacityAh', 'Capacidad en amperios-hora', unit('Ah')],
     ['chemistry', 'Química', text],
     ['dod', 'Profundidad de descarga', percent],
-    ['maxChargeW', 'Carga máxima', unit('W')],
-    ['maxDischargeW', 'Descarga máxima', unit('W')],
+    ['maxChargeW', 'Potencia de carga indicada', unit('W')],
+    ['maxDischargeW', 'Potencia de descarga indicada', unit('W')],
   ],
   inverter: [
     ['ratedW', 'Potencia continua', unit('W')],
@@ -84,7 +256,9 @@ const ROWS: Record<ShowcaseKind, Row[]> = {
     ['efficiency', 'Eficiencia', percent],
     ['acVoltages', 'Tensiones de salida', (v: number[]) => `${v.join(' y ')} V`],
     ['batteryVoltageV', 'Tensión de batería', unit('V')],
-    ['maxChargeA', 'Carga máxima de batería', unit('A')],
+    ['maxChargeA', 'Corriente máxima combinada de carga (PV + red)', unit('A')],
+    ['maxPvChargeA', 'Corriente máxima de carga desde PV', unit('A')],
+    ['gridChargerA', 'Corriente máxima de carga desde red', unit('A')],
     ['maxDischargeA', 'Descarga máxima de batería', unit('A')],
     ['maxPvInputW', 'Potencia máxima de paneles', unit('W')],
     ['maxPvVoltageV', 'Tensión máxima de paneles', unit('V')],

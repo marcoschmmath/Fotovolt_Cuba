@@ -12,6 +12,7 @@ const KEY_V3 = 'calculadora-solar-cuba:v3';
 const KEY_V4 = 'calculadora-solar-cuba:v4';
 const KEY_V5 = 'calculadora-solar-cuba:v5';
 const KEY_V6 = 'calculadora-solar-cuba:v6';
+const KEY_V7 = 'calculadora-solar-cuba:v7';
 const KEY_V1 = 'calculadora-solar-cuba:v1';
 
 class MemoryStorage implements Storage {
@@ -77,6 +78,17 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(state.panels.length).toBeGreaterThan(0);
   });
 
+  it('conserva los A por módulo sin inventar una tensión o potencia de descarga', () => {
+    const state = createInitialState();
+    const currentOnly = { ...state.batteries[0], id: 'battery-current', nominalV: 51.2, maxDischargeW: 0, maxDischargeA: 100 };
+    const legacy = JSON.parse(JSON.stringify(currentOnly, (key, value) => key === 'maxDischargeW' || key === 'maxDischargeA' ? undefined : value));
+    saveState({ ...state, batteries: [currentOnly, { ...currentOnly, id: 'battery-no-voltage', nominalV: 0 }, { ...legacy, id: 'battery-no-limit' }] });
+    const { batteries } = loadState();
+    expect(batteries.find((b) => b.id === 'battery-current')).toMatchObject({ maxDischargeA: 100, nominalV: 51.2, maxDischargeW: 0 });
+    expect(batteries.find((b) => b.id === 'battery-no-voltage')).toMatchObject({ maxDischargeA: 100, nominalV: 0, maxDischargeW: 0 });
+    expect(batteries.find((b) => b.id === 'battery-no-limit')?.maxDischargeW).toBe(0);
+  });
+
   it('migra un perfil antiguo (v2) a un hogar con sus electrodomésticos intactos', () => {
     storage.setItem(
       KEY_V1,
@@ -112,7 +124,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(state.activeInstallationId).toBe(state.installations[0].id);
   });
 
-  it('no da por confirmado el gas heredado del valor predeterminado antiguo', () => {
+  it('no da por disponible el combustible heredado si nunca fue confirmado', () => {
     storage.setItem(
       KEY_V3,
       JSON.stringify({
@@ -125,11 +137,10 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
       }),
     );
     const state = loadState();
-    expect(state.households[0].cooking.fuelKind).toBe('gas');
-    expect(state.households[0].cooking.fuelConfirmed).toBe(false);
+    expect(state.households[0].cooking.hasAlternativeFuel).toBe(false);
   });
 
-  it('conserva un combustible confirmado explícitamente', () => {
+  it('conserva la disponibilidad de combustible confirmada explícitamente', () => {
     storage.setItem(
       KEY_V3,
       JSON.stringify({
@@ -142,8 +153,31 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
       }),
     );
     const state = loadState();
-    expect(state.households[0].cooking.fuelKind).toBe('gas');
-    expect(state.households[0].cooking.fuelConfirmed).toBe(true);
+    expect(state.households[0].cooking.hasAlternativeFuel).toBe(true);
+  });
+
+  it('migra hogares v6 y deja pendiente el voltaje individual de sus equipos', () => {
+    storage.setItem(
+      KEY_V6,
+      JSON.stringify({
+        version: 6,
+        households: [{
+          id: 'h-v6',
+          name: 'Casa v6',
+          voltage: 220,
+          appliances: [appliance('ac-v6')],
+          cooking: { fuelKind: 'gas', fuelConfirmed: true },
+        }],
+        installations: [],
+        panels: [],
+        batteries: [],
+        inverters: [],
+      }),
+    );
+    const household = loadState().households[0];
+    expect(household.appliances[0].voltage).toBeNull();
+    expect(household.cooking.hasAlternativeFuel).toBe(true);
+    expect('voltage' in household).toBe(false);
   });
 
   it('migra varios perfiles antiguos a varios hogares', () => {
@@ -269,8 +303,8 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect('commercial' in state).toBe(false);
 
     saveState(state);
-    const saved = JSON.parse(storage.getItem(KEY_V6) as string);
-    expect(saved.version).toBe(6);
+    const saved = JSON.parse(storage.getItem(KEY_V7) as string);
+    expect(saved.version).toBe(7);
     expect('commercial' in saved).toBe(false);
     expect(storage.getItem(KEY_V3)).toBeNull();
   });
@@ -280,7 +314,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
     expect(saveState(createInitialState())).toBe(true);
-    expect(JSON.parse(storage.getItem(KEY_V6) as string).version).toBe(6);
+    expect(JSON.parse(storage.getItem(KEY_V7) as string).version).toBe(7);
   });
 
   it('no rompe con JSON inválido', () => {
@@ -298,6 +332,8 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
         { maxVoltageV: 450, minVoltageV: 120, maxCurrentA: 18, maxPowerW: 6000 },
       ],
       acVoltages: [110, 220],
+      maxPvChargeA: 200,
+      gridChargerA: 120,
       gridChargerW: 2000,
     };
     storage.setItem(KEY_V3, JSON.stringify({ version: 3, households: [], installations: [], inverters: [inverter] }));
@@ -305,6 +341,8 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(restored?.mppt).toHaveLength(2);
     expect(restored?.acVoltages).toEqual([110, 220]);
     expect(restored?.gridChargerW).toBe(2000);
+    expect(restored?.maxPvChargeA).toBe(200);
+    expect(restored?.gridChargerA).toBe(120);
   });
 
   it('elimina la capacidad de exportación de los datos antiguos', () => {

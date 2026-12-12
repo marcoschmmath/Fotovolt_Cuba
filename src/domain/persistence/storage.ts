@@ -41,6 +41,7 @@ export interface SimulationSnapshot {
     inverterEfficiency: number;
     chargerEfficiency: number;
     gridImportLimitW: number;
+    gridWindowHours?: number;
   };
   metrics: {
     coverageMedian: number;
@@ -73,9 +74,9 @@ export interface AppState {
   inverters: InverterSpec[];
 }
 
-const KEY = 'calculadora-solar-cuba:v6';
+const KEY = 'calculadora-solar-cuba:v7';
 /** Versión del esquema. Subir aquí obliga a una migración explícita. */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 /** Únicos pasos de simulación admitidos (M1). */
 export const SUPPORTED_STEPS = [5, 10, 15, 30, 60] as const;
@@ -140,14 +141,16 @@ function sanitizePanel(value: unknown): PanelSpec {
 function sanitizeBattery(value: unknown): BatterySpec {
   const d = sanitizeCatalogItem<BatterySpec>(value, { ...REFERENCE_BATTERIES[0] });
   const s = isRecord(value) ? value : {};
+  const maxDischargeA = typeof s.maxDischargeA === 'number' ? numIn(s.maxDischargeA, 0, 0, 10000) || undefined : undefined;
   return {
     ...d,
     chemistry: strOr(s.chemistry, d.chemistry),
     nominalKwh: Math.max(0.1, numIn(s.nominalKwh, d.nominalKwh, 0.1, 500)),
-    nominalV: Math.max(1, numIn(s.nominalV, d.nominalV, 1, 1000)),
+    nominalV: numIn(s.nominalV, maxDischargeA ? 0 : d.nominalV, 0, 1000),
     capacityAh: Math.max(0, numIn(s.capacityAh, d.capacityAh, 0, 10000)),
     maxChargeW: Math.max(0, numIn(s.maxChargeW, d.maxChargeW, 0, 100000)),
-    maxDischargeW: Math.max(0, numIn(s.maxDischargeW, d.maxDischargeW, 0, 100000)),
+    maxDischargeW: numIn(s.maxDischargeW, 0, 0, 100000),
+    maxDischargeA,
     dod: numIn(s.dod, d.dod, 0.05, 1),
     chargeEff: numIn(s.chargeEff, d.chargeEff, 0.5, 1),
     dischargeEff: numIn(s.dischargeEff, d.dischargeEff, 0.5, 1),
@@ -182,6 +185,12 @@ function sanitizeInverter(value: unknown): InverterSpec {
     // NO carga desde red: nunca se inventa la capacidad.
     ...(typeof s.gridChargerW === 'number' && Number.isFinite(s.gridChargerW)
       ? { gridChargerW: Math.max(0, s.gridChargerW) }
+      : {}),
+    ...(typeof s.maxPvChargeA === 'number' && Number.isFinite(s.maxPvChargeA)
+      ? { maxPvChargeA: Math.max(0, numIn(s.maxPvChargeA, 0, 0, 10000)) }
+      : {}),
+    ...(typeof s.gridChargerA === 'number' && Number.isFinite(s.gridChargerA)
+      ? { gridChargerA: Math.max(0, numIn(s.gridChargerA, 0, 0, 10000)) }
       : {}),
     batteryVoltageV: Math.max(1, numIn(s.batteryVoltageV, d.batteryVoltageV, 1, 1000)),
     maxChargeA: Math.max(0, numIn(s.maxChargeA, d.maxChargeA, 0, 500)),
@@ -251,6 +260,7 @@ function sanitizeAppliance(value: unknown): Appliance | null {
   return {
     id: value.id,
     name: limitName(strOr(value.name, 'Equipo')),
+    voltage: value.voltage === 110 || value.voltage === 220 ? value.voltage : null,
     category: strOr(value.category, 'Otros'),
     icon: strOr(value.icon, 'plug'),
     quantity,
@@ -294,8 +304,12 @@ function migrate(state: Record<string, unknown>): Record<string, unknown> {
     // potencia, horas ni hábitos; el adaptador del motor sigue leyendo datos
     // históricos hasta que el usuario crea o edita el equipo.
     version = 6;
+  } else if (version === 6) {
+    // v6 → v7: tensión AC individual por electrodoméstico y existencia binaria
+    // de alternativa de cocción. Los equipos antiguos quedan pendientes.
+    version = 7;
   }
-  if (version >= 3 && version < 6) version = 6;
+  if (version >= 3 && version < 7) version = 7;
   return { ...state, version };
 }
 
@@ -360,7 +374,9 @@ function sanitizeHousehold(value: unknown, index = 0): HouseholdProfile | null {
   const rawAppliances = Array.isArray(value.appliances) ? (value.appliances as unknown[]) : [];
   const appliances = rawAppliances.map(sanitizeAppliance).filter((a): a is Appliance => a !== null);
   const cooking = isRecord(value.cooking) ? value.cooking : {};
-  const fuelKind = cooking.fuelKind;
+  const hasAlternativeFuel = typeof cooking.hasAlternativeFuel === 'boolean'
+    ? cooking.hasAlternativeFuel
+    : cooking.fuelConfirmed === true && (cooking.fuelKind === 'charcoal' || cooking.fuelKind === 'gas' || cooking.fuelKind === 'other');
   const substitution = cooking.substitution;
   const activitiesRaw = Array.isArray(value.activities) ? (value.activities as unknown[]) : [];
   const activities = defaultCookingActivities().map((base) => {
@@ -407,10 +423,7 @@ function sanitizeHousehold(value: unknown, index = 0): HouseholdProfile | null {
     appliances: appliancesWithCooking,
     cooking: {
       enabled: cooking.enabled !== false,
-      fuelKind: fuelKind === 'charcoal' || fuelKind === 'gas' || fuelKind === 'other' ? fuelKind : null,
-      // Antes, gas era el valor predeterminado. Los perfiles antiguos deben
-      // confirmar que realmente lo tienen antes de sustituir comidas con él.
-      fuelConfirmed: cooking.fuelConfirmed === true,
+      hasAlternativeFuel,
       substitution:
         substitution === 'fuel-first' || substitution === 'never' || substitution === 'electric-first'
           ? substitution
@@ -423,7 +436,6 @@ function sanitizeHousehold(value: unknown, index = 0): HouseholdProfile | null {
         ? (nightRaw.essentialIds as unknown[]).filter((id): id is string => typeof id === 'string' && known.has(id))
         : [],
     },
-    voltage: value.voltage === 110 || value.voltage === 220 || value.voltage === 'both' ? value.voltage : 'both',
     createdAt: strOr(value.createdAt, new Date().toISOString()),
     updatedAt: strOr(value.updatedAt, strOr(value.createdAt, new Date().toISOString())),
   };
@@ -552,6 +564,7 @@ export function loadState(): AppState {
     // v3 y anteriores para conservar viviendas, instalaciones y simulaciones.
     const raw =
       localStorage.getItem(KEY) ??
+      localStorage.getItem('calculadora-solar-cuba:v6') ??
       localStorage.getItem('calculadora-solar-cuba:v5') ??
       localStorage.getItem('calculadora-solar-cuba:v4') ??
       localStorage.getItem('calculadora-solar-cuba:v3') ??
@@ -706,6 +719,7 @@ export function saveState(state: AppState): boolean {
       'calculadora-solar-cuba:v3',
       'calculadora-solar-cuba:v4',
       'calculadora-solar-cuba:v5',
+      'calculadora-solar-cuba:v6',
     ]) {
       try {
         localStorage.removeItem(legacyKey);
@@ -724,7 +738,7 @@ export function clearState(): void {
   try {
     // La clave cambia de versión: se limpian también las antiguas para no
     // dejar datos obsoletos que puedan confundir.
-    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4', 'calculadora-solar-cuba:v5']) {
+    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4', 'calculadora-solar-cuba:v5', 'calculadora-solar-cuba:v6']) {
       try {
         localStorage.removeItem(key);
       } catch {

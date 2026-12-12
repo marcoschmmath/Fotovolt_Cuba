@@ -76,7 +76,8 @@ export function buildEnergySystemConfig(input: BridgeInput): EnergySystemConfig 
   const grid: GridModel = {
     available: input.gridAvailable,
     maxPowerW: Math.max(0, input.system.params.gridMaxPowerW),
-    voltage: input.household.voltage,
+    // Campo legado del modelo de red: la compatibilidad AC se valida por aparato.
+    voltage: 'both',
   };
   return {
     panel: input.panel,

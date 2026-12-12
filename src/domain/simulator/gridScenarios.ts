@@ -1,10 +1,9 @@
 /**
  * Escenarios de retorno de la red eléctrica.
  *
- * Modelo: una única ventana continua de disponibilidad de 3 horas al día, con
- * 24 comienzos representativos separados una hora (00:00–03:00 … 23:00–02:00).
- * A 15 minutos de paso, cada ventana contiene exactamente 12 intervalos y las
- * ventanas pueden cruzar la medianoche.
+ * Modelo: una ventana continua de disponibilidad al día, de 3 horas por
+ * defecto, con comienzos separados una hora. Las ventanas pueden cruzar la
+ * medianoche. Con 24 horas de red basta un único escenario.
  *
  * Es un ANÁLISIS REPRESENTATIVO, no una afirmación sobre la distribución real
  * de los apagones en Cuba. Lo importante es que TODAS las instalaciones y
@@ -59,14 +58,14 @@ function formatHour(hour: number): string {
  * Los 24 escenarios representativos. `params` sólo determina el número de
  * intervalos del día: la generación es idéntica para cualquier instalación.
  */
-export function gridReturnScenarios(params: DesignParams): GridReturnScenario[] {
-  return Array.from({ length: GRID_RETURN_SCENARIO_COUNT }, (_, startHour) => {
-    const endHour = (startHour + GRID_RETURN_WINDOW_HOURS) % 24;
+export function gridReturnScenarios(params: DesignParams, windowHours = GRID_RETURN_WINDOW_HOURS): GridReturnScenario[] {
+  return Array.from({ length: windowHours === 24 ? 1 : GRID_RETURN_SCENARIO_COUNT }, (_, startHour) => {
+    const endHour = (startHour + windowHours) % 24;
     return {
       id: `rt-${String(startHour).padStart(2, '0')}`,
       startHour,
-      label: `${formatHour(startHour)} – ${formatHour(endHour)}`,
-      available: windowAvailability(params, startHour, GRID_RETURN_WINDOW_HOURS),
+      label: windowHours === 24 ? 'Todo el día' : `${formatHour(startHour)} – ${formatHour(endHour)}`,
+      available: windowAvailability(params, startHour, windowHours),
     };
   });
 }
@@ -80,14 +79,6 @@ export function blackoutScenario(params: DesignParams): GridReturnScenario {
     available: new Array<boolean>(intervalCount(params)).fill(false),
   };
 }
-
-/** Escenarios de atención prioritaria para el cliente (comida y noche). */
-export const HIGHLIGHT_SCENARIO_IDS: ReadonlyArray<{ id: string; why: string }> = [
-  { id: 'rt-09', why: 'Red de 09:00 a 12:00: permite cocinar con corriente el almuerzo' },
-  { id: 'rt-14', why: 'Red de 14:00 a 17:00: recarga a media tarde' },
-  { id: 'rt-18', why: 'Red al atardecer: cubre Iluminación y la comida' },
-  { id: 'rt-00', why: 'Red de madrugada: recarga nocturna' },
-];
 
 export function scenarioById(id: string, params: DesignParams): GridReturnScenario {
   if (id === BLACKOUT_SCENARIO_ID) return blackoutScenario(params);

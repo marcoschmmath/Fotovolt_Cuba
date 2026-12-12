@@ -15,7 +15,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v6';
+const KEY = 'calculadora-solar-cuba:v7';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -26,7 +26,6 @@ const home: HouseholdProfile = {
   cooking: { ...DEFAULT_COOKING },
   activities: defaultCookingActivities(),
   night: { essentialIds: ['a1'] },
-  voltage: 'both',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -118,7 +117,7 @@ describe('autoguardado de la casa', () => {
 describe('guardar ofertas', () => {
   it('muestra una incompatibilidad de la oferta aunque falten otros datos', async () => {
     const state = withHome();
-    state.households[0] = { ...home, voltage: 220 };
+    state.households[0] = { ...home, appliances: home.appliances.map((item) => ({ ...item, voltage: 220 })) };
     await start(state, '#/oferta');
     await click([...host.querySelectorAll('button')].find((item) => item.textContent?.includes('Datos técnicos (opcional)'))!);
     const voltage = host.querySelector<HTMLSelectElement>('#offer-ac-voltage')!;
@@ -128,7 +127,7 @@ describe('guardar ofertas', () => {
     });
     await click(button('Comprobar esta oferta'));
     expect(host.textContent).toContain('Incompatible');
-    expect(host.textContent).toContain('El inversor no declara salida de 220 V');
+    expect(host.textContent).toContain('Los equipos que funcionan con 220 V no se pueden usar con este inversor porque no tiene salida de 220 V.');
     expect(host.textContent).toContain('No verifica la recarga de la batería ni la autonomía para un segundo día');
   });
 
@@ -174,14 +173,31 @@ describe('kits recomendados', () => {
   it('propone un kit desde la casa guardada y lo evalúa con los consumos de su nivel', async () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
-    const cards = host.querySelectorAll('section.block');
-    expect(cards).toHaveLength(3);
-    await click(cards[0].querySelector<HTMLElement>('button')!);
+    const main = host.querySelector('.rec-kit--featured')!;
+    expect(main.textContent).toContain('Lo imprescindible');
+    await click(main.querySelector<HTMLElement>('button')!);
     await wait(450);
 
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('essential');
     expect(window.location.hash).toBe(`#/resultado?id=${installation.id}`);
-    expect(host.textContent).toContain('Calculado sólo con');
+    expect(host.textContent).toContain('Alcance evaluado: Lo imprescindible');
+    expect(host.textContent).toContain('Electrodomésticos incluidos: Nevera.');
+    expect(host.querySelector('.day-grid')).toBeNull();
+    const hours = host.querySelector('select')!;
+    expect(hours.value).toBe('3');
+    await act(async () => {
+      hours.value = '5';
+      hours.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(host.textContent).toContain('Evaluación con 5 h de corriente al día.');
+    const trace = () => host.querySelector('[aria-labelledby="result-trace-heading"]')!;
+    expect(trace().querySelectorAll('svg[role="img"]')).toHaveLength(2);
+    expect(trace().textContent).toContain('Hay corriente:');
+    await click(button('Apagón de 24 h'));
+    expect(trace().textContent).toContain('Sin red durante toda la simulación.');
+    expect(trace().querySelectorAll('svg[role="img"]')).toHaveLength(2);
+    await click(button('Abrir simulación animada'));
+    expect(window.location.hash).toContain('escenario=blackout&red=5');
   }, 30_000);
 });

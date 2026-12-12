@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { IntervalResult } from '../domain/core/types';
 import { Icon } from './icons';
 
@@ -93,6 +94,86 @@ export function SocChart({ intervals, minSoc, startHour = 0 }: { intervals: Inte
       <div className="chart__legend">
         <span><i className="dot dot--storage" /> Estado de carga</span>
         <span><i className="dot dot--limit" /> Mínimo permitido</span>
+      </div>
+    </div>
+  );
+}
+
+const kwFormatter = new Intl.NumberFormat('es', { maximumFractionDigits: 3 });
+
+function formatKw(kw: number): string {
+  return `${kwFormatter.format(kw)} kW`;
+}
+
+interface InverterPowerChartProps {
+  intervals: ReadonlyArray<Pick<IntervalResult, 'servedW' | 'gridToLoadW'>>;
+  ratedW: number;
+  startHour?: number;
+}
+
+export function InverterPowerChart({ intervals, ratedW, startHour = 8 }: InverterPowerChartProps) {
+  const id = useId();
+  const durationHours = 24;
+  const left = 54;
+  const top = 10;
+  const x = (fraction: number) => left + fraction * (CHART_W - left);
+  const powerKw = intervals.map(({ servedW, gridToLoadW }) => Math.max(0, servedW - gridToLoadW) / 1000);
+  const peakKw = Math.max(0, ...powerKw);
+  const peakIndex = powerKw.indexOf(peakKw);
+  const nominalKw = Math.max(0, ratedW) / 1000;
+
+  // Usa divisiones legibles en kW y deja espacio por encima de ambas líneas.
+  const targetStep = (Math.max(peakKw, nominalKw, 1) * 1.08) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+  const tickStep = ([1, 2, 2.5, 5, 10].find((step) => step * magnitude >= targetStep) ?? 10) * magnitude;
+  const tickCount = Math.ceil((targetStep * 4) / tickStep);
+  const maxKw = tickCount * tickStep;
+  const y = (kw: number) => CHART_H - (kw / maxKw) * (CHART_H - top);
+
+  // El último valor ocupa su intervalo completo, sin interpolar ni unirlo al del día siguiente.
+  const steps = powerKw.flatMap((kw, i) => [
+    [x(i / powerKw.length), y(kw)],
+    [x((i + 1) / powerKw.length), y(kw)],
+  ] as const);
+  const peakHour = peakKw > 0 ? formatHour(startHour + (peakIndex / powerKw.length) * durationHours) : undefined;
+
+  return (
+    <div className="chart">
+      <svg
+        viewBox={`0 0 ${CHART_W} ${CHART_H + 22}`}
+        role="img"
+        aria-label={`Potencia CA suministrada a los consumos por FV y batería desde ${formatHour(startHour)} hasta ${formatHour(startHour + durationHours)} del día siguiente`}
+        aria-describedby={`${id}-summary`}
+      >
+        <defs>
+          <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--solar-line)" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="var(--solar-line)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {Array.from({ length: tickCount + 1 }, (_, i) => {
+          const kw = i * tickStep;
+          return (
+            <g key={i}>
+              <line x1={left} x2={CHART_W} y1={y(kw)} y2={y(kw)} className="chart__grid" />
+              <text x={left - 6} y={y(kw)} dy="0.32em" textAnchor="end" className="chart__axis">{formatKw(kw)}</text>
+            </g>
+          );
+        })}
+        {steps.length > 0 && <path d={areaPath(steps)} fill={`url(#${id}-fill)`} />}
+        <line x1={left} x2={CHART_W} y1={y(nominalKw)} y2={y(nominalKw)} className="chart__limit" />
+        {steps.length > 0 && <path d={toPath(steps)} className="chart__line chart__line--pv" />}
+        {peakHour && <circle cx={x(peakIndex / powerKw.length)} cy={y(peakKw)} r="3.5" fill="var(--solar-line)" />}
+        {[0, 6, 12, 18, durationHours].map((hour) => (
+          <text key={hour} x={x(hour / durationHours)} y={CHART_H + 16} className="chart__axis" textAnchor={hour === 0 ? 'start' : hour === durationHours ? 'end' : 'middle'}>
+            {formatHour(startHour + hour)}
+          </text>
+        ))}
+      </svg>
+      <div className="chart__legend" id={`${id}-summary`}>
+        <span><i className="dot dot--solar" aria-hidden="true" /> FV + batería a consumos</span>
+        <span><i className="dot dot--limit" aria-hidden="true" /> Límite nominal: {formatKw(nominalKw)}</span>
+        <span>{powerKw.length ? `Pico: ${formatKw(peakKw)}${peakHour ? ` a las ${peakHour}` : ''}` : 'Sin datos de potencia'}</span>
       </div>
     </div>
   );

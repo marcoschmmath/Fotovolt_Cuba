@@ -17,6 +17,7 @@ export function appliance(overrides: Partial<Appliance> = {}): Appliance {
     category: 'Otros',
     icon: 'plug',
     quantity: 1,
+    voltage: 220,
     powerW: 100,
     hoursPerDay: 5,
     schedule: 'day',

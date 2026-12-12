@@ -29,7 +29,7 @@ async function click(el: Element) {
 describe('Solar Cell Design — tema y navegación', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    document.documentElement.dataset.theme = 'cobalt';
+    delete document.documentElement.dataset.theme;
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement('meta');
@@ -49,10 +49,10 @@ describe('Solar Cell Design — tema y navegación', () => {
     host.remove();
   });
 
-  it('usa Azul Cobalto por defecto, cambia a Negro y persiste en localStorage', async () => {
+  it('usa Blanco por defecto, cambia a Negro y persiste en localStorage', async () => {
     await mountApp();
-    expect(document.documentElement.dataset.theme).toBe('cobalt');
-    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#164a78');
+    expect(document.documentElement.dataset.theme).toBe('white');
+    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#ffffff');
 
     const blackBtn = host.querySelector<HTMLButtonElement>('[aria-label="Tema Negro"]')!;
     await click(blackBtn);
@@ -68,6 +68,16 @@ describe('Solar Cell Design — tema y navegación', () => {
     root = createRoot(host);
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('black');
+
+    await click(host.querySelector('[aria-label="Tema Blanco"]')!);
+    expect(document.documentElement.dataset.theme).toBe('white');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('white');
+  });
+
+  it('abre Blanco para quien tenía Cobalto guardado', async () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'cobalt');
+    await mountApp();
+    expect(document.documentElement.dataset.theme).toBe('white');
   });
 
   it('abre el menú móvil, navega a secciones secundarias y cierra con Escape', async () => {
@@ -105,15 +115,23 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(window.location.hash).toBe('#/oferta');
   });
 
-  it('mantiene una sola acción principal de simulación en la portada', async () => {
+  it('mantiene acciones de simulación accesibles en la cabecera y el hero', async () => {
     await mountApp();
     const hero = host.querySelector('.home-hero')!;
     expect(hero.querySelector('h1')?.textContent).toBe('¿Qué sistema solar necesita tu casa?');
     expect(hero.querySelector('.hero-diagram')).toBeNull();
-    expect(host.querySelector('.topbar__cta')).toBeNull();
-    expect(hero.querySelector('.btn--primary')?.textContent).toBe('Comenzar');
+    const headerCta = host.querySelector<HTMLButtonElement>('.topbar__cta');
+    expect(headerCta?.textContent?.trim()).toBe('Iniciar simulación');
+    const heroCta = hero.querySelector<HTMLButtonElement>('.home-hero__cta');
+    expect(heroCta?.textContent).toContain('Comenzar');
 
-    await click(hero.querySelector('.btn--primary')!);
+    await click(headerCta!);
+    expect(window.location.hash).toBe('#/hogar');
+
+    await mountApp();
+    const refreshedHeroCta = host.querySelector<HTMLButtonElement>('.home-hero__cta');
+    expect(refreshedHeroCta?.textContent).toContain('Comenzar');
+    await click(refreshedHeroCta!);
     expect(window.location.hash).toBe('#/hogar');
   });
 

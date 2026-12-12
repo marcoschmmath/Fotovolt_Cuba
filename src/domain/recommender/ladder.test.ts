@@ -3,9 +3,9 @@ import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../cata
 import { systemParams } from '../system/types';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../household/types';
 import { TIER_IDS, householdForTier } from '../household/tiers';
-import { evaluateSystem } from '../simulator/scenarioGrid';
+import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { appliance } from '../../test/fixtures';
-import { MIN_SIZE_STEP, RECOMMENDER_LIMITS, electricalCandidates, isLargerKit, kitSize, lastKit, recommend, recommendAll, type RecommendedKit } from './recommend';
+import { MIN_SIZE_STEP, RECOMMENDER_LIMITS, createRecommendationSequence, electricalCandidates, isLargerKit, kitSize, lastKit, recommend, recommendAll, type RecommendedKit } from './recommend';
 import { groupRecommendations, groupTitle } from './groups';
 import { createRequirement, type Kit } from './meets';
 
@@ -29,7 +29,6 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
     cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
     night: { essentialIds: ['nevera'] },
-    voltage: 220,
     createdAt: '',
     updatedAt: '',
     ...change,
@@ -44,6 +43,20 @@ const key = (kit: Kit | null) =>
 let cache: ReturnType<typeof recommendAll> | null = null;
 const ladder = () => (cache ??= recommendAll(house(), catalog, params));
 const kits = () => ladder().map((result) => result.kit as RecommendedKit);
+
+describe('secuencia incremental', () => {
+  it('produce los mismos niveles que recommendAll y termina al completar los tres', () => {
+    const sequence = createRecommendationSequence(house(), catalog, params);
+    const incremental: ReturnType<typeof recommendAll> = [];
+    let result = sequence.next();
+    while (result) {
+      incremental.push(result);
+      result = sequence.next();
+    }
+    expect(incremental).toEqual(recommendAll(house(), catalog, params));
+    expect(sequence.next()).toBeUndefined();
+  });
+});
 
 describe('escalera de kits', () => {
   it('devuelve los tres niveles en orden y con kit', () => {
@@ -100,7 +113,7 @@ describe('escalera de kits', () => {
   it('cada kit cumple de verdad el nivel para el que se propone', () => {
     for (const result of ladder()) {
       const kit = result.kit!;
-      const usual = evaluateSystem({
+      const evaluation = evaluateSystem({
         household: householdForTier(house(), result.tier),
         system: {
           id: 's', householdProfileId: 'h', name: '', panelId: kit.panel.id, panelCount: kit.panelCount,
@@ -108,10 +121,25 @@ describe('escalera de kits', () => {
           installationType: 'hybrid', params, origin: 'user', createdAt: '', updatedAt: '',
         },
         panel: kit.panel, battery: kit.battery, inverter: kit.inverter,
-      }).behaviors.usual;
-      expect(usual.coverageWorst, result.tier).toBeGreaterThanOrEqual(0.999);
+      });
+      const usual = evaluation.behaviors.usual;
+      const blackout = usual.blackout;
+      expect(kit.blackoutAssessment, `${result.tier} siempre evalúa 24 h sin red`).toBeDefined();
+      expect(kit.blackoutAssessment!.passed, `${result.tier} informa su prueba de apagón`).toBe(
+        blackout.balanceValid && !hasUnservedEnergy(blackout.unservedKwh) && blackout.cookingMealsUnmet === 0,
+      );
+      if (result.tier === 'blackout') {
+        expect(kit.blackoutAssessment!.passed, 'el nivel de 24 h sin red exige superar el apagón').toBe(true);
+      }
+      expect(usual.scenarios, result.tier).toHaveLength(24);
+      expect(usual.balanceValid, result.tier).toBe(true);
       expect(usual.energySustainable, result.tier).toBe(true);
       expect(usual.cookingMealsUnmetWorst, result.tier).toBe(0);
+      for (const scenario of usual.scenarios) {
+        expect(hasUnservedEnergy(scenario.unservedKwh), `${result.tier}: ${scenario.label}`).toBe(false);
+        expect(scenario.cookingMealsUnmet, `${result.tier}: ${scenario.label}`).toBe(0);
+        expect(scenario.finalSoc, `${result.tier}: ${scenario.label}`).toBeGreaterThanOrEqual(usual.initialSoc - 1e-9);
+      }
     }
   }, 60_000);
 

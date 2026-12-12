@@ -1,3 +1,4 @@
+import { BatteryDischargeSummary } from '../ui/BatteryDischargeSummary';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
 import { coveragePercent } from '../ui/coverageText';
@@ -30,7 +31,7 @@ const emptyForm: OfferEquipmentForm = {
   panelNoct: 0,
   batteryCount: 2,
   batteryKwhEach: 5,
-  batteryV: 51.2,
+  batteryV: 0,
   batteryCapacityAh: 0,
   batteryMaxDischargeW: 0,
   batteryMaxChargeW: 0,
@@ -42,6 +43,8 @@ const emptyForm: OfferEquipmentForm = {
   inverterMaxPvInputW: 8000,
   inverterEfficiency: 0.92,
   inverterMaxChargeA: 0,
+  inverterMaxPvChargeA: 0,
+  inverterGridChargerA: 0,
   inverterMaxDischargeA: 0,
   inverterBatteryVoltageV: 0,
   inverterAcVoltage: 0,
@@ -183,8 +186,8 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
             ? `Consumo declarado: ${fmtKwh(energy.dailyKwh)} al día · ${fmtKwh(energy.nightKwh)} de noche · potencia simultánea ${fmtW(energy.peakSimultaneousW)}.`
             : 'Esta vivienda no tiene equipos: añádelos antes de evaluar una oferta.'}
         </p>
-        {!household.cooking.fuelKind && hasCookingAppliances(household.appliances) && (
-          <Note level="info">Esta vivienda no tiene combustible alternativo: si la cocción eléctrica falla, la comida quedará sin prepararse.</Note>
+        {!household.cooking.hasAlternativeFuel && hasCookingAppliances(household.appliances) && (
+          <Note level="info">Esta vivienda no tiene una alternativa para cocinar sin electricidad: si la cocción eléctrica falla, la comida quedará sin prepararse.</Note>
         )}
       </Panel>
 
@@ -201,7 +204,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
         <div className="field-grid">
           <NumberField label="Cantidad de baterías" value={form.batteryCount} min={0} max={50} step={1} onChange={(v) => set('batteryCount', Math.round(v))} />
           <NumberField label="Capacidad por batería" value={form.batteryKwhEach} min={0.1} max={50} step={0.1} unit="kWh" onChange={(v) => set('batteryKwhEach', v)} />
-          <NumberField label="Tensión del banco" value={form.batteryV} min={1} max={1000} step={0.1} unit="V" onChange={(v) => set('batteryV', v)} />
+          <NumberField label="Tensión nominal por módulo de batería" value={form.batteryV} min={0} max={1000} step={0.1} unit="V" hint="0 = sin declarar. Sin esta tensión no se convierten los A a W." onChange={(v) => set('batteryV', v)} />
           <NumberField label="Profundidad de descarga" value={form.batteryDod} min={0.05} max={1} step={0.05} onChange={(v) => set('batteryDod', v)} />
         </div>
       </section>
@@ -260,15 +263,20 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
               <NumberField label="MPPT potencia máxima" value={form.mpptMaxW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('mpptMaxW', v)} />
             </div>
             <div className="field-grid" style={{ marginTop: '.5rem' }}>
-              <NumberField label="Descarga máxima de batería" value={form.batteryMaxDischargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxDischargeW', v)} />
+              <NumberField label="Corriente máxima de descarga continua por módulo" value={form.batteryMaxDischargeA ?? 0} min={0} max={10000} unit="A" hint="Indica el límite continuo del BMS, no el pico (0 = sin declarar)." onChange={(v) => set('batteryMaxDischargeA', v > 0 ? v : undefined)} />
+              <NumberField label="Potencia máxima de descarga continua por módulo" value={form.batteryMaxDischargeW} min={0} max={100000} step={100} unit="W" hint="Alternativa si la ficha da W (0 = sin declarar). Si declaras ambos y se pueden convertir los A, se usa el menor límite." onChange={(v) => set('batteryMaxDischargeW', v)} />
               <NumberField label="Carga máxima de batería" value={form.batteryMaxChargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxChargeW', v)} />
-              <NumberField label="Corriente de descarga del inversor" value={form.inverterMaxDischargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxDischargeA', v)} />
-              <NumberField label="Corriente de carga del inversor" value={form.inverterMaxChargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxChargeA', v)} />
-              <NumberField label="Cargador AC (red → batería)" value={form.inverterGridChargerW} min={0} max={20000} step={100} unit="W" hint="0 = el inversor no carga desde la red" onChange={(v) => set('inverterGridChargerW', v)} />
+              <NumberField label="Corriente de descarga del inversor" value={form.inverterMaxDischargeA} min={0} max={500} unit="A" hint="0 = sin declarar; la simulación no cuenta con descarga desde la batería." onChange={(v) => set('inverterMaxDischargeA', v)} />
+              <NumberField label="Corriente máxima combinada (PV + red)" value={form.inverterMaxChargeA} min={0} max={500} unit="A" hint="Límite DC total cuando ambas fuentes cargan al mismo tiempo." onChange={(v) => set('inverterMaxChargeA', v)} />
+              <NumberField label="Corriente máxima de carga desde PV" value={form.inverterMaxPvChargeA ?? 0} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxPvChargeA', v)} />
+              <NumberField label="Corriente máxima del cargador AC" value={form.inverterGridChargerA ?? 0} min={0} max={500} unit="A" hint="Salida DC del cargador hacia la batería; 0 = sin dato." onChange={(v) => set('inverterGridChargerA', v)} />
+              <NumberField label="Potencia de entrada AC del cargador" value={form.inverterGridChargerW} min={0} max={20000} step={100} unit="W" hint="Límite de entrada AC opcional; 0 = sin dato." onChange={(v) => set('inverterGridChargerW', v)} />
             </div>
           </div>
         )}
       </Panel>
+
+      <BatteryDischargeSummary battery={specs.battery} count={form.batteryCount} inverter={specs.inverter} />
 
       <div className="action-bar">
         <div className="action-bar__buttons">
@@ -320,8 +328,8 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
           </div>
           <p className="field__hint">El apagón total mide sólo 24 h sin red. No verifica la recarga de la batería ni la autonomía para un segundo día.</p>
           {usual.blackout.balanceValid && usual.blackout.cookingMealsSubstituted > 0 && (
-            <Note level="info" title="Comidas con combustible alternativo">
-              En algunas situaciones se usaría carbón o gas: {fmtKwh(usual.blackout.cookingEnergyAvoidedKwh)} de demanda eléctrica evitada en el apagón total.
+            <Note level="info" title="Comidas con una alternativa">
+              En algunas situaciones se usaría la alternativa disponible: {fmtKwh(usual.blackout.cookingEnergyAvoidedKwh)} de demanda eléctrica evitada en el apagón total.
             </Note>
           )}
           <div className="wizard-actions">

@@ -196,6 +196,7 @@ export function ManualEquipmentForm({
         nominalV: value('nominalV'),
         capacityAh: value('capacityAh'),
         maxChargeW: value('maxChargeW'),
+        maxDischargeA: Math.min(10000, value('maxDischargeA')) || undefined,
         maxDischargeW: value('maxDischargeW'),
         dod: value('dod'),
         chargeEff: value('chargeEff'),
@@ -227,6 +228,8 @@ export function ManualEquipmentForm({
       efficiency: value('efficiency'),
       maxPvVoltageV: value('maxPvVoltageV'),
       maxChargeA: value('maxChargeA'),
+      maxPvChargeA: value('maxPvChargeA') || undefined,
+      gridChargerA: value('gridChargerA') || undefined,
       maxDischargeA: value('maxDischargeA'),
       gridChargerW: value('gridChargerW'),
       mppt: mppt.filter((row) => Object.values(row).some((field) => field > 0)),
@@ -272,12 +275,13 @@ export function ManualEquipmentForm({
             <RequiredNumber label="Tensión nominal" value={values.nominalV ?? ''} unit="V" hint="Por ejemplo: 12,8 V, 25,6 V o 51,2 V." onChange={(v) => setValue('nominalV', v)} />
           </div>
           <details className="catalog-optional-details">
-            <summary><strong>Datos técnicos opcionales de la batería</strong><span className="field__hint"> Si faltan, SolarAPP estima límites conservadores.</span></summary>
+            <summary><strong>Datos técnicos opcionales de la batería</strong><span className="field__hint"> Introduce sólo los que conozcas.</span></summary>
             <TextField label="Química (opcional)" value={chemistry} onChange={setChemistry} placeholder="Ej.: LiFePO₄" />
             <div className="field-grid" style={{ marginTop: '.65rem' }}>
               <OptionalNumber label="Capacidad" value={values.capacityAh ?? ''} unit="Ah" onChange={(v) => setValue('capacityAh', v)} />
               <OptionalNumber label="Potencia máxima de carga" value={values.maxChargeW ?? ''} unit="W" hint="Si falta, se estima a 0,2 C." onChange={(v) => setValue('maxChargeW', v)} />
-              <OptionalNumber label="Potencia máxima de descarga" value={values.maxDischargeW ?? ''} unit="W" hint="Si falta, se estima a 0,2 C." onChange={(v) => setValue('maxDischargeW', v)} />
+              <OptionalNumber label="Corriente máxima de descarga continua por módulo" max={10000} value={values.maxDischargeA ?? ''} unit="A" hint="Indica el límite continuo del BMS, no el pico. Los A se convierten sólo con la tensión nominal del módulo." onChange={(v) => setValue('maxDischargeA', v)} />
+              <OptionalNumber label="Potencia máxima de descarga continua por módulo" value={values.maxDischargeW ?? ''} unit="W" hint="Alternativa si la ficha da W. Si declaras ambos y se pueden convertir los A, se usa el menor límite." onChange={(v) => setValue('maxDischargeW', v)} />
               <OptionalNumber label="DoD" value={values.dod ?? ''} min={0.01} max={1} step={0.01} hint="Fracción 0–1; por ejemplo 0,8." onChange={(v) => setValue('dod', v)} />
               <OptionalNumber label="Eficiencia de carga" value={values.chargeEff ?? ''} min={0.5} max={1} step={0.01} hint="Fracción 0–1; si falta se usa la hipótesis del sistema." onChange={(v) => setValue('chargeEff', v)} />
               <OptionalNumber label="Eficiencia de descarga" value={values.dischargeEff ?? ''} min={0.5} max={1} step={0.01} hint="Fracción 0–1; si falta se usa la hipótesis del sistema." onChange={(v) => setValue('dischargeEff', v)} />
@@ -316,9 +320,11 @@ export function ManualEquipmentForm({
               <OptionalNumber label="Duración del pico" value={values.surgeSeconds ?? ''} unit="s" onChange={(v) => setValue('surgeSeconds', v)} />
               <OptionalNumber label="Eficiencia" value={values.efficiency ?? ''} min={0.5} max={1} step={0.01} hint="Fracción 0–1; si falta se usa la hipótesis de SolarAPP." onChange={(v) => setValue('efficiency', v)} />
               <OptionalNumber label="Tensión PV máxima absoluta" value={values.maxPvVoltageV ?? ''} unit="V" onChange={(v) => setValue('maxPvVoltageV', v)} />
-              <OptionalNumber label="Corriente máxima de carga" value={values.maxChargeA ?? ''} unit="A" onChange={(v) => setValue('maxChargeA', v)} />
-              <OptionalNumber label="Corriente máxima de descarga" value={values.maxDischargeA ?? ''} unit="A" onChange={(v) => setValue('maxDischargeA', v)} />
-              <OptionalNumber label="Cargador desde la red" value={values.gridChargerW ?? ''} unit="W" hint="Si no se declara, SolarAPP no da por hecho que pueda cargar la batería desde la red." onChange={(v) => setValue('gridChargerW', v)} />
+              <OptionalNumber label="Corriente máxima combinada de carga (PV + red)" value={values.maxChargeA ?? ''} unit="A" hint="Límite total de corriente DC hacia la batería cuando se combinan ambas fuentes." onChange={(v) => setValue('maxChargeA', v)} />
+              <OptionalNumber label="Corriente máxima de carga desde PV" value={values.maxPvChargeA ?? ''} unit="A" hint="Límite específico del MPPT hacia el bus de batería (si la ficha lo declara)." onChange={(v) => setValue('maxPvChargeA', v)} />
+              <OptionalNumber label="Corriente máxima de carga desde red" value={values.gridChargerA ?? ''} unit="A" hint="Corriente DC que entrega el cargador AC a la batería; se suma a PV, respetando el límite combinado." onChange={(v) => setValue('gridChargerA', v)} />
+              <OptionalNumber label="Potencia de entrada del cargador desde red" value={values.gridChargerW ?? ''} unit="W" hint="Límite AC de entrada del cargador, si la ficha da potencia en vez de corriente." onChange={(v) => setValue('gridChargerW', v)} />
+              <OptionalNumber label="Corriente máxima de descarga" value={values.maxDischargeA ?? ''} unit="A" hint="Si no se declara, la simulación no cuenta con descarga desde la batería." onChange={(v) => setValue('maxDischargeA', v)} />
             </div>
             <div className="manual-mppt-list">
               <span className="field__label">Límites de cada entrada MPPT (opcionales)</span>

@@ -21,7 +21,7 @@ import {
 import { eventSegments } from '../core/time';
 import { ordinaryAppliances } from '../calculator/loads';
 import { resolveCookingEquipment, usageDailyKwh } from '../calculator/consumption';
-import { batteryPack } from '../calculator/battery';
+import { batteryDischargeLimits, batteryPack } from '../calculator/battery';
 import { conservativePvDcPowerBetween } from '../calculator/pv';
 import { sourceCapacity } from './sourceCapacity';
 import { planCooking, type CookingMode } from './cooking';
@@ -81,9 +81,9 @@ export const UNSERVED_EPSILON_KWH = 1e-9;
  *   - Descarga: UN presupuesto por subtramo, compartido entre las tres
  *     prioridades (antes cada prioridad recibía el presupuesto completo y en
  *     un solo intervalo se podían extraer hasta 3× la potencia nominal).
- *   - Carga: UN presupuesto por subtramo, compartido entre la fuente
- *     fotovoltaica y la red (antes cada fuente usaba el presupuesto completo
- *     y la ruta por red omitía además el límite del BMS).
+ *   - Carga: PV y red pueden cargar SIMULTÁNEAMENTE. Cada fuente respeta su
+ *     límite propio y ambas comparten un único presupuesto DC combinado,
+ *     limitado por el máximo mixto del inversor y el BMS del banco.
  *
  * `dt` es el paso en HORAS. `kwhPerWatt = dt/1000` es el factor de conversión
  * `kWh = potencia[W] × kwhPerWatt` (no es ni el paso en horas ni un energía).
@@ -132,18 +132,30 @@ function dispatch(
   const etaCharger = eff(params.chargerEfficiency) || 0.95;
   const acPerStoreKwh = etaDischarge * etaInverter;
 
-  const maxChargePowerW = Math.min(
+  // Límites de carga expresados en el bus DC de batería. `maxChargeA` es
+  // el límite MIXTO total (PV + AC); los campos específicos limitan cada
+  // fuente individualmente. El BMS del banco también limita la suma.
+  const batteryChargeVoltageV = Math.max(0, battery.nominalV);
+  const maxCombinedChargePowerW = Math.min(
     Math.max(0, pack.maxChargeW),
-    Math.max(0, inverter.maxChargeA) * Math.max(0, battery.nominalV),
+    Math.max(0, inverter.maxChargeA) * batteryChargeVoltageV,
   );
-  const maxDischargePowerW = Math.min(
-    Math.max(0, pack.maxDischargeW),
-    Math.max(0, inverter.maxDischargeA) * Math.max(0, battery.nominalV),
-  );
-  // §7: la batería sólo se carga desde la red si el inversor declara cargador
-  // AC. Sin dato (o 0) no se da por hecho: la simulación nunca inventa la
-  // capacidad de carga en red.
+  const maxPvChargePowerW = inverter.maxPvChargeA && inverter.maxPvChargeA > 0
+    ? Math.min(maxCombinedChargePowerW, inverter.maxPvChargeA * batteryChargeVoltageV)
+    : maxCombinedChargePowerW;
+  const { effectiveW: maxDischargePowerW } = batteryDischargeLimits(battery, config.batteryCount, inverter);
+  // La batería sólo se carga desde la red si el inversor declara cargador AC.
+  // `gridChargerW` es un límite legado del consumo AC del cargador.
+  // `gridChargerA` expresa directamente su salida DC a batería (dato típico
+  // de ficha técnica). Si ambos existen se aplica el más restrictivo.
   const gridChargerW = Math.max(0, inverter.gridChargerW ?? 0);
+  const gridChargerA = Math.max(0, inverter.gridChargerA ?? 0);
+  const gridChargerInputLimitW = gridChargerW > 0 || gridChargerA > 0
+    ? Math.min(
+        gridChargerW > 0 ? gridChargerW : Number.POSITIVE_INFINITY,
+        gridChargerA > 0 ? (gridChargerA * batteryChargeVoltageV) / etaCharger : Number.POSITIVE_INFINITY,
+      )
+    : 0;
   const gridImportW = Math.max(0, grid.maxPowerW);
   const ratedW = Math.max(0, inverter.ratedW);
   const installedW = Math.max(0, config.panelCount) * Math.max(0, panel.powerW);
@@ -165,6 +177,12 @@ function dispatch(
   const startClockIndex = ((Math.round((requestedStartHour * 60) / params.stepMinutes) % count) + count) % count;
   const startSoc = Math.min(1, Math.max(pack.minSoc, options.startSoc ?? 1));
   let storedKwh = nominalKwh * startSoc;
+  // Una vez alcanzada la reserva diaria, una carga obligatoria puede consumirla,
+  // pero eso no desbloquea su uso para otras cargas en intervalos posteriores.
+  // Si el ciclo comienza por debajo de la reserva, las cargas ordinarias pueden
+  // usar la energía disponible hasta recuperarla; después queda protegida.
+  const reserveRecoveryTargetKwh = Math.max(...floorSoc) * nominalKwh;
+  let reserveRecovered = storedKwh >= reserveRecoveryTargetKwh - 1e-12;
   const intervals: IntervalResult[] = [];
   const diagnostics: Diagnostic[] = [];
   let maxBalanceErrorKwh = 0;
@@ -287,7 +305,8 @@ function dispatch(
     const demandTotalW = PRIORITIES.reduce((sum, p) => sum + demandStep[p], 0);
     // Suelo de este intervalo: de día protege la reserva de la noche; de noche
     // baja al mínimo del banco (DoD/manufacturero).
-    const floorKwh = floorSoc[clockIndex] * nominalKwh;
+    const reserveTargetKwh = floorSoc[clockIndex] * nominalKwh;
+    const physicalFloorKwh = pack.minSoc * nominalKwh;
     const activeLoads = [
       ...dailyDemand[clockIndex].activeLoads.map((load) => ({ ...load, kind: 'appliance' as const })),
       ...cookingByClockIndex[clockIndex].map((meal) => ({
@@ -347,7 +366,12 @@ function dispatch(
         const expected = span.energyKwh * (to - from) / (span.to - span.from);
         const meal = mealBySpan.get(span);
         const mandatoryMeal = meal && options.cooking && (!options.cooking.hasFuel || options.cooking.substitution === 'never');
-        const floor = mandatoryMeal ? pack.minSoc * nominalKwh : floorKwh;
+        // La reserva protege las cargas ordinarias una vez recuperada. La
+        // excepción de una comida obligatoria no debe desbloquearla para otras
+        // cargas cuando el SOC cae por debajo del objetivo.
+        const floor = mandatoryMeal
+          ? physicalFloorKwh
+          : reserveRecovered ? reserveTargetKwh : physicalFloorKwh;
         // El pico se comprueba aunque su energía media sea menor. No se
         // admite asistencia de batería cuando no hay SOC utilizable para la carga.
         const availableW = storedKwh > floor + 1e-12 ? capacityW : directW;
@@ -396,17 +420,31 @@ function dispatch(
       );
       const pvDcForLoad = segmentPv / etaInverter;
       const unusedPv = Math.max(0, dcW * scale - pvDcForLoad);
-      // No se presume que el banco pueda cargar y descargar a la vez.
+      // Carga híbrida simultánea: PV excedente y cargador AC pueden aportar
+      // en el mismo subtramo. Los límites se aplican ANTES de la eficiencia
+      // de batería para no superar ni el BMS ni la corriente mixta del inversor.
+      // No se presume carga y descarga simultáneas del mismo banco.
       const room = segmentDraw > 0 ? 0 : Math.max(0, nominalKwh - storedKwh);
-      const chargeBudget = maxChargePowerW * scale;
-      const pvStored = Math.min(room, chargeBudget, unusedPv * etaCharge);
+      const roomAtDcInput = etaCharge > 0 ? room / etaCharge : 0;
+      const combinedChargeBudget = maxCombinedChargePowerW * scale;
+      const pvChargeInput = Math.max(0, Math.min(
+        unusedPv,
+        maxPvChargePowerW * scale,
+        combinedChargeBudget,
+        roomAtDcInput,
+      ));
+      const remainingCombinedBudget = Math.max(0, combinedChargeBudget - pvChargeInput);
+      const remainingRoomAtDcInput = Math.max(0, roomAtDcInput - pvChargeInput);
       const gridEfficiency = etaCharger * etaCharge;
-      const gridInput = gridEfficiency > 0 ? Math.max(0, Math.min(
-        gridRemaining, gridChargerW * scale,
-        (room - pvStored) / gridEfficiency, (chargeBudget - pvStored) / gridEfficiency,
+      const gridInput = gridEfficiency > 0 && gridChargerInputLimitW > 0 ? Math.max(0, Math.min(
+        gridRemaining,
+        gridChargerInputLimitW * scale,
+        remainingRoomAtDcInput / etaCharger,
+        remainingCombinedBudget / etaCharger,
       )) : 0;
-      const gridStored = gridInput * gridEfficiency;
-      const pvChargeInput = etaCharge > 0 ? pvStored / etaCharge : 0;
+      const gridChargeInputDc = gridInput * etaCharger;
+      const pvStored = pvChargeInput * etaCharge;
+      const gridStored = gridChargeInputDc * etaCharge;
       storedKwh += pvStored + gridStored;
       const spilled = Math.max(0, unusedPv - pvChargeInput);
       curtailedDcKwh += spilled;
@@ -420,19 +458,24 @@ function dispatch(
       chargedFromGridKwh += gridStored;
       inverterLossKwh += pvDcForLoad - segmentPv + gridInput * (1 - etaCharger)
         + segmentDraw * etaDischarge * (1 - etaInverter);
-      batteryLossKwh += segmentDraw * (1 - etaDischarge) + pvChargeInput + gridInput * etaCharger - pvStored - gridStored;
+      batteryLossKwh += segmentDraw * (1 - etaDischarge) + pvChargeInput - pvStored + gridChargeInputDc - gridStored;
       maxBalanceErrorKwh = Math.max(maxBalanceErrorKwh,
         Math.abs(storedKwh - storeBefore - (pvStored + gridStored - segmentDraw)),
         Math.abs(dcW * scale - pvDcForLoad - pvChargeInput - spilled),
         segmentGridLoad + gridInput - gridW * scale,
         segmentPv + segmentBatteryAc - ratedW * scale,
         segmentDraw - maxDischargePowerW * scale,
-        pvStored + gridStored - chargeBudget,
+        pvChargeInput + gridChargeInputDc - combinedChargeBudget,
+        pvChargeInput - maxPvChargePowerW * scale,
+        gridChargeInputDc - (gridChargerA > 0 ? gridChargerA * batteryChargeVoltageV * scale : Number.POSITIVE_INFINITY),
+        pvStored + gridStored - room,
       );
-      if (storedKwh <= floorKwh + 1e-9) hitMinSoc = true;
+      if (storedKwh <= physicalFloorKwh + 1e-9) hitMinSoc = true;
       if (storedKwh >= nominalKwh - 1e-9) hitFullSoc = true;
       totals.minSoc = Math.min(totals.minSoc, socOf(storedKwh));
     }
+
+    if (storedKwh >= reserveRecoveryTargetKwh - 1e-12) reserveRecovered = true;
 
     const gridUsedKwh = gridToLoadKwh + gridChargeAcKwh;
     const storedNowKwh = chargedFromPvKwh + chargedFromGridKwh;

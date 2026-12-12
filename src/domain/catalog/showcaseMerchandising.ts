@@ -20,7 +20,8 @@ export interface ShowcaseKit {
 
 interface ShowcaseFeatured {
   equipmentId: string;
-  kitId: string;
+  /** Solo existe cuando hay un kit completo validado y publicado. */
+  kitId?: string;
   title: string;
   description: string;
 }
@@ -80,6 +81,10 @@ function resolveKit(definition: KitDefinition): ShowcaseKit | null {
   const inverter = VERIFIED_INVERTERS.find(({ id }) => id === inverterId);
   const battery = VERIFIED_BATTERIES.find(({ id }) => id === batteryId);
   if (!panel || !inverter || !battery) return null;
+  // Un kit comercial solo se publica si todos sus componentes también son visibles.
+  // Así no queda destacado un inversor que se retiró del escaparate por su tensión AC.
+  const publicIds = new Set(SHOWCASE.map(({ id }) => id));
+  if (![panel.id, inverter.id, battery.id].every((id) => publicIds.has(id))) return null;
   if (![kit.panelCount, kit.batteryCount].every((count) => Number.isSafeInteger(count) && count > 0)) return null;
   if (!Number.isFinite(continuousW) || !Number.isFinite(peakW) || continuousW <= 0 || peakW < continuousW) return null;
 
@@ -119,19 +124,18 @@ export function kitsForEquipment(id: string): ShowcaseKit[] {
 
 const FEATURED_DEFINITIONS: ShowcaseFeatured[] = [
   {
-    equipmentId: 'ver-inv-solis-8',
-    kitId: 'respaldo-esencial-220',
-    title: 'Un híbrido para circuitos de 220 V',
-    description: 'El Solis de 8 kW tiene dos entradas MPPT, útiles para separar grupos de paneles. Es la versión monofásica de 220 V; la potencia disponible en respaldo depende también de la batería.',
+    equipmentId: 'post-inv-felicity-5-110',
+    title: 'Inversor FelicitySolar de 5 kW anunciado a 110 V',
+    description: 'Oferta publicada por el vendedor. El IVEM5048-LV es una coincidencia probable, no una identificación confirmada: pide una foto de la placa y verifica la tensión de salida antes de comprar. Esta ficha no forma parte de un kit validado.',
   },
   {
-    equipmentId: 'ver-batt-must-5',
-    kitId: 'respaldo-esencial-220',
-    title: 'Almacenamiento para cargas esenciales',
-    description: 'La MUST LiFePO₄ de 5,12 kWh nominales sirve como referencia para entender qué limita un respaldo: no solo la energía guardada, sino también la potencia que puede entregar.',
+    equipmentId: 'post-batt-felicity-11-7',
+    title: 'Batería FelicitySolar de 11,7 kWh anunciada',
+    description: 'La capacidad y la clase de 51,2 V coinciden con la FLB48230WG1-H, pero el anuncio no incluye el código de modelo. Confirma la etiqueta y los límites del BMS antes de dimensionar el sistema.',
   },
 ];
 
 export const SHOWCASE_FEATURED: ShowcaseFeatured[] = FEATURED_DEFINITIONS.filter(({ equipmentId, kitId }) =>
-  SHOWCASE.some(({ id }) => id === equipmentId) && kitsForEquipment(equipmentId).some(({ id }) => id === kitId),
+  SHOWCASE.some(({ id }) => id === equipmentId) &&
+  (kitId === undefined || kitsForEquipment(equipmentId).some(({ id }) => id === kitId)),
 );

@@ -1,10 +1,12 @@
 import type {
+  Appliance,
   BatterySpec,
   DesignParams,
   Diagnostic,
   InverterSpec,
   PanelSpec,
 } from '../core/types';
+import { batteryDischargeLimits } from './battery';
 import { checkBalancedArrayConfiguration } from './pv';
 
 export type TechnicalVerificationStatus = 'verified' | 'partial' | 'incompatible';
@@ -17,6 +19,20 @@ export interface InverterCheck {
   diagnostics: Diagnostic[];
 }
 
+/** Tensiones requeridas por las cargas y cantidad de equipos aún sin declarar. */
+export function applianceVoltageRequirements(appliances: readonly Pick<Appliance, 'voltage'>[]): {
+  requiredVoltages: Array<110 | 220>;
+  unassignedVoltageCount: number;
+} {
+  const required = new Set<110 | 220>();
+  let unassignedVoltageCount = 0;
+  for (const appliance of appliances) {
+    if (appliance.voltage === 110 || appliance.voltage === 220) required.add(appliance.voltage);
+    else unassignedVoltageCount += 1;
+  }
+  return { requiredVoltages: [...required].sort((a, b) => a - b), unassignedVoltageCount };
+}
+
 function add(
   list: Diagnostic[],
   level: Diagnostic['level'],
@@ -26,29 +42,44 @@ function add(
   list.push({ level, code, message });
 }
 
-export function checkInverterCompatibility(options: {
+interface InverterBankOptions {
   inverter: InverterSpec;
   battery: BatterySpec;
-  panel: PanelSpec;
-  panelCount: number;
   /** Número de baterías en paralelo; escala la potencia total admisible del BMS. */
   batteryCount?: number;
   continuousW: number;
   peakW: number;
-  voltage: 110 | 220 | 'both';
+  /** Tensiones AC que necesitan los electrodomésticos. */
+  requiredVoltages?: readonly (110 | 220)[];
+  /** Electrodomésticos antiguos o pendientes sin tensión individual confirmada. */
+  unassignedVoltageCount?: number;
   params: DesignParams;
-}): InverterCheck {
-  const { inverter, battery, panel, panelCount, continuousW, peakW, voltage, params } = options;
+}
+
+/** Comprobaciones AC y del banco, independientes del campo fotovoltaico. */
+export function checkInverterBank(options: InverterBankOptions): Diagnostic[] {
+  const { inverter, battery, continuousW, peakW, requiredVoltages = [], params } = options;
   const batteryCount = Math.max(1, Math.floor(options.batteryCount ?? 1));
   const diagnostics: Diagnostic[] = [];
   const requiredContinuous = continuousW * 1.1;
 
-  if (inverter.acVoltages.length > 0 && voltage !== 'both' && !inverter.acVoltages.includes(voltage)) {
-    add(diagnostics, 'error', 'VOLTAGE', `El inversor no declara salida de ${voltage} V.`);
-  } else if (inverter.acVoltages.length === 0) {
+  if ((options.unassignedVoltageCount ?? 0) > 0) {
+    add(diagnostics, 'info', 'APPLIANCE_VOLTAGE_UNKNOWN', `Falta seleccionar 110 V o 220 V en ${options.unassignedVoltageCount} equipo(s).`);
+  }
+  if (inverter.acVoltages.length === 0) {
     add(diagnostics, 'info', 'AC_VOLTAGE_UNKNOWN', 'El vendedor no indicó si la salida admite 110 V, 220 V o ambas. Compruébalo antes de instalar.');
-  } else if (voltage === 'both' && !(inverter.acVoltages.includes(110) && inverter.acVoltages.includes(220))) {
-    add(diagnostics, 'warning', 'AC_BOTH_UNVERIFIED', 'La vivienda utiliza 110 V y 220 V, pero el inversor no declara ambas tensiones de salida. La distribución de circuitos requiere confirmación profesional.');
+  } else {
+    for (const voltage of requiredVoltages) {
+      if (inverter.acVoltages.includes(voltage)) continue;
+      add(
+        diagnostics,
+        'error',
+        `AC_OUTPUT_${voltage}_MISSING`,
+        voltage === 220
+          ? 'Los equipos que funcionan con 220 V no se pueden usar con este inversor porque no tiene salida de 220 V.'
+          : 'Los equipos que funcionan con 110 V no se pueden usar con este inversor porque no tiene salida de 110 V.',
+      );
+    }
   }
 
   if (inverter.ratedW < requiredContinuous) {
@@ -84,31 +115,55 @@ export function checkInverterCompatibility(options: {
 
   const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
   const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
-  const batteryDcRequiredW = peakW > 0 ? peakW / (dischargeEfficiency * inverterEfficiency) : 0;
+  // Con A continuos explícitos no se infiere la capacidad transitoria del BMS.
+  // Las fichas antiguas en W conservan el chequeo conservador basado en el pico.
+  const explicitCurrent = (battery.maxDischargeA ?? 0) > 0;
+  const requiredAcW = explicitCurrent ? continuousW : peakW;
+  const combinedEfficiency = dischargeEfficiency * inverterEfficiency;
+  const batteryDcRequiredW = requiredAcW > 0 ? requiredAcW / combinedEfficiency : 0;
+  const peakDcRequiredW = peakW > 0 ? peakW / combinedEfficiency : 0;
   const hasBankVoltage = battery.nominalV > 0;
   const dischargeA = hasBankVoltage ? batteryDcRequiredW / battery.nominalV : 0;
-  if (hasBankVoltage && inverter.maxDischargeA > 0 && dischargeA > inverter.maxDischargeA) {
+  const { bankW, inverterW, effectiveW } = batteryDischargeLimits(battery, batteryCount, inverter);
+  if (inverterW > 0 && batteryDcRequiredW > inverterW) {
     add(diagnostics, 'error', 'INV_DISCHARGE_A', `Corriente de descarga estimada ${dischargeA.toFixed(0)} A supera el límite de ${inverter.maxDischargeA} A.`);
   } else if (!hasBankVoltage) {
-    add(diagnostics, 'info', 'INV_DISCHARGE_UNVERIFIED', 'No se puede comprobar la corriente de descarga del inversor sin conocer la tensión del banco de baterías.');
-  } else if (inverter.maxDischargeA <= 0) {
-    add(diagnostics, 'info', 'INV_DISCHARGE_UNKNOWN', 'No se declara la corriente máxima de descarga del inversor; se estima a partir de la potencia y los límites de batería disponibles.');
+    add(diagnostics, 'info', 'INV_DISCHARGE_UNVERIFIED', 'Falta la tensión nominal del banco. La simulación no cuenta con descarga de la batería.');
+  } else if (!(inverterW > 0)) {
+    add(diagnostics, 'info', 'INV_DISCHARGE_UNKNOWN', 'No se declara la corriente máxima de descarga del inversor. La simulación no cuenta con descarga de la batería.');
   }
   if (inverter.maxChargeA <= 0) {
-    add(diagnostics, 'info', 'INV_CHARGE_UNKNOWN', 'No se declara la corriente máxima de carga del inversor; la simulación aplica el límite energético estimado de la batería.');
+    add(diagnostics, 'info', 'INV_CHARGE_UNKNOWN', 'No se declara el límite combinado de carga del inversor. Para no sobreestimar la recarga, la simulación no acredita carga hacia la batería.');
   }
-  if (!(inverter.gridChargerW && inverter.gridChargerW > 0)) {
-    add(diagnostics, 'info', 'GRID_CHARGER_UNKNOWN', 'No se conoce la potencia del cargador AC. Para no sobreestimar la recarga, no se cuenta con carga de batería desde la red.');
+  if (!(inverter.gridChargerW && inverter.gridChargerW > 0) && !(inverter.gridChargerA && inverter.gridChargerA > 0)) {
+    add(diagnostics, 'info', 'GRID_CHARGER_UNKNOWN', 'No se conoce el límite del cargador AC (W de entrada o A de salida DC). No se cuenta con carga de batería desde la red.');
   }
-  const bankMaxDischargeW = battery.maxDischargeW > 0 ? battery.maxDischargeW * batteryCount : 0;
-  if (bankMaxDischargeW > 0 && batteryDcRequiredW > bankMaxDischargeW) {
-    add(diagnostics, 'error', 'BATT_DISCHARGE_W', `El pico exige aproximadamente ${Math.round(batteryDcRequiredW)} W desde el banco y supera la potencia máxima conjunta de descarga (${Math.round(bankMaxDischargeW)} W para ${batteryCount} batería(s)).`);
-  } else if (battery.maxDischargeW <= 0) {
-    add(diagnostics, 'info', 'BATT_DISCHARGE_UNKNOWN', 'No se conoce el límite de descarga del BMS. La simulación usa una hipótesis conservadora de 0,2 C.');
+  if (bankW > 0 && batteryDcRequiredW > bankW) {
+    add(diagnostics, 'error', 'BATT_DISCHARGE_W', `La demanda ${explicitCurrent ? 'continua' : 'de pico'} exige aproximadamente ${Math.round(batteryDcRequiredW)} W desde el banco y supera la potencia máxima conjunta de descarga (${Math.round(bankW)} W para ${batteryCount} batería(s)).`);
+  } else if (!(bankW > 0)) {
+    add(diagnostics, 'info', 'BATT_DISCHARGE_UNKNOWN', 'No hay un límite continuo de descarga del BMS utilizable en W. La simulación no cuenta con descarga de la batería.');
   }
 
+  if (explicitCurrent && effectiveW > 0 && peakDcRequiredW > effectiveW && batteryDcRequiredW <= effectiveW) {
+    add(diagnostics, 'info', 'BATT_DISCHARGE_PEAK_UNVERIFIED', 'El pico de arranque supera el límite continuo de descarga. No se conoce la capacidad transitoria del banco y del inversor DC; la simulación no acredita potencia por encima de ese límite.');
+  }
+
+  return diagnostics;
+}
+
+/** A diferencia del buscador de strings, esta comprobación no aplica tolerancia. */
+export function exceedsPvInputPower(inverter: InverterSpec, pvDcW: number): boolean {
+  return inverter.maxPvInputW > 0 && pvDcW > inverter.maxPvInputW;
+}
+
+export function checkInverterCompatibility(options: InverterBankOptions & {
+  panel: PanelSpec;
+  panelCount: number;
+}): InverterCheck {
+  const { inverter, battery, panel, panelCount, params } = options;
+  const diagnostics = checkInverterBank(options);
   const pvDcW = panelCount * panel.powerW;
-  if (inverter.maxPvInputW > 0 && pvDcW > inverter.maxPvInputW) {
+  if (exceedsPvInputPower(inverter, pvDcW)) {
     add(diagnostics, 'error', 'PV_INPUT', `Array de ${pvDcW} W por encima de la entrada PV máxima (${inverter.maxPvInputW} W).`);
   } else if (inverter.maxPvInputW <= 0) {
     add(diagnostics, 'info', 'PV_INPUT_UNKNOWN', 'No se declara la potencia fotovoltaica máxima admitida. No se puede comprobar el tamaño total del campo solar.');
@@ -134,15 +189,15 @@ export function checkInverterCompatibility(options: {
   if (inverter.efficiency <= 0) {
     add(diagnostics, 'info', 'INV_EFFICIENCY_ESTIMATED', `No se conoce la eficiencia del inversor. Se utiliza la hipótesis configurable del ${Math.round(params.inverterEfficiency * 100)} %.`);
   }
-  if (battery.dod <= 0 || battery.chargeEff <= 0 || battery.dischargeEff <= 0 || battery.maxChargeW <= 0 || battery.maxDischargeW <= 0) {
+  if (battery.dod <= 0 || battery.chargeEff <= 0 || battery.dischargeEff <= 0 || battery.maxChargeW <= 0) {
     add(diagnostics, 'info', 'BATTERY_PARAMETERS_ESTIMATED', 'Faltan parámetros de batería (DoD, eficiencias o límite de carga). La simulación utiliza hipótesis internas explícitas.');
   }
 
   const incompatible = diagnostics.some((diagnostic) => diagnostic.level === 'error');
   const partialCodes = new Set([
-    'AC_VOLTAGE_UNKNOWN', 'AC_BOTH_UNVERIFIED', 'BATT_VOLTAGE_UNKNOWN', 'INV_SURGE_UNKNOWN',
+    'AC_VOLTAGE_UNKNOWN', 'APPLIANCE_VOLTAGE_UNKNOWN', 'BATT_VOLTAGE_UNKNOWN', 'INV_SURGE_UNKNOWN',
     'INV_DISCHARGE_UNKNOWN', 'INV_DISCHARGE_UNVERIFIED', 'INV_CHARGE_UNKNOWN', 'BATT_DISCHARGE_UNKNOWN',
-    'PV_INPUT_UNKNOWN', 'PV_STRINGS_UNVERIFIED', 'PV_THERMAL_ESTIMATE',
+    'BATT_DISCHARGE_PEAK_UNVERIFIED', 'PV_INPUT_UNKNOWN', 'PV_STRINGS_UNVERIFIED', 'PV_THERMAL_ESTIMATE',
     'INV_EFFICIENCY_ESTIMATED', 'BATTERY_PARAMETERS_ESTIMATED',
   ]);
   const partial = diagnostics.some((diagnostic) => partialCodes.has(diagnostic.code));
@@ -163,7 +218,8 @@ export function selectInverter(options: {
   batteryCount?: number;
   continuousW: number;
   peakW: number;
-  voltage: 110 | 220 | 'both';
+  requiredVoltages?: readonly (110 | 220)[];
+  unassignedVoltageCount?: number;
   params: DesignParams;
 }): { inverter: InverterSpec | null; rejected: Array<{ inverter: InverterSpec; check: InverterCheck }> } {
   const rejected: Array<{ inverter: InverterSpec; check: InverterCheck }> = [];

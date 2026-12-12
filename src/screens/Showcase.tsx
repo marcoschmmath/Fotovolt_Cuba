@@ -57,7 +57,11 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
                   <p>{featured.description}</p>
                   <div className="showcase__actions">
                     <CatalogLink to={equipmentPath(item.id, true)} navigate={navigate} className="btn showcase__explain"><Icon name="info" size={18} /> Ver cómo funciona</CatalogLink>
-                    <CatalogLink to={kitPath(featured.kitId)} navigate={navigate} className="btn btn--primary">Ver el kit <Icon name="chevron" size={18} /></CatalogLink>
+                    {featured.kitId ? (
+                      <CatalogLink to={kitPath(featured.kitId)} navigate={navigate} className="btn btn--primary">Ver el kit <Icon name="chevron" size={18} /></CatalogLink>
+                    ) : (
+                      <CatalogLink to={equipmentPath(item.id)} navigate={navigate} className="btn btn--primary">Ver ficha, fotos y precios <Icon name="chevron" size={18} /></CatalogLink>
+                    )}
                   </div>
                 </div>
               </article>;

@@ -1,6 +1,6 @@
 import type { Diagnostic, EnergySystemConfig, SimulationResult } from '../core/types';
 import { batteryPack } from '../calculator/battery';
-import { checkInverterCompatibility } from '../calculator/inverter';
+import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
 import { gridHoursPerDay } from './grid';
 import { peakDesignW, analyzeEnergy } from '../calculator/energy';
 import { simulate } from './engine';
@@ -69,6 +69,7 @@ export function analyzeBottlenecks(
   const gridHours = gridHoursPerDay(config.grid, config.params);
   const energy = analyzeEnergy(config.appliances, config.params);
   const peak = peakDesignW(energy);
+  const voltageRequirements = applianceVoltageRequirements(config.appliances);
   const compatibility = checkInverterCompatibility({
     inverter: config.inverter,
     battery: config.battery,
@@ -77,7 +78,7 @@ export function analyzeBottlenecks(
     batteryCount: config.batteryCount,
     continuousW: energy.peakSimultaneousW,
     peakW: peak,
-    voltage: config.grid.voltage,
+    ...voltageRequirements,
     params: config.params,
   });
   list.push(...compatibility.diagnostics.filter((d) => d.level !== 'info'));
@@ -129,13 +130,6 @@ export function analyzeBottlenecks(
       level: 'warning',
       code: 'SURGE_MARGIN',
       message: 'El margen de arranque de motores es pequeño. Conviene confirmar la corriente de arranque real en la ficha técnica.',
-    });
-  }
-  if (config.grid.voltage === 'both') {
-    list.push({
-      level: 'info',
-      code: 'STUDY_VOLTAGE',
-      message: 'La vivienda tiene 110 V y 220 V: hace falta un estudio para distribuir circuitos y confirmar la configuración del inversor.',
     });
   }
   if (config.panel.isReference || config.battery.isReference || config.inverter.isReference) {

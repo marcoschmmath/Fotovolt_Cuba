@@ -1,4 +1,4 @@
-import type { BatterySpec, DesignParams } from '../core/types';
+import type { BatterySpec, DesignParams, InverterSpec } from '../core/types';
 import type { EnergyBreakdown } from './energy';
 
 export interface BatteryPack {
@@ -55,6 +55,25 @@ export function usableFraction(
   return Math.max(0, 1 - effectiveMinSoc(params, battery));
 }
 
+const positive = (value: number | undefined): number =>
+  value !== undefined && Number.isFinite(value) && value > 0 ? value : 0;
+
+/** Límite continuo por módulo, en DC y a tensión nominal. 0 = no acreditado. */
+export function batteryModuleDischargeW(battery: BatterySpec): number {
+  const watts = positive(battery.maxDischargeW);
+  const fromCurrent = positive(battery.maxDischargeA) * positive(battery.nominalV);
+  return watts && fromCurrent ? Math.min(watts, fromCurrent) : watts || fromCurrent;
+}
+
+export function batteryDischargeLimits(battery: BatterySpec, count: number, inverter: Pick<InverterSpec, 'maxDischargeA'>) {
+  const voltage = positive(battery.nominalV);
+  const moduleW = batteryModuleDischargeW(battery);
+  const bankW = moduleW * positive(count);
+  const inverterW = positive(inverter.maxDischargeA) * voltage;
+  const effectiveW = Math.min(bankW, inverterW);
+  return { moduleW, bankW, inverterW, effectiveW };
+}
+
 export function batteryPack(
   battery: BatterySpec,
   count: number,
@@ -67,7 +86,7 @@ export function batteryPack(
     usableKwh: Math.max(0, nominalKwh * (1 - minSoc)),
     minSoc,
     maxChargeW: battery.maxChargeW * Math.max(0, count),
-    maxDischargeW: battery.maxDischargeW * Math.max(0, count),
+    maxDischargeW: batteryModuleDischargeW(battery) * Math.max(0, count),
     chargeEff: clamp01(battery.chargeEff),
     dischargeEff: clamp01(battery.dischargeEff),
     count,

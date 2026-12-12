@@ -39,25 +39,20 @@ export interface CookingActivity {
   enabled: boolean;
 }
 
-/** Combustible alternativo disponible en la vivienda. */
-export type CookingFuelKind = 'charcoal' | 'gas' | 'other';
-
 /**
  * Política cuando la cocción eléctrica no se puede cubrir con red o con el
  * propio sol (es decir, tocaría la batería):
  *  - `electric-first`: se cocina eléctrico si la batería puede hacerlo; la
  *    simulación muestra el coste sobre la reserva y el fallo si no alcanza.
- *  - `fuel-first`: se cocina con carbón/gas en cuanto haga falta tocar batería.
+ *  - `fuel-first`: se cocina con la alternativa disponible en cuanto haga falta tocar batería.
  *  - `never`: nunca se sustituye; la simulación informa del fallo con honestidad.
  */
 export type CookingSubstitution = 'electric-first' | 'fuel-first' | 'never';
 
 export interface CookingPreferences {
   enabled: boolean;
-  /** Combustible alternativo declarado; null = la vivienda no tiene. */
-  fuelKind: CookingFuelKind | null;
-  /** true cuando el usuario confirmó explícitamente que dispone de ese combustible. */
-  fuelConfirmed: boolean;
+  /** Solo interesa saber si existe una alternativa para cocinar sin electricidad. */
+  hasAlternativeFuel: boolean;
   substitution: CookingSubstitution;
   /** Permite adelantar/retrasar la preparación dentro de la ventana. */
   allowFlexibleTiming: boolean;
@@ -80,8 +75,6 @@ export interface HouseholdProfile {
   cooking: CookingPreferences;
   activities: CookingActivity[];
   night: NightComfort;
-  /** Tensión de servicio declarada por el hogar. */
-  voltage: 110 | 220 | 'both';
   createdAt: string;
   updatedAt: string;
 }
@@ -107,9 +100,7 @@ export function effectivePriority(appliance: Appliance, night: NightComfort): Pr
 
 export const DEFAULT_COOKING: CookingPreferences = {
   enabled: true,
-  // No se presume que la vivienda tenga gas/carbón: debe declararlo el usuario.
-  fuelKind: null,
-  fuelConfirmed: false,
+  hasAlternativeFuel: false,
   substitution: 'electric-first',
   allowFlexibleTiming: true,
 };
@@ -161,15 +152,9 @@ export function defaultCookingActivities(): CookingActivity[] {
   ];
 }
 
-export const COOKING_FUEL_LABELS: Record<CookingFuelKind, string> = {
-  charcoal: 'Carbón',
-  gas: 'Gas',
-  other: 'Otro método',
-};
-
 export const SUBSTITUTION_LABELS: Record<CookingSubstitution, string> = {
-  'electric-first': 'Cocinar eléctrico si la batería puede; si no, usar el combustible alternativo',
-  'fuel-first': 'Usar el combustible alternativo en cuanto haga falta tocar la batería',
+  'electric-first': 'Cocinar eléctrico mientras el sistema pueda; si no, usar la alternativa disponible',
+  'fuel-first': 'Usar la alternativa en cuanto haga falta tocar la batería',
   never: 'Cocinar siempre eléctrico e informar de los fallos',
 };
 
