@@ -13,10 +13,16 @@ import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verif
 
 export type ShowcaseKind = 'panel' | 'battery' | 'inverter';
 
-export type ShowcaseItem =
+export type ShowcaseItem = (
   | ({ kind: 'panel' } & Pick<PanelSpec, 'id' | 'brand' | 'model'> & Partial<PanelSpec>)
   | ({ kind: 'battery' } & Pick<BatterySpec, 'id' | 'brand' | 'model'> & Partial<BatterySpec>)
-  | ({ kind: 'inverter' } & Pick<InverterSpec, 'id' | 'brand' | 'model'> & Partial<InverterSpec>);
+  | ({ kind: 'inverter' } & Pick<InverterSpec, 'id' | 'brand' | 'model'> & Partial<InverterSpec>)
+) & {
+  /** Hay valores añadidos para visualizar/probar; no equivalen a una ficha confirmada. */
+  provisionalSpecs?: boolean;
+  /** Descripción libre cuando la salida AC real no encaja en el esquema 110/220 doméstico. */
+  acOutputDescription?: string;
+};
 
 export interface Offer {
   /** id del equipo al que corresponde el precio. */
@@ -38,7 +44,7 @@ export interface Offer {
  * qué afirma el vendedor y qué identificación falta. Estos registros son del
  * escaparate comercial: no se incorporan al catálogo técnico del recomendador.
  */
-export const EXTRA_EQUIPMENT: ShowcaseItem[] = [
+const EXTRA_EQUIPMENT_BASE: ShowcaseItem[] = [
   {
     id: 'post-batt-must-25v-200ah', kind: 'battery', brand: 'MUST',
     model: 'LP16-24200 (coincidencia probable; comprobar etiqueta)',
@@ -113,7 +119,7 @@ export const EXTRA_EQUIPMENT: ShowcaseItem[] = [
     id: 'post-batt-must-16', kind: 'battery', brand: 'MUST',
     model: '16 kWh anunciados (modelo exacto por confirmar)', nominalKwh: 16,
     note: 'El anuncio solo informa «MUST 16k». La familia LP1600 incluye la LP16-48320 de 51,2 V, 320 Ah y 16,384 kWh, pero no se puede afirmar que sea esa unidad sin comprobar la etiqueta. No se completan tensión, Ah ni potencia.',
-    sourceUrl: 'https://www.mustups.com/product/lp1600-rack-mounted-25-6-51-2v-100-200-300ah/',
+    sourceUrl: 'https://www.mustups.com/product/lp1600-vertical-mounted-51-2v-300-320ah/',
   },
   {
     id: 'post-batt-felicity-23-5', kind: 'battery', brand: 'Felicitysolar',
@@ -128,7 +134,8 @@ export const EXTRA_EQUIPMENT: ShowcaseItem[] = [
     id: 'post-inv-must-3-110', kind: 'inverter', brand: 'MUST',
     model: '3 kW · 110 V según anuncio (modelo exacto por confirmar)',
     ratedW: 3000, acVoltages: [110],
-    note: 'La publicación afirma 110 V. No muestra SKU. MUST tiene series de 3 kW con salida 110 V monofásica y otras con salida split-phase 110/220 V; no se puede identificar cuál es esta unidad sin la placa.',
+    sourceUrl: 'https://www.mustpower.com/product/pv3300-tlv-series-36kw/',
+    note: 'La publicación afirma 110 V. No muestra SKU. La familia PV3300 TLV incluye modelos split-phase 110/220 V; la ficha exacta de esta unidad debe confirmarse en la placa.',
   },
   {
     id: 'post-inv-generic-3-dual', kind: 'inverter', brand: 'Sin marca indicada',
@@ -179,7 +186,163 @@ export const EXTRA_EQUIPMENT: ShowcaseItem[] = [
     sourceUrl: 'https://www.mustpower.com/product/pv3900-tlv-series-812kw/',
     note: 'MUST ofrece la familia PV3900 TLV de 8–12 kW split-phase 120/240 V y con salidas nominales seleccionables 100/110/120 y 200/220/240 Vac; otras series PV3900 son de 220/230/240 V monofásica. El anuncio no indica SKU: no asumir que es la versión TLV.',
   },
+
 ];
+
+/**
+ * Completar las fichas del escaparate para poder comparar sus magnitudes durante
+ * las pruebas. Las publicaciones no identifican el SKU con certeza en muchos
+ * casos; los valores que no aparecen en una ficha exacta son hipótesis visibles
+ * en UI y nunca entran al recomendador ni se presentan como datos verificados.
+ */
+type ProvisionalCompletion =
+  Partial<PanelSpec> & Partial<BatterySpec> & Partial<InverterSpec> & {
+    acOutputDescription?: string;
+  };
+
+const PROVISIONAL_COMPLETIONS: Record<string, ProvisionalCompletion> = {
+  'post-batt-must-25v-200ah': {
+    maxDischargeA: 150,
+  },
+  'post-batt-felicity-4-38': {
+    capacityAh: 171, chemistry: 'LiFePO₄', dod: 0.95,
+    maxChargeW: 3000, maxDischargeW: 3000, maxDischargeA: 120,
+  },
+  'post-batt-felicity-5-12': {
+    maxDischargeA: 100,
+  },
+  'post-batt-felicity-7-5': {
+    capacityAh: 300, chemistry: 'LiFePO₄', maxChargeW: 3000,
+    maxDischargeW: 3000, maxDischargeA: 120,
+  },
+  'post-batt-felicity-11-7': {
+    maxDischargeA: 150,
+  },
+  'post-batt-infinisolar-15': {
+    nominalV: 51.2, capacityAh: 293, chemistry: 'LiFePO₄ (hipótesis)',
+    dod: 0.90, maxChargeW: 7680, maxDischargeW: 7680, maxDischargeA: 150,
+  },
+  'post-batt-infinisolar-15-touch': {
+    nominalV: 51.2, capacityAh: 293, chemistry: 'LiFePO₄ (hipótesis)',
+    dod: 0.90, maxChargeW: 7680, maxDischargeW: 7680, maxDischargeA: 150,
+  },
+  'post-batt-zeneogk-16': {
+    nominalV: 51.2, capacityAh: 312.5, chemistry: 'LiFePO₄ (hipótesis)',
+    dod: 0.90, maxChargeW: 8192, maxDischargeW: 8192, maxDischargeA: 160,
+  },
+  'post-batt-felicity-16': {
+    maxDischargeA: 160,
+  },
+  'post-batt-milexus-16': {
+    chemistry: 'LiFePO₄ (hipótesis)', dod: 0.90,
+    maxChargeW: 8192, maxDischargeW: 8192, maxDischargeA: 160,
+  },
+  'post-batt-must-16': {
+    nominalKwh: 16.384, nominalV: 51.2, capacityAh: 320,
+    chemistry: 'LiFePO₄', dod: 0.80, maxChargeW: 7680,
+    maxDischargeW: 7500, maxDischargeA: 150,
+  },
+  'post-batt-felicity-23-5': {
+    maxDischargeA: 250,
+  },
+
+  'post-inv-must-3-110': {
+    surgeW: 9000, surgeSeconds: 5, efficiency: 0.92,
+    maxPvInputW: 4000, maxPvVoltageV: 250,
+    mppt: [{ minVoltageV: 80, maxVoltageV: 230, maxCurrentA: 18, maxPowerW: 4000 }],
+    batteryVoltageV: 48, maxChargeA: 80, maxPvChargeA: 80,
+    gridChargerA: 40, maxDischargeA: 65, gridChargerW: 1900,
+    acOutputDescription: '110 V AC (según anuncio; variante exacta sin confirmar)',
+  },
+  'post-inv-generic-3-dual': {
+    surgeW: 6000, surgeSeconds: 5, efficiency: 0.90,
+    maxPvInputW: 4500, maxPvVoltageV: 500,
+    mppt: [{ minVoltageV: 120, maxVoltageV: 450, maxCurrentA: 18, maxPowerW: 4500 }],
+    batteryVoltageV: 48, maxChargeA: 60, maxPvChargeA: 60,
+    gridChargerA: 40, maxDischargeA: 70, gridChargerW: 1900,
+    acOutputDescription: '110/220 V AC anunciado; topología split-phase por confirmar',
+  },
+  'post-inv-felicity-5-110': {
+    surgeW: 10000, surgeSeconds: 5, efficiency: 0.93,
+    maxPvVoltageV: 500, maxChargeA: 100, maxPvChargeA: 100,
+    gridChargerA: 100, maxDischargeA: 100, gridChargerW: 4800,
+    mppt: [{ minVoltageV: 90, maxVoltageV: 500, maxCurrentA: 20, maxPowerW: 6000 }],
+    batteryVoltageV: 48,
+    acOutputDescription: '110 V AC nominal (modelo IVEM5048-LV probable)',
+  },
+  'post-inv-must-6': {
+    surgeW: 18000, surgeSeconds: 5, efficiency: 0.92,
+    maxPvInputW: 6000, maxPvVoltageV: 250,
+    mppt: [{ minVoltageV: 80, maxVoltageV: 230, maxCurrentA: 30, maxPowerW: 6000 }],
+    batteryVoltageV: 48, maxChargeA: 120, maxPvChargeA: 80,
+    gridChargerA: 60, maxDischargeA: 125, gridChargerW: 2880,
+    acVoltages: [110, 220],
+    acOutputDescription: '110/220 V split-phase (familia TLV; SKU sin confirmar)',
+  },
+  'post-inv-felicity-8': {
+    surgeW: 16000, surgeSeconds: 5, efficiency: 0.97,
+    maxPvInputW: 12000, maxPvVoltageV: 500,
+    mppt: [
+      { minVoltageV: 120, maxVoltageV: 425, maxCurrentA: 26, maxPowerW: 6000 },
+      { minVoltageV: 120, maxVoltageV: 425, maxCurrentA: 26, maxPowerW: 6000 },
+    ],
+    batteryVoltageV: 48, maxChargeA: 190, maxPvChargeA: 190,
+    gridChargerA: 100, maxDischargeA: 190, gridChargerW: 4800,
+    acOutputDescription: '120/240 V split-phase; 208 V en sistemas de 2/3 fases',
+  },
+  'post-inv-powmr-8': {
+    surgeW: 16000, surgeSeconds: 5, efficiency: 0.96,
+    maxPvInputW: 12000, maxPvVoltageV: 500,
+    mppt: [
+      { minVoltageV: 120, maxVoltageV: 450, maxCurrentA: 22, maxPowerW: 6000 },
+      { minVoltageV: 120, maxVoltageV: 450, maxCurrentA: 22, maxPowerW: 6000 },
+    ],
+    batteryVoltageV: 48, maxChargeA: 180, maxPvChargeA: 180,
+    gridChargerA: 100, maxDischargeA: 180, gridChargerW: 4800,
+    acOutputDescription: '230/400 V AC trifásica (familia POW-SunSmart L3)',
+  },
+  'post-inv-powmr-10': {
+    surgeW: 20000, surgeSeconds: 5, efficiency: 0.96,
+    maxPvInputW: 15000, maxPvVoltageV: 500,
+    mppt: [
+      { minVoltageV: 120, maxVoltageV: 450, maxCurrentA: 22, maxPowerW: 7500 },
+      { minVoltageV: 120, maxVoltageV: 450, maxCurrentA: 22, maxPowerW: 7500 },
+    ],
+    batteryVoltageV: 48, maxChargeA: 220, maxPvChargeA: 220,
+    gridChargerA: 120, maxDischargeA: 220, gridChargerW: 5760,
+    acOutputDescription: '230/400 V AC trifásica (familia POW-SunSmart L3)',
+  },
+  'post-inv-powmr-12': {
+    surgeW: 24000, surgeSeconds: 5, efficiency: 0.96,
+    maxPvInputW: 18000, maxPvVoltageV: 500,
+    mppt: [
+      { minVoltageV: 120, maxVoltageV: 450, maxCurrentA: 22, maxPowerW: 9000 },
+      { minVoltageV: 120, maxVoltageV: 450, maxCurrentA: 22, maxPowerW: 9000 },
+    ],
+    batteryVoltageV: 48, maxChargeA: 260, maxPvChargeA: 260,
+    gridChargerA: 120, maxDischargeA: 260, gridChargerW: 5760,
+    acOutputDescription: '230/400 V AC trifásica (familia POW-SunSmart L3)',
+  },
+  'post-inv-must-12': {
+    surgeW: 36000, surgeSeconds: 5, efficiency: 0.92,
+    maxPvInputW: 10000, maxPvVoltageV: 250,
+    mppt: [{ minVoltageV: 80, maxVoltageV: 230, maxCurrentA: 44, maxPowerW: 10000 }],
+    batteryVoltageV: 48, maxChargeA: 200, maxPvChargeA: 200,
+    gridChargerA: 120, maxDischargeA: 250, gridChargerW: 5760,
+    acVoltages: [110, 220],
+    acOutputDescription: '100/110/120 V + 200/220/240 V AC split-phase (familia TLV; SKU sin confirmar)',
+  },
+};
+
+export const EXTRA_EQUIPMENT: ShowcaseItem[] = EXTRA_EQUIPMENT_BASE.map((item) => ({
+  ...item,
+  ...PROVISIONAL_COMPLETIONS[item.id],
+  provisionalSpecs: true,
+  note: [
+    item.note,
+    'DATOS PROVISIONALES PARA PRUEBAS: los campos inferidos completan la visualización, no confirman el SKU ni sustituyen la ficha del fabricante. No usar para comprar, cablear ni validar compatibilidad.',
+  ].filter(Boolean).join(' '),
+}));
 
 const seller = 'Rivaldo Martínez Pérez · Energía Solar Cuba';
 const offerDetails = 'Precio transcrito de la publicación de Facebook del 11-12-2026. Confirmar vigencia, existencia, modelo exacto, accesorios y ficha antes de comprar.';
@@ -254,7 +417,7 @@ const ROWS: Record<ShowcaseKind, Row[]> = {
     ['ratedW', 'Potencia continua', unit('W')],
     ['surgeW', 'Potencia de arranque', unit('W')],
     ['efficiency', 'Eficiencia', percent],
-    ['acVoltages', 'Tensiones de salida', (v: number[]) => `${v.join(' y ')} V`],
+    ['acVoltages', 'Tensiones de salida', (v: number[] | string) => Array.isArray(v) ? `${v.join(' y ')} V` : v],
     ['batteryVoltageV', 'Tensión de batería', unit('V')],
     ['maxChargeA', 'Corriente máxima combinada de carga (PV + red)', unit('A')],
     ['maxPvChargeA', 'Corriente máxima de carga desde PV', unit('A')],
@@ -275,10 +438,13 @@ export function datasheet(item: ShowcaseItem): { rows: Array<{ label: string; va
   const rows: Array<{ label: string; value: string }> = [];
   const missing: string[] = [];
   for (const [key, label, format] of ROWS[item.kind]) {
-    if (known(values[key])) rows.push({ label, value: format(values[key] as never) });
+    const raw = key === 'acVoltages' && item.kind === 'inverter' && item.acOutputDescription
+      ? item.acOutputDescription
+      : values[key];
+    if (known(raw)) rows.push({ label, value: format(raw as never) });
     else missing.push(label);
   }
-  if (!item.sourceUrl) missing.push('Ficha técnica del fabricante');
+  if (!item.sourceUrl && !item.provisionalSpecs) missing.push('Ficha técnica del fabricante');
   return { rows, missing };
 }
 
