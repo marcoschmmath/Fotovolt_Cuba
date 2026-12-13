@@ -144,7 +144,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           <h1 id="home-title">
             {home ? home.name : <>¿Qué sistema solar necesita <span className="home-hero__accent">tu casa?</span></>}
           </h1>
-          <p>Calcula la autonomía ante apagones y dimensiona los paneles, las baterías y el inversor para tu vivienda.</p>
+          <p>Elige qué necesitas mantener durante los apagones y descubre kits solares para tu hogar.</p>
           <button type="button" className="btn home-hero__cta" onClick={primaryCta.run}>
             <Icon name="play" size={19} className="home-hero__play" />
             <span>{primaryCta.label}</span>

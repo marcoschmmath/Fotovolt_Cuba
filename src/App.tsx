@@ -28,9 +28,9 @@ const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default:
  */
 const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
   { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/necesidades', '/oferta', '/catalogo', '/equipos', '/aprender'], to: () => '/' },
-  { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar', '/comprobar'], to: householdPath },
-  { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: systemPath },
-  { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: resultPath },
+  { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar', '/comprobar'], to: (state) => currentSelection(state).household ? householdPath(state) : '/necesidades' },
+  { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: (state) => currentSelection(state).household ? systemPath(state) : '/necesidades' },
+  { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: (state) => currentSelection(state).installation ? resultPath(state) : '/necesidades' },
   { label: 'Instalador', icon: 'phone', activePaths: ['/contacto'], to: () => '/contacto' },
 ];
 

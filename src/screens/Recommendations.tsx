@@ -76,7 +76,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id);
     if (existing) {
       patch({ activeHouseholdId: household.id, activeInstallationId: existing.id });
-      navigate(`/comprobar?id=${existing.id}${quickProfileId ? `&perfil=${quickProfileId}` : ''}&desde=${encodeURIComponent(quickProfileId ? `/recomendar?perfil=${quickProfileId}` : `/recomendar?hogar=${household.id}`)}`);
+      navigate(`/comprobar?id=${existing.id}&desde=${encodeURIComponent(`/recomendar?hogar=${household.id}`)}`);
       return;
     }
     const now = new Date().toISOString();
@@ -107,7 +107,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       activeHouseholdId: household.id,
       activeInstallationId: id,
     }));
-    navigate(`/comprobar?id=${id}${quickProfileId ? `&perfil=${quickProfileId}` : ''}&desde=${encodeURIComponent(quickProfileId ? `/recomendar?perfil=${quickProfileId}` : `/recomendar?hogar=${household.id}`)}`);
+    navigate(`/comprobar?id=${id}&desde=${encodeURIComponent(`/recomendar?hogar=${household.id}`)}`);
   };
 
   return (

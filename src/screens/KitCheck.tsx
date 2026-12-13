@@ -3,8 +3,9 @@ import { useApp } from '../app/AppContext';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../domain/calculator/loads';
 import { hasUnservedEnergy, evaluateSystem } from '../domain/simulator/scenarioGrid';
-import { recommend, type Recommendation } from '../domain/recommender/recommend';
-import { kitKey } from '../domain/recommender/groups';
+import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
+import { groupDescription, groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
+import { TIER_IDS } from '../domain/household/tiers';
 import { uid } from '../domain/persistence/storage';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
 import { ScreenHeading } from '../ui/ScreenHeading';
@@ -20,7 +21,7 @@ type CheckState =
   | { kind: 'checking' }
   | { kind: 'passed'; dailyKwh: number; peakW: number; technical: 'verified' | 'partial' }
   | { kind: 'searching'; reason: string }
-  | { kind: 'failed'; reason: string; recommendation: Recommendation | null; sameAsSelected: boolean };
+  | { kind: 'failed'; reason: string; recommendations: Recommendation[] };
 
 function SelectedKit({ kit }: { kit: Kit }) {
   return (
@@ -134,21 +135,25 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
       ].filter(Boolean);
       setCheck({ kind: 'searching', reason: reasons.join(' ') });
 
-      window.setTimeout(() => {
-        const recommendation = recommend(
-          fullHousehold,
-          { panels: state.panels, batteries: state.batteries, inverters: state.inverters },
-          fullSystem.params,
-          'blackout',
-          { previous: selectedKit },
-        );
-        setCheck({
-          kind: 'failed',
-          reason: reasons.join(' '),
-          recommendation,
-          sameAsSelected: Boolean(recommendation.kit && kitKey(recommendation.kit) === kitKey(selectedKit)),
-        });
-      }, 30);
+      const sequence = createRecommendationSequence(
+        fullHousehold,
+        { panels: state.panels, batteries: state.batteries, inverters: state.inverters },
+        fullSystem.params,
+        selectedKit,
+      );
+      const recommendations: Recommendation[] = [];
+      const next = () => {
+        window.setTimeout(() => {
+          const result = sequence.next();
+          if (result) recommendations.push(result);
+          if (recommendations.length < TIER_IDS.length) {
+            next();
+            return;
+          }
+          setCheck({ kind: 'failed', reason: reasons.join(' '), recommendations });
+        }, 30);
+      };
+      next();
     }, 30);
   }
 
@@ -172,7 +177,7 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
           installationType: 'hybrid' as const,
           params: system!.params,
           origin: 'user' as const,
-          recommendationTier: 'blackout' as const,
+          recommendationTier: recommendation.tier,
           createdAt: now,
           updatedAt: now,
         },
@@ -194,8 +199,8 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
 
   return (
     <div className="stack wizard-page kit-check">
-      <ScreenHeading label="Comprobación del kit" icon="check-circle" title="¿Este kit se adapta a tu casa?">
-        Añade los equipos que tienes. Usaremos consumos medios para hacer una primera comprobación.
+      <ScreenHeading label="05 / Comprobar kit" icon="check-circle" title="¿Este kit se adapta a tu casa?">
+        Añade los equipos que tienes. Usaremos consumos medios y tensiones asumidas para una primera comprobación.
       </ScreenHeading>
 
       <SelectedKit kit={selectedKit} />
@@ -225,10 +230,10 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
           <span className="kit-check-result__icon">✓</span>
           <h2>Este kit parece adecuado para tu hogar</h2>
           <p>Consumo estimado: <strong>{fmtKwh(check.dailyKwh)} al día</strong>. Potencia simultánea estimada: <strong>{fmtW(check.peakW)}</strong>.</p>
-          <p>Según los consumos medios de los equipos seleccionados, el kit parece adecuado. Antes de instalarlo, contacta al instalador para confirmar potencias, arranques y conexiones.</p>
-          <Note level="info">
-            Esta es una orientación inicial, no una certificación de compatibilidad eléctrica ni una visita técnica.
-          </Note>
+          <p>Según los consumos medios estimados de los equipos seleccionados, este kit parece adecuado para tu hogar. Antes de instalarlo, contacta al instalador para confirmar potencias, arranques y conexiones.</p>
+          {check.technical === 'partial' && (
+            <Note level="info">La comprobación usa datos típicos y tensiones asumidas; no sustituye la revisión técnica de la instalación.</Note>
+          )}
           <div className="kit-check-contact">
             <strong>{contact.businessName}</strong>
             {contactActions}
@@ -247,17 +252,24 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
         <section className="kit-check-result" aria-live="polite">
           <h2>Este kit no cubre todas tus necesidades estimadas</h2>
           <p>{check.reason}</p>
-          {check.recommendation?.kit && !check.sameAsSelected ? (
-            <KitCard
-              feature
-              kit={check.recommendation.kit}
-              title="Kit ajustado a tus equipos"
-              description="Nueva recomendación calculada con los equipos que acabas de seleccionar."
-              onSelect={() => chooseAlternative(check.recommendation!)}
-            />
-          ) : (
+          {groupRecommendations(check.recommendations)
+            .filter(({ result }) => result.kit && kitKey(result.kit) !== kitKey(selectedKit))
+            .map(({ tiers, result }, index) => (
+              <KitCard
+                key={kitKey(result.kit!)}
+                feature={index === 0}
+                kit={result.kit!}
+                title={groupTitle(tiers)}
+                description={groupDescription(tiers)}
+                excluded={result.excluded}
+                onSelect={() => chooseAlternative(result)}
+              />
+            ))}
+          {!groupRecommendations(check.recommendations)
+            .some(({ result }) => result.kit && kitKey(result.kit) !== kitKey(selectedKit)) && (
             <Note level="warning">
-              {check.recommendation?.reason ?? 'No encontramos en el catálogo una configuración mayor que supere las comprobaciones actuales.'}
+              {check.recommendations.find((result) => result.reason)?.reason ??
+                'No encontramos en el catálogo una configuración mayor que supere las comprobaciones actuales.'}
             </Note>
           )}
           <p className="field__hint">Los consumos son aproximados. El instalador debe confirmar las potencias, el voltaje y los arranques antes de cerrar la instalación.</p>

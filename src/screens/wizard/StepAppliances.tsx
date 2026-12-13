@@ -440,8 +440,14 @@ export function StepAppliances({
 
   return (
     <>
-      <ScreenHeading label="01 / Mi casa · Equipos" icon="plug" title="¿Qué quieres mantener encendido?">
-        Los valores son los habituales. Si conoces los de tu equipo, ajústalos.
+      <ScreenHeading
+        label={simpleMode ? '05 / Comprobar kit' : '01 / Mi casa · Equipos'}
+        icon="plug"
+        title={simpleMode ? 'Ajusta los equipos de tu casa' : '¿Qué quieres mantener encendido?'}
+      >
+        {simpleMode
+          ? 'Partimos de una estimación. Quita lo que no tienes y añade los equipos que sí utilizas.'
+          : 'Los valores son los habituales. Si conoces los de tu equipo, ajústalos.'}
       </ScreenHeading>
 
       <div className="household-equipment">

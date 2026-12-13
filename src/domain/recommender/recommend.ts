@@ -437,6 +437,7 @@ export function createRecommendationSequence(
   household: HouseholdProfile,
   catalog: CatalogInput,
   params: DesignParams,
+  initialPrevious?: Kit,
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
   const generate = createCandidateGenerator(params);
@@ -444,7 +445,7 @@ export function createRecommendationSequence(
     next: () => {
       const tier = TIER_IDS[results.length];
       if (!tier) return undefined;
-      const result = recommendTier(household, catalog, params, tier, { previous: lastKit(results) }, generate);
+      const result = recommendTier(household, catalog, params, tier, { previous: lastKit(results) ?? initialPrevious }, generate);
       results.push(result);
       return result;
     },
