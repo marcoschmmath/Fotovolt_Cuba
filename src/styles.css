@@ -960,6 +960,10 @@ img { max-width: 100%; }
 .workflow-progress__track span { height: .32rem; border-radius: 999px; background: var(--surface-subtle); border: 1px solid var(--border); }
 .workflow-progress__track span.is-complete { background: var(--primary); border-color: var(--primary); }
 .workflow-progress__labels { color: var(--muted); font-size: .66rem; }
+.workflow-progress__labels span { min-width: 0; text-align: center; white-space: nowrap; }
+.workflow-progress__labels span:first-child { text-align: left; }
+.workflow-progress__labels span:last-child { text-align: right; }
+.workflow-progress__labels span.is-current { color: var(--primary); font-weight: 800; }
 @media (min-width: 640px) {
   .workflow-progress { margin-top: 1rem; }
 }
