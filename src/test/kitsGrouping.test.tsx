@@ -138,7 +138,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(stored().installations).toHaveLength(1);
   }, 30_000);
 
-  it('el botón «Comprobar este kit» inicia la evaluación del kit seleccionado', async () => {
+  it('al terminar la comprobación abre automáticamente una pantalla de resultado', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await wait(5000);
 
@@ -151,9 +151,10 @@ describe('tarjetas de kits recomendados', () => {
     const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.includes('Comprobar este kit'));
     expect(checkButton).toBeDefined();
+    expect(host.querySelector('.kit-check-result-screen')).toBeNull();
+    expect(host.textContent).toContain('Ajusta los equipos de tu casa');
 
-    // Happy DOM no ejecuta módulos Worker: simulamos el resultado del worker
-    // para probar que el botón envía la petición y que la pantalla reacciona.
+    // Happy DOM no ejecuta módulos Worker: simulamos la respuesta terminal.
     vi.stubGlobal('Worker', class {
       onmessage: ((event: MessageEvent) => void) | null = null;
       onerror: ((event: ErrorEvent) => void) | null = null;
@@ -167,8 +168,47 @@ describe('tarjetas de kits recomendados', () => {
     try {
       act(() => checkButton!.click());
       await wait(100);
-      expect(host.textContent).toContain('Este kit parece cubrir tus necesidades');
+      expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
+      expect(host.querySelector('.kit-check')).toBeNull();
+      expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
+      expect(host.textContent).toContain('Este kit cubre tus necesidades estimadas');
+      expect(host.textContent).toContain('Consumo diario');
       expect(host.textContent).toContain('autonomía de 24 horas sin red');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 45_000);
+
+  it('muestra una pantalla de diagnóstico independiente cuando el kit no cumple', async () => {
+    await start(withHome(), '#/recomendar?perfil=comfort');
+    await wait(5000);
+    const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
+    act(() => main.querySelector<HTMLButtonElement>('button')!.click());
+    await wait(450);
+
+    const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Comprobar este kit'));
+    vi.stubGlobal('Worker', class {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      postMessage() {
+        this.onmessage?.({
+          data: {
+            type: 'failed',
+            reason: 'La potencia simultánea supera la capacidad del inversor.',
+            recommendations: [],
+          },
+        } as MessageEvent);
+      }
+      terminate() {}
+    });
+    try {
+      act(() => checkButton!.click());
+      await wait(100);
+      expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
+      expect(host.textContent).toContain('Este kit no cubre todas las necesidades estimadas');
+      expect(host.textContent).toContain('potencia simultánea supera');
+      expect(host.querySelector('.kit-check')).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
