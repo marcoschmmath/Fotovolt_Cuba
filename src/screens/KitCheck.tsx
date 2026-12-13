@@ -123,6 +123,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
           showResult({
             kind: 'passed',
             dailyKwh: message.dailyKwh,
+            continuousW: message.continuousW,
             peakW: message.peakW,
             blackoutPassed: message.blackoutPassed,
             blackoutRequired: message.blackoutRequired,
