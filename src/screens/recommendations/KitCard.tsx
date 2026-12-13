@@ -5,8 +5,6 @@ import { Button, fmt, fmtW } from '../../ui/components';
 interface KitCardProps {
   kit: RecommendedKit;
   title: string;
-  description: string;
-  excluded?: string[];
   feature?: boolean;
   onSelect: () => void;
 }
@@ -37,7 +35,7 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
   const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo);
   const productName = `Kit ${shortTierName(title)} · ${inverter.brand}`;
   const subtitle = demo
-    ? '✓ Kit completo · Configuración de prueba'
+    ? '✓ Configuración de prueba'
     : kit.status === 'verified'
       ? '✓ Kit completo · Datos revisados'
       : 'Configuración orientativa · Revisión pendiente';
@@ -70,7 +68,6 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
           </div>
           <p className="rec-kit__subtitle">
             {subtitle}
-            {demo && <span className="rec-kit__demo-tag">DEMO</span>}
           </p>
         </header>
 
