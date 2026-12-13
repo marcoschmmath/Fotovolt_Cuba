@@ -89,10 +89,10 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(drawer).toBeTruthy();
     expect(drawer.textContent).toContain('Revisar una oferta');
     expect(drawer.textContent).toContain('Mis equipos');
-    expect(drawer.textContent).toContain('Editar vivienda');
-    expect(drawer.textContent).toContain('Configurar sistema manualmente');
-    expect(drawer.textContent).toContain('Resultado detallado');
-    expect(drawer.textContent).toContain('Simulación animada');
+    expect(drawer.textContent).not.toContain('Editar vivienda');
+    expect(drawer.textContent).not.toContain('Configurar sistema manualmente');
+    expect(drawer.textContent).not.toContain('Resultado detallado');
+    expect(drawer.textContent).not.toContain('Simulación animada');
 
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -104,14 +104,16 @@ describe('Solar Cell Design — tema y navegación', () => {
     await mountApp();
     const simulator = host.querySelector('section[aria-labelledby="home-title"]')!;
     const commercial = host.querySelector('section[aria-labelledby="home-commercial-title"]')!;
-    expect(Array.from(simulator.querySelectorAll('ol button strong'), (node) => node.textContent))
-      .toEqual(['Encuentra tu kit', 'Tu sistema solar', 'Resultado']);
+    expect(simulator.querySelector('ol')).toBeNull();
+    expect(simulator.querySelector('.home-hero__cta')?.textContent).toContain('Encontrar mi kit');
     expect(commercial.textContent).toContain('Catálogo de equipos');
     expect(commercial.querySelector('h3')?.textContent).toBe('Catálogo de equipos');
     expect(commercial.textContent).toContain('Aprender lo básico');
     expect(commercial.textContent).toContain('Contactar');
     expect(commercial.textContent).not.toContain('Ya tengo una oferta');
-    const offer = Array.from(simulator.querySelectorAll('button')).find((button) => button.textContent?.includes('Ya tengo una oferta'))!;
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    const offer = [...host.querySelectorAll<HTMLButtonElement>('.mobile-drawer__item')]
+      .find((button) => button.textContent?.includes('Revisar una oferta'))!;
     await click(offer);
     expect(window.location.hash).toBe('#/oferta');
   });
@@ -122,16 +124,16 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(hero.querySelector('h1')?.textContent).toBe('¿Qué sistema solar necesita tu casa?');
     expect(hero.querySelector('.hero-diagram')).toBeNull();
     const headerCta = host.querySelector<HTMLButtonElement>('.topbar__cta');
-    expect(headerCta?.textContent?.trim()).toBe('Iniciar simulación');
+    expect(headerCta?.textContent?.trim()).toBe('Encontrar mi kit');
     const heroCta = hero.querySelector<HTMLButtonElement>('.home-hero__cta');
-    expect(heroCta?.textContent).toContain('Comenzar');
+    expect(heroCta?.textContent).toContain('Encontrar mi kit');
 
     await click(headerCta!);
     expect(window.location.hash).toBe('#/necesidades');
 
     await mountApp();
     const refreshedHeroCta = host.querySelector<HTMLButtonElement>('.home-hero__cta');
-    expect(refreshedHeroCta?.textContent).toContain('Comenzar');
+    expect(refreshedHeroCta?.textContent).toContain('Encontrar mi kit');
     await click(refreshedHeroCta!);
     expect(window.location.hash).toBe('#/necesidades');
   });
