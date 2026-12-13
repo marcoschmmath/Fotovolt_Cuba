@@ -4,9 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
-import { LearnLink } from '../ui/LearnLink';
-import { learnPath } from '../domain/learn/topics';
-import { groupDescription, groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
+import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
 import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
@@ -111,10 +109,10 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
   return (
     <div className="stack kits-screen">
-      <ScreenHeading label="Kits recomendados" icon="layers" title="Soluciones para tu hogar">
+      <ScreenHeading label="CATÁLOGO ORIENTATIVO" icon="shopping-cart" title="Kits recomendados para comprar">
         {quickProfileId
-          ? 'Una primera selección basada en consumos medios. Comprueba después el kit que te interese con tus equipos reales.'
-          : `Configuraciones calculadas para «${household.name}».`}
+          ? 'Opciones orientativas calculadas según tu selección.'
+          : `Opciones orientativas para ${household.name}.`}
       </ScreenHeading>
 
       {!complete && (
@@ -125,9 +123,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         <KitCard feature kit={main.choice.kit} title={groupTitle(main.tiers)}
           description={groupDescription(main.tiers)} excluded={main.excluded} onSelect={() => select(main.choice)} />
       )}
-      {quickProfileId && (
-        <p className="field__hint">Estos kits son orientativos: todavía no hemos comprobado los equipos concretos de tu vivienda.</p>
-      )}
+
 
       {main && complete && (
         <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
@@ -138,8 +134,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
           <header className="rec-kit-section__header">
             <div>
-              <h2 id="rec-kit-other-title">Otros niveles de cobertura</h2>
-              <p>Kits calculados para cubrir más consumos de tu casa.</p>
+              <h2 id="rec-kit-other-title">Más capacidad</h2>
+              <p>Para cubrir más equipos de tu casa.</p>
             </div>
             <span className="rec-kit-section__count">{otherLevels.length} opciones</span>
           </header>
@@ -161,14 +157,9 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         </section>
       ))}
 
-      <LearnLink topic="sistema" onOpen={(topic) => navigate(learnPath(topic, `/recomendar?hogar=${household.id}`))} />
-
       {complete && (
         <>
-          <p className="field__hint">
-            Los precios, cuando están disponibles, son solo de los equipos. No incluyen instalación ni accesorios.
-            Confirma disponibilidad y fichas antes de comprar.
-          </p>
+          <p className="kits-screen__catalog-note">Catálogo orientativo · Precio, componentes y disponibilidad por confirmar.</p>
           <Button variant="quiet" full icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
         </>
       )}
