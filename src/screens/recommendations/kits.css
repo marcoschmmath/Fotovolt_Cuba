@@ -221,3 +221,10 @@
   .rec-kit__spec strong { font-size: .72rem; }
   .rec-kit__recommended { display: none; }
 }
+
+.kits-screen__catalog-note {
+  margin: .1rem 0 0;
+  color: var(--muted);
+  font-size: .72rem;
+  line-height: 1.35;
+}
