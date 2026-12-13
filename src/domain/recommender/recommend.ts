@@ -78,17 +78,20 @@ export interface Recommendation {
 const usable = (item: { id: string; isReference?: boolean }) => !item.isReference && !item.id.startsWith('oferta-');
 
 export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
+  const positive = (value: number | undefined): boolean =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0;
+
   const completePanel = (panel: PanelSpec) =>
     usable(panel) &&
     [panel.powerW, panel.vmppV, panel.imppA, panel.vocV, panel.iscA, panel.noct]
-      .every((value) => Number.isFinite(value) && value > 0) &&
+      .every(positive) &&
     Number.isFinite(panel.tempCoeffVoc) && Number.isFinite(panel.tempCoeffPmpp);
 
   const completeBattery = (battery: BatterySpec) =>
     usable(battery) &&
     [battery.nominalKwh, battery.nominalV, battery.capacityAh, battery.maxChargeW,
       battery.maxDischargeW, battery.maxDischargeA, battery.dod, battery.chargeEff,
-      battery.dischargeEff].every((value) => Number.isFinite(value) && value > 0) &&
+      battery.dischargeEff].every(positive) &&
     battery.dod <= 1 && battery.chargeEff <= 1 && battery.dischargeEff <= 1 &&
     Boolean(battery.chemistry?.trim());
 
@@ -97,7 +100,7 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
     [inverter.ratedW, inverter.surgeW, inverter.surgeSeconds, inverter.efficiency,
       inverter.maxPvInputW, inverter.maxPvVoltageV, inverter.batteryVoltageV,
       inverter.maxChargeA, inverter.maxPvChargeA, inverter.maxDischargeA]
-      .every((value) => Number.isFinite(value) && value > 0) &&
+      .every(positive) &&
     inverter.efficiency <= 1 &&
     ((inverter.gridChargerW ?? 0) > 0 || (inverter.gridChargerA ?? 0) > 0);
 
@@ -105,7 +108,7 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
     Array.isArray(inverter.mppt) && inverter.mppt.length > 0 &&
     inverter.mppt.every((mppt) =>
       [mppt.maxVoltageV, mppt.minVoltageV, mppt.maxCurrentA, mppt.maxPowerW]
-        .every((value) => Number.isFinite(value) && value > 0) &&
+        .every(positive) &&
       mppt.maxVoltageV > mppt.minVoltageV,
     );
 
