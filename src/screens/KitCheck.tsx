@@ -1,12 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useApp } from '../app/AppContext';
-import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
-import { electricalDemand, householdEnergySummary } from '../domain/calculator/loads';
-import { hasUnservedEnergy, evaluateSystem } from '../domain/simulator/scenarioGrid';
-import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
+import type { Recommendation } from '../domain/recommender/recommend';
+import type { KitCheckWorkerRequest, KitCheckWorkerResponse } from '../domain/recommender/kitCheck.worker';
 import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
-import { TIER_IDS } from '../domain/household/tiers';
 import { uid } from '../domain/persistence/storage';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
 import { ScreenHeading } from '../ui/ScreenHeading';
@@ -51,7 +48,13 @@ function KitCheckScreen({ navigate, installationId }: { navigate: (path: string)
   const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
+  const workerRef = useRef<Worker | null>(null);
   const contact = PUBLIC_INSTALLER_CONTACT;
+
+  useEffect(() => () => {
+    workerRef.current?.terminate();
+    workerRef.current = null;
+  }, []);
 
   if (!system || !household || !panel || !battery || !inverter) {
     return (
@@ -78,109 +81,83 @@ function KitCheckScreen({ navigate, installationId }: { navigate: (path: string)
   }
 
   function checkSelectedKit() {
-    if (check.kind === 'checking' || check.kind === 'searching') return;
+    // Un segundo clic no inicia un cálculo duplicado. Los cambios de equipos
+    // cancelan el worker anterior antes de permitir otra comprobación.
+    if (workerRef.current) return;
+
     const fullHousehold: HouseholdProfile = {
       ...household!,
       appliances,
       updatedAt: new Date().toISOString(),
     };
     const fullSystem = saveHouseholdAndSystem(fullHousehold);
+    const request: KitCheckWorkerRequest = {
+      household: fullHousehold,
+      system: fullSystem,
+      panel: panel!,
+      battery: battery!,
+      inverter: inverter!,
+      catalog: {
+        panels: state.panels,
+        batteries: state.batteries,
+        inverters: state.inverters,
+      },
+    };
     setCheck({ kind: 'checking' });
 
-    // Permitimos que React pinte el estado antes de ejecutar la evaluación.
-    // Los errores del motor se muestran aquí: un fallo nunca debe parecer que
-    // el botón no respondió.
-    window.setTimeout(() => {
-      try {
-        const evaluation = evaluateSystem({
-          household: fullHousehold,
-          system: fullSystem,
-          panel: panel!,
-          battery: battery!,
-          inverter: inverter!,
-        });
-        const outcome = evaluation.behaviors.usual;
-        const technical = checkInverterCompatibility({
-          inverter: inverter!,
-          battery: battery!,
-          panel: panel!,
-          panelCount: fullSystem.panelCount,
-          batteryCount: fullSystem.batteryCount,
-          ...electricalDemand(fullHousehold, fullSystem.params),
-          ...applianceVoltageRequirements(fullHousehold.appliances),
-          params: fullSystem.params,
-        });
-
-        const returnScenariosPass =
-          outcome.balanceValid &&
-          !hasUnservedEnergy(outcome.unservedKwhWorst) &&
-          outcome.cookingMealsUnmetWorst === 0 &&
-          outcome.energySustainable;
-        const blackoutPass =
-          outcome.blackout.balanceValid &&
-          !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
-          outcome.blackout.cookingMealsUnmet === 0;
-        // Los niveles esencial y normal se diseñan para ventanas diarias de
-        // red. Sólo «Todo, aun sin corriente» exige además un apagón de 24 h.
-        const blackoutRequired = fullSystem.recommendationTier === 'blackout';
-        const needsAlternative =
-          !returnScenariosPass ||
-          (blackoutRequired && !blackoutPass) ||
-          technical.status === 'incompatible';
-        const energy = householdEnergySummary(fullHousehold, fullSystem.params);
-        const demand = electricalDemand(fullHousehold, fullSystem.params);
-
-        if (!needsAlternative) {
-          setCheck({
-            kind: 'passed',
-            dailyKwh: energy.dailyKwh,
-            peakW: demand.peakW,
-            blackoutPassed: blackoutPass,
-            blackoutRequired,
-          });
+    try {
+      const worker = new Worker(
+        new URL('../domain/recommender/kitCheck.worker.ts', import.meta.url),
+        { type: 'module' },
+      );
+      workerRef.current = worker;
+      worker.onmessage = (event: MessageEvent<KitCheckWorkerResponse>) => {
+        if (workerRef.current !== worker) return;
+        const message = event.data;
+        if (message.type === 'searching') {
+          setCheck({ kind: 'searching', reason: message.reason });
           return;
         }
 
-        const reasons = [
-          !returnScenariosPass ? 'La energía o la potencia del kit no cubre todos los horarios de retorno de la corriente.' : '',
-          blackoutRequired && !blackoutPass ? 'El kit no cubre todas las cargas estimadas durante 24 horas sin red.' : '',
-          technical.status === 'incompatible' ? 'Hay una restricción eléctrica que necesita otra configuración.' : '',
-        ].filter(Boolean);
-        setCheck({ kind: 'searching', reason: reasons.join(' ') });
-
-        const sequence = createRecommendationSequence(
-          fullHousehold,
-          { panels: state.panels, batteries: state.batteries, inverters: state.inverters },
-          fullSystem.params,
-          selectedKit,
-        );
-        const recommendations: Recommendation[] = [];
-        const next = () => {
-          window.setTimeout(() => {
-            try {
-              const result = sequence.next();
-              if (result) recommendations.push(result);
-              if (recommendations.length < TIER_IDS.length) {
-                next();
-                return;
-              }
-              setCheck({ kind: 'failed', reason: reasons.join(' '), recommendations });
-            } catch (error) {
-              setCheck({
-                kind: 'error',
-                message: error instanceof Error ? error.message : 'Ocurrió un error al buscar una configuración alternativa.',
-              });
-            }
-          }, 30);
-        };
-        next();
-      } catch (error) {
+        workerRef.current = null;
+        worker.terminate();
+        if (message.type === 'passed') {
+          setCheck({
+            kind: 'passed',
+            dailyKwh: message.dailyKwh,
+            peakW: message.peakW,
+            blackoutPassed: message.blackoutPassed,
+            blackoutRequired: message.blackoutRequired,
+          });
+        } else if (message.type === 'failed') {
+          setCheck({
+            kind: 'failed',
+            reason: message.reason,
+            recommendations: message.recommendations,
+          });
+        } else {
+          setCheck({ kind: 'error', message: message.message });
+        }
+      };
+      worker.onerror = () => {
+        if (workerRef.current !== worker) return;
+        workerRef.current = null;
+        worker.terminate();
         setCheck({
           kind: 'error',
-          message: error instanceof Error ? error.message : 'Ocurrió un error al evaluar este kit. Revisa los equipos y vuelve a intentarlo.',
+          message: 'El proceso de comprobación se interrumpió. Vuelve a intentarlo; tus equipos seleccionados se han guardado.',
         });
-      }
-    }, 30);
+      };
+      worker.postMessage(request);
+    } catch (error) {
+      workerRef.current = null;
+      setCheck({
+        kind: 'error',
+        message: error instanceof Error
+          ? error.message
+          : 'Este navegador no pudo iniciar el proceso de comprobación.',
+      });
+    }
   }
 
   function chooseAlternative(recommendation: Recommendation) {
@@ -238,10 +215,12 @@ function KitCheckScreen({ navigate, installationId }: { navigate: (path: string)
         simpleMode
         startOpen
         onChange={(change) => {
+          workerRef.current?.terminate();
+          workerRef.current = null;
           setAppliances((current) => typeof change === 'function' ? change(current) : change);
           setCheck({ kind: 'idle' });
         }}
-        nextDisabled={check.kind === 'checking' || check.kind === 'searching'}
+        nextDisabled={Boolean(workerRef.current) || check.kind === 'checking' || check.kind === 'searching'}
         onNext={checkSelectedKit}
       />
 
