@@ -174,7 +174,7 @@ describe('kits recomendados', () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
     const main = host.querySelector('.rec-kit--featured')!;
-    expect(main.textContent).toContain('Lo imprescindible');
+    expect(main.textContent).toContain('Lo esencial');
     await click(main.querySelector<HTMLElement>('button')!);
     await wait(450);
 
