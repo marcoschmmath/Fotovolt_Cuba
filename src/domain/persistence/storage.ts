@@ -101,7 +101,7 @@ function strOr(value: unknown, fallback: string): string {
 
 /** Valida un registro guardado campo a campo. Nunca propaga basura. */
 function sanitizeCatalogItem<
-  T extends { id: string; brand: string; model: string; note?: string; isReference?: boolean },
+  T extends { id: string; brand: string; model: string; note?: string; isReference?: boolean; isDemo?: boolean },
 >(value: unknown, defaults: T): T {
   const source = isRecord(value) ? value : {};
   return {
@@ -116,6 +116,7 @@ function sanitizeCatalogItem<
     isReference: typeof source.id === 'string' && source.id.startsWith('ver-')
       ? false
       : boolOr(source.isReference, Boolean(defaults.isReference)),
+    isDemo: boolOr(source.isDemo, Boolean(defaults.isDemo)),
     ...(typeof source.price === 'number' && Number.isFinite(source.price)
       ? { price: Math.max(0, source.price) }
       : { price: undefined }),
