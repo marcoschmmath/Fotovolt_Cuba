@@ -103,7 +103,7 @@
 }
 .kit-check-result__metrics span { color: var(--muted); font-size: .72rem; }
 .kit-check-result__metrics strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
-.kit-check-result--failed { border-color: color-mix(in srgb, var(--warning) 40%, var(--border)); }
+.kit-check-result--failed { border-left: 3px solid var(--primary); }
 .kit-check-result--failed p { margin: 0; color: var(--muted); line-height: 1.45; }
 .kit-check-result-alternative { display: grid; gap: .6rem; }
 .kit-check-result-alternative h2 { margin: 0; font-size: 1.05rem; }
