@@ -48,6 +48,28 @@ describe('catálogo local para recomendaciones', () => {
     )).toBe(true);
   });
 
+  it('actualiza campos vacíos de fichas de prueba ya guardadas sin borrar valores del usuario', () => {
+    const base = createInitialState();
+    base.inverters.unshift({
+      ...DEMO_INVERTERS[0],
+      maxPvChargeA: undefined,
+      gridChargerA: undefined,
+      mppt: [],
+      acVoltages: [],
+    });
+    base.batteries.unshift({ ...VERIFIED_BATTERIES[0], maxDischargeA: undefined });
+
+    const prepared = withCatalogEquipment(base);
+    const inverter = prepared.inverters.find((item) => item.id === DEMO_INVERTERS[0].id)!;
+    const battery = prepared.batteries.find((item) => item.id === VERIFIED_BATTERIES[0].id)!;
+
+    expect(inverter.maxPvChargeA).toBe(DEMO_INVERTERS[0].maxPvChargeA);
+    expect(inverter.gridChargerA).toBe(DEMO_INVERTERS[0].gridChargerA);
+    expect(inverter.mppt.length).toBeGreaterThan(0);
+    expect(inverter.acVoltages).toEqual([110, 220]);
+    expect(battery.maxDischargeA).toBe(VERIFIED_BATTERIES[0].maxDischargeA);
+  });
+
   it('conserva fichas editadas sin duplicarlas', () => {
     const base = createInitialState();
     const saved = { ...VERIFIED_PANELS[0], note: 'Nota de mi instalación' };
