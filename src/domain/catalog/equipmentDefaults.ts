@@ -16,6 +16,21 @@ export function withCatalogEquipment(state: AppState): AppState {
       if (!template) return item;
       const merged = { ...item } as T & Record<string, unknown>;
       let itemUpgraded = false;
+      // Una ficha que ahora tiene campos inventados para el test debe quedar
+      // marcada como DEMO incluso en instalaciones que conservaban una copia
+      // antigua del catálogo. Se preservan sus notas guardadas junto al aviso.
+      if (template.isDemo === true) {
+        if (merged.isDemo !== true) {
+          merged.isDemo = true;
+          itemUpgraded = true;
+        }
+        const testNote = typeof template.note === 'string' ? template.note : '';
+        const currentNote = typeof merged.note === 'string' ? merged.note : '';
+        if (testNote && !currentNote.includes('FICHA SINTÉTICA TEMPORAL')) {
+          merged.note = [testNote, currentNote].filter(Boolean).join(' Nota previa: ');
+          itemUpgraded = true;
+        }
+      }
       for (const [key, value] of Object.entries(template)) {
         const current = merged[key];
         const missing = current === undefined || current === null || current === '' || current === 0 ||
