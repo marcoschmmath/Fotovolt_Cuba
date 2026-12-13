@@ -4,7 +4,6 @@ import { withCatalogEquipment } from '../catalog/equipmentDefaults';
 import { createInitialState } from '../persistence/storage';
 import { recommendAll } from './recommend';
 import { systemParams } from '../system/types';
-import { kitSize } from './recommend';
 
 describe('diagnóstico de perfiles rápidos con catálogo sintético completo', () => {
   it('registra qué kits encuentran los tres perfiles', () => {
@@ -16,18 +15,17 @@ describe('diagnóstico de perfiles rápidos con catálogo sintético completo', 
         batteries: state.batteries,
         inverters: state.inverters,
       }, systemParams());
-      console.info('[quick-profile]', id, results.map(({ tier, kit, reason }) => ({
-        tier,
-        kit: kit ? {
-          inverter: kit.inverter.brand + ' ' + kit.inverter.model,
-          inverterW: kit.inverter.ratedW,
-          battery: kit.battery.brand + ' ' + kit.battery.model,
-          batteryKwh: kitSize(kit).batteryKwh,
-          pvW: kitSize(kit).pvW,
-        } : null,
-        reason,
-      })));
       expect(results).toHaveLength(3);
+      if (id === 'essential') {
+        expect(results[0].kit).not.toBeNull();
+        expect(results[0].kit!.inverter.ratedW).toBeLessThanOrEqual(1000);
+      }
+      if (id === 'comfort') {
+        expect(results[0].kit).not.toBeNull();
+        expect(results[1].kit).not.toBeNull();
+        expect(results[1].kit!.inverter.ratedW).toBeLessThanOrEqual(5000);
+        expect(results[1].kit!.inverter.acVoltages).toContain(110);
+      }
     }
   }, 60_000);
 });
