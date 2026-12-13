@@ -54,6 +54,20 @@ describe('electricalDemand', () => {
   });
 });
 
+describe('prioridad de dimensionamiento de baterías', () => {
+  it('prefiere una batería grande frente a varias pequeñas cuando la capacidad total empata', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const small = { ...base.battery, nominalKwh: base.battery.nominalKwh / 2, capacityAh: base.battery.capacityAh / 2 };
+    const large = { ...base.battery, nominalKwh: base.battery.nominalKwh, capacityAh: base.battery.capacityAh };
+    const priority = createKitSelectionPriority(catalog, params);
+    const twoSmall = { ...base, battery: small, batteryCount: 2 };
+    const oneLarge = { ...base, battery: large, batteryCount: 1 };
+    expect(twoSmall.battery.nominalKwh * twoSmall.batteryCount)
+      .toBe(oneLarge.battery.nominalKwh * oneLarge.batteryCount);
+    expect(priority(oneLarge)).toBeLessThan(priority(twoSmall));
+  });
+});
+
 describe('recommend', () => {
   it('devuelve un kit que la pantalla de resultado también da por bueno', () => {
     const { kit } = recommend(house(), catalog, params, 'normal');
