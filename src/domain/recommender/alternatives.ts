@@ -30,7 +30,8 @@ export function* alternativeSearch(
   const eligible = eligibleCatalog(catalog);
   const candidates = electricalCandidates(profile, {
     ...eligible,
-    inverters: eligible.inverters.filter(({ ratedW }) => relativeDifference(ratedW, size.inverterW) <= MAX_SIZE_CHANGE),
+    inverters: eligible.inverters.filter(({ ratedW }) =>
+      (tier !== 'essential' || ratedW <= 1000) && relativeDifference(ratedW, size.inverterW) <= MAX_SIZE_CHANGE),
   }, params, () => 0);
 
   const ranked = candidates.flatMap(({ base, panelCounts }) => {
