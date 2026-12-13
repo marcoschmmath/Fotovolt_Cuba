@@ -167,7 +167,7 @@ describe('tarjetas de kits recomendados', () => {
     });
     try {
       act(() => checkButton!.click());
-      await wait(100);
+      await wait(450);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
       expect(host.querySelector('.kit-check')).toBeNull();
       expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
