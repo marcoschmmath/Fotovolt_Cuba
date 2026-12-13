@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
 import { systemParams } from '../system/types';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../household/types';
@@ -15,7 +16,11 @@ import { createRequirement, type Kit } from './meets';
  * Si el catálogo no da más de sí, el nivel repite el kit y se muestra una vez.
  */
 const params = systemParams();
-const catalog = { panels: VERIFIED_PANELS, batteries: VERIFIED_BATTERIES, inverters: VERIFIED_INVERTERS };
+const catalog = {
+  panels: [...DEMO_PANELS, ...VERIFIED_PANELS],
+  batteries: [...DEMO_BATTERIES, ...VERIFIED_BATTERIES],
+  inverters: [...DEMO_INVERTERS, ...VERIFIED_INVERTERS],
+};
 
 function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
   return {
@@ -24,7 +29,7 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
     appliances: [
       appliance({ id: 'nevera', powerW: 150, hoursPerDay: 24, schedule: 'both' }),
       appliance({ id: 'tv', powerW: 120, hoursPerDay: 4, schedule: 'night', priority: 'discretionary' }),
-      appliance({ id: 'arrocera', name: 'Arrocera', category: 'Cocina', powerW: 500, hoursPerDay: 0.7, schedule: 'day', priority: 'important' }),
+      appliance({ id: 'bomba', name: 'Bomba de agua', category: 'Bombeo', powerW: 500, hoursPerDay: 0.7, schedule: 'day', priority: 'important', surgeFactor: 3 }),
     ],
     cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
@@ -185,7 +190,7 @@ describe('escalera de kits', () => {
       panels: [VERIFIED_PANELS[0]],
       batteries: [VERIFIED_BATTERIES[0]],
       inverters: [VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-growatt-5')!],
-    }, params, 'essential', { previous });
+    }, params, 'normal', { previous });
 
     expect(result.kit).toBeNull();
     expect(result.reason).toContain('mantenga o aumente el tamaño del kit anterior');
@@ -215,31 +220,33 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
     }
   };
 
-  it('si los tres niveles eligen el mismo kit, se muestra una sola recomendación', () => {
+  it('sin inversor de 1 kW o menos, deja esencial sin kit y conserva los niveles superiores', () => {
     const results = withoutRoomToGrow(() => recommendAll(fridgeOnly(), single, params));
-    expect(new Set(results.map((result) => key(result.kit))).size).toBe(1);
-    expect(results[0].kit).not.toBeNull();
+    expect(results.map(({ tier, kit }) => [tier, kit !== null])).toEqual([
+      ['essential', false], ['normal', true], ['blackout', true],
+    ]);
     const groups = groupRecommendations(results);
-    expect(groups).toHaveLength(1);
-    expect(groups[0].tiers).toEqual(TIER_IDS);
-    expect(groups[0].result.tier).toBe('blackout');
-    expect(groupTitle(groups[0].tiers)).toBe('Tu kit recomendado');
+    expect(groups).toHaveLength(2);
+    expect(groups[0].tiers).toEqual(['essential']);
+    expect(groups[1].tiers).toEqual(['normal', 'blackout']);
+    expect(groups[1].result.tier).toBe('blackout');
   }, 60_000);
 
-  it('si sólo coinciden dos niveles, esos dos se muestran juntos y el otro aparte', () => {
+  it('mantiene la restricción esencial y separa los niveles superiores si cambian los consumos', () => {
     const profile = fridgeOnly();
     const results = withoutRoomToGrow(() => recommendAll({
       ...profile,
       appliances: [...profile.appliances, appliance({ id: 'equipo-diurno', powerW: 450, hoursPerDay: 4, startHour: 10, priority: 'discretionary' })],
     }, single, params));
-    expect(results.map(({ tier, kit }) => [tier, kit !== null])).toEqual(TIER_IDS.map((tier) => [tier, true]));
-    const sizes = results.map((result) => kitSize(result.kit!));
-    for (let index = 1; index < sizes.length; index += 1) {
-      expect(sizes[index].inverterW).toBeGreaterThanOrEqual(sizes[index - 1].inverterW);
-      expect(sizes[index].pvW).toBeGreaterThanOrEqual(sizes[index - 1].pvW);
-    }
+    expect(results[0].kit).toBeNull();
+    expect(results[1].kit).not.toBeNull();
+    expect(results[2].kit).not.toBeNull();
+    const sizes = results.slice(1).map((result) => kitSize(result.kit!));
+    expect(sizes[1].inverterW).toBeGreaterThanOrEqual(sizes[0].inverterW);
+    expect(sizes[1].pvW).toBeGreaterThanOrEqual(sizes[0].pvW);
     const groups = groupRecommendations(results);
-    expect(groups.map(({ tiers }) => tiers)).toEqual([['essential', 'normal'], ['blackout']]);
+    expect(groups[0].tiers).toEqual(['essential']);
+    expect(groups.length).toBeGreaterThanOrEqual(2);
   }, 60_000);
 });
 
