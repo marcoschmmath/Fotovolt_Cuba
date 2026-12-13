@@ -117,9 +117,9 @@ function KitCheckResultView({
   );
 
   const title = kitCheckResult.kind === 'passed'
-    ? 'Este kit cubre tus necesidades'
+    ? 'Este kit cubre tus necesidades estimadas'
     : kitCheckResult.kind === 'failed'
-      ? 'Este kit no cubre tus necesidades'
+      ? 'Este kit no cubre todas las necesidades estimadas'
       : 'No pudimos comprobar el kit';
   const description = kitCheckResult.kind === 'passed'
     ? 'La comprobación orientativa ha terminado.'
@@ -145,7 +145,10 @@ function KitCheckResultView({
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
             <div>
               <strong>Compatible con el nivel de respaldo seleccionado</strong>
-              <p>Consumo estimado: <strong>{fmtKwh(kitCheckResult.dailyKwh)} al día</strong>. Potencia simultánea: <strong>{fmtW(kitCheckResult.peakW)}</strong>.</p>
+              <div className="kit-check-result__metrics">
+                <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
+                <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.peakW)}</strong></div>
+              </div>
             </div>
           </div>
           {!kitCheckResult.blackoutRequired && (
