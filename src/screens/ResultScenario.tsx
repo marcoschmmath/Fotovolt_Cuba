@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { batteryPack } from '../domain/calculator/battery';
 import type { GridReturnScenario } from '../domain/simulator/gridScenarios';
+import type { IntervalResult } from '../domain/core/types';
 import { EVALUATION_START_HOUR, simulateEvaluationScenario, type CookingMode, type EvaluationInput, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
 import { formatHour, InverterPowerChart, SocChart } from '../ui/charts';
 import { fmtKwh, fmtW, Note } from '../ui/components';
@@ -20,7 +21,7 @@ export function ResultScenario({ input, scenario, outcome, behavior, blackout, i
     [household, system, panel, battery, inverter, scenario, behavior]);
   const minSoc = batteryPack(battery, system.batteryCount, system.params).minSoc;
   const peakRows = useMemo(() => {
-    const grouped = new Map<string, { hour: number; watts: number; loads: NonNullable<typeof trace.intervals[number]['peakDemandLoads']> }>();
+    const grouped = new Map<string, { hour: number; watts: number; loads: NonNullable<IntervalResult['peakDemandLoads']> }>();
     for (const interval of trace.intervals) {
       const watts = interval.peakDemandW ?? 0;
       if (watts <= 0) continue;
