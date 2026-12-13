@@ -40,6 +40,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   const battery = system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null;
   const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
+  const [activities, setActivities] = useState(() => household?.activities ?? []);
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
   const workerRef = useRef<Worker | null>(null);
 
@@ -86,6 +87,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
     const fullHousehold: HouseholdProfile = {
       ...household!,
       appliances,
+      activities,
       updatedAt: new Date().toISOString(),
     };
     const fullSystem = saveHouseholdAndSystem(fullHousehold);
@@ -168,8 +170,9 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       <SelectedKit kit={selectedKit} />
 
       <StepAppliances
-        household={household}
+        household={{ ...household, appliances, activities }}
         appliances={appliances}
+        onActivitiesChange={setActivities}
         params={system.params}
         simpleMode
         startOpen
