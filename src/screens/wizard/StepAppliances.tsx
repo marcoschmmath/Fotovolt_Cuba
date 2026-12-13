@@ -277,6 +277,7 @@ export function StepAppliances({
   household?: HouseholdProfile;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const [showPicker, setShowPicker] = useState(() => !simpleMode || appliances.length === 0);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [manual, setManual] = useState({ name: '', powerW: 600, hoursPerDay: 4, schedule: 'day' as Schedule, priority: 'important' as Priority, kind: 'other' as ApplianceClass });
@@ -341,8 +342,22 @@ export function StepAppliances({
 
   const picker = (
     <section className="block" aria-labelledby="anadir-equipos">
-      <h2 id="anadir-equipos">{simpleMode ? 'Añade los equipos de tu casa' : 'Toca para añadir'}</h2>
-      <div className="pick-grid">
+      <div className="household-equipment__picker-head">
+        <h2 id="anadir-equipos">{simpleMode ? 'Añadir equipos' : 'Toca para añadir'}</h2>
+        {simpleMode && (
+          <button
+            type="button"
+            className="linkish"
+            onClick={() => setShowPicker((visible) => !visible)}
+            aria-expanded={showPicker}
+          >
+            {showPicker ? 'Cerrar' : 'Añadir o quitar'}
+          </button>
+        )}
+      </div>
+      {(!simpleMode || showPicker) && (
+        <>
+          <div className="pick-grid">
         {templates.map((template) => {
           const selected = appliances.some((a) => a.name === template.name && !a.custom);
           return (
@@ -396,6 +411,8 @@ export function StepAppliances({
           </div>
           <Button full icon="plus" onClick={addManual} disabled={!manual.name.trim()}>Añadir equipo</Button>
         </div>
+      )}
+        </>
       )}
     </section>
   );
@@ -459,7 +476,7 @@ export function StepAppliances({
       )}
 
       <div className="household-equipment">
-        {startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
+        {simpleMode ? <>{mine}{picker}</> : startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
       </div>
 
       {simpleMode && (
