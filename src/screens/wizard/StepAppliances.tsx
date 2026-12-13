@@ -8,6 +8,7 @@ import { uid } from '../../domain/persistence/storage';
 import { analyzeEnergy, effectivePowerW, peakDesignW } from '../../domain/calculator/energy';
 import { electricalDemand, householdEnergySummary } from '../../domain/calculator/loads';
 import type { HouseholdProfile } from '../../domain/household/types';
+import { updateApplianceMealLinks } from '../../domain/household/cookingLinks';
 import { startLabelInput, startPowerInput } from '../../domain/calculator/applianceInput';
 import { PERIOD_LABELS, conservativeUsageDailyKwh, convertConsumption, wattsFromLabel } from '../../domain/calculator/consumption';
 import type { ConsumptionPeriod } from '../../domain/core/types';
@@ -275,6 +276,8 @@ export function StepAppliances({
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
+  /** Sincroniza las actividades cuando se agrega o quita un equipo de cocina predeterminado. */
+  onActivitiesChange?: (activities: HouseholdProfile['activities']) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const [showPicker, setShowPicker] = useState(() => !simpleMode || appliances.length === 0);
@@ -298,13 +301,24 @@ export function StepAppliances({
     : peakDesignW(analyzeEnergy(appliances, params));
 
   function toggleTemplate(template: ApplianceTemplate) {
-    const created = templateToAppliance(template, uid('app'));
     const existing = appliances.find((a) => a.name === template.name && !a.custom);
+    const isRiceCooker = template.name === 'Arrocera familiar';
+    const applianceId = existing?.id ?? uid('app');
+    const mealIds = ['lunch', 'dinner'] as const;
+    const nextActivities = household && isRiceCooker
+      ? updateApplianceMealLinks(household.activities, applianceId, mealIds, !existing)
+      : undefined;
+    const created = {
+      ...templateToAppliance(template, applianceId),
+      ...(isRiceCooker && !existing ? { cookingMealIds: [...mealIds] } : {}),
+    };
+
     patch((current) => {
       const found = current.find((a) => a.name === template.name && !a.custom);
       if (found) return current.filter((a) => a.id !== found.id);
       return [...current, created];
     });
+    if (nextActivities) onActivitiesChange?.(nextActivities);
     // Al desmarcar no debe quedar `expanded` apuntando a un equipo borrado.
     if (existing) setExpanded((current) => (current === existing.id ? null : current));
   }
