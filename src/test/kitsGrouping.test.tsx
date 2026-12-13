@@ -109,7 +109,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(feature.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent)
       .toMatch(/^(?:600\s?W|1\s?kW)$/);
     expect(host.textContent).toContain('Otros modelos');
-    expect(host.textContent).toContain('Más capacidad');
+    expect(host.textContent).toContain('Otros niveles de respaldo');
     expect(host.textContent).not.toContain('Buscando una combinación');
     const kitCards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
     const kitKeys = kitCards.map((card) => card.dataset.kitKey);
@@ -123,19 +123,38 @@ describe('tarjetas de kits recomendados', () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await wait(5000);
 
-    const essential = host.querySelector<HTMLElement>('.rec-kit--featured')!;
-    expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
-    const comfort = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
-      .find((card) => card.querySelector('.rec-kit__subtitle')?.textContent?.includes('Más comodidad'));
-    expect(comfort).toBeDefined();
-    expect(essential.dataset.modelKey).not.toBe(comfort!.dataset.modelKey);
+    const comfort = host.querySelector<HTMLElement>('.rec-kit--featured')!;
+    expect(comfort.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
+    expect(comfort.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent).not.toMatch(/^(?:600\s?W|1\s?kW)$/);
+    const essential = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
+      .find((card) => card.querySelector('.rec-kit__subtitle')?.textContent?.includes('Lo esencial'));
+    expect(essential).toBeDefined();
+    expect(comfort.dataset.modelKey).not.toBe(essential!.dataset.modelKey);
 
-    act(() => comfort!.querySelector<HTMLElement>('button')!.click());
+    act(() => comfort.querySelector<HTMLElement>('button')!.click());
     await wait(450);
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('normal');
     expect(stored().installations).toHaveLength(1);
   }, 30_000);
+
+  it('el botón «Comprobar este kit» inicia la evaluación del kit seleccionado', async () => {
+    await start(withHome(), '#/recomendar?perfil=comfort');
+    await wait(5000);
+
+    const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
+    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
+    act(() => main.querySelector<HTMLButtonElement>('button')!.click());
+    await wait(450);
+    expect(window.location.hash).toMatch(/^#\/comprobar\?id=/);
+
+    const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Comprobar este kit'));
+    expect(checkButton).toBeDefined();
+    act(() => checkButton!.click());
+    await wait(100);
+    expect(host.textContent).toMatch(/Comprobando tu kit|Este kit parece cubrir|Este kit no cubre|No se pudo completar la comprobación/);
+  }, 45_000);
 
   it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
