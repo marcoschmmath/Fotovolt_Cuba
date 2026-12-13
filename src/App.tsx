@@ -81,7 +81,7 @@ function useHashRoute() {
       const main = document.querySelector<HTMLElement>('main.app__body');
       main?.focus({ preventScroll: true });
       if (programmatic.current) {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       programmatic.current = false;
     };
@@ -91,7 +91,7 @@ function useHashRoute() {
 
   const navigate = (path: string) => {
     if (window.location.hash === `#${path}`) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     programmatic.current = true;
