@@ -23,14 +23,23 @@ const NeedsWizard = lazy(() => import('./screens/NeedsWizard').then((m) => ({ de
 const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default: m.KitCheck })));
 
 /**
- * La barra sigue el recorrido real: mi casa → mi sistema → resultado. Cada
- * destino abre lo que ya está guardado; nunca crea una casa nueva por tocarlo.
+ * Navegación principal del recorrido comercial nuevo:
+ * Inicio → Kits → Equipos / Aprender / Instalador.
+ * El editor de vivienda, el diseño manual y la simulación detallada siguen
+ * disponibles como herramientas avanzadas en el menú secundario.
  */
 const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
-  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/necesidades', '/oferta', '/catalogo', '/equipos', '/aprender'], to: () => '/' },
-  { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar', '/comprobar'], to: (state) => currentSelection(state).household ? householdPath(state) : '/necesidades' },
-  { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: (state) => currentSelection(state).household ? systemPath(state) : '/necesidades' },
-  { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: (state) => currentSelection(state).installation ? resultPath(state) : '/necesidades' },
+  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas'], to: () => '/' },
+  {
+    label: 'Kits',
+    icon: 'calculator',
+    activePaths: ['/necesidades', '/recomendar', '/comprobar'],
+    to: (state) => currentSelection(state).household
+      ? `/recomendar?hogar=${currentSelection(state).household!.id}`
+      : '/necesidades',
+  },
+  { label: 'Equipos', icon: 'catalog', activePaths: ['/equipos'], to: () => '/equipos' },
+  { label: 'Aprender', icon: 'spark', activePaths: ['/aprender'], to: () => '/aprender' },
   { label: 'Instalador', icon: 'phone', activePaths: ['/contacto'], to: () => '/contacto' },
 ];
 
@@ -108,14 +117,17 @@ function headerTitle(path: string): string {
   return titles[path] ?? 'Fotovolt Cuba';
 }
 
-/** Con `desde` (un enlace rápido de otra zona), «Aprender» devuelve a esa zona. */
-function backTarget({ path, id, desde, kit }: ReturnType<typeof parse>): string {
+/** La flecha vuelve al paso anterior del mismo recorrido, no al flujo legado. */
+function backTarget({ path, id, desde, kit, hogar, perfil }: ReturnType<typeof parse>): string {
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
+  if (path === '/necesidades') return '/';
+  if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? `/hogar?id=${hogar}` : '/necesidades';
   if (path === '/comprobar') {
-    if (desde) return safeReturnPath(desde) ?? '/';
+    if (desde) return safeReturnPath(desde) ?? '/necesidades';
     if (kit) return `/recomendar?kit=${kit}`;
-    return '/';
+    if (hogar) return `/recomendar?hogar=${hogar}`;
+    return '/necesidades';
   }
   if (path === '/equipos' && (id !== null || kit !== null)) return '/equipos';
   return '/';
@@ -133,18 +145,34 @@ export default function App() {
   const isHome = route.path === '/' || route.path === '/mas';
   const selection = currentSelection(state);
 
-  const startSimulationPath = () => {
-    if (selection.installation) return `/simulacion?id=${selection.installation.id}`;
-    if (selection.household) return `/instalacion?hogar=${selection.household.id}`;
-    return '/necesidades';
-  };
-
+  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar'].includes(route.path);
   const secondaryLinks = [
     { label: 'Revisar una oferta', desc: 'Comprueba compatibilidad antes de comprar', icon: 'shield' as IconName, to: '/oferta' },
-    { label: 'Catálogo de equipos', desc: 'Paneles, baterías, inversores y kits', icon: 'catalog' as IconName, to: '/equipos' },
     { label: 'Mis equipos', desc: 'Equipos guardados y manuales', icon: 'layers' as IconName, to: '/catalogo' },
-    { label: 'Aprender', desc: 'Guía práctica sobre energía solar', icon: 'spark' as IconName, to: '/aprender' },
-    { label: 'Kits recomendados', desc: 'Propuestas según tus necesidades', icon: 'calculator' as IconName, to: selection.household ? `/recomendar?hogar=${selection.household.id}` : '/necesidades' },
+    {
+      label: 'Editar vivienda',
+      desc: 'Modificar equipos y hábitos de consumo',
+      icon: 'house' as IconName,
+      to: selection.household ? householdPath(state) : '/hogar',
+    },
+    {
+      label: 'Configurar sistema manualmente',
+      desc: 'Elegir paneles, batería e inversor por separado',
+      icon: 'inverter' as IconName,
+      to: selection.household ? systemPath(state) : '/necesidades',
+    },
+    {
+      label: 'Resultado detallado',
+      desc: 'Ver escenarios, autonomía y cobertura',
+      icon: 'grid' as IconName,
+      to: selection.installation ? resultPath(state) : '/necesidades',
+    },
+    {
+      label: 'Simulación animada',
+      desc: 'Explorar un día de funcionamiento del sistema',
+      icon: 'play' as IconName,
+      to: selection.installation ? `/simulacion?id=${selection.installation.id}` : '/necesidades',
+    },
   ];
 
   useEffect(() => {
@@ -232,9 +260,11 @@ export default function App() {
               ))}
             </div>
 
-            <button type="button" className="btn btn--primary topbar__cta" onClick={() => navigate(startSimulationPath())}>
-              Iniciar simulación
-            </button>
+            {!isKitFlow && (
+              <button type="button" className="btn btn--primary topbar__cta" onClick={() => navigate('/necesidades')}>
+                {isHome ? 'Iniciar simulación' : 'Nuevo kit'}
+              </button>
+            )}
 
             <button
               ref={menuBtnRef}
@@ -268,7 +298,7 @@ export default function App() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mobile-drawer__head">
-              <strong>Más secciones</strong>
+              <strong>Más opciones · herramientas avanzadas</strong>
               <button
                 type="button"
                 className="icon-btn"
