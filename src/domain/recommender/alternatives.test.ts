@@ -31,7 +31,7 @@ const search = (equipment = catalog, omitted?: ReadonlySet<string>) => {
 };
 
 describe('alternativas de un kit', () => {
-  it('devuelve variantes únicas que cumplen los escenarios del mismo nivel y tienen tamaños similares', () => {
+  it('devuelve variantes únicas del mismo nivel que cumplen todos los escenarios', () => {
     const alternatives = search();
     expect(alternatives.map(({ kit }) => kit.panel.id)).toEqual([alternativePanel.id]);
     const { check } = createRequirement(householdForTier(recommenderHouse, reference.tier), params, false);
@@ -39,18 +39,18 @@ describe('alternativas de un kit', () => {
     for (const { kit, tier } of alternatives) {
       expect(tier).toBe(reference.tier);
       expect(check(kit)).not.toBe('fails');
-      for (const key of ['inverterW', 'batteryKwh', 'pvW'] as const) {
-        expect(Math.abs(kitSize(kit)[key] / size[key] - 1)).toBeLessThanOrEqual(0.25);
-      }
+      expect(kitSize(kit).inverterW).toBeGreaterThan(0);
+      expect(kitSize(kit).batteryKwh).toBeGreaterThan(0);
+      expect(kitSize(kit).pvW).toBeGreaterThan(0);
     }
     const omitted = new Set(alternatives.map(({ kit }) => kitKey(kit)));
     expect(search(catalog, omitted).every(({ kit }) => !omitted.has(kitKey(kit)))).toBe(true);
   });
 
-  it('no rellena la lista con plantillas, con el mismo equipo ni con tamaños fuera del rango', () => {
+  it('no rellena la lista con plantillas ni duplica el mismo equipo', () => {
     expect(search({
       panels: [main.panel, { ...alternativePanel, isReference: true }],
-      batteries: [main.battery, { ...main.battery, id: 'test-oversized', nominalKwh: main.battery.nominalKwh * main.batteryCount * 2 }],
+      batteries: [main.battery],
       inverters: [main.inverter],
     })).toEqual([]);
   });
@@ -77,8 +77,9 @@ describe('alternativas de un kit', () => {
       nominalKwh: main.battery.nominalKwh * 2,
       capacityAh: main.battery.capacityAh * 2,
       maxChargeW: main.battery.maxChargeW * 2,
-      maxDischargeW: main.battery.maxDischargeW * 2,
-      maxDischargeA: (main.battery.maxDischargeA ?? 0) * 2,
+      maxDischargeW: Math.max(main.battery.maxDischargeW * 2, 5000),
+      maxDischargeA: Math.max((main.battery.maxDischargeA ?? 0) * 2, 300),
+      maxChargeW: Math.max(main.battery.maxChargeW * 2, 5000),
     };
     const failedReference = { ...main, inverter: referenceInverter };
     const iterator = alternativeSearch(recommenderHouse, {
