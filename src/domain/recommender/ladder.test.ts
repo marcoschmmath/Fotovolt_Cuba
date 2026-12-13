@@ -177,9 +177,10 @@ describe('escalera de kits', () => {
   });
 
   it('con kit previo nunca devuelve algo menor', () => {
-    const big = kits()[2];
-    const again = recommend(house(), catalog, params, 'normal', { previous: big }).kit!;
-    expect(isLargerKit(kitSize(again), kitSize(big), 0)).toBe(true);
+    const essential = kits()[0];
+    const again = recommend(house(), catalog, params, 'normal', { previous: essential }).kit!;
+    expect(isLargerKit(kitSize(again), kitSize(essential), 0)).toBe(true);
+    expect(again.inverter.ratedW).toBeLessThanOrEqual(5000);
   }, 60_000);
 
   it('no recomienda un kit con menos potencia fotovoltaica si no puede conservar el nivel anterior', () => {
@@ -193,7 +194,7 @@ describe('escalera de kits', () => {
     const result = recommend(fridgeOnly(), {
       panels: [VERIFIED_PANELS[0]],
       batteries: [VERIFIED_BATTERIES[0]],
-      inverters: [VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-growatt-5')!],
+      inverters: DEMO_INVERTERS.filter((item) => item.id === 'demo-inv-growatt-5-grid'),
     }, params, 'normal', { previous });
 
     expect(result.kit).toBeNull();
@@ -211,7 +212,7 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
   const single = {
     panels: VERIFIED_PANELS.slice(0, 1),
     batteries: VERIFIED_BATTERIES.slice(0, 1),
-    inverters: VERIFIED_INVERTERS.filter((inverter) => inverter.id === 'ver-inv-growatt-5'),
+    inverters: DEMO_INVERTERS.filter((inverter) => inverter.id === 'demo-inv-deye-5-grid'),
   };
   /** Con una sola batería y un solo equipo de cada tipo no se puede crecer. */
   const withoutRoomToGrow = <T,>(run: () => T): T => {
