@@ -341,14 +341,21 @@ function recommendTier(
     return none('Ningún equipo de tu casa entra en este nivel.');
   }
   const eligible = eligibleCatalog(catalog);
-  // «Lo imprescindible» tiene un techo de potencia explícito: un kit de este
-  // nivel nunca puede escalar a un inversor mayor de 1 kW para forzar un resultado.
-  const tierCatalog = tier === 'essential'
-    ? { ...eligible, inverters: eligible.inverters.filter((inverter) => inverter.ratedW <= 1000) }
-    : eligible;
+  // Límites de tamaño de cada escalón: esencial hasta 1 kW y casa normal
+  // hasta 5 kW. El nivel de apagón puede crecer más si la demanda lo exige.
+  // Son topes de clasificación, no sustituyen la comprobación eléctrica.
+  const maxInverterW = tier === 'essential' ? 1000 : tier === 'normal' ? 5000 : Infinity;
+  const tierCatalog = {
+    ...eligible,
+    inverters: eligible.inverters.filter((inverter) => inverter.ratedW <= maxInverterW),
+  };
   if (!tierCatalog.panels.length || !tierCatalog.batteries.length || !tierCatalog.inverters.length) {
-    if (tier === 'essential' && eligible.inverters.length > 0 && tierCatalog.inverters.length === 0) {
-      return none('No hay inversores de 1 kW o menos en el catálogo para cubrir lo imprescindible.');
+    if (tierCatalog.inverters.length === 0 && eligible.inverters.length > 0) {
+      return none(tier === 'essential'
+        ? 'No hay inversores de 1 kW o menos en el catálogo para cubrir lo imprescindible.'
+        : tier === 'normal'
+          ? 'No hay inversores de hasta 5 kW en el catálogo para cubrir la casa normal.'
+          : 'Faltan inversores con datos completos en el catálogo.');
     }
     return none('Faltan equipos con datos completos en el catálogo.');
   }
