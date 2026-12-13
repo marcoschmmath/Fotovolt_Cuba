@@ -17,8 +17,8 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
     ...actual,
     // Con `sameKit`, todos los niveles devuelven el kit del primero (catálogo sin margen para crecer).
     createRecommendationSequence: (...args: Parameters<typeof actual.createRecommendationSequence>) => {
-      const [household, catalog, params] = args;
-      const tiers = ['essential', 'normal', 'blackout'] as const;
+      const [household, catalog, params, _initialPrevious, requestedTiers] = args;
+      const tiers = requestedTiers ?? ['essential', 'normal', 'blackout'] as const;
       let index = 0;
       const done: ReturnType<typeof actual.recommend>[] = [];
       return {
@@ -94,9 +94,9 @@ describe('tarjetas de kits recomendados', () => {
     await wait(1500);
 
     expect(titles()).toHaveLength(3);
-    expect(titles().every((title) => title.startsWith('Kit solar híbrido '))).toBe(true);
+    expect(titles().every((title) => title.startsWith('Kit '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
-    expect(statuses).toContain('Lo imprescindible · Equipo de prueba');
+    expect(statuses).toContain('Lo esencial · Equipo de prueba');
     expect(statuses).toContain('Casa normal · Equipo de prueba');
     expect(statuses).toContain('Todo sin red · Equipo de prueba');
     const feature = host.querySelector('.rec-kit--featured')!;
@@ -110,7 +110,24 @@ describe('tarjetas de kits recomendados', () => {
       .toMatch(/^(?:600\s?W|1\s?kW)$/);
     expect(host.textContent).toContain('Otros modelos');
     expect(host.textContent).toContain('Más capacidad');
-    expect(host.textContent).not.toContain('Calculando');
+    expect(host.textContent).not.toContain('Buscando una combinación');
+    const kitKeys = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
+      .map((card) => card.dataset.kitKey);
+    expect(new Set(kitKeys).size).toBe(kitKeys.length);
+  }, 30_000);
+
+
+  it('«Más comodidad» recomienda el nivel normal, no vuelve a empezar por lo esencial', async () => {
+    await start(withHome(), '#/recomendar?perfil=comfort');
+    await wait(2500);
+    const main = host.querySelector('.rec-kit--featured')!;
+    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
+    expect(host.querySelectorAll('.rec-kit--featured')).toHaveLength(1);
+
+    act(() => main.querySelector<HTMLElement>('button')!.click());
+    await wait(450);
+    const [installation] = stored().installations;
+    expect(installation.recommendationTier).toBe('normal');
   }, 30_000);
 
   it('al volver desde Aprender conserva el perfil rápido', async () => {
