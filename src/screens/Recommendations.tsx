@@ -23,8 +23,8 @@ const QUICK_PROFILE_TIER: Record<QuickProfileId, RecommendationTierId> = {
 
 const QUICK_PROFILE_TIERS: Record<QuickProfileId, readonly RecommendationTierId[]> = {
   essential: ['essential'],
-  // Calcular «Lo esencial» como referencia obliga a que «Más comodidad»
-  // sea una propuesta realmente superior y no el mismo kit con otra etiqueta.
+  // «Más comodidad» compara su kit con el esencial y muestra ambos:
+  // el segundo debe representar un aumento real, no solo cambiar la etiqueta.
   comfort: ['essential', 'normal'],
   whole: TIER_IDS,
 };
