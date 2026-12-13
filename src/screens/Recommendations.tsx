@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../domain/household/tiers';
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
-import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
+import { groupRecommendations, groupTitle, kitKey, kitModelKey } from '../domain/recommender/groups';
 import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
 import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '../domain/recommender/recommend.worker';
 import { systemParams } from '../domain/system/types';
@@ -116,6 +116,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const configurations = groups.flatMap(({ tiers, result }) =>
     result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
   const omittedKeys = useMemo(() => groups.flatMap(({ result }) => result.kit ? [kitKey(result.kit)] : []), [groups]);
+  const omittedModelKeys = useMemo(() => groups.flatMap(({ result }) => result.kit ? [kitModelKey(result.kit)] : []), [groups]);
   const [main, ...otherLevels] = configurations;
   const complete = results.length === requestedTiers.length;
 
@@ -222,7 +223,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
       {main && complete && (
         <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
-          main={main.choice} omittedKeys={omittedKeys} onSelect={select} />
+          main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
       )}
 
       {otherLevels.length > 0 && (
