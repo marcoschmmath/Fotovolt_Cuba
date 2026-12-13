@@ -318,6 +318,16 @@ export default function App() {
         </div>
       )}
 
+      {['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'].includes(route.path) && (
+        <div className="workflow-progress" aria-label="Progreso del proceso">
+          <div className="workflow-progress__meta"><strong>Tu sistema solar</strong><span>{({ '/necesidades': 1, '/recomendar': 2, '/comprobar': 3, '/resultado-kit': 4 } as Record<string, number>)[route.path]} de 4</span></div>
+          <div className="workflow-progress__track" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={({ '/necesidades': 1, '/recomendar': 2, '/comprobar': 3, '/resultado-kit': 4 } as Record<string, number>)[route.path]}>
+            {([1, 2, 3, 4] as const).map((step) => <span key={step} className={step <= ({ '/necesidades': 1, '/recomendar': 2, '/comprobar': 3, '/resultado-kit': 4 } as Record<string, number>)[route.path] ? 'is-complete' : ''} />)}
+          </div>
+          <div className="workflow-progress__labels"><span>Vivienda</span><span>Kits</span><span>Comprobar</span><span>Resultado</span></div>
+        </div>
+      )}
+
       {persistenceError && (
         <div className="persistence-notice" role="alert" aria-live="assertive">
           <strong>No se pudieron guardar tus cambios.</strong>
