@@ -9,6 +9,7 @@ import { createRequirement } from './meets';
 import { kitSize, recommend } from './recommend';
 
 const params = systemParams();
+const relativeDifferenceForTest = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
 const testCatalog = {
   panels: [...DEMO_PANELS, ...recommenderCatalog.panels],
   batteries: [...DEMO_BATTERIES, ...recommenderCatalog.batteries],
@@ -52,6 +53,44 @@ describe('alternativas de un kit', () => {
       batteries: [main.battery, { ...main.battery, id: 'test-oversized', nominalKwh: main.battery.nominalKwh * main.batteryCount * 2 }],
       inverters: [main.inverter],
     })).toEqual([]);
+  });
+
+  it('permite saltar más de un 25 % de potencia y de capacidad cuando el kit falla', () => {
+    const referenceInverter = {
+      ...main.inverter,
+      id: 'test-reference-1kw',
+      ratedW: 1000,
+      surgeW: 2000,
+    };
+    const largerInverter = {
+      ...main.inverter,
+      id: 'test-alternative-3kw',
+      ratedW: 3000,
+      surgeW: 6000,
+      maxDischargeA: Math.max(main.inverter.maxDischargeA, 150),
+      maxChargeA: Math.max(main.inverter.maxChargeA, 100),
+    };
+    const largerBattery = {
+      ...main.battery,
+      id: 'test-alternative-large-battery',
+      model: 'Batería de mayor capacidad',
+      nominalKwh: main.battery.nominalKwh * 2,
+      capacityAh: main.battery.capacityAh * 2,
+      maxChargeW: main.battery.maxChargeW * 2,
+      maxDischargeW: main.battery.maxDischargeW * 2,
+      maxDischargeA: (main.battery.maxDischargeA ?? 0) * 2,
+    };
+    const failedReference = { ...main, inverter: referenceInverter };
+    const result = search({
+      panels: [main.panel],
+      batteries: [largerBattery],
+      inverters: [largerInverter],
+    });
+    expect(result.some(({ kit }) =>
+      kit.inverter.ratedW === 3000 && kit.battery.id === largerBattery.id && kit.batteryCount === 1,
+    )).toBe(true);
+    expect(relativeDifferenceForTest(3000, failedReference.inverter.ratedW)).toBeGreaterThan(0.25);
+    expect(relativeDifferenceForTest(largerBattery.nominalKwh, failedReference.battery.nominalKwh * failedReference.batteryCount)).toBeGreaterThan(0.25);
   });
 
   it('calcula el total del kit, no el del catálogo, y omite importes en monedas distintas', () => {
