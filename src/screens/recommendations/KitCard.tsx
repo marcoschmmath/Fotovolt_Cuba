@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import type { RecommendedKit } from '../../domain/recommender/recommend';
 import { Button, fmt, fmtW } from '../../ui/components';
-import { Icon } from '../../ui/icons';
 
 interface KitCardProps {
   kit: RecommendedKit;
