@@ -162,8 +162,9 @@ describe('Solar Cell Design — tema y navegación', () => {
 
     await mountApp('#/recomendar?perfil=comfort');
     progress = host.querySelector<HTMLElement>('.workflow-progress');
-    const previousStep = progress?.querySelector<HTMLButtonElement>('.workflow-progress__segment.is-complete:enabled');
-    expect(previousStep).toBeDefined();
+    const previousStep = progress?.querySelector<HTMLButtonElement>('.workflow-progress__segment');
+    expect(previousStep).not.toBeNull();
+    expect(previousStep?.disabled).toBe(false);
     await click(previousStep!);
     expect(window.location.hash).toBe('#/necesidades');
 
