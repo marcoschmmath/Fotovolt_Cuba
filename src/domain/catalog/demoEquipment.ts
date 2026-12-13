@@ -96,7 +96,7 @@ const demoMppt = (minVoltageV: number, maxVoltageV: number, maxCurrentA: number,
   { minVoltageV, maxVoltageV, maxCurrentA, maxPowerW },
 ];
 
-export const DEMO_INVERTERS: InverterSpec[] = [
+const BASE_DEMO_INVERTERS: InverterSpec[] = [
   {
     id: 'demo-inv-600',
     brand: 'DEMO',
@@ -172,5 +172,26 @@ export const DEMO_INVERTERS: InverterSpec[] = [
     acVoltages: [110, 220],
     isDemo: true,
     note: 'Equipo sintético de demostración. No comprar ni usar como ficha técnica.',
+  },
+];
+
+/** Variantes sintéticas de fabricante para probar que la tienda no repite el mismo modelo. */
+export const DEMO_INVERTERS: InverterSpec[] = [
+  ...BASE_DEMO_INVERTERS,
+  {
+    ...BASE_DEMO_INVERTERS[0],
+    id: 'demo-inv-600-labvolt',
+    brand: 'LAB VOLT',
+    model: 'Híbrido de prueba 600 W / 24 V · B',
+    mppt: BASE_DEMO_INVERTERS[0].mppt.map((item) => ({ ...item })),
+    acVoltages: [...BASE_DEMO_INVERTERS[0].acVoltages],
+  },
+  {
+    ...BASE_DEMO_INVERTERS[1],
+    id: 'demo-inv-1000-enerlab',
+    brand: 'ENERLAB',
+    model: 'Híbrido de prueba 1 kW / 24 V · B',
+    mppt: BASE_DEMO_INVERTERS[1].mppt.map((item) => ({ ...item })),
+    acVoltages: [...BASE_DEMO_INVERTERS[1].acVoltages],
   },
 ];
