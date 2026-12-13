@@ -228,13 +228,13 @@ export interface SimultaneousSurgePeak {
  * por los límites de los intervalos de simulación.
  */
 export function maxSimultaneousWithStartSurgesDetails(
-  spans: ReadonlyArray<{ id: string; name: string; powerW: number; from: number; to: number; kind?: 'appliance' | 'cooking' }>,
+  spans: ReadonlyArray<{ id: string; name?: string; powerW: number; from: number; to: number; kind?: 'appliance' | 'cooking' }>,
   surgeExtraById: ReadonlyMap<string, number>,
 ): SimultaneousSurgePeak {
   if (spans.length === 0) return { peakW: 0, loads: [] };
   const edges = spans.flatMap((span) => [
-    { time: span.from, starts: true, id: span.id, name: span.name, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
-    { time: span.to, starts: false, id: span.id, name: span.name, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
+    { time: span.from, starts: true, id: span.id, name: span.name ?? span.id, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
+    { time: span.to, starts: false, id: span.id, name: span.name ?? span.id, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
   ]).sort((a, b) => a.time - b.time || Number(a.starts) - Number(b.starts));
 
   const active = new Map<string, { count: number; name: string; kind: 'appliance' | 'cooking'; runningW: number }>();
@@ -291,7 +291,7 @@ export function maxSimultaneousWithStartSurgesDetails(
 }
 
 export function maxSimultaneousWithStartSurges(
-  spans: ReadonlyArray<{ id: string; name: string; powerW: number; from: number; to: number }>,
+  spans: ReadonlyArray<{ id: string; name?: string; powerW: number; from: number; to: number }>,
   surgeExtraById: ReadonlyMap<string, number>,
 ): number {
   return maxSimultaneousWithStartSurgesDetails(spans, surgeExtraById).peakW;
