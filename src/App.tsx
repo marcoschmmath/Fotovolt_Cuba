@@ -149,6 +149,7 @@ export default function App() {
   const selection = currentSelection(state);
 
   const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path);
+  const flowStep = ({ '/necesidades': 1, '/recomendar': 2, '/comprobar': 3, '/resultado-kit': 4, '/resultado': 4 } as Record<string, number>)[route.path] ?? 0;
   const secondaryLinks = [
     { label: 'Revisar una oferta', desc: 'Comprueba un kit que ya estás valorando', icon: 'shield' as IconName, to: '/oferta' },
     { label: 'Mis equipos', desc: 'Equipos guardados y fichas manuales', icon: 'layers' as IconName, to: '/catalogo' },
@@ -318,11 +319,11 @@ export default function App() {
         </div>
       )}
 
-      {['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'].includes(route.path) && (
+      {isKitFlow && (
         <div className="workflow-progress" aria-label="Progreso del proceso">
-          <div className="workflow-progress__meta"><strong>Tu sistema solar</strong><span>{({ '/necesidades': 1, '/recomendar': 2, '/comprobar': 3, '/resultado-kit': 4, '/resultado': 4 } as Record<string, number>)[route.path]} de 4</span></div>
-          <div className="workflow-progress__track" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={({ '/necesidades': 1, '/recomendar': 2, '/comprobar': 3, '/resultado-kit': 4 } as Record<string, number>)[route.path]}>
-            {([1, 2, 3, 4] as const).map((step) => <span key={step} className={step <= ({ '/necesidades': 1, '/recomendar': 2, '/comprobar': 3, '/resultado-kit': 4 } as Record<string, number>)[route.path] ? 'is-complete' : ''} />)}
+          <div className="workflow-progress__meta"><strong>Tu sistema solar</strong><span>{flowStep} de 4</span></div>
+          <div className="workflow-progress__track" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={flowStep}>
+            {([1, 2, 3, 4] as const).map((step) => <span key={step} className={step <= flowStep ? 'is-complete' : ''} />)}
           </div>
           <div className="workflow-progress__labels"><span>Necesidades</span><span>Kits</span><span>Comprobar</span><span>Resultado</span></div>
         </div>
