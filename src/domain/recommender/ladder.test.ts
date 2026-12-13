@@ -210,9 +210,9 @@ describe('escalera de kits', () => {
 
 describe('cuando el catálogo no ofrece nada mayor', () => {
   const single = {
-    panels: VERIFIED_PANELS.slice(0, 1),
-    batteries: VERIFIED_BATTERIES.slice(0, 1),
-    inverters: VERIFIED_INVERTERS.filter((inverter) => inverter.id === 'ver-inv-deye-5'),
+    panels: VERIFIED_PANELS.filter((panel) => panel.imppA < 18).slice(0, 1),
+    batteries: VERIFIED_BATTERIES.filter((battery) => battery.id === 'ver-batt-must-10'),
+    inverters: VERIFIED_INVERTERS.filter((inverter) => inverter.id === 'ver-inv-growatt-5'),
   };
   /** Con una sola batería y un solo equipo de cada tipo no se puede crecer. */
   const withoutRoomToGrow = <T,>(run: () => T): T => {
