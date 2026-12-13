@@ -183,82 +183,8 @@ const BASE_DEMO_INVERTERS: InverterSpec[] = [
   },
 ];
 
-/** Variantes basadas en modelos conocidos con parámetros de cargador sintéticos.
- * Se marcan como demo: estos valores sirven para probar dimensionamiento y
- * recarga desde red, no representan una revisión de las fichas del fabricante.
- */
-const DEMO_HIGHER_POWER_INVERTERS: InverterSpec[] = [
-  {
-    ...BASE_DEMO_INVERTERS[2],
-    id: 'demo-inv-deye-5-grid',
-    brand: 'DEMO · Deye',
-    model: 'Perfil de prueba 5 kW / 48 V',
-    ratedW: 5000,
-    surgeW: 10000,
-    maxPvInputW: 6500,
-    maxPvVoltageV: 500,
-    mppt: [
-      { maxVoltageV: 425, minVoltageV: 125, maxCurrentA: 26, maxPowerW: 3250 },
-      { maxVoltageV: 425, minVoltageV: 125, maxCurrentA: 26, maxPowerW: 3250 },
-    ],
-    batteryVoltageV: 48,
-    maxChargeA: 120,
-    maxPvChargeA: 120,
-    gridChargerA: 60,
-    maxDischargeA: 120,
-    gridChargerW: 2800,
-    acVoltages: [110, 220],
-    isDemo: true,
-    note: 'FICHA SINTÉTICA de prueba basada en la clase de 5 kW. Cargador de red y reparto MPPT inventados para test; no usar para compra ni instalación.',
-  },
-  {
-    ...BASE_DEMO_INVERTERS[2],
-    id: 'demo-inv-growatt-5-grid',
-    brand: 'DEMO · Growatt',
-    model: 'Perfil de prueba 5 kW / 48 V',
-    ratedW: 5000,
-    surgeW: 10000,
-    maxPvInputW: 6000,
-    maxPvVoltageV: 450,
-    mppt: [{ maxVoltageV: 430, minVoltageV: 120, maxCurrentA: 18, maxPowerW: 6000 }],
-    batteryVoltageV: 48,
-    maxChargeA: 100,
-    maxPvChargeA: 100,
-    gridChargerA: 50,
-    maxDischargeA: 100,
-    gridChargerW: 2400,
-    acVoltages: [110, 220],
-    isDemo: true,
-    note: 'FICHA SINTÉTICA de prueba basada en la clase de 5 kW. Cargador de red y corriente de entrada inventados para test; no usar para compra ni instalación.',
-  },
-  {
-    ...BASE_DEMO_INVERTERS[3],
-    id: 'demo-inv-solis-8-grid',
-    brand: 'DEMO · Solis',
-    model: 'Perfil de prueba 8 kW / 48 V',
-    ratedW: 8000,
-    surgeW: 16000,
-    maxPvInputW: 12800,
-    maxPvVoltageV: 500,
-    mppt: [
-      { maxVoltageV: 435, minVoltageV: 90, maxCurrentA: 32, maxPowerW: 6400 },
-      { maxVoltageV: 435, minVoltageV: 90, maxCurrentA: 32, maxPowerW: 6400 },
-    ],
-    batteryVoltageV: 48,
-    maxChargeA: 190,
-    maxPvChargeA: 190,
-    gridChargerA: 80,
-    maxDischargeA: 190,
-    gridChargerW: 3800,
-    acVoltages: [110, 220],
-    isDemo: true,
-    note: 'FICHA SINTÉTICA de prueba basada en la clase de 8 kW. Cargador de red inventado para test; no usar para compra ni instalación.',
-  },
-];
-
 export const DEMO_INVERTERS: InverterSpec[] = [
   ...BASE_DEMO_INVERTERS,
-  ...DEMO_HIGHER_POWER_INVERTERS,
   {
     ...BASE_DEMO_INVERTERS[0],
     id: 'demo-inv-600-labvolt',
