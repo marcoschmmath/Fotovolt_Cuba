@@ -120,9 +120,10 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     };
   }, [household, panels, batteries, inverters, requestedTiers]);
 
-  const visibleResults = validQuickProfile
-    ? results.filter((result) => result.tier === QUICK_PROFILE_TIER[validQuickProfile])
-    : results;
+  // En «Más comodidad» también mostramos el kit esencial que sirve de
+  // referencia, no solo la propuesta superior. En «Casi toda la casa» se
+  // conserva toda la escalera; en «Lo esencial» solo se pide ese nivel.
+  const visibleResults = results;
   const groups = useMemo(() => groupRecommendations(visibleResults), [visibleResults]);
   const configurations = groups.flatMap(({ tiers, result }) =>
     result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
