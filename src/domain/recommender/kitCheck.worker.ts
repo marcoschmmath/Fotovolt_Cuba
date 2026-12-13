@@ -19,7 +19,7 @@ export interface KitCheckWorkerRequest {
 }
 
 export type KitCheckWorkerResponse =
-  | { type: 'passed'; dailyKwh: number; peakW: number; blackoutPassed: boolean; blackoutRequired: boolean }
+  | { type: 'passed'; dailyKwh: number; continuousW: number; peakW: number; blackoutPassed: boolean; blackoutRequired: boolean }
   | { type: 'searching'; reason: string }
   | { type: 'failed'; reason: string; recommendations: Recommendation[] }
   | { type: 'error'; message: string };
