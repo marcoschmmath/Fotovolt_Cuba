@@ -7,7 +7,7 @@ import { formatHour, InverterPowerChart, SocChart } from '../ui/charts';
 import { fmtKwh, fmtW, Note } from '../ui/components';
 import { coveragePercent } from '../ui/coverageText';
 
-export function ResultScenario({ input, scenario, outcome, behavior, blackout, initialSoc, nightKwh }: {
+export function ResultScenario({ input, scenario, outcome, behavior, blackout, initialSoc, nightKwh, section }: {
   input: EvaluationInput;
   scenario: GridReturnScenario;
   outcome: ScenarioOutcome;
@@ -15,6 +15,7 @@ export function ResultScenario({ input, scenario, outcome, behavior, blackout, i
   blackout: boolean;
   initialSoc: number;
   nightKwh: number;
+  section: 'power' | 'loads' | 'battery';
 }) {
   const { household, system, panel, battery, inverter } = input;
   const trace = useMemo(() => simulateEvaluationScenario({ household, system, panel, battery, inverter }, scenario, behavior),
@@ -60,15 +61,16 @@ export function ResultScenario({ input, scenario, outcome, behavior, blackout, i
       </p>
       {!outcome.balanceValid ? <Note level="warning">No se pudo validar el balance energético de este escenario.</Note> : (
         <>
-          <dl className="figures">
+          {section === 'power' && <dl className="figures">
             <div><dt>Demanda cubierta</dt><dd>{coveragePercent(outcome.coverage)}</dd></div>
             <div><dt>Energía no suministrada</dt><dd>{fmtKwh(outcome.unservedKwh)}</dd></div>
             <div><dt>Energía tomada de la red</dt><dd>{fmtKwh(outcome.gridKwh)}</dd></div>
-          </dl>
+          </dl>}
           {(outcome.cookingMealsUnmet > 0 || outcome.cookingMealsSubstituted > 0) && (
             <p className="field__hint">Comidas sin cubrir: {outcome.cookingMealsUnmet}. Con combustible alternativo: {outcome.cookingMealsSubstituted}.</p>
           )}
           {nightKwh > 0 && <p className="field__hint">Consumo reservado para la noche: {fmtKwh(nightKwh)}. Déficit nocturno: {fmtKwh(outcome.nightDeficitKwh)}.</p>}
+          {section === 'power' && <>
           <h3>Potencia que pide la casa y aporte del inversor</h3>
           <p className="field__hint">La curva continua es el aporte medio real de FV y batería. La línea discontinua conserva la potencia de funcionamiento máxima de los equipos que coinciden dentro del intervalo. El punto destacado muestra el pico de diseño al añadir los márgenes de arranque coincidentes.</p>
           <InverterPowerChart
@@ -95,7 +97,8 @@ export function ResultScenario({ input, scenario, outcome, behavior, blackout, i
               El catálogo no declara potencia de sobrecarga para este inversor. La potencia continua por sí sola no demuestra que pueda arrancar motores o compresores.
             </Note>
           )}
-          <section className="peak-list" aria-labelledby="instant-peaks-heading">
+          </>}
+          {section === 'loads' && <section className="peak-list" aria-labelledby="instant-peaks-heading">
             <h3 id="instant-peaks-heading">Picos de funcionamiento y arranque</h3>
             <p className="field__hint">El listado identifica los aparatos que coinciden y el mayor pico de funcionamiento. El pico de diseño añade una envolvente conservadora de arranques: suma los márgenes de los motores que coinciden en esa franja, no los de equipos que trabajan a distintas horas.</p>
             {peakRows.length > 0 ? (
@@ -132,10 +135,12 @@ export function ResultScenario({ input, scenario, outcome, behavior, blackout, i
             )}
             <p className="field__hint">Ficha del inversor: {fmtW(inverter.ratedW)} continuos · {fmtW(inverter.surgeW)} de sobrecarga durante {inverter.surgeSeconds} s.</p>
             <p className="field__hint">La aplicación compara la amplitud en W. No inventa la duración de arranque de cada aparato: comprueba ese dato en la placa o ficha del motor y confirma que su pico cabe dentro de los {inverter.surgeSeconds} s declarados por el inversor.</p>
-          </section>
+          </section>}
+          {section === 'battery' && <>
           <h3>Carga de la batería</h3>
           <SocChart intervals={trace.intervals} minSoc={minSoc} startHour={EVALUATION_START_HOUR} />
           <p className="field__hint">Carga al terminar: {Math.round(trace.totals.finalSoc * 100)} %.</p>
+          </>}
         </>
       )}
     </section>
