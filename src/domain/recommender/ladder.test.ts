@@ -7,7 +7,7 @@ import { TIER_IDS, householdForTier } from '../household/tiers';
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { appliance } from '../../test/fixtures';
 import { MIN_SIZE_STEP, RECOMMENDER_LIMITS, createRecommendationSequence, electricalCandidates, isLargerKit, kitSize, lastKit, recommend, recommendAll, type RecommendedKit } from './recommend';
-import { groupRecommendations, groupTitle } from './groups';
+import { groupRecommendations } from './groups';
 import { createRequirement, type Kit } from './meets';
 
 /**
