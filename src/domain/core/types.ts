@@ -343,7 +343,19 @@ export interface SimulationTotals {
   maxDemandW: number;
   finalSoc: number;
   minSoc: number;
+  /** Envolvente máxima de funcionamiento + márgenes de arranque coincidentes (W). */
   peakSurgeW: number;
+  /** Hora civil en que se alcanza la envolvente de diseño, si hay cargas. */
+  peakSurgeAtHour?: number;
+  /** Equipos y contribución al pico de diseño; no equivale a una medición de arranque real. */
+  peakSurgeLoads?: Array<{
+    id: string;
+    name: string;
+    kind: 'appliance' | 'cooking';
+    runningW: number;
+    surgeExtraW: number;
+    surgeW: number;
+  }>;
 }
 
 export interface Diagnostic {
