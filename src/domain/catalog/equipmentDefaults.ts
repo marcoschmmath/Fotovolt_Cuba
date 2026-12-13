@@ -14,7 +14,8 @@ export function withCatalogEquipment(state: AppState): AppState {
     const refreshed = stored.map((item) => {
       const template = byId.get(item.id);
       if (!template) return item;
-      const merged = { ...item } as T & Record<string, unknown>;
+      const merged = { ...item } as T;
+      const mutable = merged as unknown as Record<string, unknown>;
       let itemUpgraded = false;
       // Una ficha que ahora tiene campos inventados para el test debe quedar
       // marcada como DEMO incluso en instalaciones que conservaban una copia
@@ -35,10 +36,11 @@ export function withCatalogEquipment(state: AppState): AppState {
         const current = merged[key];
         const missing = current === undefined || current === null || current === '' || current === 0 ||
           (Array.isArray(current) && current.length === 0);
-        const hasDefault = value !== undefined && value !== null && value !== '' && value !== 0 &&
+        const hasDefault = value !== undefined && value !== null && value !== '' &&
+          !(typeof value === 'number' && value === 0) &&
           !(Array.isArray(value) && value.length === 0);
         if (missing && hasDefault) {
-          merged[key] = value;
+          mutable[key] = value;
           itemUpgraded = true;
         }
       }
