@@ -67,6 +67,10 @@ const parse = (hash: string) => {
 
 function useHashRoute() {
   const read = () => parse(window.location.hash || '#/');
+  const scrollToTop = () => {
+    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    window.scrollTo({ top: 0, behavior });
+  };
   const [route, setRoute] = useState(read);
   const first = useRef(true);
   const programmatic = useRef(false);
@@ -81,7 +85,7 @@ function useHashRoute() {
       const main = document.querySelector<HTMLElement>('main.app__body');
       main?.focus({ preventScroll: true });
       if (programmatic.current) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollToTop();
       }
       programmatic.current = false;
     };
