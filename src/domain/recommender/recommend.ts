@@ -326,18 +326,26 @@ function recommendTier(
     return none('Ningún equipo de tu casa entra en este nivel.');
   }
   const eligible = eligibleCatalog(catalog);
-  if (!eligible.panels.length || !eligible.batteries.length || !eligible.inverters.length) {
+  // «Lo imprescindible» tiene un techo de potencia explícito: un kit de este
+  // nivel nunca puede escalar a un inversor mayor de 1 kW para forzar un resultado.
+  const tierCatalog = tier === 'essential'
+    ? { ...eligible, inverters: eligible.inverters.filter((inverter) => inverter.ratedW <= 1000) }
+    : eligible;
+  if (!tierCatalog.panels.length || !tierCatalog.batteries.length || !tierCatalog.inverters.length) {
+    if (tier === 'essential' && eligible.inverters.length > 0 && tierCatalog.inverters.length === 0) {
+      return none('No hay inversores de 1 kW o menos en el catálogo para cubrir lo imprescindible.');
+    }
     return none('Faltan equipos con datos completos en el catálogo.');
   }
-  const currency = commonPriceCurrency(eligible);
-  const priority = createKitSelectionPriority(eligible, params);
+  const currency = commonPriceCurrency(tierCatalog);
+  const priority = createKitSelectionPriority(tierCatalog, params);
   const groups = new Map<string, BatterySpec[]>();
   for (const battery of eligible.batteries) {
     const key = batterySignature(battery, Boolean(currency));
     groups.set(key, [...(groups.get(key) ?? []), battery]);
   }
   const batteries = [...groups.values()].map((group) => group[0]);
-  const candidates = generate(profile, { ...eligible, batteries }, priority);
+  const candidates = generate(profile, { ...tierCatalog, batteries }, priority);
   if (!candidates.length) {
     return none('Ningún inversor del catálogo admite a la vez la potencia de tus equipos, la batería y los paneles.');
   }
