@@ -258,6 +258,7 @@ export function StepAppliances({
   household,
   simpleMode = false,
   nextDisabled = false,
+  hideHeading = false,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -269,6 +270,8 @@ export function StepAppliances({
   simpleMode?: boolean;
   /** Evita envíos dobles mientras la pantalla padre calcula la comprobación. */
   nextDisabled?: boolean;
+  /** Permite que la pantalla contenedora presente un único encabezado. */
+  hideHeading?: boolean;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
@@ -443,15 +446,17 @@ export function StepAppliances({
 
   return (
     <>
-      <ScreenHeading
-        label={simpleMode ? '05 / Comprobar kit' : '01 / Mi casa · Equipos'}
-        icon="plug"
-        title={simpleMode ? 'Ajusta los equipos de tu casa' : '¿Qué quieres mantener encendido?'}
-      >
-        {simpleMode
-          ? 'Partimos de una estimación. Quita lo que no tienes y añade los equipos que sí utilizas.'
-          : 'Los valores son los habituales. Si conoces los de tu equipo, ajústalos.'}
-      </ScreenHeading>
+      {!hideHeading && (
+        <ScreenHeading
+          label={simpleMode ? '05 / Comprobar kit' : '01 / Mi casa · Equipos'}
+          icon="plug"
+          title={simpleMode ? 'Ajusta los equipos de tu casa' : '¿Qué quieres mantener encendido?'}
+        >
+          {simpleMode
+            ? 'Partimos de una estimación. Quita lo que no tienes y añade los equipos que sí utilizas.'
+            : 'Los valores son los habituales. Si conoces los de tu equipo, ajústalos.'}
+        </ScreenHeading>
+      )}
 
       <div className="household-equipment">
         {startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
