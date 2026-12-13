@@ -191,7 +191,7 @@ export function createKitSelectionPriority(catalog: CatalogInput, params: Design
 }
 
 const batterySignature = (b: BatterySpec, priced: boolean) =>
-  [b.brand, b.model, b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
+  [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
 
 /** Tamaño de un kit en las tres magnitudes que se comparan entre niveles. */
 export interface KitSize {
@@ -305,6 +305,8 @@ export interface RecommendOptions {
    * repetir la misma combinación de equipos.
    */
   previous?: Kit;
+  /** Modelos ya recomendados en niveles anteriores, aunque no sean consecutivos. */
+  excludedModelKeys?: ReadonlySet<string>;
 }
 
 export function recommend(
@@ -381,15 +383,17 @@ function recommendTier(
   // La escalera sigue creciendo si el catálogo lo permite. Dentro de cada
   // fase se prioriza el menor almacenamiento utilizable, luego PV e inversor.
   const floorSize = options.previous ? kitSize(options.previous) : null;
+  const excludedModelKeys = new Set(options.excludedModelKeys ?? []);
+  if (options.previous) excludedModelKeys.add(kitModelIdentity(options.previous));
   const strictFloor: Floor | undefined = floorSize
-    ? { size: floorSize, step: MIN_SIZE_STEP }
+    ? { size: floorSize, step: MIN_SIZE_STEP, excludedModelKeys }
     : undefined;
-  const distinctFloor: Floor | undefined = floorSize && options.previous
+  const distinctFloor: Floor | undefined = floorSize
     ? {
         size: floorSize,
         step: 0,
-        excludedKitKeys: new Set([kitIdentity(options.previous)]),
-        excludedModelKeys: new Set([kitModelIdentity(options.previous)]),
+        excludedKitKeys: options.previous ? new Set([kitIdentity(options.previous)]) : undefined,
+        excludedModelKeys,
       }
     : undefined;
   let best: ReturnType<typeof bestByCapacity> = null;
@@ -467,12 +471,25 @@ export function createRecommendationSequence(
   tiers: readonly RecommendationTierId[] = TIER_IDS,
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
+  const usedModelKeys = new Set<string>();
+  if (initialPrevious) usedModelKeys.add(kitModelIdentity(initialPrevious));
   const generate = createCandidateGenerator(params);
   return {
     next: () => {
       const tier = tiers[results.length];
       if (!tier) return undefined;
-      const result = recommendTier(household, catalog, params, tier, { previous: lastKit(results) ?? initialPrevious }, generate);
+      const result = recommendTier(
+        household,
+        catalog,
+        params,
+        tier,
+        {
+          previous: lastKit(results) ?? initialPrevious,
+          excludedModelKeys: usedModelKeys,
+        },
+        generate,
+      );
+      if (result.kit) usedModelKeys.add(kitModelIdentity(result.kit));
       results.push(result);
       return result;
     },
