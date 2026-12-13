@@ -473,7 +473,13 @@ function recommendTier(
   const blackoutAssessment = assessBlackout(profile, params, kit);
   const { continuousW, peakW } = electricalDemand(profile, params);
   const { status: technicalStatus } = checkInverterCompatibility({ ...kit, continuousW, peakW, ...voltageRequirements, params });
-  const status = technicalStatus === 'verified' && powerStatus !== 'verified' ? 'partial' : technicalStatus;
+  // Cualquier ficha sintética se presenta como parcial aunque todos sus campos
+  // estén completos: valores inventados para prueba nunca equivalen a una
+  // verificación de fabricante.
+  const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
+  const status = hasSyntheticEquipment || powerStatus !== 'verified'
+    ? 'partial'
+    : technicalStatus;
   return {
     tier,
     kit: {
