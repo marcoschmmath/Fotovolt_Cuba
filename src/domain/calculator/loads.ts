@@ -207,20 +207,38 @@ export function householdEnergySummary(
  * que sí están activos en ese mismo instante. No suma el arranque de equipos
  * que trabajan en franjas diferentes.
  */
-export function maxSimultaneousWithStartSurges(
-  spans: ReadonlyArray<{ id: string; powerW: number; from: number; to: number }>,
+export interface SimultaneousSurgePeakLoad {
+  id: string;
+  name: string;
+  kind: 'appliance' | 'cooking';
+  runningW: number;
+  surgeExtraW: number;
+  surgeW: number;
+}
+
+export interface SimultaneousSurgePeak {
+  peakW: number;
+  atHour?: number;
+  loads: SimultaneousSurgePeakLoad[];
+}
+
+/**
+ * Devuelve el instante de mayor envolvente de diseño. Cada margen de arranque
+ * se añade una sola vez por equipo activo, aunque sus tramos estén divididos
+ * por los límites de los intervalos de simulación.
+ */
+export function maxSimultaneousWithStartSurgesDetails(
+  spans: ReadonlyArray<{ id: string; name: string; powerW: number; from: number; to: number; kind?: 'appliance' | 'cooking' }>,
   surgeExtraById: ReadonlyMap<string, number>,
-): number {
-  if (spans.length === 0) return 0;
+): SimultaneousSurgePeak {
+  if (spans.length === 0) return { peakW: 0, loads: [] };
   const edges = spans.flatMap((span) => [
-    { time: span.from, starts: true, id: span.id, powerW: span.powerW },
-    { time: span.to, starts: false, id: span.id, powerW: span.powerW },
+    { time: span.from, starts: true, id: span.id, name: span.name, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
+    { time: span.to, starts: false, id: span.id, name: span.name, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
   ]).sort((a, b) => a.time - b.time || Number(a.starts) - Number(b.starts));
 
-  const activeCounts = new Map<string, number>();
-  let runningW = 0;
-  let surgeW = 0;
-  let peakW = 0;
+  const active = new Map<string, { count: number; name: string; kind: 'appliance' | 'cooking'; runningW: number }>();
+  let peak: SimultaneousSurgePeak = { peakW: 0, loads: [] };
   let index = 0;
   while (index < edges.length) {
     const time = edges[index].time;
@@ -232,24 +250,51 @@ export function maxSimultaneousWithStartSurges(
 
     // Los tramos que terminan dejan de contar antes de añadir los nuevos.
     for (const edge of sameTime.filter((item) => !item.starts)) {
-      runningW -= edge.powerW;
-      const count = (activeCounts.get(edge.id) ?? 0) - 1;
-      if (count <= 0) {
-        activeCounts.delete(edge.id);
-        surgeW -= surgeExtraById.get(edge.id) ?? 0;
-      } else {
-        activeCounts.set(edge.id, count);
-      }
+      const current = active.get(edge.id);
+      if (!current) continue;
+      current.count -= 1;
+      current.runningW -= edge.powerW;
+      if (current.count <= 0) active.delete(edge.id);
     }
     for (const edge of sameTime.filter((item) => item.starts)) {
-      runningW += edge.powerW;
-      const count = activeCounts.get(edge.id) ?? 0;
-      if (count === 0) surgeW += surgeExtraById.get(edge.id) ?? 0;
-      activeCounts.set(edge.id, count + 1);
+      const current = active.get(edge.id);
+      if (current) {
+        current.count += 1;
+        current.runningW += edge.powerW;
+      } else {
+        active.set(edge.id, {
+          count: 1,
+          name: edge.name,
+          kind: edge.kind,
+          runningW: edge.powerW,
+        });
+      }
     }
-    peakW = Math.max(peakW, runningW + surgeW);
+
+    const loads = [...active.entries()].map(([id, item]) => {
+      const surgeExtraW = Math.max(0, surgeExtraById.get(id) ?? 0);
+      return {
+        id,
+        name: item.name,
+        kind: item.kind,
+        runningW: Math.max(0, item.runningW),
+        surgeExtraW,
+        surgeW: Math.max(0, item.runningW) + surgeExtraW,
+      };
+    }).filter((item) => item.runningW > 1e-9);
+    const peakW = loads.reduce((sum, load) => sum + load.runningW + load.surgeExtraW, 0);
+    if (peakW > peak.peakW + 1e-6) {
+      peak = { peakW, atHour: time, loads };
+    }
   }
-  return Math.max(0, peakW);
+  return peak;
+}
+
+export function maxSimultaneousWithStartSurges(
+  spans: ReadonlyArray<{ id: string; name: string; powerW: number; from: number; to: number }>,
+  surgeExtraById: ReadonlyMap<string, number>,
+): number {
+  return maxSimultaneousWithStartSurgesDetails(spans, surgeExtraById).peakW;
 }
 
 export function electricalDemand(
