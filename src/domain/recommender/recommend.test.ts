@@ -87,7 +87,7 @@ describe('recommend', () => {
   it('una potencia estimada no se presenta como una ficha plenamente verificada', () => {
     const knownProfile = house({ appliances: [appliance({ hoursPerDay: 2 })], activities: [] });
     const estimatedProfile = { ...knownProfile, appliances: [{ ...knownProfile.appliances[0], instantaneousPowerSource: 'estimated' as const }] };
-    expect(recommend(knownProfile, catalog, params, 'normal').kit).not.toBeNull();
+    expect(recommend(knownProfile, catalog, params, 'normal').kit?.status).toBe('partial');
     expect(recommend(estimatedProfile, catalog, params, 'normal').kit?.status).toBe('partial');
   });
 
