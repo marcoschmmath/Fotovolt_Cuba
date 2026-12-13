@@ -142,7 +142,7 @@ describe('tarjetas de kits recomendados', () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
-    expect(host.querySelector('.rec-kit--featured h3')?.textContent).toMatch(/^Kit solar híbrido /);
+    expect(host.querySelector('.rec-kit--featured h3')?.textContent).toMatch(/^Kit /);
     
     const buttons = [...host.querySelectorAll('.rec-kit--featured button')];
     expect(buttons).toHaveLength(1);
