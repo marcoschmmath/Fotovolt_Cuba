@@ -6,7 +6,7 @@ import { withCatalogEquipment } from '../domain/catalog/equipmentDefaults';
 export function EquipmentBoundary({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }) {
   const { equipmentReady, prepareEquipment } = useApp();
   useLayoutEffect(() => {
-    if (!equipmentReady) prepareEquipment(withVerifiedEquipment);
+    if (!equipmentReady) prepareEquipment(withCatalogEquipment);
   }, [equipmentReady, prepareEquipment]);
   return equipmentReady ? children : fallback;
 }
