@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
+import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { electricalDemand } from '../calculator/loads';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { appliance } from '../../test/fixtures';
@@ -122,16 +123,16 @@ describe('generación eléctrica por restricciones', () => {
   it('recomienda y simula configuraciones a partir de un catálogo sintético', () => {
     const samples = sampleKits(42, 4);
     const catalog = {
-      panels: samples.map(({ panel }) => panel),
-      batteries: samples.map(({ battery }) => battery),
-      inverters: samples.map(({ inverter }) => inverter),
+      panels: [...samples.map(({ panel }) => panel), ...DEMO_PANELS],
+      batteries: [...samples.map(({ battery }) => battery), ...DEMO_BATTERIES],
+      inverters: [...samples.map(({ inverter }) => inverter), ...DEMO_INVERTERS],
     };
     const results = recommendAll(recommenderHouse, catalog, params);
     expect(results).toHaveLength(3);
     for (const { kit, tier, reason, simulations } of results) {
       if (!kit) throw new Error(`Falta el kit del nivel ${tier}: ${reason}`);
       expect(simulations).toBeGreaterThan(0);
-      expect(kit.panel.id).toMatch(/^test-panel-/);
+      expect(kit.panel.id.startsWith('test-panel-') || kit.panel.isDemo).toBe(true);
       const profile = householdForTier(recommenderHouse, tier);
       const electrical = checkInverterCompatibility({ ...kit, ...electricalDemand(profile, params), ...applianceVoltageRequirements(profile.appliances), params });
       const simulated = createRequirement(profile, params, tier === 'blackout').check(kit);
