@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createQuickHouseholdProfile, QUICK_PROFILES } from './quickProfiles';
 import { householdForTier } from './tiers';
+import { electricalDemand } from '../calculator/loads';
+import { systemParams } from '../system/types';
 
 describe('perfiles rápidos para la primera recomendación', () => {
   it('ofrece tres niveles comprensibles sin pedir equipos uno por uno', () => {
@@ -28,6 +30,16 @@ describe('perfiles rápidos para la primera recomendación', () => {
         'Televisión', 'Portátil', 'Arrocera familiar',
       ]),
     );
+  });
+
+  it('asocia la arrocera familiar al almuerzo y la comida, y suma su demanda al dimensionar', () => {
+    const profile = createQuickHouseholdProfile('comfort');
+    const riceCooker = profile.appliances.find((item) => item.name === 'Arrocera familiar')!;
+    const normal = householdForTier(profile, 'normal');
+    const riceMeals = normal.activities.filter((activity) => activity.applianceIds.includes(riceCooker.id));
+
+    expect(riceMeals.map((activity) => activity.id)).toEqual(['lunch', 'dinner']);
+    expect(electricalDemand(normal, systemParams()).continuousW).toBeGreaterThan(1000);
   });
 
   it('el perfil de casa completa conserva también las cargas de mayor potencia', () => {
