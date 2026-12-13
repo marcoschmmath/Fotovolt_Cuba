@@ -5,7 +5,7 @@ export type Theme = 'white' | 'black';
 export const THEME_STORAGE_KEY = 'fotovolt:theme:v1';
 
 export const THEME_META: Record<Theme, { label: string; shortLabel: string; color: string }> = {
-  white: { label: 'Claro', shortLabel: 'Claro', color: '#e9efed' },
+  white: { label: 'Claro', shortLabel: 'Claro', color: '#ffffff' },
   black: { label: 'Negro', shortLabel: 'Negro', color: '#080d15' },
 };
 
