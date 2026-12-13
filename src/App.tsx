@@ -123,7 +123,7 @@ function headerTitle(path: string): string {
 function backTarget({ path, id, desde, kit, hogar, perfil }: ReturnType<typeof parse>): string {
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
-  if (path === '/resultado-kit') return id ? `/comprobar?id=${id}` : '/necesidades';
+  if (path === '/resultado-kit') return id ? `/comprobar?id=${id}&desde=${encodeURIComponent(desde ?? '/necesidades')}` : '/necesidades';
   if (path === '/necesidades') return '/';
   if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? `/hogar?id=${hogar}` : '/necesidades';
   if (path === '/comprobar') {
