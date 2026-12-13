@@ -15,6 +15,7 @@ import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
 import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
 import './kit-check.css';
+import './recommendations/kits.css';
 
 type CheckState =
   | { kind: 'idle' }
