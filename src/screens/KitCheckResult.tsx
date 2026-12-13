@@ -131,7 +131,7 @@ function KitCheckResultView({
     <div className="stack kit-check-result-screen">
       <ScreenHeading
         label="RESULTADO DE LA COMPROBACIÓN"
-        icon={kitCheckResult.kind === 'passed' ? 'check-circle' : 'alert-circle'}
+        icon={kitCheckResult.kind === 'passed' ? 'check-circle' : 'warning'}
         title={title}
       >
         {description}
