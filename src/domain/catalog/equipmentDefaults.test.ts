@@ -52,6 +52,7 @@ describe('catálogo local para recomendaciones', () => {
     const base = createInitialState();
     base.inverters.unshift({
       ...DEMO_INVERTERS[0],
+      ratedW: 777,
       maxPvChargeA: undefined,
       gridChargerA: undefined,
       mppt: [],
@@ -63,6 +64,7 @@ describe('catálogo local para recomendaciones', () => {
     const inverter = prepared.inverters.find((item) => item.id === DEMO_INVERTERS[0].id)!;
     const battery = prepared.batteries.find((item) => item.id === VERIFIED_BATTERIES[0].id)!;
 
+    expect(inverter.ratedW).toBe(777);
     expect(inverter.maxPvChargeA).toBe(DEMO_INVERTERS[0].maxPvChargeA);
     expect(inverter.gridChargerA).toBe(DEMO_INVERTERS[0].gridChargerA);
     expect(inverter.mppt.length).toBeGreaterThan(0);
