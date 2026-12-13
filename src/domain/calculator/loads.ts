@@ -207,7 +207,7 @@ export function householdEnergySummary(
  * que sí están activos en ese mismo instante. No suma el arranque de equipos
  * que trabajan en franjas diferentes.
  */
-function maxSimultaneousWithStartSurges(
+export function maxSimultaneousWithStartSurges(
   spans: ReadonlyArray<{ id: string; powerW: number; from: number; to: number }>,
   surgeExtraById: ReadonlyMap<string, number>,
 ): number {
