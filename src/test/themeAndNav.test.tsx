@@ -149,24 +149,26 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(window.location.hash).toBe('#/necesidades');
   });
 
-  it('muestra el progreso general desde el inicio hasta el resultado', async () => {
+  it('muestra el progreso solo durante la configuración y permite volver a etapas completadas', async () => {
     await mountApp('#/');
-    let progress = host.querySelector<HTMLElement>('.workflow-progress');
-    expect(progress?.textContent).toContain('Inicio');
-    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0');
+    expect(host.querySelector('.workflow-progress')).toBeNull();
+    expect(host.querySelector('.home-hero__image')).not.toBeNull();
 
     await mountApp('#/necesidades');
-    progress = host.querySelector<HTMLElement>('.workflow-progress');
-    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
+    let progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.textContent).toContain('Necesidades');
+    expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(4);
+    expect(progress?.querySelector<HTMLButtonElement>('.workflow-progress__labels button')?.disabled).toBe(false);
 
     await mountApp('#/recomendar?perfil=comfort');
     progress = host.querySelector<HTMLElement>('.workflow-progress');
-    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('2');
+    const previousStep = progress?.querySelector<HTMLButtonElement>('.workflow-progress__segment.is-complete:enabled');
+    expect(previousStep).toBeDefined();
+    await click(previousStep!);
+    expect(window.location.hash).toBe('#/necesidades');
 
     await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');
-    progress = host.querySelector<HTMLElement>('.workflow-progress');
-    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('4');
-    expect(progress?.textContent).toContain('Resultado');
+    expect(host.querySelector('.workflow-progress')).toBeNull();
   });
 
   it('sincroniza el estado activo en navegación superior e inferior', async () => {
