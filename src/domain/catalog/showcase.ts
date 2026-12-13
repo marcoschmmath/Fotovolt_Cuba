@@ -202,7 +202,8 @@ type ProvisionalCompletion =
 
 const PROVISIONAL_COMPLETIONS: Record<string, ProvisionalCompletion> = {
   'post-batt-must-25v-200ah': {
-    maxDischargeA: 150,
+    // 40 A de carga recomendada × 25,6 V; descarga limitada por 3,5 kW.
+    maxChargeW: 1024, maxDischargeA: 137,
   },
   'post-batt-felicity-4-38': {
     capacityAh: 171, chemistry: 'LiFePO₄', dod: 0.95,
