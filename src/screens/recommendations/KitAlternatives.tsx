@@ -4,6 +4,7 @@ import { kitKey } from '../../domain/recommender/groups';
 import type { CatalogInput } from '../../domain/recommender/recommend';
 import type { HouseholdProfile } from '../../domain/household/types';
 import { systemParams } from '../../domain/system/types';
+import { Button } from '../../ui/components';
 import { KitCard } from './KitCard';
 
 export function KitAlternatives({ household, panels, batteries, inverters, main, omittedKeys, onSelect }: CatalogInput & {
@@ -13,10 +14,12 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
   onSelect: (choice: KitChoice) => void;
 }) {
   const [alternatives, setAlternatives] = useState<KitChoice[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const { kit, tier } = main;
 
   useEffect(() => {
     setAlternatives(null);
+    setShowAll(false);
     const search = alternativeSearch(household, { panels, batteries, inverters }, systemParams(),
       { kit, tier }, new Set(omittedKeys));
     let timer = 0;
@@ -31,36 +34,37 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
     return () => window.clearTimeout(timer);
   }, [household, panels, batteries, inverters, kit, tier, omittedKeys]);
 
+  const visible = alternatives?.slice(0, showAll ? undefined : 2) ?? [];
+
   return (
     <>
       <section className="rec-kit-section" aria-labelledby="rec-kit-alternatives-title">
         <header className="rec-kit-section__header">
           <div>
-            <h2 id="rec-kit-alternatives-title">Alternativas de tamaño similar</h2>
-            <p>{alternatives?.length
-              ? 'Para los mismos consumos que el kit principal, con otras combinaciones de equipos.'
-              : alternatives
-                ? 'No encontramos otras configuraciones de capacidad similar en tu catálogo.'
-                : 'Buscando otras combinaciones de equipos…'}</p>
+            <h2 id="rec-kit-alternatives-title">Otros modelos</h2>
+            <p>Configuraciones similares con otros equipos.</p>
           </div>
           {alternatives && <span className="rec-kit-section__count">{alternatives.length} opciones</span>}
         </header>
-        {alternatives && alternatives.length > 0 && (
+        {alternatives === null && (
+          <p className="field__hint" role="status">Buscando otros modelos…</p>
+        )}
+        {visible.length > 0 && (
           <ul className="rec-kit-list">
-            {alternatives.map((choice, index) => (
+            {visible.map((choice, index) => (
               <li key={kitKey(choice.kit)}>
-                <KitCard kit={choice.kit} title={`Alternativa ${index + 1}`}
-                  description={`${choice.kit.inverter.brand} ${choice.kit.inverter.model}`}
-                  onSelect={() => onSelect(choice)} />
+                <KitCard kit={choice.kit} title="Casa normal"
+                  description="" onSelect={() => onSelect(choice)} />
               </li>
             ))}
           </ul>
         )}
+        {alternatives && alternatives.length > 2 && (
+          <Button variant="outline" full onClick={() => setShowAll((current) => !current)}>
+            {showAll ? 'Ver menos kits' : 'Ver más kits'}
+          </Button>
+        )}
       </section>
-      <p className={alternatives === null ? 'field__hint' : 'sr-only'} role="status">
-        {alternatives === null ? 'Buscando alternativas en tu catálogo…' :
-          alternatives.length ? `Alternativas encontradas: ${alternatives.length}.` : 'No se encontraron alternativas de tamaño similar.'}
-      </p>
     </>
   );
 }
