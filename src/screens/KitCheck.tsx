@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useApp } from '../app/AppContext';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../domain/calculator/loads';
@@ -20,9 +21,10 @@ import './recommendations/kits.css';
 type CheckState =
   | { kind: 'idle' }
   | { kind: 'checking' }
-  | { kind: 'passed'; dailyKwh: number; peakW: number }
+  | { kind: 'passed'; dailyKwh: number; peakW: number; blackoutPassed: boolean; blackoutRequired: boolean }
   | { kind: 'searching'; reason: string }
-  | { kind: 'failed'; reason: string; recommendations: Recommendation[] };
+  | { kind: 'failed'; reason: string; recommendations: Recommendation[] }
+  | { kind: 'error'; message: string };
 
 function SelectedKit({ kit }: { kit: Kit }) {
   return (
@@ -38,7 +40,7 @@ function SelectedKit({ kit }: { kit: Kit }) {
   );
 }
 
-export function KitCheck({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
+function KitCheckScreen({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
   const { state, patch } = useApp();
   const system = state.installations.find((item) => item.id === installationId) ?? null;
   const household = system
@@ -76,6 +78,7 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
   }
 
   function checkSelectedKit() {
+    if (check.kind === 'checking' || check.kind === 'searching') return;
     const fullHousehold: HouseholdProfile = {
       ...household!,
       appliances,
@@ -84,76 +87,99 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
     const fullSystem = saveHouseholdAndSystem(fullHousehold);
     setCheck({ kind: 'checking' });
 
-    // Dejamos que React pinte el estado de comprobación antes de ejecutar las
-    // simulaciones del motor existente.
+    // Permitimos que React pinte el estado antes de ejecutar la evaluación.
+    // Los errores del motor se muestran aquí: un fallo nunca debe parecer que
+    // el botón no respondió.
     window.setTimeout(() => {
-      const evaluation = evaluateSystem({
-        household: fullHousehold,
-        system: fullSystem,
-        panel: panel!,
-        battery: battery!,
-        inverter: inverter!,
-      });
-      const outcome = evaluation.behaviors.usual;
-      const technical = checkInverterCompatibility({
-        inverter: inverter!,
-        battery: battery!,
-        panel: panel!,
-        panelCount: fullSystem.panelCount,
-        batteryCount: fullSystem.batteryCount,
-        ...electricalDemand(fullHousehold, fullSystem.params),
-        ...applianceVoltageRequirements(fullHousehold.appliances),
-        params: fullSystem.params,
-      });
-
-      const returnScenariosPass =
-        outcome.balanceValid &&
-        !hasUnservedEnergy(outcome.unservedKwhWorst) &&
-        outcome.cookingMealsUnmetWorst === 0 &&
-        outcome.energySustainable;
-      const blackoutPass =
-        outcome.blackout.balanceValid &&
-        !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
-        outcome.blackout.cookingMealsUnmet === 0;
-      const needsAlternative = !returnScenariosPass || !blackoutPass || technical.status === 'incompatible';
-      const energy = householdEnergySummary(fullHousehold, fullSystem.params);
-      const demand = electricalDemand(fullHousehold, fullSystem.params);
-
-      if (!needsAlternative) {
-        setCheck({
-          kind: 'passed',
-          dailyKwh: energy.dailyKwh,
-          peakW: demand.peakW,
+      try {
+        const evaluation = evaluateSystem({
+          household: fullHousehold,
+          system: fullSystem,
+          panel: panel!,
+          battery: battery!,
+          inverter: inverter!,
         });
-        return;
+        const outcome = evaluation.behaviors.usual;
+        const technical = checkInverterCompatibility({
+          inverter: inverter!,
+          battery: battery!,
+          panel: panel!,
+          panelCount: fullSystem.panelCount,
+          batteryCount: fullSystem.batteryCount,
+          ...electricalDemand(fullHousehold, fullSystem.params),
+          ...applianceVoltageRequirements(fullHousehold.appliances),
+          params: fullSystem.params,
+        });
+
+        const returnScenariosPass =
+          outcome.balanceValid &&
+          !hasUnservedEnergy(outcome.unservedKwhWorst) &&
+          outcome.cookingMealsUnmetWorst === 0 &&
+          outcome.energySustainable;
+        const blackoutPass =
+          outcome.blackout.balanceValid &&
+          !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
+          outcome.blackout.cookingMealsUnmet === 0;
+        // Los niveles esencial y normal se diseñan para ventanas diarias de
+        // red. Sólo «Todo, aun sin corriente» exige además un apagón de 24 h.
+        const blackoutRequired = fullSystem.recommendationTier === 'blackout';
+        const needsAlternative =
+          !returnScenariosPass ||
+          (blackoutRequired && !blackoutPass) ||
+          technical.status === 'incompatible';
+        const energy = householdEnergySummary(fullHousehold, fullSystem.params);
+        const demand = electricalDemand(fullHousehold, fullSystem.params);
+
+        if (!needsAlternative) {
+          setCheck({
+            kind: 'passed',
+            dailyKwh: energy.dailyKwh,
+            peakW: demand.peakW,
+            blackoutPassed: blackoutPass,
+            blackoutRequired,
+          });
+          return;
+        }
+
+        const reasons = [
+          !returnScenariosPass ? 'La energía o la potencia del kit no cubre todos los horarios de retorno de la corriente.' : '',
+          blackoutRequired && !blackoutPass ? 'El kit no cubre todas las cargas estimadas durante 24 horas sin red.' : '',
+          technical.status === 'incompatible' ? 'Hay una restricción eléctrica que necesita otra configuración.' : '',
+        ].filter(Boolean);
+        setCheck({ kind: 'searching', reason: reasons.join(' ') });
+
+        const sequence = createRecommendationSequence(
+          fullHousehold,
+          { panels: state.panels, batteries: state.batteries, inverters: state.inverters },
+          fullSystem.params,
+          selectedKit,
+        );
+        const recommendations: Recommendation[] = [];
+        const next = () => {
+          window.setTimeout(() => {
+            try {
+              const result = sequence.next();
+              if (result) recommendations.push(result);
+              if (recommendations.length < TIER_IDS.length) {
+                next();
+                return;
+              }
+              setCheck({ kind: 'failed', reason: reasons.join(' '), recommendations });
+            } catch (error) {
+              setCheck({
+                kind: 'error',
+                message: error instanceof Error ? error.message : 'Ocurrió un error al buscar una configuración alternativa.',
+              });
+            }
+          }, 30);
+        };
+        next();
+      } catch (error) {
+        setCheck({
+          kind: 'error',
+          message: error instanceof Error ? error.message : 'Ocurrió un error al evaluar este kit. Revisa los equipos y vuelve a intentarlo.',
+        });
       }
-
-      const reasons = [
-        !returnScenariosPass ? 'La energía o la potencia del kit no cubre todos los horarios de retorno de la corriente.' : '',
-        !blackoutPass ? 'El kit no cubre todas las cargas estimadas durante 24 horas sin red.' : '',
-        technical.status === 'incompatible' ? 'Hay una restricción eléctrica que necesita otra configuración.' : '',
-      ].filter(Boolean);
-      setCheck({ kind: 'searching', reason: reasons.join(' ') });
-
-      const sequence = createRecommendationSequence(
-        fullHousehold,
-        { panels: state.panels, batteries: state.batteries, inverters: state.inverters },
-        fullSystem.params,
-        selectedKit,
-      );
-      const recommendations: Recommendation[] = [];
-      const next = () => {
-        window.setTimeout(() => {
-          const result = sequence.next();
-          if (result) recommendations.push(result);
-          if (recommendations.length < TIER_IDS.length) {
-            next();
-            return;
-          }
-          setCheck({ kind: 'failed', reason: reasons.join(' '), recommendations });
-        }, 30);
-      };
-      next();
     }, 30);
   }
 
@@ -215,6 +241,7 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
           setAppliances((current) => typeof change === 'function' ? change(current) : change);
           setCheck({ kind: 'idle' });
         }}
+        nextDisabled={check.kind === 'checking' || check.kind === 'searching'}
         onNext={checkSelectedKit}
       />
 
@@ -230,7 +257,12 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
           <span className="kit-check-result__icon">✓</span>
           <h2>Este kit parece cubrir tus necesidades</h2>
           <p>Consumo estimado: <strong>{fmtKwh(check.dailyKwh)} al día</strong>. Potencia simultánea estimada: <strong>{fmtW(check.peakW)}</strong>.</p>
-          <p>Con las potencias medias y los consumos aproximados de los equipos seleccionados, este kit parece cubrir las necesidades indicadas. Hemos supuesto 110 V en los equipos habituales y 220 V en los aires acondicionados. Contacta al instalador para confirmar las potencias de placa, los arranques y las conexiones antes de instalar.</p>
+          <p>Con las potencias medias y los consumos aproximados de los equipos seleccionados, este kit cubre el perfil y los escenarios de red exigidos por su nivel. Contacta al instalador para confirmar las potencias de placa, los arranques y las conexiones antes de instalar.</p>
+          {!check.blackoutRequired && (
+            <Note level="info">
+              La autonomía de 24 horas sin red es una prueba adicional, no un requisito de este nivel. {check.blackoutPassed ? 'Este kit también supera esa prueba.' : 'Este kit no supera esa prueba de autonomía completa; no invalida su resultado para el nivel seleccionado.'}
+            </Note>
+          )}
           <Note level="info">
             Esta orientación no es una certificación de compatibilidad eléctrica. El instalador debe revisar la instalación y los datos reales antes de confirmar el kit.
           </Note>
@@ -246,6 +278,14 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
           <strong>Este kit necesita una solución mayor.</strong>
           <span>{check.reason} Buscando alternativas con los datos completos de tu casa…</span>
         </div>
+      )}
+
+      {check.kind === 'error' && (
+        <section className="kit-check-result" aria-live="assertive">
+          <h2>No se pudo completar la comprobación</h2>
+          <p>{check.message}</p>
+          <Button variant="outline" onClick={() => setCheck({ kind: 'idle' })}>Volver a intentarlo</Button>
+        </section>
       )}
 
       {check.kind === 'failed' && (
@@ -279,4 +319,9 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
       )}
     </div>
   );
+}
+
+
+export function KitCheck(props: Parameters<typeof KitCheckScreen>[0]) {
+  return <EquipmentBoundary><KitCheckScreen {...props} /></EquipmentBoundary>;
 }
