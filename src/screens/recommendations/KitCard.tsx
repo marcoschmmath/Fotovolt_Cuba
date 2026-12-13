@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { RecommendedKit } from '../../domain/recommender/recommend';
 import { Button, fmt, fmtW } from '../../ui/components';
+import { Icon } from '../../ui/icons';
 
 interface KitCardProps {
   kit: RecommendedKit;
@@ -11,52 +12,54 @@ interface KitCardProps {
 
 function inverterCapacity(watts: number): string {
   return watts >= 1000
-    ? `${fmt(watts / 1000, watts % 1000 === 0 ? 0 : 2)} kW`
+    ? fmt(watts / 1000, watts % 1000 === 0 ? 0 : 2) + ' kW'
     : fmtW(watts);
 }
 
 function solarCapacity(watts: number): string {
   return watts >= 1000
-    ? `${fmt(watts / 1000, 2)} kWp`
-    : `${fmt(watts, 0)} W`;
+    ? fmt(watts / 1000, 2) + ' kWp'
+    : fmt(watts, 0) + ' W';
 }
 
 function shortTierName(title: string): string {
   const normalized = title.toLocaleLowerCase('es');
-  if (normalized.includes('imprescindible')) return 'Esencial';
-  if (normalized.includes('todo') || normalized.includes('corriente')) return 'Ampliado';
-  if (normalized.includes('recomendado') && !normalized.includes('imprescindible')) return 'Recomendado';
-  return 'Equilibrado';
+  if (normalized.includes('imprescindible')) return 'Lo imprescindible';
+  if (normalized.includes('todo') || normalized.includes('corriente')) return 'Todo sin red';
+  if (normalized.includes('normal')) return 'Casa normal';
+  if (normalized.includes('recomendado')) return 'Recomendado';
+  return 'Kit orientativo';
 }
 
+/** Una tarjeta de catálogo: modelo, estado, tres datos y acceso a la ficha. */
 export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps) {
   const heading = useId();
   const { inverter, battery, batteryCount, panel, panelCount, price } = kit;
   const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo);
-  const productName = `Kit ${shortTierName(title)} · ${inverter.brand}`;
-  const subtitle = demo
-    ? '✓ Configuración de prueba'
-    : kit.status === 'verified'
-      ? '✓ Kit completo · Datos revisados'
-      : 'Configuración orientativa · Revisión pendiente';
+  const productName = demo
+    ? 'Kit solar híbrido ' + inverterCapacity(inverter.ratedW)
+    : 'Kit ' + inverter.brand + ' ' + inverter.model;
+  const subtitle = shortTierName(title) + ' · ' + (
+    demo
+      ? 'Equipo de prueba'
+      : kit.status === 'verified'
+        ? 'Datos revisados'
+        : 'Configuración orientativa'
+  );
 
   const specs = [
-    { key: 'battery', label: 'Batería', value: `${fmt(batteryCount * battery.nominalKwh, 2)} kWh` },
+    { key: 'battery', label: 'Batería', value: fmt(batteryCount * battery.nominalKwh, 2) + ' kWh' },
     { key: 'inverter', label: 'Inversor', value: inverterCapacity(inverter.ratedW) },
     { key: 'solar', label: 'Solar', value: solarCapacity(panelCount * panel.powerW) },
   ];
 
   return (
-    <article className={`rec-kit${feature ? ' rec-kit--featured' : ''}`} aria-labelledby={heading}>
+    <article className={'rec-kit' + (feature ? ' rec-kit--featured' : '')} aria-labelledby={heading}>
       <div className="rec-kit__visual" aria-hidden="true">
-        <div className="rec-kit__product-shot">
-          <div className="rec-kit__array">
-            <span /><span /><span />
-          </div>
-          <div className="rec-kit__hardware">
-            <span className="rec-kit__battery"><i /></span>
-            <span className="rec-kit__inverter"><i /><i /><i /></span>
-          </div>
+        <Icon name="solar-panel" size={36} className="rec-kit__visual-panel" />
+        <div className="rec-kit__visual-parts">
+          <Icon name="battery" size={25} />
+          <Icon name="inverter" size={25} />
         </div>
       </div>
 
@@ -66,9 +69,7 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
             <h3 id={heading}>{productName}</h3>
             {feature && <span className="rec-kit__recommended">Recomendado</span>}
           </div>
-          <p className="rec-kit__subtitle">
-            {subtitle}
-          </p>
+          <p className="rec-kit__subtitle" title={subtitle}>{subtitle}</p>
         </header>
 
         <dl className="rec-kit__specs">
@@ -82,7 +83,14 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
 
         <footer className="rec-kit__footer">
           {price && <p>{price.currency} {fmt(price.amount, Number.isInteger(price.amount) ? 0 : 2)}</p>}
-          <Button variant="primary" onClick={onSelect} aria-describedby={heading} icon="chevron" trailing>
+          <Button
+            variant="primary"
+            onClick={onSelect}
+            aria-label={'Ver detalles de ' + productName}
+            aria-describedby={heading}
+            icon="chevron"
+            trailing
+          >
             Ver detalles
           </Button>
         </footer>
