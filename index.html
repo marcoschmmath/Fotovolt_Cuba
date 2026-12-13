@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#e9efed" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light dark" />
     <script>
       (function () {
@@ -11,23 +11,23 @@
           var t = localStorage.getItem('fotovolt:theme:v1') === 'black' ? 'black' : 'white';
           document.documentElement.dataset.theme = t;
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.content = t === 'black' ? '#080d15' : '#e9efed';
+          if (m) m.content = t === 'black' ? '#080d15' : '#ffffff';
         } catch (e) {}
       })();
     </script>
     <style>
       :root, :root[data-theme="white"] {
         color-scheme: light;
-        --init-bg: #e9efed;
-        --init-deep: #dde7e3;
-        --init-surface: #f8faf8;
-        --init-border: #bdcbc4;
-        --init-text: #1a2f2a;
-        --init-muted: #526b63;
-        --init-primary: #12665a;
+        --init-bg: #ffffff;
+        --init-deep: #f5f7fa;
+        --init-surface: #ffffff;
+        --init-border: #cbd5e2;
+        --init-text: #17263c;
+        --init-muted: #4b5e76;
+        --init-primary: #204bb7;
         --init-primary-ink: #ffffff;
-        --init-glow-one: rgba(18, 102, 90, .10);
-        --init-glow-two: rgba(214, 160, 72, .10);
+        --init-glow-one: rgba(32, 75, 183, .065);
+        --init-glow-two: rgba(39, 188, 231, .045);
         --init-solar: #815013;
       }
       :root[data-theme="black"] {
