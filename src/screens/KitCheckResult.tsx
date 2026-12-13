@@ -1,6 +1,5 @@
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useApp } from '../app/AppContext';
-import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
 import type { Recommendation } from '../domain/recommender/recommend';
 import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
 import { uid } from '../domain/persistence/storage';
