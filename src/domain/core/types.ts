@@ -108,6 +108,8 @@ export interface PanelSpec {
   currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
+  /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
+  isDemo?: boolean;
   isReference?: boolean;
   note?: string;
 }
@@ -148,6 +150,8 @@ export interface InverterSpec {
   currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
+  /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
+  isDemo?: boolean;
   isReference?: boolean;
   note?: string;
 }
@@ -171,6 +175,8 @@ export interface BatterySpec {
   currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
+  /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
+  isDemo?: boolean;
   isReference?: boolean;
   note?: string;
 }
