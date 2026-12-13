@@ -206,6 +206,9 @@ describe('tarjetas de kits recomendados', () => {
       expect(host.textContent).toContain('Condiciones de la simulación');
       expect(host.textContent).toContain('Elegir horario de red');
       expect(host.textContent).toContain('Potencia que pide la casa y aporte del inversor');
+      expect(host.textContent).toContain('Picos de funcionamiento y arranque');
+      expect(host.textContent).toContain('Potencia continua:');
+      expect(host.textContent).toContain('Pico de diseño con arranques coincidentes:');
       expect(host.textContent).toContain('Carga de la batería');
     } finally {
       vi.unstubAllGlobals();
