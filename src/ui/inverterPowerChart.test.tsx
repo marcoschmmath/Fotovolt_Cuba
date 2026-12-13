@@ -53,6 +53,23 @@ describe('InverterPowerChart', () => {
     expect(html).toContain('>0 kW</text>');
   });
 
+  it('compara el pico de diseño con los límites continuo y transitorio de la ficha', () => {
+    const html = renderToStaticMarkup(<InverterPowerChart
+      intervals={[interval(800, 0, 1200, 12)]}
+      ratedW={1000}
+      surgeW={2000}
+      surgeSeconds={5}
+      designPeakW={1800}
+      designPeakAtHour={12}
+      startHour={8}
+    />);
+
+    expect(html).toContain('Potencia continua: 1 kW');
+    expect(html).toContain('Sobrecarga ficha: 2 kW durante 5 s');
+    expect(html).toContain('Pico de diseño con arranques: 1,8 kW a las 12:00');
+    expect(html).toMatch(/class="chart__limit chart__limit--surge"/);
+  });
+
   it('distingue un día sin potencia propia de la ausencia de datos', () => {
     const withZero = renderToStaticMarkup(<InverterPowerChart intervals={[interval(500, 500)]} ratedW={0} />);
     const empty = renderToStaticMarkup(<InverterPowerChart intervals={[]} ratedW={0} />);
