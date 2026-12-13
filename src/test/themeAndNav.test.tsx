@@ -88,10 +88,11 @@ describe('Solar Cell Design — tema y navegación', () => {
     const drawer = host.querySelector<HTMLElement>('#mobile-menu')!;
     expect(drawer).toBeTruthy();
     expect(drawer.textContent).toContain('Revisar una oferta');
-    expect(drawer.textContent).toContain('Catálogo de equipos');
     expect(drawer.textContent).toContain('Mis equipos');
-    expect(drawer.textContent).toContain('Aprender');
-    expect(drawer.textContent).toContain('Kits recomendados');
+    expect(drawer.textContent).toContain('Editar vivienda');
+    expect(drawer.textContent).toContain('Configurar sistema manualmente');
+    expect(drawer.textContent).toContain('Resultado detallado');
+    expect(drawer.textContent).toContain('Simulación animada');
 
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -132,6 +133,17 @@ describe('Solar Cell Design — tema y navegación', () => {
     const refreshedHeroCta = host.querySelector<HTMLButtonElement>('.home-hero__cta');
     expect(refreshedHeroCta?.textContent).toContain('Comenzar');
     await click(refreshedHeroCta!);
+    expect(window.location.hash).toBe('#/necesidades');
+  });
+
+  it('mantiene el recorrido nuevo separado de las herramientas avanzadas', async () => {
+    await mountApp('#/recomendar?perfil=comfort');
+    expect(host.querySelector('.topbar__cta')).toBeNull();
+    expect([...host.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
+      .toEqual(['Inicio', 'Kits', 'Equipos', 'Aprender', 'Instalador']);
+    expect(host.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
+
+    await click(host.querySelector('.bottom-nav button[aria-current="page"]')!);
     expect(window.location.hash).toBe('#/necesidades');
   });
 
