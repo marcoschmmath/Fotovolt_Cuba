@@ -89,10 +89,11 @@ describe('recursos y administración en Inicio', () => {
   });
 });
 
-describe('navegación inferior', () => {
-  it('«Mi casa» abre la casa guardada en lugar de crear otra', async () => {
+describe('herramientas avanzadas', () => {
+  it('«Editar vivienda» abre la casa guardada desde el menú secundario', async () => {
     await start(withHome());
-    await click(button('Mi casa'));
+    await click(button('Abrir menú'));
+    await click(button('Editar vivienda'));
     expect(window.location.hash).toBe('#/hogar?id=h1');
   });
 });
