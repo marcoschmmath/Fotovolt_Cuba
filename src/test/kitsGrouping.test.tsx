@@ -195,6 +195,16 @@ describe('tarjetas de kits recomendados', () => {
       expect(host.textContent).toContain('2.20 kW');
       expect(host.textContent).toContain('Pico de diseño con arranques');
       expect(host.textContent).toContain('autonomía de 24 horas sin red');
+
+      const detailedResults = [...host.querySelectorAll<HTMLButtonElement>('button')]
+        .find((button) => button.textContent?.includes('Ver escenarios y gráficas de energía'));
+      expect(detailedResults).toBeDefined();
+      act(() => detailedResults!.click());
+      await act(async () => vi.dynamicImportSettled());
+      await wait(500);
+      expect(window.location.hash).toMatch(/^#\/resultado\?id=/);
+      expect(host.textContent).toContain('Condiciones de la simulación');
+      expect(host.textContent).toContain('Elegir horario de red');
     } finally {
       vi.unstubAllGlobals();
     }
