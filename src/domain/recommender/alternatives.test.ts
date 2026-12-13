@@ -8,7 +8,7 @@ import { createRequirement } from './meets';
 import { kitSize, recommend } from './recommend';
 
 const params = systemParams();
-const reference = recommend(recommenderHouse, recommenderCatalog, params, 'essential');
+const reference = recommend(recommenderHouse, recommenderCatalog, params, 'normal');
 const main = reference.kit!;
 const alternativePanel = { ...main.panel, id: 'test-other-panel', model: 'Otra ficha de prueba' };
 const catalog = {
