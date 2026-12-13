@@ -212,17 +212,21 @@ export function assessBatteryBalance(
 export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
   const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;
   const maxInverterW = Math.max(...catalog.inverters.map((inverter) => inverter.ratedW), 0);
-  const pvWeight = maxInverterW + 1;
+  const batteryCountWeight = RECOMMENDER_LIMITS.maxBatteries + 1;
+  const pvWeight = (maxInverterW + 1) * batteryCountWeight;
   // Una diferencia de 1 Wh de almacenamiento utilizable domina cualquier
-  // diferencia posible de paneles e inversor dentro de los límites actuales.
-  const batteryWeight = (maxPvW + 1) * pvWeight + maxInverterW + 1;
+  // diferencia posible de paneles, inversor y número de módulos.
+  const batteryWeight = (maxPvW + 1) * pvWeight + (maxInverterW + 1) * batteryCountWeight;
   return (kit) => {
     const pack = batteryPack(kit.battery, kit.batteryCount, params);
     const usableAcWh = Math.round(
       pack.usableKwh * pack.dischargeEff * effectiveInverterEfficiency(kit.inverter, params) * 1000,
     );
     const pvW = kit.panelCount * kit.panel.powerW;
-    return usableAcWh * batteryWeight + pvW * pvWeight + kit.inverter.ratedW;
+    // Si la capacidad utilizable, FV e inversor empatan, preferir menos
+    // módulos evita bancos de cinco o seis baterías pequeñas innecesarios.
+    return usableAcWh * batteryWeight + pvW * pvWeight +
+      kit.inverter.ratedW * batteryCountWeight + kit.batteryCount;
   };
 }
 
