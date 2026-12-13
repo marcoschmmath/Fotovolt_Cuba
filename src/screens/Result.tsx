@@ -178,6 +178,11 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           {system.panelCount} × {panel.powerW} W de paneles, {system.batteryCount} × {battery.nominalKwh} kWh de batería e inversor de {fmtW(inverter.ratedW)}.
         </p>
         <BatteryDischargeSummary battery={battery} count={system.batteryCount} inverter={inverter} />
+        <dl className="figures result-flow__summary-metrics">
+          <div><dt>Cobertura en el peor caso</dt><dd>{coveragePercent(outcome.coverageWorst)}</dd></div>
+          <div><dt>Energía no suministrada</dt><dd>{fmtKwh(outcome.unservedKwhWorst)}</dd></div>
+          <div><dt>Uso medio de la red</dt><dd>{fmtKwh(outcome.gridKwhMedian)}</dd></div>
+        </dl>
       </section>
 
       {system.recommendationTier && (
