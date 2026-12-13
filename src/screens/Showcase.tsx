@@ -108,7 +108,9 @@ function EquipmentCard({ item, navigate }: { item: ShowcaseItem; navigate: (path
       <small>{sheet.rows.slice(0, 2).map((row) => row.value).join(' · ')}</small>
       <div className="showcase__meta">
         {offer ? <b>{money(offer)}</b> : <small>Sin precio publicado</small>}
-        {sheet.missing.length > 0 && <span className="showcase__flag">Ficha incompleta</span>}
+        {item.provisionalSpecs
+          ? <span className="showcase__flag">Datos provisionales</span>
+          : sheet.missing.length > 0 && <span className="showcase__flag">Ficha incompleta</span>}
       </div>
       <span className="showcase__card-action">Ver equipo <Icon name="chevron" size={16} /></span>
     </div>
