@@ -141,8 +141,10 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       i.householdProfileId === household.id && i.recommendationTier === tier &&
       i.panelId === kit.panel.id && i.panelCount === kit.panelCount &&
       i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id);
+    // Una vez guardada la selección rápida, conservar también el ID de
+    // la vivienda para no generar otro perfil al volver desde la comprobación.
     const returnPath = validQuickProfile
-      ? '/recomendar?perfil=' + validQuickProfile
+      ? '/recomendar?hogar=' + household.id + '&perfil=' + validQuickProfile
       : '/recomendar?hogar=' + household.id;
     if (existing) {
       patch({ activeHouseholdId: household.id, activeInstallationId: existing.id });
@@ -192,7 +194,11 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         icon="doc"
         className="rec-kit-learn-link"
         onClick={() => navigate('/aprender?tema=sistema&desde=' + encodeURIComponent(
-          validQuickProfile ? '/recomendar?perfil=' + validQuickProfile : '/recomendar?hogar=' + household.id,
+          validQuickProfile
+            ? householdId
+              ? '/recomendar?hogar=' + household.id + '&perfil=' + validQuickProfile
+              : '/recomendar?perfil=' + validQuickProfile
+            : '/recomendar?hogar=' + household.id,
         ))}
       >
         Aprender: conoce tu kit solar
