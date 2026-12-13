@@ -148,12 +148,12 @@ export default function App() {
   const isHome = route.path === '/' || route.path === '/mas';
   const selection = currentSelection(state);
 
+  // El progreso acompaña solo las pantallas de configuración; Inicio y Resultados
+  // conservan su propio diseño y navegación, sin duplicar indicadores.
   const flowRoutes: Record<string, number> = {
-    '/': 0, '/mas': 0,
     '/necesidades': 1, '/hogar': 1,
     '/recomendar': 2, '/instalacion': 2,
     '/comprobar': 3, '/simulacion': 3,
-    '/resultado-kit': 4, '/resultado': 4,
   };
   const flowStep = flowRoutes[route.path];
   const showWorkflowProgress = flowStep !== undefined;
@@ -331,7 +331,7 @@ export default function App() {
         <div className="workflow-progress" aria-label="Progreso general para configurar tu sistema solar">
           <div className="workflow-progress__meta">
             <strong>Tu sistema solar</strong>
-            <span>{flowStep === 0 ? 'Comienza aquí' : `${flowStep} de 4 etapas completadas`}</span>
+            <span>{flowStep === 0 ? 'Comienza aquí' : `Etapa ${flowStep} de 4`}</span>
           </div>
           <div className="workflow-progress__track" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={flowStep}>
             {([1, 2, 3, 4] as const).map((step) => <span key={step} className={step <= flowStep ? 'is-complete' : ''} />)}
