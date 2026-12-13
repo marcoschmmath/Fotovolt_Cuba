@@ -349,3 +349,50 @@
   .app--home .topbar__cta { transition: background 160ms ease, box-shadow 160ms ease, scale 160ms ease; }
   .btn.home-hero__cta:active { scale: 0.985; }
 }
+
+
+/* Inicio simplificado: una acción principal y contexto de vivienda reutilizable. */
+.home-hero__support {
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-wrap: balance;
+}
+.home-household-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: min(100%, 42rem);
+  justify-self: center;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.home-household-card__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.8rem;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+}
+.home-household-card__copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+}
+.home-household-card__copy strong { overflow-wrap: anywhere; }
+.home-household-card__copy span { color: var(--muted); font-size: 0.85rem; }
+.home-household-card__status {
+  margin-inline-start: auto;
+  color: var(--primary);
+  font-size: 0.75rem;
+  text-align: end;
+}
+.home-manage__hint { color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 30rem) {
+  .home-household-card { align-items: flex-start; flex-wrap: wrap; }
+  .home-household-card__status { width: 100%; margin-inline-start: 3.6rem; text-align: start; }
+}
