@@ -29,6 +29,12 @@ const QUICK_PROFILE_TIERS: Record<QuickProfileId, readonly RecommendationTierId[
   whole: TIER_IDS,
 };
 
+const QUICK_PROFILE_PRIMARY_TIER: Record<QuickProfileId, RecommendationTierId> = {
+  essential: 'essential',
+  comfort: 'normal',
+  whole: 'blackout',
+};
+
 const QUICK_PROFILE_TITLE: Record<QuickProfileId, string> = {
   essential: 'Lo esencial',
   comfort: 'Más comodidad',
@@ -127,6 +133,12 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const groups = useMemo(() => groupRecommendations(visibleResults), [visibleResults]);
   const configurations = groups.flatMap(({ tiers, result }) =>
     result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
+  // La tarjeta principal representa el perfil que la persona eligió, no el
+  // escalón esencial que se calcula como referencia antes de llegar al nivel.
+  const preferredTier = validQuickProfile ? QUICK_PROFILE_PRIMARY_TIER[validQuickProfile] : 'essential';
+  configurations.sort((a, b) =>
+    Number(b.choice.tier === preferredTier) - Number(a.choice.tier === preferredTier),
+  );
   // También excluye los kits de referencia que no se muestran en el perfil
   // rápido, para que no reaparezcan como «otros modelos».
   const omittedKeys = useMemo(() => results.flatMap((result) => result.kit ? [kitKey(result.kit)] : []), [results]);
@@ -241,21 +253,18 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       )}
 
       {otherLevels.length > 0 && (
-        <details className="rec-kit-more">
-          <summary>Ver kits de mayor capacidad ({otherLevels.length})</summary>
-          <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
-            <header className="rec-kit-section__header">
-              <div><h2 id="rec-kit-other-title">Más capacidad</h2></div>
-            </header>
-            <ul className="rec-kit-list">
-              {otherLevels.map(({ tiers, choice }) => (
-                <li key={kitKey(choice.kit)}>
-                  <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        </details>
+        <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
+          <header className="rec-kit-section__header">
+            <div><h2 id="rec-kit-other-title">Otros niveles de respaldo</h2></div>
+          </header>
+          <ul className="rec-kit-list">
+            {otherLevels.map(({ tiers, choice }) => (
+              <li key={kitKey(choice.kit)}>
+                <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {groups.filter(({ result }) => !result.kit).map(({ tiers, result }) => (
