@@ -78,10 +78,44 @@ export interface Recommendation {
 const usable = (item: { id: string; isReference?: boolean }) => !item.isReference && !item.id.startsWith('oferta-');
 
 export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
+  const completePanel = (panel: PanelSpec) =>
+    usable(panel) &&
+    [panel.powerW, panel.vmppV, panel.imppA, panel.vocV, panel.iscA, panel.noct]
+      .every((value) => Number.isFinite(value) && value > 0) &&
+    Number.isFinite(panel.tempCoeffVoc) && Number.isFinite(panel.tempCoeffPmpp);
+
+  const completeBattery = (battery: BatterySpec) =>
+    usable(battery) &&
+    [battery.nominalKwh, battery.nominalV, battery.capacityAh, battery.maxChargeW,
+      battery.maxDischargeW, battery.maxDischargeA, battery.dod, battery.chargeEff,
+      battery.dischargeEff].every((value) => Number.isFinite(value) && value > 0) &&
+    battery.dod <= 1 && battery.chargeEff <= 1 && battery.dischargeEff <= 1 &&
+    Boolean(battery.chemistry?.trim());
+
+  const completeInverter = (inverter: CatalogInput['inverters'][number]) =>
+    usable(inverter) &&
+    [inverter.ratedW, inverter.surgeW, inverter.surgeSeconds, inverter.efficiency,
+      inverter.maxPvInputW, inverter.maxPvVoltageV, inverter.batteryVoltageV,
+      inverter.maxChargeA, inverter.maxPvChargeA, inverter.maxDischargeA]
+      .every((value) => Number.isFinite(value) && value > 0) &&
+    inverter.efficiency <= 1 &&
+    ((inverter.gridChargerW ?? 0) > 0 || (inverter.gridChargerA ?? 0) > 0);
+
+  const mpptComplete = (inverter: CatalogInput['inverters'][number]) =>
+    Array.isArray(inverter.mppt) && inverter.mppt.length > 0 &&
+    inverter.mppt.every((mppt) =>
+      [mppt.maxVoltageV, mppt.minVoltageV, mppt.maxCurrentA, mppt.maxPowerW]
+        .every((value) => Number.isFinite(value) && value > 0) &&
+      mppt.maxVoltageV > mppt.minVoltageV,
+    );
+
   return {
-    panels: catalog.panels.filter((p) => usable(p) && p.powerW > 0 && p.vocV > 0 && p.vmppV > 0 && p.iscA > 0),
-    batteries: catalog.batteries.filter((b) => usable(b) && b.nominalKwh > 0 && b.nominalV > 0),
-    inverters: catalog.inverters.filter((i) => usable(i) && i.ratedW > 0 && i.surgeW > 0 && i.maxPvInputW > 0 && i.batteryVoltageV > 0),
+    panels: catalog.panels.filter(completePanel),
+    batteries: catalog.batteries.filter(completeBattery),
+    inverters: catalog.inverters.filter((inverter) =>
+      completeInverter(inverter) && mpptComplete(inverter) &&
+      Array.isArray(inverter.acVoltages) && inverter.acVoltages.length > 0,
+    ),
   };
 }
 
