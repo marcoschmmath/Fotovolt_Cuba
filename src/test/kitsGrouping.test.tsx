@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
+import { clearRecommendationCache } from '../screens/Recommendations';
 import { AppProvider } from '../app/AppContext';
 import { createInitialState, type AppState } from '../domain/persistence/storage';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../domain/household/types';
@@ -64,6 +65,7 @@ beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 });
 beforeEach(() => {
+  clearRecommendationCache();
   mock.sameKit = false;
   mock.normalUnavailable = false;
   window.localStorage.clear();
