@@ -180,7 +180,7 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
       activeHouseholdId: household!.id,
       activeInstallationId: id,
     }));
-    navigate(`/comprobar?id=${id}`);
+    navigate(`/comprobar?id=${id}&hogar=${household!.id}&desde=${encodeURIComponent(`/recomendar?hogar=${household!.id}`)}`);
   }
 
   const contactActions = phoneConfigured(contact.phone) ? (

@@ -14,7 +14,7 @@ describe('perfiles rápidos para la primera recomendación', () => {
     expect(essential.appliances.length).toBeGreaterThan(0);
     expect(comfort.appliances.length).toBeGreaterThan(essential.appliances.length);
     expect(whole.appliances.length).toBeGreaterThan(comfort.appliances.length);
-    expect(whole.appliances.some((item) => item.name === 'Split inverter')).toBe(true);
+    expect(whole.appliances.some((item) => item.name === 'Aire acondicionado convencional')).toBe(true);
     expect(whole.appliances.every((item) => item.instantaneousPowerSource === 'estimated')).toBe(true);
   });
 

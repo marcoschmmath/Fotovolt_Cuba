@@ -27,8 +27,8 @@ const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default:
  * destino abre lo que ya está guardado; nunca crea una casa nueva por tocarlo.
  */
 const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
-  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo', '/equipos', '/aprender'], to: () => '/' },
-  { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar'], to: householdPath },
+  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/necesidades', '/oferta', '/catalogo', '/equipos', '/aprender'], to: () => '/' },
+  { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar', '/comprobar'], to: householdPath },
   { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: systemPath },
   { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: resultPath },
   { label: 'Instalador', icon: 'phone', activePaths: ['/contacto'], to: () => '/contacto' },
@@ -112,6 +112,11 @@ function headerTitle(path: string): string {
 function backTarget({ path, id, desde, kit }: ReturnType<typeof parse>): string {
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
+  if (path === '/comprobar') {
+    if (desde) return safeReturnPath(desde) ?? '/';
+    if (kit) return `/recomendar?kit=${kit}`;
+    return '/';
+  }
   if (path === '/equipos' && (id !== null || kit !== null)) return '/equipos';
   return '/';
 }
@@ -131,7 +136,7 @@ export default function App() {
   const startSimulationPath = () => {
     if (selection.installation) return `/simulacion?id=${selection.installation.id}`;
     if (selection.household) return `/instalacion?hogar=${selection.household.id}`;
-    return '/hogar';
+    return '/necesidades';
   };
 
   const secondaryLinks = [
@@ -139,7 +144,7 @@ export default function App() {
     { label: 'Catálogo de equipos', desc: 'Paneles, baterías, inversores y kits', icon: 'catalog' as IconName, to: '/equipos' },
     { label: 'Mis equipos', desc: 'Equipos guardados y manuales', icon: 'layers' as IconName, to: '/catalogo' },
     { label: 'Aprender', desc: 'Guía práctica sobre energía solar', icon: 'spark' as IconName, to: '/aprender' },
-    { label: 'Kits recomendados', desc: 'Propuestas según tu vivienda', icon: 'calculator' as IconName, to: selection.household ? `/recomendar?hogar=${selection.household.id}` : '/recomendar' },
+    { label: 'Kits recomendados', desc: 'Propuestas según tus necesidades', icon: 'calculator' as IconName, to: selection.household ? `/recomendar?hogar=${selection.household.id}` : '/necesidades' },
   ];
 
   useEffect(() => {

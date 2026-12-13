@@ -57,7 +57,7 @@ const PROFILE_EQUIPMENT: Record<QuickProfileId, string[]> = {
     'Televisión',
     'Portátil',
     'Arrocera familiar',
-    'Split inverter',
+    'Aire acondicionado convencional',
     'Bomba de agua',
     'Microondas',
     'Lavadora',

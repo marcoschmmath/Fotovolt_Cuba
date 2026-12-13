@@ -31,7 +31,7 @@ const SCHEDULE_OPTIONS: Array<{ value: Schedule; label: string }> = [
 ];
 
 /** Equipos que casi toda casa tiene; el resto aparece al pedirlo. */
-const COMMON_NAMES = ['Nevera', 'Ventilador', 'Bombillas LED', 'Televisión', 'Carga de teléfonos móviles', 'Router', 'Split inverter', 'Arrocera familiar'];
+const COMMON_NAMES = ['Nevera', 'Ventilador', 'Bombillas LED', 'Televisión', 'Carga de teléfonos móviles', 'Router', 'Aire acondicionado convencional', 'Arrocera familiar'];
 const SHORT_NAMES: Record<string, string> = {
   'Carga de teléfonos móviles': 'Móviles',
   'Aire acondicionado convencional': 'Aire acondicionado',

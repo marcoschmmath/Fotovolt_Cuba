@@ -25,7 +25,7 @@ export function NeedsWizard({ navigate }: { navigate: (path: string) => void }) 
             onClick={() => setSelected(profile.id)}
           >
             <span className="needs-option__icon" aria-hidden="true">
-              <Icon name={index === 0 ? 'house' : index === 1 ? 'sofa' : 'zap'} size={25} />
+              <Icon name={index === 0 ? 'house' : index === 1 ? 'layers' : 'solar-panel'} size={25} />
             </span>
             <span className="needs-option__copy">
               <strong>{profile.title}</strong>
@@ -33,7 +33,7 @@ export function NeedsWizard({ navigate }: { navigate: (path: string) => void }) 
               <small>{profile.examples}</small>
             </span>
             <span className="needs-option__choice" aria-hidden="true">
-              <Icon name={selected === profile.id ? 'check-circle' : 'circle'} size={21} />
+              <Icon name={selected === profile.id ? 'check-circle' : 'info'} size={21} />
             </span>
           </button>
         ))}
