@@ -213,12 +213,12 @@ export const OFFERS: Offer[] = [
 ];
 
 export const SHOWCASE: ShowcaseItem[] = [
-  ...VERIFIED_PANELS.map((item) => ({ ...item, kind: 'panel' as const })),
-  ...VERIFIED_BATTERIES.map((item) => ({ ...item, kind: 'battery' as const })),
-  // El escaparate comercial no ofrece inversores cuya ficha solo declare 220 V.
-  // Se conservan en VERIFIED_INVERTERS para referencias de instalaciones ya existentes.
+  ...VERIFIED_PANELS.filter((item) => !item.isDemo).map((item) => ({ ...item, kind: 'panel' as const })),
+  ...VERIFIED_BATTERIES.filter((item) => !item.isDemo).map((item) => ({ ...item, kind: 'battery' as const })),
+  // El escaparate comercial no publica fichas sintéticas ni inversores cuya
+  // ficha solo declare 220 V. Los modelos DEMO sí sirven para probar el motor.
   ...VERIFIED_INVERTERS
-    .filter((item) => item.acVoltages.includes(110))
+    .filter((item) => !item.isDemo && item.acVoltages.includes(110))
     .map((item) => ({ ...item, kind: 'inverter' as const })),
   ...EXTRA_EQUIPMENT,
 ];
