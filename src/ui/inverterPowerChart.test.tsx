@@ -90,7 +90,7 @@ describe('InverterPowerChart', () => {
       startHour={8}
     />);
 
-    expect(html).toContain('Demanda simultánea (pico instantáneo)');
+    expect(html).toContain('Demanda simultánea (pico de funcionamiento)');
     expect(html).toContain('Pico instantáneo de demanda: 1,45 kW a las 20:30');
     expect(html).toMatch(/class="chart__line chart__line--demand"/);
   });
