@@ -203,13 +203,32 @@ describe('tarjetas de kits recomendados', () => {
       await act(async () => vi.dynamicImportSettled());
       await wait(500);
       expect(window.location.hash).toMatch(/^#\/resultado\?id=/);
+      expect(host.textContent).toContain('RESULTADO DEL SISTEMA');
+      expect(host.textContent).toContain('1 de 4');
       expect(host.textContent).toContain('Condiciones de la simulación');
-      expect(host.textContent).toContain('Elegir horario de red');
+      expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
+
+      const powerTab = [...host.querySelectorAll<HTMLButtonElement>('.result-flow__steps button')]
+        .find((button) => button.textContent?.includes('Potencia'));
+      expect(powerTab).toBeDefined();
+      act(() => powerTab!.click());
       expect(host.textContent).toContain('Potencia que pide la casa y aporte del inversor');
+      expect(host.textContent).not.toContain('Carga de la batería');
+
+      const loadsTab = [...host.querySelectorAll<HTMLButtonElement>('.result-flow__steps button')]
+        .find((button) => button.textContent?.includes('Consumos'));
+      expect(loadsTab).toBeDefined();
+      act(() => loadsTab!.click());
       expect(host.textContent).toContain('Picos de funcionamiento y arranque');
-      expect(host.textContent).toContain('Potencia continua:');
       expect(host.textContent).toContain('Pico de diseño con arranques coincidentes:');
+      expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
+
+      const batteryTab = [...host.querySelectorAll<HTMLButtonElement>('.result-flow__steps button')]
+        .find((button) => button.textContent?.includes('Batería'));
+      expect(batteryTab).toBeDefined();
+      act(() => batteryTab!.click());
       expect(host.textContent).toContain('Carga de la batería');
+      expect(host.textContent).not.toContain('Picos de funcionamiento y arranque');
     } finally {
       vi.unstubAllGlobals();
     }
