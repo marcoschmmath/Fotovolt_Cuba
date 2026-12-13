@@ -89,7 +89,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const step = !home ? 1 : !chosen ? 2 : 3;
 
   const primaryCta = !home
-    ? { label: 'Encontrar mi kit', run: () => navigate('/necesidades') }
+    ? { label: 'Comenzar', run: () => navigate('/necesidades') }
     : !chosen
       ? { label: 'Elegir sistema', run: openSystem }
       : { label: 'Ver resultado', run: openResult };

@@ -180,7 +180,7 @@ describe('kits recomendados', () => {
 
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('essential');
-    expect(window.location.hash).toBe(`#/resultado?id=${installation.id}`);
+    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
     expect(host.textContent).toContain('Alcance evaluado: Lo imprescindible');
     expect(host.textContent).toContain('Electrodomésticos incluidos: Nevera.');
     expect(host.querySelector('.day-grid')).toBeNull();

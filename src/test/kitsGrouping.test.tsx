@@ -121,6 +121,6 @@ describe('tarjetas de kits recomendados', () => {
     await wait(450);
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('blackout');
-    expect(window.location.hash).toBe(`#/resultado?id=${installation.id}`);
+    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
   }, 30_000);
 });

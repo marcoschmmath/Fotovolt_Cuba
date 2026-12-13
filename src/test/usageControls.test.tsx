@@ -70,18 +70,14 @@ const openEditor = async () => {
 };
 const hasField = (labelStart: string) => [...host.querySelectorAll('label')].some((item) => item.textContent?.trim().startsWith(labelStart));
 
-describe('voltaje obligatorio por equipo', () => {
-  it('exige elegir 110 V o 220 V antes de continuar', async () => {
+describe('tensiones estimadas de los equipos', () => {
+  it('permite continuar sin solicitar el voltaje individual de la nevera', async () => {
     await start(homeWith([equipment('Nevera', 'a1', { voltage: null })]), '#/hogar?id=h1');
     await openEditor();
-    expect(host.textContent).toContain('Voltaje de alimentación (obligatorio)');
-    const blocked = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Indica el voltaje de cada equipo');
-    expect(blocked?.hasAttribute('disabled')).toBe(true);
-    const voltage220 = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === '220 V');
-    expect(voltage220).toBeDefined();
-    act(() => voltage220!.click());
-    await wait(40);
+    expect(host.textContent).not.toContain('Voltaje de alimentación (obligatorio)');
+    expect(host.textContent).not.toContain('Voltaje pendiente');
     const next = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Continuar');
+    expect(next).toBeDefined();
     expect(next?.hasAttribute('disabled')).toBe(false);
   });
 });
