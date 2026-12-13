@@ -113,6 +113,14 @@ describe('tarjetas de kits recomendados', () => {
     expect(host.textContent).not.toContain('Calculando');
   }, 30_000);
 
+  it('al volver desde Aprender conserva el perfil rápido', async () => {
+    await start(withHome(), '#/recomendar?perfil=essential');
+    await act(() => host.querySelector<HTMLButtonElement>('.rec-kit-learn-link')!.click());
+    expect(window.location.hash).toBe(
+      '#/aprender?tema=sistema&desde=%2Frecomendar%3Fperfil%3Dessential',
+    );
+  }, 30_000);
+
   it('si todos los niveles eligen el mismo kit, muestra una sola recomendación', async () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1');
