@@ -328,22 +328,54 @@ export default function App() {
       )}
 
       {showWorkflowProgress && (
-        <div className="workflow-progress" aria-label="Progreso general para configurar tu sistema solar">
+        <nav className="workflow-progress" aria-label="Progreso del sistema solar">
           <div className="workflow-progress__meta">
             <strong>Tu sistema solar</strong>
-            <span>{flowStep === 0 ? 'Comienza aquí' : `Etapa ${flowStep} de 4`}</span>
+            <span>Etapa {flowStep} de 4</span>
           </div>
-          <div className="workflow-progress__track" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={flowStep}>
-            {([1, 2, 3, 4] as const).map((step) => <span key={step} className={step <= flowStep ? 'is-complete' : ''} />)}
+          <div className="workflow-progress__track" aria-label="Etapas completadas">
+            {([1, 2, 3, 4] as const).map((step) => {
+              const target = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'][step - 1];
+              const labels = ['Necesidades', 'Kits', 'Comprobar', 'Resultado'];
+              const canReturn = step < flowStep;
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  className={`workflow-progress__segment${step <= flowStep ? ' is-complete' : ''}`}
+                  aria-label={`Ir a ${labels[step - 1]}`}
+                  aria-current={step === flowStep ? 'step' : undefined}
+                  disabled={!canReturn}
+                  onClick={() => navigate(target)}
+                />
+              );
+            })}
           </div>
           <div className="workflow-progress__labels">
-            <span className={flowStep === 0 ? 'is-current' : ''}>Inicio</span>
-            <span className={flowStep === 1 ? 'is-current' : ''}>Necesidades</span>
-            <span className={flowStep === 2 ? 'is-current' : ''}>Kits</span>
-            <span className={flowStep === 3 ? 'is-current' : ''}>Comprobar</span>
-            <span className={flowStep === 4 ? 'is-current' : ''}>Resultado</span>
+            {([
+              { label: 'Inicio', target: '/' },
+              { label: 'Necesidades', target: '/necesidades', step: 1 },
+              { label: 'Kits', target: '/recomendar', step: 2 },
+              { label: 'Comprobar', target: '/comprobar', step: 3 },
+              { label: 'Resultado', target: '/resultado-kit', step: 4 },
+            ] as const).map((item) => {
+              const canReturn = item.step === undefined || item.step < flowStep;
+              const isCurrent = item.step === flowStep;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  className={isCurrent ? 'is-current' : ''}
+                  disabled={!canReturn}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  onClick={() => navigate(item.target)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </nav>
       )}
 
       {persistenceError && (
