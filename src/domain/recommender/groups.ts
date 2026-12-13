@@ -16,6 +16,9 @@ export interface RecommendationGroup {
 export const kitKey = (kit: Kit): string =>
   [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
 
+export const kitModelKey = (kit: Kit): string =>
+  [kit.panel.id, kit.battery.id, kit.inverter.id].join('|');
+
 function sameOutcome(a: Recommendation, b: Recommendation): boolean {
   if (a.kit && b.kit) return kitKey(a.kit) === kitKey(b.kit);
   if (!a.kit && !b.kit) return a.reason === b.reason;
