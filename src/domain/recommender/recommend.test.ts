@@ -119,6 +119,7 @@ describe('recommend', () => {
     expect(loaded.panels[0].id).toBe(state.panels[0].id);
     expect(loaded.panels.filter((p) => p.id.startsWith('ver-')).some((p) => p.isReference)).toBe(false);
     expect(loaded.inverters.filter((i) => i.id.startsWith('ref-')).every((i) => i.isReference)).toBe(true);
+    expect(loaded.inverters.find((item) => item.id === 'demo-inv-600')?.isReference).toBe(false);
     // El catálogo de prueba sobrevive a la persistencia y sigue siendo utilizable.
     const reloadedKit = recommend(createQuickHouseholdProfile('essential'), loaded, params, 'essential').kit;
     expect(reloadedKit).not.toBeNull();
