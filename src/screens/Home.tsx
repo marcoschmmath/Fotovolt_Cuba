@@ -83,16 +83,20 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     const inverter = state.inverters.find((i) => i.id === inst.inverterId);
     return `${inst.panelCount} × ${panel?.powerW ?? 0} W · ${inst.batteryCount} × ${battery?.nominalKwh ?? 0} kWh · inversor ${inverter ? fmtW(inverter.ratedW) : '—'}`;
   };
+  const quickKitSelected = Boolean(chosen?.recommendationTier);
   const openHousehold = () => navigate(home ? `/hogar?id=${home.id}` : '/hogar');
   const openSystem = () => home && navigate(chosen ? `/instalacion?id=${chosen.id}` : `/instalacion?hogar=${home.id}`);
+  const openKitCheck = () => chosen && navigate(`/comprobar?id=${chosen.id}`);
   const openResult = () => chosen && navigate(`/resultado?id=${chosen.id}`);
   const step = !home ? 1 : !chosen ? 2 : 3;
 
   const primaryCta = !home
     ? { label: 'Comenzar', run: () => navigate('/necesidades') }
-    : !chosen
-      ? { label: 'Elegir sistema', run: openSystem }
-      : { label: 'Ver resultado', run: openResult };
+    : quickKitSelected
+      ? { label: 'Comprobar mi kit', run: openKitCheck }
+      : !chosen
+        ? { label: 'Elegir sistema', run: openSystem }
+        : { label: 'Ver resultado', run: openResult };
 
   const energyNode = home ? (
     <ScreenBoundary inline={`${home.appliances.length} ${plural(home.appliances.length, 'equipo')}`}>
@@ -109,24 +113,26 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const steps = [
     {
       icon: 'house' as const,
-      title: home ? 'Tu casa' : 'Encuentra tu kit',
+      title: home ? (quickKitSelected ? 'Tus necesidades' : 'Tu casa') : 'Encuentra tu kit',
       detail: energyNode ?? 'Primero descubre qué soluciones pueden cubrir tus necesidades. Los equipos reales los pediremos después.',
-      action: home ? 'Cambiar' : 'Elegir',
-      run: home ? openHousehold : () => navigate('/necesidades'),
+      action: home ? (quickKitSelected ? 'Revisar' : 'Cambiar') : 'Elegir',
+      run: home ? (quickKitSelected ? openKitCheck : openHousehold) : () => navigate('/necesidades'),
       enabled: true,
     },
     {
       icon: 'solar-panel' as const,
-      title: 'Tu sistema solar',
+      title: quickKitSelected ? 'Kit recomendado' : 'Tu sistema solar',
       detail: chosen ? equipmentLine(chosen) : 'Elige paneles, batería e inversor.',
-      action: chosen ? 'Cambiar' : 'Elegir',
-      run: openSystem,
+      action: chosen ? (quickKitSelected ? 'Comprobar' : 'Cambiar') : 'Elegir',
+      run: quickKitSelected ? openKitCheck : openSystem,
       enabled: Boolean(home),
     },
     {
       icon: 'check-circle' as const,
-      title: 'Resultado',
-      detail: verdictNode ?? RESULT_HINT,
+      title: quickKitSelected ? 'Evaluación detallada' : 'Resultado',
+      detail: quickKitSelected
+        ? 'La comprobación del kit está disponible; el análisis avanzado permanece en herramientas.'
+        : verdictNode ?? RESULT_HINT,
       action: 'Ver',
       run: openResult,
       enabled: Boolean(chosen),
