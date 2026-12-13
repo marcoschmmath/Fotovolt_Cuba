@@ -29,12 +29,6 @@ const QUICK_PROFILE_TIERS: Record<QuickProfileId, readonly RecommendationTierId[
   whole: TIER_IDS,
 };
 
-const QUICK_PROFILE_PRIMARY_TIER: Record<QuickProfileId, RecommendationTierId> = {
-  essential: 'essential',
-  comfort: 'normal',
-  whole: 'blackout',
-};
-
 const QUICK_PROFILE_TITLE: Record<QuickProfileId, string> = {
   essential: 'Lo esencial',
   comfort: 'Más comodidad',
@@ -135,7 +129,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
   // La tarjeta principal representa el perfil que la persona eligió, no el
   // escalón esencial que se calcula como referencia antes de llegar al nivel.
-  const preferredTier = validQuickProfile ? QUICK_PROFILE_PRIMARY_TIER[validQuickProfile] : 'essential';
+  const preferredTier = validQuickProfile ? QUICK_PROFILE_TIER[validQuickProfile] : 'essential';
   configurations.sort((a, b) =>
     Number(b.choice.tier === preferredTier) - Number(a.choice.tier === preferredTier),
   );
