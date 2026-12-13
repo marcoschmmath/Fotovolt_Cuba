@@ -86,6 +86,7 @@ async function start(state: AppState, hash: string) {
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string }> };
 const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
+  .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '))
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
 describe('tarjetas de kits recomendados', () => {
