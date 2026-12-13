@@ -52,7 +52,7 @@ describe('Solar Cell Design — tema y navegación', () => {
   it('usa el tema Claro por defecto, cambia a Negro y persiste en localStorage', async () => {
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('white');
-    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#e9efed');
+    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#ffffff');
 
     const blackBtn = host.querySelector<HTMLButtonElement>('[aria-label="Tema Negro"]')!;
     await click(blackBtn);
