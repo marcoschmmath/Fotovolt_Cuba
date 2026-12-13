@@ -89,7 +89,11 @@ export function createQuickHouseholdProfile(profileId: QuickProfileId): Househol
       ...appliance,
       // Las cargas base se mantienen en todos los niveles; las demás conservan
       // la prioridad definida en el catálogo para formar la escalera de cobertura.
-      priority: ESSENTIAL_EQUIPMENT_SET.has(name) ? 'critical' as const : appliance.priority,
+      priority: ESSENTIAL_EQUIPMENT_SET.has(name)
+        ? 'critical' as const
+        : profileId === 'comfort'
+          ? 'important' as const
+          : appliance.priority,
     }];
   });
   const now = new Date().toISOString();
