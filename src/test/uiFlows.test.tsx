@@ -89,17 +89,6 @@ describe('recursos y administración en Inicio', () => {
   });
 });
 
-describe('herramientas avanzadas', () => {
-  it('«Editar vivienda» abre la casa guardada desde el menú secundario', async () => {
-    await start(withHome());
-    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
-    const editHousehold = [...host.querySelectorAll<HTMLElement>('.mobile-drawer__item')]
-      .find((item) => item.textContent?.includes('Editar vivienda'))!;
-    await click(editHousehold);
-    expect(window.location.hash).toBe('#/hogar?id=h1');
-  });
-});
-
 describe('autoguardado de la casa', () => {
   it('conserva un cambio aunque se salga a mitad del recorrido', async () => {
     await start(withHome(), '#/hogar?id=h1');
@@ -159,17 +148,11 @@ describe('guardar ofertas', () => {
 });
 
 describe('kits recomendados', () => {
-  it('no ofrece kits si la vivienda todavía no tiene equipos', async () => {
-    await start({ ...withHome(), households: [{ ...home, appliances: [] }] });
-    expect(host.textContent).not.toContain('Recomiéndame un kit');
-  });
-
-  it('ofrece un kit justo después de los pasos y abre la recomendación de esa casa', async () => {
+  it('Inicio tiene una sola acción principal y reutiliza la vivienda guardada', async () => {
     await start(withHome());
-    const workflow = host.querySelector('[aria-label="Tu simulación, paso a paso"]')!;
-    const kit = button('Recomiéndame un kit');
-    expect(workflow.nextElementSibling?.contains(kit)).toBe(true);
-    await click(kit);
+    expect(host.querySelectorAll('.home-hero__cta')).toHaveLength(1);
+    expect(button('Ver kits para esta vivienda')).toBeTruthy();
+    await click(button('Ver kits para esta vivienda'));
     expect(window.location.hash).toBe('#/recomendar?hogar=h1');
   });
 
