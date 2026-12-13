@@ -113,9 +113,10 @@ function sanitizeCatalogItem<
     note: typeof source.note === 'string' ? source.note : defaults.note,
     sourceUrl: typeof source.sourceUrl === 'string' ? source.sourceUrl : undefined,
     // El prefijo ver- se reserva para fichas incluidas en el catálogo.
-    isReference: typeof source.id === 'string' && source.id.startsWith('ver-')
+    isReference: typeof source.id === 'string' &&
+      (source.id.startsWith('ver-') || source.id.startsWith('demo-') || source.id.startsWith('post-'))
       ? false
-      : boolOr(source.isReference, Boolean(defaults.isReference)),
+      : boolOr(source.isReference, typeof source.id === 'string' && source.id.startsWith('ref-')),
     isDemo: boolOr(source.isDemo, Boolean(defaults.isDemo)),
     ...(typeof source.price === 'number' && Number.isFinite(source.price)
       ? { price: Math.max(0, source.price) }
