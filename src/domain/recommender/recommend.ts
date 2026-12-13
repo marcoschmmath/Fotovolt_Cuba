@@ -262,7 +262,7 @@ const baseSize = (base: Candidate['base']) => ({
 const notSmaller = (size: { inverterW: number; batteryKwh: number }, floor: KitSize): boolean =>
   size.inverterW >= floor.inverterW - EPS && size.batteryKwh >= floor.batteryKwh - EPS;
 
-/** ¿Tiene `size` al menos `step` más inversor o más batería que `floor`? */
+/** ¿Tiene `size` al menos `step` más inversor, batería o paneles que `floor`? */
 const grewBy = (size: KitSize, floor: KitSize, step: number): boolean =>
   size.inverterW >= floor.inverterW * (1 + step) - EPS ||
   size.batteryKwh >= floor.batteryKwh * (1 + step) - EPS ||
@@ -270,7 +270,7 @@ const grewBy = (size: KitSize, floor: KitSize, step: number): boolean =>
 
 /**
  * ¿`kit` es mayor que `floor`? Sin menos en ninguna magnitud (inversor,
- * batería, paneles) y con al menos `step` más inversor o más batería.
+ * batería, paneles) y con al menos `step` más en una de ellas.
  */
 export function isLargerKit(kit: KitSize, floor: KitSize, step: number = MIN_SIZE_STEP): boolean {
   return notSmaller(kit, floor) && kit.pvW >= floor.pvW - EPS && grewBy(kit, floor, step);
@@ -293,11 +293,7 @@ function bestByCapacity(
   let bestPriority = Infinity;
   for (const { base, panelCounts, lowerBound } of candidates) {
     if (lowerBound >= bestPriority) break;
-    if (floor) {
-      const size = baseSize(base);
-      if (!notSmaller(size, floor.size)) continue;
-      if (floor.step > 0 && !grewBy(size, floor.size, floor.step)) continue;
-    }
+    if (floor && !notSmaller(baseSize(base), floor.size)) continue;
     const counts = panelCounts.filter((panelCount) => {
       if (priority({ ...base, panelCount }) >= bestPriority) return false;
       if (!floor) return true;
