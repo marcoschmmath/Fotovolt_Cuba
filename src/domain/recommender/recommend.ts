@@ -16,7 +16,7 @@
  * reduzca capacidad. Si tampoco existe, el nivel se informa como no disponible.
  */
 
-import type { BatterySpec, DesignParams } from '../core/types';
+import type { BatterySpec, DesignParams, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
