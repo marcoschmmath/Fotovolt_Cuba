@@ -30,6 +30,16 @@ export const QUICK_PROFILES: Array<{
   },
 ];
 
+const ESSENTIAL_EQUIPMENT = [
+  'Nevera',
+  'Ventilador',
+  'Bombillas LED',
+  'Carga de teléfonos móviles',
+  'Router',
+] as const;
+
+const ESSENTIAL_EQUIPMENT_SET = new Set<string>(ESSENTIAL_EQUIPMENT);
+
 const PROFILE_EQUIPMENT: Record<QuickProfileId, string[]> = {
   essential: [
     'Nevera',
@@ -77,8 +87,9 @@ export function createQuickHouseholdProfile(profileId: QuickProfileId): Househol
     const appliance = templateToAppliance(template, uid('app'));
     return [{
       ...appliance,
-      // El nivel inicial representa exactamente el grupo que eligió el usuario.
-      priority: 'critical' as const,
+      // Las cargas base se mantienen en todos los niveles; las demás conservan
+      // la prioridad definida en el catálogo para formar la escalera de cobertura.
+      priority: ESSENTIAL_EQUIPMENT_SET.has(name) ? 'critical' as const : appliance.priority,
     }];
   });
   const now = new Date().toISOString();
@@ -88,7 +99,11 @@ export function createQuickHouseholdProfile(profileId: QuickProfileId): Househol
     appliances,
     cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
-    night: { essentialIds: appliances.map((item) => item.id) },
+    night: {
+      essentialIds: appliances
+        .filter((item) => ESSENTIAL_EQUIPMENT_SET.has(item.name))
+        .map((item) => item.id),
+    },
     createdAt: now,
     updatedAt: now,
   };

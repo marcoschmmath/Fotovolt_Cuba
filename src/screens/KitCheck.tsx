@@ -64,7 +64,7 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
   const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter };
 
   function saveHouseholdAndSystem(fullHousehold: HouseholdProfile) {
-    const fullSystem = { ...system!, recommendationTier: 'blackout' as const, updatedAt: new Date().toISOString() };
+    const fullSystem = { ...system!, updatedAt: new Date().toISOString() };
     patch((current) => ({
       households: current.households.map((item) => item.id === fullHousehold.id ? fullHousehold : item),
       installations: current.installations.map((item) => item.id === fullSystem.id ? fullSystem : item),
