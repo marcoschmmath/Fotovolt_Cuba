@@ -4,6 +4,7 @@ export type KitCheckResult =
   | {
       kind: 'passed';
       dailyKwh: number;
+      continuousW: number;
       peakW: number;
       blackoutPassed: boolean;
       blackoutRequired: boolean;
