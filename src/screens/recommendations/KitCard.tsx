@@ -85,7 +85,7 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
 
         <footer className="rec-kit__footer">
           {price && <p>{price.currency} {fmt(price.amount, Number.isInteger(price.amount) ? 0 : 2)}</p>}
-          <Button variant="primary" onClick={onSelect} aria-describedby={heading} icon="arrow-right" trailing>
+          <Button variant="primary" onClick={onSelect} aria-describedby={heading} icon="chevron" trailing>
             Ver detalles
           </Button>
         </footer>
