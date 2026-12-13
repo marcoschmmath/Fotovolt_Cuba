@@ -742,7 +742,7 @@ function peakDesignFromConfig(
     if (extraW > 0) surgeExtraById.set(`meal-${activity.id}`, extraW);
   }
 
-  const activityById = new Map(cookingActivities.map((activity) => [activity.id, activity]));
+  const activityById = new Map<string, CookingActivity>(cookingActivities.map((activity) => [activity.id, activity]));
   const dt = stepHours(config.params);
   const count = intervalCount(config.params);
   let peak: ReturnType<typeof maxSimultaneousWithStartSurgesDetails> = { peakW: 0, loads: [] };
