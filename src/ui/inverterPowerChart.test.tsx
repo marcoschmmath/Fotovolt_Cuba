@@ -27,7 +27,7 @@ describe('InverterPowerChart', () => {
     const summaryId = html.match(/aria-describedby="([^"]+)"/)?.[1];
     expect(summaryId).toBeTruthy();
     expect(html).toContain(`id="${summaryId}"`);
-    expect(html).toContain('Límite nominal: 2,5 kW');
+    expect(html).toContain('Potencia continua: 2,5 kW');
     expect(html).toContain('Pico medio FV + batería: 1,5 kW a las 16:00');
     expect(html).toContain('>02:00</text>');
   });
@@ -91,7 +91,7 @@ describe('InverterPowerChart', () => {
     />);
 
     expect(html).toContain('Demanda simultánea (pico de funcionamiento)');
-    expect(html).toContain('Pico instantáneo de demanda: 1,45 kW a las 20:30');
+    expect(html).toContain('Pico de funcionamiento: 1,45 kW a las 20:30');
     expect(html).toMatch(/class="chart__line chart__line--demand"/);
   });
 
