@@ -19,15 +19,15 @@ export function withCatalogEquipment(state: AppState): AppState {
       // Una ficha que ahora tiene campos inventados para el test debe quedar
       // marcada como DEMO incluso en instalaciones que conservaban una copia
       // antigua del catálogo. Se preservan sus notas guardadas junto al aviso.
-      if (template.isDemo === true) {
-        if (merged.isDemo !== true) {
-          merged.isDemo = true;
-          itemUpgraded = true;
-        }
-        const testNote = typeof template.note === 'string' ? template.note : '';
+      if (template.isDemo === true && merged.isDemo !== true) {
+        merged.isDemo = true;
+        itemUpgraded = true;
+      }
+      if (template.isDemo === true && typeof template.note === 'string' &&
+        template.note.includes('FICHA SINTÉTICA TEMPORAL')) {
         const currentNote = typeof merged.note === 'string' ? merged.note : '';
-        if (testNote && !currentNote.includes('FICHA SINTÉTICA TEMPORAL')) {
-          merged.note = [testNote, currentNote].filter(Boolean).join(' Nota previa: ');
+        if (!currentNote.includes('FICHA SINTÉTICA TEMPORAL')) {
+          merged.note = [template.note, currentNote].filter(Boolean).join(' Nota previa: ');
           itemUpgraded = true;
         }
       }
