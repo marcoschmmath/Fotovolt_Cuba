@@ -21,6 +21,14 @@ const QUICK_PROFILE_TIER: Record<QuickProfileId, RecommendationTierId> = {
   whole: 'blackout',
 };
 
+const QUICK_PROFILE_TIERS: Record<QuickProfileId, readonly RecommendationTierId[]> = {
+  essential: ['essential'],
+  // Calcular «Lo esencial» como referencia obliga a que «Más comodidad»
+  // sea una propuesta realmente superior y no el mismo kit con otra etiqueta.
+  comfort: ['essential', 'normal'],
+  whole: TIER_IDS,
+};
+
 const QUICK_PROFILE_TITLE: Record<QuickProfileId, string> = {
   essential: 'Lo esencial',
   comfort: 'Más comodidad',
@@ -40,7 +48,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const household = householdId ? storedHousehold : quickHousehold ?? storedHousehold;
   const { panels, batteries, inverters } = state;
   const requestedTiers = useMemo<readonly RecommendationTierId[]>(
-    () => validQuickProfile ? [QUICK_PROFILE_TIER[validQuickProfile]] : TIER_IDS,
+    () => validQuickProfile ? QUICK_PROFILE_TIERS[validQuickProfile] : TIER_IDS,
     [validQuickProfile],
   );
   const [results, setResults] = useState<Recommendation[]>([]);
@@ -112,11 +120,16 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     };
   }, [household, panels, batteries, inverters, requestedTiers]);
 
-  const groups = useMemo(() => groupRecommendations(results), [results]);
+  const visibleResults = validQuickProfile
+    ? results.filter((result) => result.tier === QUICK_PROFILE_TIER[validQuickProfile])
+    : results;
+  const groups = useMemo(() => groupRecommendations(visibleResults), [visibleResults]);
   const configurations = groups.flatMap(({ tiers, result }) =>
     result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
-  const omittedKeys = useMemo(() => groups.flatMap(({ result }) => result.kit ? [kitKey(result.kit)] : []), [groups]);
-  const omittedModelKeys = useMemo(() => groups.flatMap(({ result }) => result.kit ? [kitModelKey(result.kit)] : []), [groups]);
+  // También excluye los kits de referencia que no se muestran en el perfil
+  // rápido, para que no reaparezcan como «otros modelos».
+  const omittedKeys = useMemo(() => results.flatMap((result) => result.kit ? [kitKey(result.kit)] : []), [results]);
+  const omittedModelKeys = useMemo(() => results.flatMap((result) => result.kit ? [kitModelKey(result.kit)] : []), [results]);
   const [main, ...otherLevels] = configurations;
   const complete = results.length === requestedTiers.length;
 
