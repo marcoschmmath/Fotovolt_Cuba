@@ -963,3 +963,46 @@ img { max-width: 100%; }
 @media (min-width: 640px) {
   .workflow-progress { margin-top: 1rem; }
 }
+
+
+/* ---------- Resultados guiados: una pregunta por pantalla ---------- */
+.result-flow { gap: 1rem; }
+.result-flow__progress {
+  display: grid;
+  gap: .65rem;
+  padding: .9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.result-flow__meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.result-flow__meta strong { color: var(--primary); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.result-flow__track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+.result-flow__track span { height: .34rem; border-radius: 999px; background: var(--surface-subtle); border: 1px solid var(--border); }
+.result-flow__track span.is-complete { background: var(--primary); border-color: var(--primary); }
+.result-flow__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+.result-flow__steps button {
+  display: grid; justify-items: center; gap: .25rem; min-width: 0; padding: .35rem .1rem;
+  border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted);
+  font-size: .68rem; font-weight: 600;
+}
+.result-flow__steps button span {
+  display: grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface-subtle); color: var(--muted); font-size: .72rem;
+}
+.result-flow__steps button.is-active { background: var(--selected); color: var(--primary); border-color: var(--primary); }
+.result-flow__steps button.is-active span { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.result-flow__footer {
+  position: sticky; bottom: calc(var(--nav-h) + .35rem); z-index: 3;
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: .55rem;
+  padding: .65rem; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); box-shadow: 0 8px 28px rgb(23 38 60 / .12);
+}
+.result-flow__footer .btn { min-height: 2.9rem; justify-content: center; }
+.result-flow .verdict { margin: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+.result-flow .block { margin: 0; }
+.result-flow .result-trace-heading { margin-bottom: .2rem; }
+@media (min-width: 640px) {
+  .result-flow { gap: 1.15rem; }
+  .result-flow__progress { padding: 1.1rem 1.25rem; }
+}
