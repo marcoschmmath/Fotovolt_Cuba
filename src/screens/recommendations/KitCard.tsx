@@ -24,7 +24,9 @@ function solarCapacity(watts: number): string {
 
 function shortTierName(title: string): string {
   const normalized = title.toLocaleLowerCase('es');
-  if (normalized.includes('imprescindible')) return 'Lo imprescindible';
+  if (normalized.includes('lo esencial') || normalized.includes('imprescindible')) return 'Lo esencial';
+  if (normalized.includes('más comodidad') || normalized.includes('mas comodidad')) return 'Más comodidad';
+  if (normalized.includes('casi toda la casa')) return 'Casi toda la casa';
   if (normalized.includes('todo') || normalized.includes('corriente')) return 'Todo sin red';
   if (normalized.includes('normal')) return 'Casa normal';
   if (normalized.includes('recomendado')) return 'Recomendado';
@@ -36,9 +38,7 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
   const heading = useId();
   const { inverter, battery, batteryCount, panel, panelCount, price } = kit;
   const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo);
-  const productName = demo
-    ? 'Kit solar híbrido ' + inverterCapacity(inverter.ratedW)
-    : 'Kit ' + inverter.brand + ' ' + inverter.model;
+  const productName = 'Kit ' + inverter.brand + ' ' + inverter.model;
   const subtitle = shortTierName(title) + ' · ' + (
     demo
       ? 'Equipo de prueba'
