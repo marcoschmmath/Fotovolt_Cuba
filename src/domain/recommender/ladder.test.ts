@@ -7,14 +7,13 @@ import { TIER_IDS, householdForTier } from '../household/tiers';
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { appliance } from '../../test/fixtures';
 import { MIN_SIZE_STEP, RECOMMENDER_LIMITS, createRecommendationSequence, electricalCandidates, isLargerKit, kitSize, lastKit, recommend, recommendAll, type RecommendedKit } from './recommend';
-import { groupRecommendations, kitModelKey } from './groups';
+import { groupRecommendations } from './groups';
 import { createRequirement, type Kit } from './meets';
 
 /**
- * Los tres niveles forman una escalera: cada kit es mayor que el anterior (más
- * inversor o más batería, nunca menos de nada) y los paneles se recalculan.
- * Si el catálogo no ofrece otro modelo, los niveles siguientes quedan sin kit
- * en vez de repetir el producto anterior.
+ * Los tres niveles forman una escalera física: cada kit crece al menos un 10 %
+ * en inversor, batería o paneles, sin reducir ninguna de las otras magnitudes.
+ * Se puede reutilizar el modelo con más unidades; nunca se repite el mismo kit.
  */
 const params = systemParams();
 const catalog = {
@@ -70,23 +69,23 @@ describe('escalera de kits', () => {
     for (const result of ladder()) expect(result.kit, result.tier).not.toBeNull();
   });
 
-  it('cada kit es mayor que el anterior: más inversor o más batería', () => {
+  it('cada kit es mayor que el anterior en al menos una magnitud física', () => {
     const [first, second, third] = kits();
     expect(isLargerKit(kitSize(second), kitSize(first))).toBe(true);
     expect(isLargerKit(kitSize(third), kitSize(second))).toBe(true);
     for (let index = 1; index < 3; index += 1) {
       const before = kitSize(kits()[index - 1]);
       const now = kitSize(kits()[index]);
-      expect(now.inverterW > before.inverterW || now.batteryKwh > before.batteryKwh).toBe(true);
+      expect(now.inverterW > before.inverterW || now.batteryKwh > before.batteryKwh || now.pvW > before.pvW).toBe(true);
     }
   });
 
-  it('el aumento no es cosmético: al menos un 10 % más de inversor o de batería', () => {
+  it('el aumento no es cosmético: al menos un 10 % más de inversor, batería o paneles', () => {
     expect(MIN_SIZE_STEP).toBeGreaterThanOrEqual(0.1);
     for (let index = 1; index < 3; index += 1) {
       const before = kitSize(kits()[index - 1]);
       const now = kitSize(kits()[index]);
-      const grew = Math.max(now.inverterW / before.inverterW, now.batteryKwh / before.batteryKwh);
+      const grew = Math.max(now.inverterW / before.inverterW, now.batteryKwh / before.batteryKwh, now.pvW / before.pvW);
       expect(grew).toBeGreaterThanOrEqual(1 + MIN_SIZE_STEP - 1e-9);
     }
   });
@@ -111,11 +110,8 @@ describe('escalera de kits', () => {
     }
   });
 
-  it('los tres kits usan modelos de equipos distintos con este catálogo', () => {
+  it('los tres kits tienen configuraciones físicas distintas, aunque reutilicen modelos', () => {
     expect(new Set(kits().map(key)).size).toBe(3);
-    const modelKeys = ladder().flatMap((result) => result.kit ? [kitModelKey(result.kit)] : []);
-    expect(modelKeys).toHaveLength(3);
-    expect(new Set(modelKeys).size).toBe(3);
     expect(groupRecommendations(ladder())).toHaveLength(3);
   });
 
@@ -208,13 +204,13 @@ describe('escalera de kits', () => {
   });
 });
 
-describe('cuando el catálogo no ofrece nada mayor', () => {
+describe('cuando sólo hay un modelo pero se puede ampliar el campo solar', () => {
   const single = {
     panels: VERIFIED_PANELS.filter((panel) => panel.imppA < 18).slice(0, 1),
     batteries: VERIFIED_BATTERIES.filter((battery) => battery.id === 'ver-batt-must-10'),
     inverters: VERIFIED_INVERTERS.filter((inverter) => inverter.id === 'ver-inv-growatt-5'),
   };
-  /** Con una sola batería y un solo equipo de cada tipo no se puede crecer. */
+  /** Un único modelo por componente: el crecimiento sólo puede venir de más paneles. */
   const withoutRoomToGrow = <T,>(run: () => T): T => {
     const saved = RECOMMENDER_LIMITS.maxBatteries;
     RECOMMENDER_LIMITS.maxBatteries = 1;
@@ -225,18 +221,24 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
     }
   };
 
-  it('no repite un mismo modelo: si solo hay un inversor, el nivel siguiente queda sin kit', () => {
+  it('permite reutilizar el mismo inversor y batería cuando aumenta el campo solar', () => {
     const results = withoutRoomToGrow(() => recommendAll(fridgeOnly(), single, params));
     expect(results.map(({ tier, kit }) => [tier, kit !== null])).toEqual([
-      ['essential', false], ['normal', true], ['blackout', false],
+      ['essential', false], ['normal', true], ['blackout', true],
     ]);
-    expect(results[2].reason).toContain('No hay una combinación compatible');
+    const normal = results[1].kit!;
+    const blackout = results[2].kit!;
+    expect(blackout.inverter.id).toBe(normal.inverter.id);
+    expect(blackout.battery.id).toBe(normal.battery.id);
+    expect(blackout.panel.id).toBe(normal.panel.id);
+    expect(blackout.panelCount).toBeGreaterThan(normal.panelCount);
+    expect(isLargerKit(kitSize(blackout), kitSize(normal))).toBe(true);
     const groups = groupRecommendations(results);
     expect(groups).toHaveLength(3);
     expect(groups.map((group) => group.tiers)).toEqual([['essential'], ['normal'], ['blackout']]);
   }, 60_000);
 
-  it('mantiene la restricción esencial y no duplica el modelo entre niveles superiores', () => {
+  it('mantiene la restricción esencial y amplía físicamente el nivel superior', () => {
     const profile = fridgeOnly();
     const results = withoutRoomToGrow(() => recommendAll({
       ...profile,
@@ -244,8 +246,9 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
     }, single, params));
     expect(results[0].kit).toBeNull();
     expect(results[1].kit).not.toBeNull();
-    expect(results[2].kit).toBeNull();
-    expect(results[2].reason).toContain('No hay una combinación compatible');
+    expect(results[2].kit).not.toBeNull();
+    expect(isLargerKit(kitSize(results[2].kit!), kitSize(results[1].kit!))).toBe(true);
+    expect(results[2].kit!.inverter.id).toBe(results[1].kit!.inverter.id);
     const groups = groupRecommendations(results);
     expect(groups.map((group) => group.tiers)).toEqual([['essential'], ['normal'], ['blackout']]);
   }, 60_000);
