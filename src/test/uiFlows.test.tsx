@@ -77,7 +77,7 @@ describe('recursos y administración en Inicio', () => {
 
   it('deja la administración al final y permite duplicar una casa', async () => {
     await start(withHome());
-    const summary = [...host.querySelectorAll('summary')].find((node) => node.textContent === 'Administrar casas')!;
+    const summary = [...host.querySelectorAll('summary')].find((node) => node.textContent?.startsWith('Administrar viviendas guardadas'))!;
     const details = summary.closest('details')!;
     expect(details.previousElementSibling?.getAttribute('aria-labelledby')).toBe('home-commercial-title');
     expect(details.nextElementSibling).toBeNull();
@@ -128,7 +128,8 @@ describe('guardar ofertas', () => {
     await click(button('Comprobar esta oferta'));
     await click(button('Guardar'));
     await click(button('Inicio'));
-    await click(button('Ya tengo una oferta'));
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    await click([...host.querySelectorAll<HTMLButtonElement>('.mobile-drawer__item')].find((item) => item.textContent?.includes('Revisar una oferta'))!);
 
     const power = [...host.querySelectorAll<HTMLLabelElement>('label')].find((l) => l.textContent === 'Potencia por panel')!;
     const input = host.querySelector<HTMLInputElement>(`[id="${power.htmlFor}"]`)!;
