@@ -4,7 +4,7 @@ import { applianceVoltageRequirements, checkInverterCompatibility } from '../dom
 import { electricalDemand, householdEnergySummary } from '../domain/calculator/loads';
 import { hasUnservedEnergy, evaluateSystem } from '../domain/simulator/scenarioGrid';
 import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
-import { groupDescription, groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
+import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
 import { TIER_IDS } from '../domain/household/tiers';
 import { uid } from '../domain/persistence/storage';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
@@ -259,8 +259,6 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
                 feature={index === 0}
                 kit={result.kit!}
                 title={groupTitle(tiers)}
-                description={groupDescription(tiers)}
-                excluded={result.excluded}
                 onSelect={() => chooseAlternative(result)}
               />
             ))}
