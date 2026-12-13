@@ -121,7 +121,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
       {main && (
         <KitCard feature kit={main.choice.kit} title={groupTitle(main.tiers)}
-          description={groupDescription(main.tiers)} excluded={main.excluded} onSelect={() => select(main.choice)} />
+          onSelect={() => select(main.choice)} />
       )}
 
 
@@ -142,8 +142,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           <ul className="rec-kit-list">
             {otherLevels.map(({ tiers, choice, excluded }) => (
               <li key={kitKey(choice.kit)}>
-                <KitCard kit={choice.kit} title={groupTitle(tiers)} description={groupDescription(tiers)}
-                  excluded={excluded} onSelect={() => select(choice)} />
+                <KitCard kit={choice.kit} title={groupTitle(tiers)} onSelect={() => select(choice)} />
               </li>
             ))}
           </ul>
