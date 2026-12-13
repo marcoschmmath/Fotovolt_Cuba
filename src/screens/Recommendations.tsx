@@ -20,6 +20,11 @@ import './recommendations/kits.css';
 // La clave incluye hogar, catálogo, parámetros y niveles; cualquier cambio real invalida la entrada.
 const recommendationCache = new Map<string, Recommendation[]>();
 
+/** Limpia la caché entre escenarios de prueba aislados. */
+export function clearRecommendationCache(): void {
+  recommendationCache.clear();
+}
+
 function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, tiers: readonly RecommendationTierId[]): string {
   return JSON.stringify({ household, catalog, params, tiers });
 }
