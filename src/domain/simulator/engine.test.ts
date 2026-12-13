@@ -162,7 +162,7 @@ describe('picos instantáneos identificables', () => {
       interval.peakDemandLoads?.some((load) => load.name === 'Arrocera familiar'),
     );
     expect(ricePeaks.length).toBeGreaterThan(0);
-    expect(Math.max(...ricePeaks.map((interval) => interval.peakDemandW ?? 0)).toBeGreaterThanOrEqual(875);
+    expect(Math.max(...ricePeaks.map((interval) => interval.peakDemandW ?? 0))).toBeGreaterThanOrEqual(875);
     expect(ricePeaks.some((interval) => {
       const hour = interval.peakDemandAtHour ?? 0;
       return hour >= 11 && hour < 13.75;
@@ -198,5 +198,15 @@ describe('picos instantáneos identificables', () => {
     );
 
     expect(result.totals.peakSurgeW).toBe(3600);
+    expect(result.totals.peakSurgeAtHour).toBe(10);
+    expect(result.totals.peakSurgeLoads).toEqual([
+      expect.objectContaining({
+        id: 'washer',
+        name: 'Lavadora',
+        runningW: 1200,
+        surgeExtraW: 2400,
+        surgeW: 3600,
+      }),
+    ]);
   });
 });
