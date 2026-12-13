@@ -257,6 +257,17 @@ export interface IntervalResult {
     powerW: number;
     kind: 'appliance' | 'cooking';
   }>;
+  /** Máxima potencia solicitada por cargas que coinciden dentro de este intervalo (W, no promedio). */
+  peakDemandW?: number;
+  /** Hora civil exacta del pico instantáneo, en [0, 24). */
+  peakDemandAtHour?: number;
+  /** Equipos y potencias que componen el máximo simultáneo del intervalo. */
+  peakDemandLoads?: Array<{
+    id: string;
+    name: string;
+    powerW: number;
+    kind: 'appliance' | 'cooking';
+  }>;
   pvDcW: number;
   pvAcW: number;
   pvClippedW: number;
