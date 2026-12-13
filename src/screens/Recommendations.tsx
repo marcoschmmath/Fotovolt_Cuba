@@ -127,18 +127,19 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const groups = useMemo(() => groupRecommendations(visibleResults), [visibleResults]);
   const configurations = groups.flatMap(({ tiers, result }) =>
     result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
-  // La tarjeta principal representa el perfil que la persona eligió, no el
-  // escalón esencial que se calcula como referencia antes de llegar al nivel.
+  // Sólo se destaca el nivel que la persona eligió. Si no existe un kit para
+  // ese nivel, nunca se promociona uno inferior como sustituto silencioso.
   const preferredTier = validQuickProfile ? QUICK_PROFILE_TIER[validQuickProfile] : 'essential';
-  configurations.sort((a, b) =>
-    Number(b.choice.tier === preferredTier) - Number(a.choice.tier === preferredTier),
-  );
   // También excluye los kits de referencia que no se muestran en el perfil
   // rápido, para que no reaparezcan como «otros modelos».
   const omittedKeys = useMemo(() => results.flatMap((result) => result.kit ? [kitKey(result.kit)] : []), [results]);
   const omittedModelKeys = useMemo(() => results.flatMap((result) => result.kit ? [kitModelKey(result.kit)] : []), [results]);
-  const [main, ...otherLevels] = configurations;
   const complete = results.length === requestedTiers.length;
+  const main = configurations.find(({ tiers }) => tiers.includes(preferredTier));
+  const otherLevels = configurations.filter((configuration) => configuration !== main);
+  const unavailablePreferred = groups.find(({ tiers, result }) =>
+    tiers.includes(preferredTier) && !result.kit,
+  );
 
   const titleFor = (tiers: RecommendationTierId[]) => (
     validQuickProfile && tiers.includes(QUICK_PROFILE_TIER[validQuickProfile])
@@ -241,6 +242,20 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           onSelect={() => select(main.choice)} />
       )}
 
+      {!main && complete && (
+        <Note level="warning" title={
+          validQuickProfile
+            ? 'No encontramos un kit para ' + QUICK_PROFILE_TITLE[validQuickProfile].toLocaleLowerCase('es')
+            : 'No encontramos un kit para el nivel esencial'
+        }>
+          {unavailablePreferred?.result.reason ??
+            'El catálogo actual no contiene una configuración que supere las comprobaciones para este nivel.'}
+          {otherLevels.length > 0
+            ? ' Los kits de niveles inferiores se muestran aparte como referencia; no cubren el nivel que seleccionaste.'
+            : ''}
+        </Note>
+      )}
+
       {main && complete && (
         <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
           main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
@@ -249,7 +264,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       {otherLevels.length > 0 && (
         <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
           <header className="rec-kit-section__header">
-            <div><h2 id="rec-kit-other-title">Otros niveles de respaldo</h2></div>
+            <div><h2 id="rec-kit-other-title">{main ? 'Otros niveles de respaldo' : 'Niveles inferiores disponibles'}</h2></div>
           </header>
           <ul className="rec-kit-list">
             {otherLevels.map(({ tiers, choice }) => (
