@@ -40,6 +40,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const [behavior, setBehavior] = useState<CookingMode>('usual');
   const { evaluation, active } = useEvaluation(state, installationId, gridHours);
   const [toast, setToast] = useState('');
+  const [resultStep, setResultStep] = useState<1 | 2 | 3 | 4>(1);
 
   const household = active.household;
   const system = active.system;
@@ -153,7 +154,21 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
     : evaluation.scenarios.find(({ id }) => id === selected?.scenarioId);
 
   return (
-    <div className="stack wizard-page result-screen">
+    <div className="stack wizard-page result-screen result-flow">
+      <header className="result-flow__progress">
+        <div className="result-flow__meta"><span className="eyebrow">RESULTADO DEL SISTEMA</span><strong>{resultStep} de 4</strong></div>
+        <div className="result-flow__track" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={resultStep}>
+          {[1, 2, 3, 4].map((step) => <span key={step} className={step <= resultStep ? 'is-complete' : ''} />)}
+        </div>
+        <nav className="result-flow__steps" aria-label="Secciones del resultado">
+          {(['Resumen', 'Potencia', 'Batería', 'Consumos'] as const).map((label, index) => (
+            <button type="button" key={label} className={resultStep === index + 1 ? 'is-active' : ''} aria-current={resultStep === index + 1 ? 'step' : undefined} onClick={() => setResultStep((index + 1) as 1 | 2 | 3 | 4)}>
+              <span>{index + 1}</span>{label}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {resultStep === 1 && <>
       <section className={`verdict verdict--${verdict.tone}`}>
         <span className="eyebrow verdict__label">03 / Evaluación del sistema</span>
         <p className="verdict__context">{household.name}, {system.name.toLowerCase()}</p>
@@ -205,12 +220,15 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         <Segmented value={behavior} options={BEHAVIOR_LABELS} label="Comportamiento de cocina" onChange={setBehavior} />
       </section>
 
-      {selected && scenario && (
+      </>}
+
+      {resultStep > 1 && selected && scenario && (
         <ResultScenario input={{ household, system, panel, battery, inverter }} outcome={selected}
-          scenario={scenario} behavior={behavior} blackout={isBlackout} initialSoc={outcome.initialSoc} nightKwh={nightKwh} />
+          scenario={scenario} behavior={behavior} blackout={isBlackout} initialSoc={outcome.initialSoc} nightKwh={nightKwh}
+          section={resultStep === 2 ? 'power' : resultStep === 3 ? 'battery' : 'loads'} />
       )}
 
-      {technicalCheck.status !== 'verified' && (
+      {resultStep === 1 && technicalCheck.status !== 'verified' && (
         <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'}`}>
           <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : 'Datos por confirmar'}</h2>
           <ul>
@@ -222,6 +240,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         </section>
       )}
 
+      {resultStep === 4 && <>
       <section className="block" aria-labelledby="siguiente">
         <h2 id="siguiente">¿Qué quieres hacer?</h2>
         <div className="menu-list">
@@ -260,6 +279,14 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         <p>El diagnóstico del sistema comprueba también si la batería recupera la carga inicial en todos los horarios con red. El apagón de 24 horas es una prueba de estrés separada.</p>
       </details>
 
+      </>}
+
+      <div className="result-flow__footer">
+        <Button variant="outline" disabled={resultStep === 1} onClick={() => setResultStep((step) => (step - 1) as 1 | 2 | 3 | 4)}>Anterior</Button>
+        {resultStep < 4
+          ? <Button onClick={() => setResultStep((step) => (step + 1) as 1 | 2 | 3 | 4)}>Continuar <Icon name="chevron" size={16} /></Button>
+          : <Button onClick={() => navigate('/contacto')}>Contactar al instalador</Button>}
+      </div>
       <Toast message={toast} tone="info" />
     </div>
   );
