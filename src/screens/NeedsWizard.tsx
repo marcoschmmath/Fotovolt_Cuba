@@ -4,8 +4,12 @@ import { Button } from '../ui/components';
 import { Icon } from '../ui/icons';
 import './needs.css';
 
-export function NeedsWizard({ navigate }: { navigate: (path: string) => void }) {
-  const [selected, setSelected] = useState<QuickProfileId>('essential');
+export function NeedsWizard({ navigate, initialProfile }: { navigate: (path: string) => void; initialProfile?: string }) {
+  const [selected, setSelected] = useState<QuickProfileId>(() =>
+    initialProfile && ['essential', 'comfort', 'whole'].includes(initialProfile)
+      ? initialProfile as QuickProfileId
+      : 'essential',
+  );
 
   return (
     <div className="needs-page">
