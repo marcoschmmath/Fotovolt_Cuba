@@ -21,7 +21,7 @@ function SelectedKit({ kit }: { kit: Kit }) {
     <section className="kit-check-selected" aria-label="Kit que quieres comprobar">
       <div className="kit-check-selected__head">
         <span className="eyebrow">Kit seleccionado</span>
-        <strong>{kit.batteryCount * kit.battery.nominalKwh} kWh de batería</strong>
+        <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de batería</strong>
       </div>
       <p>{kit.inverter.brand} {kit.inverter.model} · inversor {fmtW(kit.inverter.ratedW)}</p>
       <p>{kit.batteryCount} × {kit.battery.brand} {kit.battery.model}</p>
