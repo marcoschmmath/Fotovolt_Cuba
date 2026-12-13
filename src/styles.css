@@ -10,20 +10,20 @@
    ========================================================================== */
 :root,
 :root[data-theme="white"] {
-  --background: #e9efed;
-  --background-deep: #dde7e3;
-  --background-elevated: #f1f6f3;
-  --surface: #f8faf8;
-  --surface-raised: #eff5f1;
-  --surface-subtle: #e5eeea;
-  --border: #bdcbc4;
-  --control-border: #657d73;
-  --text: #1a2f2a;
-  --muted: #526b63;
-  --primary: #12665a;
-  --accent-text: #105b51;
+  --background: #ffffff;
+  --background-deep: #f5f7fa;
+  --background-elevated: #edf2f8;
+  --surface: #ffffff;
+  --surface-raised: #f4f7fc;
+  --surface-subtle: #eef2f7;
+  --border: #cbd5e2;
+  --control-border: #78899f;
+  --text: #17263c;
+  --muted: #4b5e76;
+  --primary: #204bb7;
+  --accent-text: #20449f;
   --secondary-control-border: var(--control-border);
-  --primary-hover: #0d5048;
+  --primary-hover: #183b96;
   --primary-ink: #ffffff;
   --solar: #ffc857;
   --solar-ink: #261a00;
@@ -39,8 +39,8 @@
   --bad-bg: #fff0ef;
   --bad-ink: #932636;
   --bad-border: #ce7884;
-  --selected: #dcece5;
-  --info-bg: #e3eeeb;
+  --selected: #e6eefc;
+  --info-bg: #eaf2ff;
   --storage: #147265;
   --storage-bg: #e7f5f1;
   --storage-ink: #105c51;
@@ -48,13 +48,13 @@
   --demand-on-dark: #ff9e80;
   --grid: #45668e;
   --disabled-ink: #5e6c80;
-  --nav-ink: #526b63;
+  --nav-ink: #4b5e76;
   --on-dark: #f5faff;
   --on-dark-muted: #d0deea;
   --alert-border: #a85b11;
   --alert-bg: #fff4de;
   --alert-ink: #75480a;
-  --shadow-color: rgba(24, 55, 46, 0.12);
+  --shadow-color: rgba(23, 38, 60, 0.15);
 
   /* Patrón de celdas fotovoltaicas (módulo 240×288 con 4×4 celdas, chaflanes y busbars) */
 
@@ -102,8 +102,8 @@
   --color-battery: var(--storage);
   --color-danger: var(--demand);
   --solar-line: var(--solar-text);
-  --ambient-one: rgba(18, 102, 90, .10);
-  --ambient-two: rgba(214, 160, 72, .10);
+  --ambient-one: rgba(32, 75, 183, .065);
+  --ambient-two: rgba(39, 188, 231, .045);
   color-scheme: light;
 }
 
