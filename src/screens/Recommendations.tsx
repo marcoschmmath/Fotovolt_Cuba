@@ -50,7 +50,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
   const groups = useMemo(() => groupRecommendations(results), [results]);
   const configurations = groups.flatMap(({ tiers, result }) =>
-    result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier }, excluded: result.excluded }] : []);
+    result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
   const omittedKeys = useMemo(() => groups.flatMap(({ result }) => result.kit ? [kitKey(result.kit)] : []), [groups]);
   const [main, ...otherLevels] = configurations;
   const complete = results.length === TIER_IDS.length;
@@ -140,7 +140,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
             <span className="rec-kit-section__count">{otherLevels.length} opciones</span>
           </header>
           <ul className="rec-kit-list">
-            {otherLevels.map(({ tiers, choice, excluded }) => (
+            {otherLevels.map(({ tiers, choice }) => (
               <li key={kitKey(choice.kit)}>
                 <KitCard kit={choice.kit} title={groupTitle(tiers)} onSelect={() => select(choice)} />
               </li>
