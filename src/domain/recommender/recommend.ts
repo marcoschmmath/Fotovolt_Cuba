@@ -191,7 +191,7 @@ export function createKitSelectionPriority(catalog: CatalogInput, params: Design
 }
 
 const batterySignature = (b: BatterySpec, priced: boolean) =>
-  [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
+  [b.brand, b.model, b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
 
 /** Tamaño de un kit en las tres magnitudes que se comparan entre niveles. */
 export interface KitSize {
@@ -243,7 +243,12 @@ interface Floor {
   size: KitSize;
   /** Aumento relativo mínimo de inversor o batería; 0 = basta con no ser menor. */
   step: number;
+  /** Configuraciones completas ya mostradas; no se deben recomendar otra vez. */
+  excludedKitKeys?: ReadonlySet<string>;
 }
+
+const kitIdentity = (kit: Kit): string =>
+  [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
 
 /** El kit de menor capacidad que cumple, con sus paneles mínimos. */
 function bestByCapacity(
@@ -261,11 +266,11 @@ function bestByCapacity(
       if (!notSmaller(size, floor.size)) continue;
       if (floor.step > 0 && !grewBy(size, floor.size, floor.step)) continue;
     }
-    const counts = panelCounts.filter(
-      (panelCount) =>
-        priority({ ...base, panelCount }) < bestPriority &&
-        (!floor || panelCount * base.panel.powerW >= floor.size.pvW - EPS),
-    );
+    const counts = panelCounts.filter((panelCount) => {
+      if (priority({ ...base, panelCount }) >= bestPriority) return false;
+      if (floor && panelCount * base.panel.powerW < floor.size.pvW - EPS) return false;
+      return !floor?.excludedKitKeys?.has(kitIdentity({ ...base, panelCount }));
+    });
     if (!counts.length) continue;
     let powerStatus = check({ ...base, panelCount: counts[counts.length - 1] });
     if (powerStatus === 'fails') continue;
@@ -371,20 +376,20 @@ function recommendTier(
   const strictFloor: Floor | undefined = floorSize
     ? { size: floorSize, step: MIN_SIZE_STEP }
     : undefined;
-  const nonSmallerFloor: Floor | undefined = floorSize
-    ? { size: floorSize, step: 0 }
+  const distinctFloor: Floor | undefined = floorSize && options.previous
+    ? { size: floorSize, step: 0, excludedKitKeys: new Set([kitIdentity(options.previous)]) }
     : undefined;
   let best: ReturnType<typeof bestByCapacity> = null;
 
-  // No repetir el kit anterior antes de buscar una alternativa mayor válida.
-  // Orden de preferencia: kit mayor equilibrado, kit mayor físicamente válido,
-  // luego repetir/no reducir el kit si el catálogo realmente no permite crecer.
+  // Primero se busca un kit claramente mayor. Si el catálogo no permite
+  // crecer, se admite otro modelo de tamaño no inferior, pero nunca se repite
+  // la misma composición exacta que ya aparece en el catálogo.
   const searches: Array<{ check: typeof check; floor?: Floor }> = floorSize
     ? [
         { check: balancedCheck, floor: strictFloor },
         { check, floor: strictFloor },
-        { check: balancedCheck, floor: nonSmallerFloor },
-        { check, floor: nonSmallerFloor },
+        { check: balancedCheck, floor: distinctFloor },
+        { check, floor: distinctFloor },
       ]
     : [
         { check: balancedCheck },
@@ -446,12 +451,13 @@ export function createRecommendationSequence(
   catalog: CatalogInput,
   params: DesignParams,
   initialPrevious?: Kit,
+  tiers: readonly RecommendationTierId[] = TIER_IDS,
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
   const generate = createCandidateGenerator(params);
   return {
     next: () => {
-      const tier = TIER_IDS[results.length];
+      const tier = tiers[results.length];
       if (!tier) return undefined;
       const result = recommendTier(household, catalog, params, tier, { previous: lastKit(results) ?? initialPrevious }, generate);
       results.push(result);
