@@ -119,17 +119,31 @@ describe('tarjetas de kits recomendados', () => {
   }, 30_000);
 
 
-  it('«Más comodidad» recomienda el nivel normal, no vuelve a empezar por lo esencial', async () => {
+  it('«Más comodidad» mantiene visible el kit esencial y ofrece uno superior distinto', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await wait(5000);
-    const main = host.querySelector('.rec-kit--featured')!;
-    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
-    expect(host.querySelectorAll('.rec-kit--featured')).toHaveLength(1);
 
-    act(() => main.querySelector<HTMLElement>('button')!.click());
+    const essential = host.querySelector('.rec-kit--featured')!;
+    expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
+    const comfort = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
+      .find((card) => card.querySelector('.rec-kit__subtitle')?.textContent?.includes('Más comodidad'));
+    expect(comfort).toBeDefined();
+    expect(essential.dataset.modelKey).not.toBe(comfort!.dataset.modelKey);
+
+    act(() => comfort!.querySelector<HTMLElement>('button')!.click());
     await wait(450);
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('normal');
+    expect(stored().installations).toHaveLength(1);
+  }, 30_000);
+
+  it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
+    await start(withHome(), '#/recomendar?perfil=essential');
+    await wait(3500);
+    const essential = host.querySelector('.rec-kit--featured')!;
+    expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
+    expect(essential.textContent).toContain('Inversor');
+    expect(essential.textContent).not.toContain('10 kW');
   }, 30_000);
 
   it('al volver desde Aprender conserva el perfil rápido', async () => {
