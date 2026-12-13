@@ -9,11 +9,10 @@
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
  * simulado y cumple, se cumpla o no esa suposición.
  *
- * Los tres niveles forman una escalera: cada kit debe ser MÁS GRANDE que el
- * del nivel anterior (más inversor o más batería, y nunca menos de ninguna de
- * las dos ni de paneles). Los paneles se vuelven a calcular para el kit mayor.
- * Si no hay un kit mayor, se busca otra combinación de modelos que no
- * reduzca capacidad. Si tampoco existe, el nivel se informa como no disponible.
+ * Los tres niveles forman una escalera estricta: cada kit debe crecer al menos
+ * un 10 % en inversor, batería o campo FV, sin reducir ninguna de las otras
+ * magnitudes. Si el catálogo no permite un crecimiento físico real, el nivel
+ * superior se informa como no disponible; no se recicla otro modelo del mismo tamaño.
  */
 
 import type { BatterySpec, DesignParams, PanelSpec } from '../core/types';
@@ -248,9 +247,8 @@ export function kitSize(kit: Kit): KitSize {
 const EPS = 1e-6;
 
 /**
- * Aumento mínimo (relativo) del inversor o de la batería para llamar «mayor» a
- * un kit. Evita escalones de cosmética (5,12 → 5,37 kWh) que en pantalla
- * parecerían el mismo kit. Con 0 basta cualquier aumento.
+ * Aumento mínimo (relativo) en al menos una magnitud física para llamar
+ * «mayor» a un kit: inversor, batería o campo FV.
  */
 export const MIN_SIZE_STEP = 0.1;
 
@@ -265,8 +263,10 @@ const notSmaller = (size: { inverterW: number; batteryKwh: number }, floor: KitS
   size.inverterW >= floor.inverterW - EPS && size.batteryKwh >= floor.batteryKwh - EPS;
 
 /** ¿Tiene `size` al menos `step` más inversor o más batería que `floor`? */
-const grewBy = (size: { inverterW: number; batteryKwh: number }, floor: KitSize, step: number): boolean =>
-  size.inverterW >= floor.inverterW * (1 + step) - EPS || size.batteryKwh >= floor.batteryKwh * (1 + step) - EPS;
+const grewBy = (size: KitSize, floor: KitSize, step: number): boolean =>
+  size.inverterW >= floor.inverterW * (1 + step) - EPS ||
+  size.batteryKwh >= floor.batteryKwh * (1 + step) - EPS ||
+  size.pvW >= floor.pvW * (1 + step) - EPS;
 
 /**
  * ¿`kit` es mayor que `floor`? Sin menos en ninguna magnitud (inversor,
@@ -278,19 +278,9 @@ export function isLargerKit(kit: KitSize, floor: KitSize, step: number = MIN_SIZ
 
 interface Floor {
   size: KitSize;
-  /** Aumento relativo mínimo de inversor o batería; 0 = basta con no ser menor. */
+  /** Aumento relativo mínimo en una magnitud física, sin reducir las restantes. */
   step: number;
-  /** Configuraciones completas ya mostradas; no se deben recomendar otra vez. */
-  excludedKitKeys?: ReadonlySet<string>;
-  /** Combinaciones de modelos ya mostradas; el fallback cambia al menos un equipo. */
-  excludedModelKeys?: ReadonlySet<string>;
 }
-
-const kitIdentity = (kit: Kit): string =>
-  [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
-
-const kitModelIdentity = (kit: Pick<Kit, 'panel' | 'battery' | 'inverter'>): string =>
-  [kit.panel.id, kit.battery.id, kit.inverter.id].join('|');
 
 /** El kit de menor capacidad que cumple, con sus paneles mínimos. */
 function bestByCapacity(
@@ -310,10 +300,13 @@ function bestByCapacity(
     }
     const counts = panelCounts.filter((panelCount) => {
       if (priority({ ...base, panelCount }) >= bestPriority) return false;
-      if (floor && panelCount * base.panel.powerW < floor.size.pvW - EPS) return false;
-      const kit = { ...base, panelCount };
-      return !floor?.excludedKitKeys?.has(kitIdentity(kit)) &&
-        !floor?.excludedModelKeys?.has(kitModelIdentity(kit));
+      if (!floor) return true;
+      const size: KitSize = {
+        ...baseSize(base),
+        pvW: panelCount * base.panel.powerW,
+      };
+      return size.pvW >= floor.size.pvW - EPS &&
+        (floor.step <= 0 || grewBy(size, floor.size, floor.step));
     });
     if (!counts.length) continue;
     let powerStatus = check({ ...base, panelCount: counts[counts.length - 1] });
@@ -336,14 +329,8 @@ function bestByCapacity(
 }
 
 export interface RecommendOptions {
-  /**
-   * Kit del nivel anterior. Primero se busca una configuración claramente
-   * mayor; como fallback se admite otro modelo de capacidad no inferior, nunca
-   * repetir la misma combinación de equipos.
-   */
+  /** Kit anterior: el nuevo debe crecer realmente en una magnitud física. */
   previous?: Kit;
-  /** Modelos ya recomendados en niveles anteriores, aunque no sean consecutivos. */
-  excludedModelKeys?: ReadonlySet<string>;
 }
 
 export function recommend(
@@ -427,30 +414,17 @@ function recommendTier(
   // La escalera sigue creciendo si el catálogo lo permite. Dentro de cada
   // fase se prioriza el menor almacenamiento utilizable, luego PV e inversor.
   const floorSize = options.previous ? kitSize(options.previous) : null;
-  const excludedModelKeys = new Set(options.excludedModelKeys ?? []);
-  if (options.previous) excludedModelKeys.add(kitModelIdentity(options.previous));
   const strictFloor: Floor | undefined = floorSize
-    ? { size: floorSize, step: MIN_SIZE_STEP, excludedModelKeys }
-    : undefined;
-  const distinctFloor: Floor | undefined = floorSize
-    ? {
-        size: floorSize,
-        step: 0,
-        excludedKitKeys: options.previous ? new Set([kitIdentity(options.previous)]) : undefined,
-        excludedModelKeys,
-      }
+    ? { size: floorSize, step: MIN_SIZE_STEP }
     : undefined;
   let best: ReturnType<typeof bestByCapacity> = null;
 
-  // Primero se busca un kit claramente mayor. Si el catálogo no permite
-  // crecer, se admite otro modelo de tamaño no inferior, pero nunca se repite
-  // la misma composición exacta que ya aparece en el catálogo.
+  // No se permite sustituir el kit anterior por otro modelo de igual tamaño:
+  // si no existe un crecimiento real, este nivel queda sin recomendación.
   const searches: Array<{ check: typeof check; floor?: Floor }> = floorSize
     ? [
         { check: balancedCheck, floor: strictFloor },
         { check, floor: strictFloor },
-        { check: balancedCheck, floor: distinctFloor },
-        { check, floor: distinctFloor },
       ]
     : [
         { check: balancedCheck },
@@ -521,8 +495,6 @@ export function createRecommendationSequence(
   tiers: readonly RecommendationTierId[] = TIER_IDS,
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
-  const usedModelKeys = new Set<string>();
-  if (initialPrevious) usedModelKeys.add(kitModelIdentity(initialPrevious));
   const generate = createCandidateGenerator(params);
   return {
     next: () => {
@@ -533,13 +505,9 @@ export function createRecommendationSequence(
         catalog,
         params,
         tier,
-        {
-          previous: lastKit(results) ?? initialPrevious,
-          excludedModelKeys: usedModelKeys,
-        },
+        { previous: lastKit(results) ?? initialPrevious },
         generate,
       );
-      if (result.kit) usedModelKeys.add(kitModelIdentity(result.kit));
       results.push(result);
       return result;
     },
