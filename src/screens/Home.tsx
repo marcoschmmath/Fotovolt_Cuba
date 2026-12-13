@@ -121,7 +121,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
                 </ScreenBoundary>
               </span>
             </div>
-            {selectedKit && <span className="home-household-card__status">Kit pendiente de comprobar</span>}
+            {selectedKit && <span className="home-household-card__status">Kit seleccionado</span>}
           </section>
         )}
 
