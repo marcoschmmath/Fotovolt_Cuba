@@ -264,7 +264,7 @@ const PROVISIONAL_COMPLETIONS: Record<string, ProvisionalCompletion> = {
   },
   'post-inv-felicity-5-110': {
     surgeW: 10000, surgeSeconds: 5, efficiency: 0.93,
-    maxPvVoltageV: 500, maxChargeA: 100, maxPvChargeA: 100,
+    maxPvInputW: 6000, maxPvVoltageV: 500, maxChargeA: 100, maxPvChargeA: 100,
     gridChargerA: 100, maxDischargeA: 100, gridChargerW: 4800,
     mppt: [{ minVoltageV: 90, maxVoltageV: 500, maxCurrentA: 20, maxPowerW: 6000 }],
     batteryVoltageV: 48,
