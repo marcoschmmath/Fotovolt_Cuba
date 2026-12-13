@@ -21,9 +21,11 @@ export function ResultScenario({ input, scenario, outcome, behavior, blackout, i
   const minSoc = batteryPack(battery, system.batteryCount, system.params).minSoc;
   return (
     <section className="block" aria-labelledby="result-trace-heading">
-      <h2 id="result-trace-heading">{blackout ? 'Apagón de 24 horas' : 'Peor caso con red'}</h2>
+      <h2 id="result-trace-heading">{blackout ? 'Apagón de 24 horas' : scenario.label}</h2>
       <p className="field__hint">
-        {blackout ? 'Sin red durante toda la simulación.' : `Hay corriente: ${scenario.label}.`}{' '}
+        {blackout
+          ? 'Sin red durante toda la simulación.'
+          : `Ventana de retorno de la corriente: ${scenario.label}. ${outcome.scenarioId === 'blackout' ? '' : 'Se evalúa este horario de forma independiente.'}`}{' '}
         De 08:00 a 08:00 del día siguiente, con la batería al {Math.round(initialSoc * 100)} % al empezar.
       </p>
       {!outcome.balanceValid ? <Note level="warning">No se pudo validar el balance energético de este escenario.</Note> : (
