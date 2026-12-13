@@ -53,6 +53,12 @@ export function EquipmentDetail({ item, navigate, explain }: { item: ShowcaseIte
   return <div className="stack showcase-detail">
     {explain ? <>{how}{related}</> : <>{intro}{related}{how}</>}
     {!explain && <>
+      {item.provisionalSpecs && <section className="check check--warn">
+        <h2>Datos técnicos provisionales</h2>
+        <p>Completamos campos ausentes con valores orientativos para poder comparar los equipos durante las pruebas. No constituyen una ficha confirmada del modelo anunciado ni sirven para validar una instalación.</p>
+        {!item.sourceUrl && <p>No se encontró una ficha exacta del fabricante para esta publicación. La tensión, química, corrientes y límites del BMS mostrados son hipótesis de trabajo.</p>}
+        <p>Antes de comprar o conectar el equipo, confirma la etiqueta/SKU, tensión y fases de salida, límites de carga y descarga, compatibilidad BMS y especificaciones con el fabricante o vendedor.</p>
+      </section>}
       {missing.length > 0 && <section className="check check--warn">
         <h2>Ficha incompleta</h2>
         <p>Todavía falta:</p>
