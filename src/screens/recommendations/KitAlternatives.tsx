@@ -42,7 +42,6 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
         <header className="rec-kit-section__header">
           <div>
             <h2 id="rec-kit-alternatives-title">Otros modelos</h2>
-            <p>Configuraciones similares con otros equipos.</p>
           </div>
           {alternatives && <span className="rec-kit-section__count">{alternatives.length} opciones</span>}
         </header>
