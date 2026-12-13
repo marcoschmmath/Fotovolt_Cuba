@@ -85,21 +85,24 @@ async function start(state: AppState, hash: string) {
 }
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string }> };
-const titles = () => [...host.querySelectorAll('.rec-kit--featured h2, .rec-rail[aria-labelledby] .rec-kit h3')]
+const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
 describe('tarjetas de kits recomendados', () => {
-  it('muestra un kit por nivel cuando son distintos', async () => {
+  it('mantiene el nivel esencial bajo 1 kW cuando el hogar sólo tiene una nevera', async () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
-    expect(titles()).toEqual(['Lo imprescindible', 'Casa normal', 'Todo, aun sin corriente']);
+
+    expect(titles()).toEqual(['Lo imprescindible']);
     const feature = host.querySelector('.rec-kit--featured')!;
     expect(feature.textContent).toContain('Recomendación principal');
+    expect(feature.textContent).toContain('Equipo de prueba');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
-    expect(feature.textContent).toContain('kWp');
+    expect(feature.querySelector('.rec-kit__spec strong')?.textContent).toMatch(/\b(?:600\s?W|1\s?kW)\b/);
+    expect(feature.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent)
+      .not.toMatch(/^[2-9]\s?kW/);
     expect(host.textContent).toContain('Alternativas de tamaño similar');
-    expect(host.textContent).toContain('Otros niveles de cobertura');
-    expect(host.textContent).toContain('Prueba de 24 h sin corriente:');
+    expect(host.textContent).not.toContain('Otros niveles de cobertura');
     expect(host.textContent).not.toContain('Calculando');
   }, 30_000);
 
