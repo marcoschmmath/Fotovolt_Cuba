@@ -96,13 +96,19 @@ export function createQuickHouseholdProfile(profileId: QuickProfileId): Househol
           : appliance.priority,
     }];
   });
+  const riceCooker = appliances.find((item) => item.name === 'Arrocera familiar');
+  const activities = defaultCookingActivities().map((activity) =>
+    riceCooker && (activity.id === 'lunch' || activity.id === 'dinner')
+      ? { ...activity, applianceIds: [riceCooker.id] }
+      : activity,
+  );
   const now = new Date().toISOString();
   return {
     id: uid('hogar'),
     name: 'Mi vivienda',
     appliances,
     cooking: { ...DEFAULT_COOKING },
-    activities: defaultCookingActivities(),
+    activities,
     night: {
       essentialIds: appliances
         .filter((item) => ESSENTIAL_EQUIPMENT_SET.has(item.name))
