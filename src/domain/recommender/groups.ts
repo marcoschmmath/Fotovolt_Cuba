@@ -29,12 +29,10 @@ function sameOutcome(a: Recommendation, b: Recommendation): boolean {
 export function groupRecommendations(results: Recommendation[]): RecommendationGroup[] {
   const groups: RecommendationGroup[] = [];
   for (const result of results) {
-    // Un mismo resultado puede reaparecer después de un nivel sin kit;
-    // se agrupa globalmente para que el catálogo nunca muestre duplicados.
-    const existing = groups.find((group) => sameOutcome(group.result, result));
-    if (existing) {
-      existing.tiers.push(result.tier);
-      existing.result = result;
+    const last = groups[groups.length - 1];
+    if (last && sameOutcome(last.result, result)) {
+      last.tiers.push(result.tier);
+      last.result = result;
     } else {
       groups.push({ tiers: [result.tier], result });
     }
