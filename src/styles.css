@@ -935,3 +935,31 @@ img { max-width: 100%; }
   .learn-articles, .learn-next-step__articles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .learn-tool { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; gap: var(--space-md); }
 }
+
+
+/* ---------- Progreso del recorrido principal ---------- */
+.workflow-progress {
+  display: grid;
+  gap: .45rem;
+  width: min(100% - 2rem, 42rem);
+  margin: .65rem auto .15rem;
+  padding: .7rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.workflow-progress__meta, .workflow-progress__labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.workflow-progress__meta { font-size: .82rem; }
+.workflow-progress__meta span { color: var(--primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.workflow-progress__track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+.workflow-progress__track span { height: .32rem; border-radius: 999px; background: var(--surface-subtle); border: 1px solid var(--border); }
+.workflow-progress__track span.is-complete { background: var(--primary); border-color: var(--primary); }
+.workflow-progress__labels { color: var(--muted); font-size: .66rem; }
+@media (min-width: 640px) {
+  .workflow-progress { margin-top: 1rem; }
+}
