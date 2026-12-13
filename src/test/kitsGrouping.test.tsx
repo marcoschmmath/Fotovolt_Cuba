@@ -123,7 +123,7 @@ describe('tarjetas de kits recomendados', () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await wait(5000);
 
-    const essential = host.querySelector('.rec-kit--featured')!;
+    const essential = host.querySelector<HTMLElement>('.rec-kit--featured')!;
     expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
     const comfort = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
       .find((card) => card.querySelector('.rec-kit__subtitle')?.textContent?.includes('Más comodidad'));
