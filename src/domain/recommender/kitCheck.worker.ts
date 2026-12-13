@@ -75,6 +75,7 @@ workerScope.onmessage = (event) => {
       workerScope.postMessage({
         type: 'passed',
         dailyKwh: energy.dailyKwh,
+        continuousW: demand.continuousW,
         peakW: demand.peakW,
         blackoutPassed: blackoutPass,
         blackoutRequired,
