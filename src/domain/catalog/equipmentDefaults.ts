@@ -9,11 +9,36 @@ import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from './demoEquipment';
  */
 export function withCatalogEquipment(state: AppState): AppState {
   function merge<T extends { id: string }>(stored: T[], defaults: readonly T[], copy: (item: T) => T): T[] {
-    const seen = new Set(stored.map((item) => item.id));
+    const byId = new Map(defaults.map((item) => [item.id, item]));
+    let upgraded = false;
+    const refreshed = stored.map((item) => {
+      const template = byId.get(item.id);
+      if (!template) return item;
+      const merged = { ...item } as T & Record<string, unknown>;
+      let itemUpgraded = false;
+      for (const [key, value] of Object.entries(template)) {
+        const current = merged[key];
+        const missing = current === undefined || current === null || current === '' || current === 0 ||
+          (Array.isArray(current) && current.length === 0);
+        const hasDefault = value !== undefined && value !== null && value !== '' && value !== 0 &&
+          !(Array.isArray(value) && value.length === 0);
+        if (missing && hasDefault) {
+          merged[key] = value;
+          itemUpgraded = true;
+        }
+      }
+      if (!itemUpgraded) return item;
+      upgraded = true;
+      return copy(merged);
+    });
+
+    const seen = new Set(refreshed.map((item) => item.id));
     const missing = defaults.filter((item) => !seen.has(item.id)).map(copy);
-    if (!missing.length) return stored;
-    const index = stored.findIndex((item) => item.id.startsWith('ref-'));
-    return index < 0 ? [...stored, ...missing] : [...stored.slice(0, index), ...missing, ...stored.slice(index)];
+    if (!upgraded && !missing.length) return stored;
+
+    const base = upgraded ? refreshed : stored;
+    const index = base.findIndex((item) => item.id.startsWith('ref-'));
+    return index < 0 ? [...base, ...missing] : [...base.slice(0, index), ...missing, ...base.slice(index)];
   }
   return {
     ...state,
