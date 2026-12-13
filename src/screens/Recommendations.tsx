@@ -131,22 +131,24 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       )}
 
       {otherLevels.length > 0 && (
-        <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
-          <header className="rec-kit-section__header">
-            <div>
-              <h2 id="rec-kit-other-title">Más capacidad</h2>
-              <p>Para cubrir más equipos de tu casa.</p>
-            </div>
-            <span className="rec-kit-section__count">{otherLevels.length} opciones</span>
-          </header>
-          <ul className="rec-kit-list">
-            {otherLevels.map(({ tiers, choice }) => (
-              <li key={kitKey(choice.kit)}>
-                <KitCard kit={choice.kit} title={groupTitle(tiers)} onSelect={() => select(choice)} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <details className="rec-kit-more">
+          <summary>Ver kits de mayor capacidad ({otherLevels.length})</summary>
+          <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
+            <header className="rec-kit-section__header">
+              <div>
+                <h2 id="rec-kit-other-title">Más capacidad</h2>
+                <p>Para cubrir más equipos de tu casa.</p>
+              </div>
+            </header>
+            <ul className="rec-kit-list">
+              {otherLevels.map(({ tiers, choice }) => (
+                <li key={kitKey(choice.kit)}>
+                  <KitCard kit={choice.kit} title={groupTitle(tiers)} onSelect={() => select(choice)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        </details>
       )}
 
       {groups.filter(({ result }) => !result.kit).map(({ tiers, result }) => (
