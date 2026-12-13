@@ -2,10 +2,11 @@ import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app/AppContext';
-import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
+import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../domain/household/tiers';
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
 import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
+import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '../domain/recommender/recommend.worker';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
 import { Button, Note } from '../ui/components';
@@ -14,46 +15,115 @@ import { KitCard } from './recommendations/KitCard';
 import { KitAlternatives } from './recommendations/KitAlternatives';
 import './recommendations/kits.css';
 
+const QUICK_PROFILE_TIER: Record<QuickProfileId, RecommendationTierId> = {
+  essential: 'essential',
+  comfort: 'normal',
+  whole: 'blackout',
+};
+
+const QUICK_PROFILE_TITLE: Record<QuickProfileId, string> = {
+  essential: 'Lo esencial',
+  comfort: 'Más comodidad',
+  whole: 'Casi toda la casa',
+};
+
 function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navigate: (path: string) => void; householdId?: string; quickProfileId?: string }) {
   const { state, patch } = useApp();
+  const validQuickProfile = quickProfileId && ['essential', 'comfort', 'whole'].includes(quickProfileId)
+    ? quickProfileId as QuickProfileId
+    : undefined;
   const quickHousehold = useMemo(
-    () => (quickProfileId && ['essential', 'comfort', 'whole'].includes(quickProfileId)
-      ? createQuickHouseholdProfile(quickProfileId as QuickProfileId)
-      : null),
-    [quickProfileId],
+    () => validQuickProfile ? createQuickHouseholdProfile(validQuickProfile) : null,
+    [validQuickProfile],
   );
   const storedHousehold = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
   const household = householdId ? storedHousehold : quickHousehold ?? storedHousehold;
   const { panels, batteries, inverters } = state;
+  const requestedTiers = useMemo<readonly RecommendationTierId[]>(
+    () => validQuickProfile ? [QUICK_PROFILE_TIER[validQuickProfile]] : TIER_IDS,
+    [validQuickProfile],
+  );
   const [results, setResults] = useState<Recommendation[]>([]);
+  const [calculationError, setCalculationError] = useState<string | null>(null);
 
-  // Un nivel por turno del navegador: la pantalla se pinta entre cálculos.
+  // El perfil rápido pide directamente el nivel que la persona seleccionó:
+  // básico → essential, comodidad → normal, casa completa → blackout.
+  // Para viviendas guardadas se conserva la escalera completa de tres niveles.
+  // El cálculo se ejecuta en un Worker para que la pantalla no quede bloqueada.
   useEffect(() => {
     setResults([]);
+    setCalculationError(null);
     if (!household) return;
-    let timer = 0;
-    const done: Recommendation[] = [];
-    const sequence = createRecommendationSequence(household, { panels, batteries, inverters }, systemParams());
-    const next = () => {
-      timer = window.setTimeout(() => {
-        // Se comparte la generación de candidatos y se pinta cada nivel al terminarlo.
-        const result = sequence.next();
-        if (!result) return;
-        done.push(result);
-        setResults([...done]);
-        if (done.length < TIER_IDS.length) next();
-      }, 30);
+
+    const catalog = { panels, batteries, inverters };
+    const params = systemParams();
+    const request: RecommendationWorkerRequest = {
+      household,
+      catalog,
+      params,
+      tiers: requestedTiers,
     };
-    next();
-    return () => window.clearTimeout(timer);
-  }, [household, panels, batteries, inverters]);
+
+    let worker: Worker | undefined;
+    let timer: number | undefined;
+    let fallbackStarted = false;
+
+    const runFallback = () => {
+      if (fallbackStarted) return;
+      fallbackStarted = true;
+      const sequence = createRecommendationSequence(household, catalog, params, undefined, requestedTiers);
+      const next = () => {
+        timer = window.setTimeout(() => {
+          const result = sequence.next();
+          if (!result) return;
+          setResults((current) => [...current, result]);
+          next();
+        }, 30);
+      };
+      next();
+    };
+
+    try {
+      worker = new Worker(new URL('../domain/recommender/recommend.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (event: MessageEvent<RecommendationWorkerResponse>) => {
+        const message = event.data;
+        if (message.type === 'result') {
+          setResults((current) => [...current, message.recommendation]);
+        } else if (message.type === 'error') {
+          setCalculationError(message.message);
+          worker?.terminate();
+          worker = undefined;
+        }
+      };
+      worker.onerror = () => {
+        worker?.terminate();
+        worker = undefined;
+        setResults([]);
+        runFallback();
+      };
+      worker.postMessage(request);
+    } catch {
+      runFallback();
+    }
+
+    return () => {
+      worker?.terminate();
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [household, panels, batteries, inverters, requestedTiers]);
 
   const groups = useMemo(() => groupRecommendations(results), [results]);
   const configurations = groups.flatMap(({ tiers, result }) =>
     result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
   const omittedKeys = useMemo(() => groups.flatMap(({ result }) => result.kit ? [kitKey(result.kit)] : []), [groups]);
   const [main, ...otherLevels] = configurations;
-  const complete = results.length === TIER_IDS.length;
+  const complete = results.length === requestedTiers.length;
+
+  const titleFor = (tiers: RecommendationTierId[]) => (
+    validQuickProfile && tiers.includes(QUICK_PROFILE_TIER[validQuickProfile])
+      ? QUICK_PROFILE_TITLE[validQuickProfile]
+      : groupTitle(tiers)
+  );
 
   if (!household) {
     return (
@@ -71,9 +141,12 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       i.householdProfileId === household.id && i.recommendationTier === tier &&
       i.panelId === kit.panel.id && i.panelCount === kit.panelCount &&
       i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id);
+    const returnPath = validQuickProfile
+      ? '/recomendar?perfil=' + validQuickProfile
+      : '/recomendar?hogar=' + household.id;
     if (existing) {
       patch({ activeHouseholdId: household.id, activeInstallationId: existing.id });
-      navigate(`/comprobar?id=${existing.id}&desde=${encodeURIComponent(`/recomendar?hogar=${household.id}`)}`);
+      navigate('/comprobar?id=' + existing.id + '&desde=' + encodeURIComponent(returnPath));
       return;
     }
     const now = new Date().toISOString();
@@ -87,7 +160,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         {
           id,
           householdProfileId: household.id,
-          name: `Kit: ${TIER_INFO[tier].label}`,
+          name: 'Kit: ' + TIER_INFO[tier].label,
           panelId: kit.panel.id,
           panelCount: kit.panelCount,
           batteryId: kit.battery.id,
@@ -104,14 +177,14 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       activeHouseholdId: household.id,
       activeInstallationId: id,
     }));
-    navigate(`/comprobar?id=${id}&desde=${encodeURIComponent(`/recomendar?hogar=${household.id}`)}`);
+    navigate('/comprobar?id=' + id + '&desde=' + encodeURIComponent(returnPath));
   };
 
   return (
     <div className="stack kits-screen">
       <ScreenHeading label="CATÁLOGO ORIENTATIVO" icon="shopping-cart" title="Kits recomendados">
-        {quickProfileId
-          ? 'Opciones orientativas según tu selección.'
+        {validQuickProfile
+          ? 'Opciones orientativas para ' + QUICK_PROFILE_TITLE[validQuickProfile].toLocaleLowerCase('es') + '.'
           : 'Opciones orientativas para ' + household.name + '.'}
       </ScreenHeading>
       <Button
@@ -119,21 +192,27 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         icon="doc"
         className="rec-kit-learn-link"
         onClick={() => navigate('/aprender?tema=sistema&desde=' + encodeURIComponent(
-          quickProfileId ? '/recomendar?perfil=' + quickProfileId : '/recomendar?hogar=' + household.id,
+          validQuickProfile ? '/recomendar?perfil=' + validQuickProfile : '/recomendar?hogar=' + household.id,
         ))}
       >
         Aprender: conoce tu kit solar
       </Button>
 
-      {!complete && (
-        <p className="field__hint" role="status">{results.length === 0 ? 'Calculando…' : `Calculando nivel ${results.length + 1} de ${TIER_IDS.length}…`}</p>
+      {!complete && !calculationError && (
+        <p className="field__hint" role="status">
+          {results.length === 0 ? 'Buscando una combinación adecuada…' : 'Comprobando otras opciones…'}
+        </p>
+      )}
+      {calculationError && (
+        <Note level="warning" title="No se pudo completar la búsqueda">
+          {calculationError}
+        </Note>
       )}
 
       {main && (
-        <KitCard feature kit={main.choice.kit} title={groupTitle(main.tiers)}
+        <KitCard feature kit={main.choice.kit} title={titleFor(main.tiers)}
           onSelect={() => select(main.choice)} />
       )}
-
 
       {main && complete && (
         <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
@@ -145,14 +224,12 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           <summary>Ver kits de mayor capacidad ({otherLevels.length})</summary>
           <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
             <header className="rec-kit-section__header">
-              <div>
-                <h2 id="rec-kit-other-title">Más capacidad</h2>
-              </div>
+              <div><h2 id="rec-kit-other-title">Más capacidad</h2></div>
             </header>
             <ul className="rec-kit-list">
               {otherLevels.map(({ tiers, choice }) => (
                 <li key={kitKey(choice.kit)}>
-                  <KitCard kit={choice.kit} title={groupTitle(tiers)} onSelect={() => select(choice)} />
+                  <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
                 </li>
               ))}
             </ul>
@@ -162,7 +239,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
       {groups.filter(({ result }) => !result.kit).map(({ tiers, result }) => (
         <details className="rec-kit-unavailable" key={tiers.join('-')}>
-          <summary>Sin kit disponible: {groupTitle(tiers)}</summary>
+          <summary>Sin kit disponible: {titleFor(tiers)}</summary>
           <p>{result.reason}</p>
         </details>
       ))}
