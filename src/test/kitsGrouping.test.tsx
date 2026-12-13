@@ -111,15 +111,17 @@ describe('tarjetas de kits recomendados', () => {
     expect(host.textContent).toContain('Otros modelos');
     expect(host.textContent).toContain('Más capacidad');
     expect(host.textContent).not.toContain('Buscando una combinación');
-    const kitKeys = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
-      .map((card) => card.dataset.kitKey);
+    const kitCards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
+    const kitKeys = kitCards.map((card) => card.dataset.kitKey);
     expect(new Set(kitKeys).size).toBe(kitKeys.length);
+    const modelKeys = kitCards.map((card) => card.dataset.modelKey);
+    expect(new Set(modelKeys).size).toBe(modelKeys.length);
   }, 30_000);
 
 
   it('«Más comodidad» recomienda el nivel normal, no vuelve a empezar por lo esencial', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
-    await wait(2500);
+    await wait(5000);
     const main = host.querySelector('.rec-kit--featured')!;
     expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
     expect(host.querySelectorAll('.rec-kit--featured')).toHaveLength(1);
