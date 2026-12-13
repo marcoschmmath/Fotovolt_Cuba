@@ -203,8 +203,8 @@ describe('tarjetas de kits recomendados', () => {
       await act(async () => vi.dynamicImportSettled());
       await wait(500);
       expect(window.location.hash).toMatch(/^#\/resultado\?id=/);
-      expect(host.textContent).toContain('RESULTADO DEL SISTEMA');
-      expect(host.textContent).toContain('1 de 4');
+      expect(host.textContent).toContain('DETALLE DEL RESULTADO');
+      expect(host.textContent).toContain('4 de 4 etapas completadas');
       expect(host.textContent).toContain('Condiciones de la simulación');
       expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
 
