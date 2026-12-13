@@ -155,11 +155,8 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
   return (
     <div className="stack wizard-page result-screen result-flow">
-      <header className="result-flow__progress">
-        <div className="result-flow__meta"><span className="eyebrow">RESULTADO DEL SISTEMA</span><strong>{resultStep} de 4</strong></div>
-        <div className="result-flow__track" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={resultStep}>
-          {[1, 2, 3, 4].map((step) => <span key={step} className={step <= resultStep ? 'is-complete' : ''} />)}
-        </div>
+      <header className="result-flow__tabs">
+        <span className="eyebrow">DETALLE DEL RESULTADO</span>
         <nav className="result-flow__steps" aria-label="Secciones del resultado">
           {(['Resumen', 'Potencia', 'Batería', 'Consumos'] as const).map((label, index) => (
             <button type="button" key={label} className={resultStep === index + 1 ? 'is-active' : ''} aria-current={resultStep === index + 1 ? 'step' : undefined} onClick={() => setResultStep((index + 1) as 1 | 2 | 3 | 4)}>
