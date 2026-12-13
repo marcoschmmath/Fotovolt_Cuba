@@ -118,7 +118,9 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         variant="quiet"
         icon="doc"
         className="rec-kit-learn-link"
-        onClick={() => navigate('/aprender?tema=sistema&desde=' + encodeURIComponent('/recomendar?hogar=' + household.id))}
+        onClick={() => navigate('/aprender?tema=sistema&desde=' + encodeURIComponent(
+          quickProfileId ? '/recomendar?perfil=' + quickProfileId : '/recomendar?hogar=' + household.id,
+        ))}
       >
         Aprender: conoce tu kit solar
       </Button>
