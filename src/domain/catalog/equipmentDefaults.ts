@@ -33,7 +33,7 @@ export function withCatalogEquipment(state: AppState): AppState {
         }
       }
       for (const [key, value] of Object.entries(template)) {
-        const current = merged[key];
+        const current = mutable[key];
         const missing = current === undefined || current === null || current === '' || current === 0 ||
           (Array.isArray(current) && current.length === 0);
         const hasDefault = value !== undefined && value !== null && value !== '' &&
