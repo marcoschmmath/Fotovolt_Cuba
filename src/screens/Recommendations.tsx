@@ -13,7 +13,6 @@ import { uid } from '../domain/persistence/storage';
 import { Button, Note } from '../ui/components';
 
 import { KitCard } from './recommendations/KitCard';
-import { KitRail } from './recommendations/KitRail';
 import { KitAlternatives } from './recommendations/KitAlternatives';
 import './recommendations/kits.css';
 
@@ -136,15 +135,23 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       )}
 
       {otherLevels.length > 0 && (
-        <KitRail title="Otros niveles de cobertura" description="Kits calculados para cubrir más consumos de tu casa."
-          count={otherLevels.length}>
-          {otherLevels.map(({ tiers, choice, excluded }) => (
-            <li key={kitKey(choice.kit)}>
-              <KitCard kit={choice.kit} title={groupTitle(tiers)} description={groupDescription(tiers)}
-                excluded={excluded} onSelect={() => select(choice)} />
-            </li>
-          ))}
-        </KitRail>
+        <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
+          <header className="rec-kit-section__header">
+            <div>
+              <h2 id="rec-kit-other-title">Otros niveles de cobertura</h2>
+              <p>Kits calculados para cubrir más consumos de tu casa.</p>
+            </div>
+            <span className="rec-kit-section__count">{otherLevels.length} opciones</span>
+          </header>
+          <ul className="rec-kit-list">
+            {otherLevels.map(({ tiers, choice, excluded }) => (
+              <li key={kitKey(choice.kit)}>
+                <KitCard kit={choice.kit} title={groupTitle(tiers)} description={groupDescription(tiers)}
+                  excluded={excluded} onSelect={() => select(choice)} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {groups.filter(({ result }) => !result.kit).map(({ tiers, result }) => (
