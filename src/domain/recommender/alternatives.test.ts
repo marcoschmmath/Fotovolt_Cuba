@@ -64,6 +64,7 @@ describe('alternativas de un kit', () => {
     const largerInverter = {
       ...main.inverter,
       id: 'test-alternative-3kw',
+      model: 'Inversor de prueba 3 kW',
       ratedW: 3000,
       surgeW: 6000,
       maxDischargeA: Math.max(main.inverter.maxDischargeA, 150),
