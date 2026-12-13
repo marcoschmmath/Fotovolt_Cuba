@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recommenderCatalog, recommenderHouse } from '../../test/recommenderFixtures';
+import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { householdForTier } from '../household/tiers';
 import { systemParams } from '../system/types';
 import { alternativeSearch } from './alternatives';
@@ -8,7 +9,12 @@ import { createRequirement } from './meets';
 import { kitSize, recommend } from './recommend';
 
 const params = systemParams();
-const reference = recommend(recommenderHouse, recommenderCatalog, params, 'normal');
+const testCatalog = {
+  panels: [...DEMO_PANELS, ...recommenderCatalog.panels],
+  batteries: [...DEMO_BATTERIES, ...recommenderCatalog.batteries],
+  inverters: [...DEMO_INVERTERS, ...recommenderCatalog.inverters],
+};
+const reference = recommend(recommenderHouse, testCatalog, params, 'normal');
 const main = reference.kit!;
 const alternativePanel = { ...main.panel, id: 'test-other-panel', model: 'Otra ficha de prueba' };
 const catalog = {
