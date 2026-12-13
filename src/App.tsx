@@ -19,6 +19,8 @@ const Learn = lazy(() => import('./screens/Learn').then((m) => ({ default: m.Lea
 const Contact = lazy(() => import('./screens/Contact').then((m) => ({ default: m.Contact })));
 const OfferCheck = lazy(() => import('./screens/OfferCheck').then((m) => ({ default: m.OfferCheck })));
 const Recommendations = lazy(() => import('./screens/Recommendations').then((m) => ({ default: m.Recommendations })));
+const NeedsWizard = lazy(() => import('./screens/NeedsWizard').then((m) => ({ default: m.NeedsWizard })));
+const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default: m.KitCheck })));
 
 /**
  * La barra sigue el recorrido real: mi casa → mi sistema → resultado. Cada
@@ -40,6 +42,7 @@ const parse = (hash: string) => {
     path: path || '/',
     id: params.get('id'),
     kit: params.get('kit'),
+    perfil: params.get('perfil'),
     vista: params.get('vista'),
     scenario: params.get('escenario'),
     gridHours: params.get('red') ? Number(params.get('red')) : undefined,
@@ -95,6 +98,8 @@ function headerTitle(path: string): string {
     '/resultado': 'Resultado',
     '/oferta': 'Revisar una oferta',
     '/recomendar': 'Kits recomendados',
+    '/necesidades': '¿Qué necesitas?',
+    '/comprobar': 'Comprobar mi kit',
     '/catalogo': 'Mis equipos',
     '/equipos': 'Catálogo de equipos',
     '/aprender': 'Aprender',
@@ -306,7 +311,9 @@ export default function App() {
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
-            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
+            {route.path === '/necesidades' && <NeedsWizard navigate={navigate} />}
+            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? route.perfil ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} quickProfileId={route.perfil ?? undefined} />}
+            {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
             {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}

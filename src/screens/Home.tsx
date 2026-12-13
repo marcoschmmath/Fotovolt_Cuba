@@ -89,7 +89,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const step = !home ? 1 : !chosen ? 2 : 3;
 
   const primaryCta = !home
-    ? { label: 'Comenzar', run: openHousehold }
+    ? { label: 'Encontrar mi kit', run: () => navigate('/necesidades') }
     : !chosen
       ? { label: 'Elegir sistema', run: openSystem }
       : { label: 'Ver resultado', run: openResult };
@@ -109,10 +109,10 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const steps = [
     {
       icon: 'house' as const,
-      title: 'Tu casa',
-      detail: energyNode ?? 'Marca los equipos que quieres mantener encendidos.',
-      action: home ? 'Cambiar' : 'Empezar',
-      run: openHousehold,
+      title: home ? 'Tu casa' : 'Encuentra tu kit',
+      detail: energyNode ?? 'Primero descubre qué soluciones pueden cubrir tus necesidades. Los equipos reales los pediremos después.',
+      action: home ? 'Cambiar' : 'Elegir',
+      run: home ? openHousehold : () => navigate('/necesidades'),
       enabled: true,
     },
     {

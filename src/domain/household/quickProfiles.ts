@@ -1,0 +1,95 @@
+import { APPLIANCE_TEMPLATES, templateToAppliance } from '../catalog/appliances';
+import { uid } from '../persistence/storage';
+import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from './types';
+
+export type QuickProfileId = 'essential' | 'comfort' | 'whole';
+
+export const QUICK_PROFILES: Array<{
+  id: QuickProfileId;
+  title: string;
+  description: string;
+  examples: string;
+}> = [
+  {
+    id: 'essential',
+    title: 'Lo esencial',
+    description: 'Respaldo para las necesidades básicas de la familia.',
+    examples: 'Nevera, luces, ventiladores, teléfonos y conexión a Internet.',
+  },
+  {
+    id: 'comfort',
+    title: 'Más comodidad',
+    description: 'Mantén también parte de tu rutina diaria.',
+    examples: 'Lo esencial, televisión, computadora y equipos habituales de cocina.',
+  },
+  {
+    id: 'whole',
+    title: 'Casi toda la casa',
+    description: 'Una estimación inicial para una vivienda con más equipos.',
+    examples: 'Lo anterior y cargas exigentes como aire acondicionado o bomba de agua.',
+  },
+];
+
+const PROFILE_EQUIPMENT: Record<QuickProfileId, string[]> = {
+  essential: [
+    'Nevera',
+    'Ventilador',
+    'Bombillas LED',
+    'Carga de teléfonos móviles',
+    'Router',
+  ],
+  comfort: [
+    'Nevera',
+    'Ventilador',
+    'Bombillas LED',
+    'Carga de teléfonos móviles',
+    'Router',
+    'Televisión',
+    'Portátil',
+    'Arrocera familiar',
+  ],
+  whole: [
+    'Nevera',
+    'Ventilador',
+    'Bombillas LED',
+    'Carga de teléfonos móviles',
+    'Router',
+    'Televisión',
+    'Portátil',
+    'Arrocera familiar',
+    'Split inverter',
+    'Bomba de agua',
+    'Microondas',
+    'Lavadora',
+  ],
+};
+
+/**
+ * Perfil provisional de consumos medios para mostrar kits antes de pedir los
+ * equipos reales. Las potencias y hábitos proceden de las plantillas vigentes.
+ * Se conserva como vivienda real sólo cuando el usuario selecciona un kit.
+ */
+export function createQuickHouseholdProfile(profileId: QuickProfileId): HouseholdProfile {
+  const names = PROFILE_EQUIPMENT[profileId];
+  const appliances = names.flatMap((name) => {
+    const template = APPLIANCE_TEMPLATES.find((item) => item.name === name);
+    if (!template) return [];
+    const appliance = templateToAppliance(template, uid('app'));
+    return [{
+      ...appliance,
+      // El nivel inicial representa exactamente el grupo que eligió el usuario.
+      priority: 'critical' as const,
+    }];
+  });
+  const now = new Date().toISOString();
+  return {
+    id: uid('hogar'),
+    name: 'Mi vivienda',
+    appliances,
+    cooking: { ...DEFAULT_COOKING },
+    activities: defaultCookingActivities(),
+    night: { essentialIds: appliances.map((item) => item.id) },
+    createdAt: now,
+    updatedAt: now,
+  };
+}

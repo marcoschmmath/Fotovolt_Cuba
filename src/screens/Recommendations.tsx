@@ -3,6 +3,7 @@ import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO } from '../domain/household/tiers';
+import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { LearnLink } from '../ui/LearnLink';
 import { learnPath } from '../domain/learn/topics';
 import { groupDescription, groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
@@ -16,9 +17,16 @@ import { KitRail } from './recommendations/KitRail';
 import { KitAlternatives } from './recommendations/KitAlternatives';
 import './recommendations/kits.css';
 
-function RecommendationsScreen({ navigate, householdId }: { navigate: (path: string) => void; householdId?: string }) {
+function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navigate: (path: string) => void; householdId?: string; quickProfileId?: string }) {
   const { state, patch } = useApp();
-  const household = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
+  const quickHousehold = useMemo(
+    () => (quickProfileId && ['essential', 'comfort', 'whole'].includes(quickProfileId)
+      ? createQuickHouseholdProfile(quickProfileId as QuickProfileId)
+      : null),
+    [quickProfileId],
+  );
+  const storedHousehold = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
+  const household = householdId ? storedHousehold : quickHousehold ?? storedHousehold;
   const { panels, batteries, inverters } = state;
   const [results, setResults] = useState<Recommendation[]>([]);
 
@@ -53,8 +61,8 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
   if (!household) {
     return (
       <div className="stack kits-screen">
-        <Note level="info">Primero guarda los equipos de tu casa.</Note>
-        <Button onClick={() => navigate('/hogar')}>Configurar mi casa</Button>
+        <Note level="info">Primero elige qué necesitas mantener funcionando. Después podrás comprobar un kit con los equipos de tu casa.</Note>
+        <Button onClick={() => navigate('/necesidades')}>Elegir mis necesidades</Button>
       </div>
     );
   }
@@ -68,12 +76,15 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id);
     if (existing) {
       patch({ activeHouseholdId: household.id, activeInstallationId: existing.id });
-      navigate(`/resultado?id=${existing.id}`);
+      navigate(`/comprobar?id=${existing.id}`);
       return;
     }
     const now = new Date().toISOString();
     const id = uid('inst');
     patch((current) => ({
+      households: current.households.some((item) => item.id === household.id)
+        ? current.households
+        : [...current.households, household],
       installations: [
         ...current.installations,
         {
@@ -96,13 +107,15 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       activeHouseholdId: household.id,
       activeInstallationId: id,
     }));
-    navigate(`/resultado?id=${id}`);
+    navigate(`/comprobar?id=${id}`);
   };
 
   return (
     <div className="stack kits-screen">
-      <ScreenHeading label="Kits recomendados" icon="layers" title="Kits para tu casa">
-        Configuraciones calculadas con los equipos y hábitos de «{household.name}».
+      <ScreenHeading label="Kits recomendados" icon="layers" title="Soluciones para tu hogar">
+        {quickProfileId
+          ? 'Una primera selección basada en consumos medios. Comprueba después el kit que te interese con tus equipos reales.'
+          : `Configuraciones calculadas para «${household.name}».`}
       </ScreenHeading>
 
       {!complete && (
@@ -112,6 +125,9 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       {main && (
         <KitCard feature kit={main.choice.kit} title={groupTitle(main.tiers)}
           description={groupDescription(main.tiers)} excluded={main.excluded} onSelect={() => select(main.choice)} />
+      )}
+      {quickProfileId && (
+        <p className="field__hint">Estos kits son orientativos: todavía no hemos comprobado los equipos concretos de tu vivienda.</p>
       )}
 
       {main && complete && (

@@ -1,4 +1,5 @@
 import { limitName } from '../core/names';
+import { estimatedApplianceVoltage } from '../core/applianceVoltage';
 import { isTierId } from '../household/tiers';
 import type {
   Appliance,
@@ -260,7 +261,13 @@ function sanitizeAppliance(value: unknown): Appliance | null {
   return {
     id: value.id,
     name: limitName(strOr(value.name, 'Equipo')),
-    voltage: value.voltage === 110 || value.voltage === 220 ? value.voltage : null,
+    voltage: value.voltage === 110 || value.voltage === 220
+      ? value.voltage
+      : estimatedApplianceVoltage({
+          name: strOr(value.name, 'Equipo'),
+          category: strOr(value.category, 'Otros'),
+          btuPerHour: typeof value.btuPerHour === 'number' ? value.btuPerHour : undefined,
+        }),
     category: strOr(value.category, 'Otros'),
     icon: strOr(value.icon, 'plug'),
     quantity,

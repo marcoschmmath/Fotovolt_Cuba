@@ -2,6 +2,7 @@ import { ScreenHeading } from '../../ui/ScreenHeading';
 import { MAX_NAME_LENGTH } from '../../domain/core/names';
 import { useState } from 'react';
 import { APPLIANCE_TEMPLATES, CLASS_CATEGORY, CLASS_LABELS, applianceClass, templateToAppliance, type ApplianceClass, type ApplianceTemplate } from '../../domain/catalog/appliances';
+import { estimatedApplianceVoltage } from '../../domain/core/applianceVoltage';
 import type { Appliance, DesignParams, Priority, Schedule } from '../../domain/core/types';
 import { uid } from '../../domain/persistence/storage';
 import { analyzeEnergy, effectivePowerW, peakDesignW } from '../../domain/calculator/energy';
@@ -30,7 +31,7 @@ const SCHEDULE_OPTIONS: Array<{ value: Schedule; label: string }> = [
 ];
 
 /** Equipos que casi toda casa tiene; el resto aparece al pedirlo. */
-const COMMON_NAMES = ['Nevera', 'Ventilador', 'Bombillas LED', 'Televisión', 'Carga de teléfonos móviles', 'Router', 'Split inverter', 'Arrocera familiar', 'Arrocera pequeña', 'Bomba de agua'];
+const COMMON_NAMES = ['Nevera', 'Ventilador', 'Bombillas LED', 'Televisión', 'Carga de teléfonos móviles', 'Router', 'Split inverter', 'Arrocera familiar'];
 const SHORT_NAMES: Record<string, string> = {
   'Carga de teléfonos móviles': 'Móviles',
   'Aire acondicionado convencional': 'Aire acondicionado',
@@ -72,16 +73,6 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
   return (
     <div className="editor">
       <div className="editor__body">
-        <div>
-          <span className="field__label">Voltaje de alimentación (obligatorio)</span>
-          <Segmented
-            value={appliance.voltage === 110 ? '110' : appliance.voltage === 220 ? '220' : ''}
-            options={[{ value: '110', label: '110 V' }, { value: '220', label: '220 V' }]}
-            label={`Voltaje de ${appliance.name}`}
-            onChange={(value) => onChange({ voltage: value === '220' ? 220 : 110 })}
-          />
-          <p className="field__hint">Selecciona la tensión indicada en la placa del equipo.</p>
-        </div>
         <div className="editor__mode">
           <span className="field__label">¿Qué dato tienes del equipo?</span>
           <Segmented
@@ -265,6 +256,7 @@ export function StepAppliances({
   startOpen,
   onLearn,
   household,
+  simpleMode = false,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -272,6 +264,8 @@ export function StepAppliances({
   onNext: () => void;
   /** Casa nueva: primero se eligen equipos; al editar, primero los que ya hay. */
   startOpen?: boolean;
+  /** Selección breve posterior a elegir un kit: sólo equipos y cantidades. */
+  simpleMode?: boolean;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
@@ -292,7 +286,6 @@ export function StepAppliances({
   const energy = household
     ? householdEnergySummary({ ...household, appliances }, params)
     : householdEnergySummary({ appliances, activities: [], cooking: { enabled: true, hasAlternativeFuel: false, substitution: 'electric-first', allowFlexibleTiming: true } }, params);
-  const missingVoltage = appliances.some((appliance) => appliance.voltage !== 110 && appliance.voltage !== 220);
   const peak = household
     ? electricalDemand({ ...household, appliances }, params).peakW
     : peakDesignW(analyzeEnergy(appliances, params));
@@ -323,7 +316,7 @@ export function StepAppliances({
       category: CLASS_CATEGORY[manual.kind],
       icon: manual.kind === 'cooking' ? 'stove' : manual.kind === 'refrigeration' ? 'fridge' : 'plug',
       quantity: 1,
-      voltage: null,
+      voltage: estimatedApplianceVoltage({ name: manual.name.trim(), category: CLASS_CATEGORY[manual.kind] }),
       powerW: manual.powerW,
       hoursPerDay: manual.hoursPerDay,
       schedule: manual.schedule,
@@ -342,7 +335,7 @@ export function StepAppliances({
 
   const picker = (
     <section className="block" aria-labelledby="anadir-equipos">
-      <h2 id="anadir-equipos">Toca para añadir</h2>
+      <h2 id="anadir-equipos">{simpleMode ? 'Añade los equipos de tu casa' : 'Toca para añadir'}</h2>
       <div className="pick-grid">
         {templates.map((template) => {
           const selected = appliances.some((a) => a.name === template.name && !a.custom);
@@ -371,13 +364,13 @@ export function StepAppliances({
           {showAll ? 'Ver sólo los habituales' : 'Ver todos los equipos'}
           <Icon name="chevron" size={18} />
         </button>
-        {showAll && (
+        {showAll && !simpleMode && (
           <button type="button" className="linkish" onClick={() => setAdding(!adding)} aria-expanded={adding}>
             {adding ? 'Cerrar formulario' : 'Añadir otro que no aparece'}
           </button>
         )}
       </div>
-      {adding && (
+      {adding && !simpleMode && (
         <div className="editor editor--manual">
           <Field label="Nombre del equipo" htmlFor="manual-name">
             <input id="manual-name" maxLength={MAX_NAME_LENGTH} value={manual.name} placeholder="Ej.: plancha, taladro, bomba…" onChange={(e) => setManual({ ...manual, name: e.target.value })} />
@@ -410,19 +403,26 @@ export function StepAppliances({
           return (
             <li key={appliance.id} className={open ? 'is-open' : ''}>
               <div className="gear-row">
-                <button
-                  type="button"
-                  className="gear-row__main"
-                  onClick={() => setExpanded(open ? null : appliance.id)}
-                  aria-expanded={open}
-                >
-                  <strong>{appliance.name}</strong>
-                  <small>{loadText(appliance, params)} · {appliance.voltage ? `${appliance.voltage} V` : 'Voltaje pendiente'}</small>
-                  <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
-                </button>
+                {simpleMode ? (
+                  <div className="gear-row__main">
+                    <strong>{appliance.name}</strong>
+                    <small>{loadText(appliance, params)} · consumo aproximado</small>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="gear-row__main"
+                    onClick={() => setExpanded(open ? null : appliance.id)}
+                    aria-expanded={open}
+                  >
+                    <strong>{appliance.name}</strong>
+                    <small>{loadText(appliance, params)}</small>
+                    <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
+                  </button>
+                )}
                 <QtyStepper hideLabel label={`Cantidad de ${appliance.name}`} value={appliance.quantity} min={1} max={30} onChange={(v) => update(appliance.id, { quantity: v })} />
               </div>
-              {open && (
+              {open && !simpleMode && (
                 <ApplianceEditor
                   appliance={appliance}
                   params={params}
@@ -448,13 +448,13 @@ export function StepAppliances({
         {startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
       </div>
 
-      {missingVoltage && (
-        <Note level="warning" title="Falta indicar el voltaje">
-          Abre cada equipo y selecciona 110 V o 220 V según su placa. No se puede continuar con un voltaje sin confirmar.
+      {simpleMode && (
+        <Note level="info" title="Estimación inicial">
+          Usamos consumos medios para cada tipo de equipo. No necesitas conocer potencias ni voltajes; los datos se revisarán antes de instalar.
         </Note>
       )}
 
-      {appliances.some((a) => a.powerIsEstimate) && (
+      {!simpleMode && appliances.some((a) => a.powerIsEstimate) && (
         <Note level="warning" title="Hay potencias aproximadas">
           Algunos aires acondicionados se estimaron a partir de BTU/h. Si puedes, pon la potencia que dice la placa.
         </Note>
@@ -467,8 +467,8 @@ export function StepAppliances({
           <span><strong>{fmtW(peak)}</strong> al arrancar</span>
         </p>
         <div className="action-bar__buttons">
-          <Button onClick={onNext} disabled={appliances.length === 0 || missingVoltage} icon="chevron" trailing>
-            {appliances.length === 0 ? 'Añade un equipo' : missingVoltage ? 'Indica el voltaje de cada equipo' : 'Continuar'}
+          <Button onClick={onNext} disabled={appliances.length === 0} icon="chevron" trailing>
+            {appliances.length === 0 ? 'Añade un equipo' : simpleMode ? 'Comprobar este kit' : 'Continuar'}
           </Button>
         </div>
       </div>

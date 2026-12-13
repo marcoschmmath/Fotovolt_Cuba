@@ -1,4 +1,5 @@
 import type { Appliance, ApplianceUsage } from '../core/types';
+import { estimatedApplianceVoltage } from '../core/applianceVoltage';
 
 export interface ApplianceTemplate {
   name: string;
@@ -81,7 +82,11 @@ export function templateToAppliance(template: ApplianceTemplate, uid: string): A
     category: template.category,
     icon: template.icon,
     quantity: template.quantity ?? 1,
-    voltage: null,
+    voltage: estimatedApplianceVoltage({
+      name: template.name,
+      category: template.category,
+      btuPerHour: template.btuPerHour,
+    }),
     powerW: template.powerW,
     hoursPerDay: template.hoursPerDay,
     schedule: template.schedule,

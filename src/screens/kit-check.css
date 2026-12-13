@@ -1,0 +1,58 @@
+.kit-check { gap: 1rem; }
+.kit-check-selected {
+  display: grid;
+  gap: .25rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.kit-check-selected p { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.35; }
+.kit-check-selected__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
+.kit-check-selected__head strong { color: var(--primary); font-size: 1.1rem; }
+.kit-check .household-equipment { display: grid; gap: .8rem; }
+.kit-check .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kit-check .pick { min-height: 5rem; padding: .75rem .45rem; }
+.kit-check .gear-row__main { cursor: default; }
+.kit-check .action-bar { position: sticky; bottom: calc(var(--nav-h) + .35rem); z-index: 2; padding: .65rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); box-shadow: 0 8px 28px rgb(0 0 0 / .10); }
+.kit-check .action-bar__summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .35rem .75rem; margin: 0 0 .5rem; font-size: .78rem; }
+.kit-check .action-bar__buttons .btn { width: 100%; min-height: 3.15rem; }
+.kit-check-result {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.kit-check-result h2, .kit-check-result p { margin: 0; }
+.kit-check-result--passed { border-color: color-mix(in srgb, var(--storage) 40%, var(--border)); }
+.kit-check-result--passed h2 { color: var(--storage); }
+.kit-check-result__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--storage);
+  color: white;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.kit-check-status {
+  display: grid;
+  gap: .25rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.kit-check-status span { color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.kit-check-contact { display: grid; gap: .55rem; padding-top: .65rem; border-top: 1px solid var(--border); }
+.kit-check-contact__actions { display: grid; gap: .5rem; }
+.kit-check-contact__actions .btn { justify-content: center; text-align: center; text-decoration: none; }
+@media (min-width: 40rem) {
+  .kit-check { max-width: 44rem; margin-inline: auto; }
+  .kit-check .pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kit-check-contact__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
