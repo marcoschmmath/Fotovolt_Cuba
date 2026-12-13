@@ -358,7 +358,7 @@ export default function App() {
               { label: 'Kits', target: '/recomendar', step: 2 },
               { label: 'Comprobar', target: '/comprobar', step: 3 },
               { label: 'Resultado', target: '/resultado-kit', step: 4 },
-            ] as const).map((item) => {
+            ] as Array<{ label: string; target: string; step?: number }>).map((item) => {
               const canReturn = item.step === undefined || item.step < flowStep;
               const isCurrent = item.step === flowStep;
               return (
