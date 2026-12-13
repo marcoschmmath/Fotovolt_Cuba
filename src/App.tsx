@@ -3,7 +3,7 @@ import { lazy, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './ui/icons';
 import { useApp } from './app/AppContext';
 import { Home } from './screens/Home';
-import { currentSelection, householdPath, resultPath, systemPath } from './app/selection';
+import { currentSelection } from './app/selection';
 import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
 import { ScreenBoundary } from './ui/ScreenBoundary';
@@ -125,7 +125,7 @@ function backTarget({ path, id, desde, kit, hogar, perfil }: ReturnType<typeof p
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
   if (path === '/resultado-kit') return id ? `/comprobar?id=${id}&desde=${encodeURIComponent(desde ?? '/necesidades')}` : '/necesidades';
   if (path === '/necesidades') return '/';
-  if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? `/hogar?id=${hogar}` : '/necesidades';
+  if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? '/' : '/necesidades';
   if (path === '/comprobar') {
     if (desde) return safeReturnPath(desde) ?? '/necesidades';
     if (kit) return `/recomendar?kit=${kit}`;
@@ -243,9 +243,13 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn--primary topbar__cta"
-                onClick={() => navigate(isHome && selection.household ? `/recomendar?hogar=${selection.household.id}` : '/necesidades')}
+                onClick={() => navigate(isHome && selection.installation?.recommendationTier
+                  ? `/comprobar?id=${selection.installation.id}`
+                  : isHome && selection.household
+                    ? `/recomendar?hogar=${selection.household.id}`
+                    : '/necesidades')}
               >
-                {isHome ? 'Encontrar mi kit' : 'Nuevo kit'}
+                {isHome ? (selection.installation?.recommendationTier ? 'Comprobar mi kit' : 'Encontrar mi kit') : 'Nuevo kit'}
               </button>
             )}
 
