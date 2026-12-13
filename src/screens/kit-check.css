@@ -56,3 +56,73 @@
   .kit-check .pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kit-check-contact__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* El paso de comprobación mantiene oculto el selector hasta que se necesita. */
+.kit-check .household-equipment__picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.kit-check .household-equipment__picker-head h2 {
+  margin: 0;
+  font-size: .98rem;
+}
+.kit-check .household-equipment__picker-head .linkish {
+  flex: none;
+  font-size: .78rem;
+}
+
+/* La pantalla final tiene una sola tarea: comunicar el resultado y el siguiente paso. */
+.kit-check-result-screen {
+  display: grid;
+  gap: 1rem;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.kit-check-result__summary {
+  display: flex;
+  align-items: flex-start;
+  gap: .8rem;
+}
+.kit-check-result__summary > div { min-width: 0; }
+.kit-check-result__summary p { margin: .35rem 0 0; color: var(--muted); font-size: .88rem; line-height: 1.4; }
+.kit-check-result__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+}
+.kit-check-result__metrics > div {
+  display: grid;
+  gap: .2rem;
+  padding: .7rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+.kit-check-result__metrics span { color: var(--muted); font-size: .72rem; }
+.kit-check-result__metrics strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.kit-check-result--failed { border-color: color-mix(in srgb, var(--warning) 40%, var(--border)); }
+.kit-check-result--failed p { margin: 0; color: var(--muted); line-height: 1.45; }
+.kit-check-result-alternative { display: grid; gap: .6rem; }
+.kit-check-result-alternative h2 { margin: 0; font-size: 1.05rem; }
+.kit-check-result__more {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-raised);
+}
+.kit-check-result__more > summary {
+  padding: .75rem .85rem;
+  cursor: pointer;
+  color: var(--accent-text);
+  font-size: .82rem;
+  font-weight: 700;
+}
+.kit-check-result__more[open] { padding: 0 .55rem .55rem; }
+.kit-check-result__more[open] > summary {
+  margin-inline: -.55rem;
+  border-bottom: 1px solid var(--border);
+}
+.kit-check-result__more .rec-kit-list { padding-top: .55rem; }
+.kit-check-result__actions { display: grid; gap: .5rem; }
