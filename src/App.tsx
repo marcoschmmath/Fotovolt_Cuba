@@ -21,6 +21,7 @@ const OfferCheck = lazy(() => import('./screens/OfferCheck').then((m) => ({ defa
 const Recommendations = lazy(() => import('./screens/Recommendations').then((m) => ({ default: m.Recommendations })));
 const NeedsWizard = lazy(() => import('./screens/NeedsWizard').then((m) => ({ default: m.NeedsWizard })));
 const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default: m.KitCheck })));
+const KitCheckResultScreen = lazy(() => import('./screens/KitCheckResult').then((m) => ({ default: m.KitCheckResultScreen })));
 
 /**
  * Navegación principal del recorrido comercial nuevo:
@@ -33,7 +34,7 @@ const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (st
   {
     label: 'Kits',
     icon: 'calculator',
-    activePaths: ['/necesidades', '/recomendar', '/comprobar'],
+    activePaths: ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'],
     to: (state) => currentSelection(state).household
       ? `/recomendar?hogar=${currentSelection(state).household!.id}`
       : '/necesidades',
@@ -109,6 +110,7 @@ function headerTitle(path: string): string {
     '/recomendar': 'Kits recomendados',
     '/necesidades': '¿Qué necesitas?',
     '/comprobar': 'Comprobar mi kit',
+    '/resultado-kit': 'Resultado del kit',
     '/catalogo': 'Mis equipos',
     '/equipos': 'Catálogo de equipos',
     '/aprender': 'Aprender',
@@ -121,6 +123,7 @@ function headerTitle(path: string): string {
 function backTarget({ path, id, desde, kit, hogar, perfil }: ReturnType<typeof parse>): string {
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
+  if (path === '/resultado-kit') return id ? `/comprobar?id=${id}` : '/necesidades';
   if (path === '/necesidades') return '/';
   if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? `/hogar?id=${hogar}` : '/necesidades';
   if (path === '/comprobar') {
@@ -145,7 +148,7 @@ export default function App() {
   const isHome = route.path === '/' || route.path === '/mas';
   const selection = currentSelection(state);
 
-  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar'].includes(route.path);
+  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'].includes(route.path);
   const secondaryLinks = [
     { label: 'Revisar una oferta', desc: 'Comprueba compatibilidad antes de comprar', icon: 'shield' as IconName, to: '/oferta' },
     { label: 'Mis equipos', desc: 'Equipos guardados y manuales', icon: 'layers' as IconName, to: '/catalogo' },
@@ -348,7 +351,8 @@ export default function App() {
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
             {route.path === '/necesidades' && <NeedsWizard navigate={navigate} />}
             {route.path === '/recomendar' && <Recommendations key={route.hogar ?? route.perfil ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} quickProfileId={route.perfil ?? undefined} />}
-            {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
+            {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} returnPath={safeReturnPath(route.desde) ?? undefined} />}
+            {route.path === '/resultado-kit' && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
             {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
