@@ -228,3 +228,19 @@
   font-size: .72rem;
   line-height: 1.35;
 }
+
+.rec-kit-more {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--surface-subtle));
+}
+.rec-kit-more > summary {
+  padding: .75rem .9rem;
+  cursor: pointer;
+  color: var(--accent-text);
+  font-size: .82rem;
+  font-weight: 700;
+}
+.rec-kit-more[open] { padding: 0 .65rem .65rem; }
+.rec-kit-more[open] > summary { margin-inline: -.65rem; border-bottom: 1px solid var(--border); }
+.rec-kit-more .rec-kit-section { padding-top: .65rem; }
