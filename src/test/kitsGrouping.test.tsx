@@ -168,7 +168,7 @@ describe('tarjetas de kits recomendados', () => {
       act(() => checkButton!.click());
       await wait(100);
       expect(host.textContent).toContain('Este kit parece cubrir tus necesidades');
-      expect(host.textContent).toContain('Esta prueba de autonomía completa');
+      expect(host.textContent).toContain('autonomía de 24 horas sin red');
     } finally {
       vi.unstubAllGlobals();
     }
