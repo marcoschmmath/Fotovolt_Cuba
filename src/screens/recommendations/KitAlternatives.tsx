@@ -51,9 +51,9 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
         )}
         {visible.length > 0 && (
           <ul className="rec-kit-list">
-            {visible.map((choice, index) => (
+            {visible.map((choice) => (
               <li key={kitKey(choice.kit)}>
-                <KitCard kit={choice.kit} title="Casa normal"
+                <KitCard kit={choice.kit} title={tier === 'essential' ? 'Lo imprescindible' : tier === 'blackout' ? 'Todo, aun sin corriente' : 'Casa normal'}
                   description="" onSelect={() => onSelect(choice)} />
               </li>
             ))}
