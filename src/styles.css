@@ -975,19 +975,14 @@ img { max-width: 100%; }
 
 /* ---------- Resultados guiados: una pregunta por pantalla ---------- */
 .result-flow { gap: 1rem; }
-.result-flow__progress {
+.result-flow__tabs {
   display: grid;
-  gap: .65rem;
-  padding: .9rem;
+  gap: .55rem;
+  padding: .8rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
-.result-flow__meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.result-flow__meta strong { color: var(--primary); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.result-flow__track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
-.result-flow__track span { height: .34rem; border-radius: 999px; background: var(--surface-subtle); border: 1px solid var(--border); }
-.result-flow__track span.is-complete { background: var(--primary); border-color: var(--primary); }
 .result-flow__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
 .result-flow__steps button {
   display: grid; justify-items: center; gap: .25rem; min-width: 0; padding: .35rem .1rem;
@@ -1012,5 +1007,5 @@ img { max-width: 100%; }
 .result-flow .result-trace-heading { margin-bottom: .2rem; }
 @media (min-width: 640px) {
   .result-flow { gap: 1.15rem; }
-  .result-flow__progress { padding: 1.1rem 1.25rem; }
+  .result-flow__tabs { padding: 1rem 1.15rem; }
 }
