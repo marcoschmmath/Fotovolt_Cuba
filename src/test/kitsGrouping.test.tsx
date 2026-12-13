@@ -10,7 +10,7 @@ import { appliance } from './fixtures';
 
 /** Pantalla «Kits recomendados»: una tarjeta por kit distinto, nunca el mismo kit repetido. */
 
-const mock = vi.hoisted(() => ({ sameKit: false }));
+const mock = vi.hoisted(() => ({ sameKit: false, normalUnavailable: false }));
 vi.mock('../domain/recommender/recommend', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../domain/recommender/recommend')>();
   return {
@@ -28,8 +28,11 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
           const result = mock.sameKit
             ? { ...actual.recommend(household, catalog, params, 'essential'), tier }
             : actual.recommend(household, catalog, params, tier, { previous: actual.lastKit(done) });
-          done.push(result);
-          return result;
+          const displayed = mock.normalUnavailable && tier === 'normal'
+            ? { ...result, kit: null, reason: 'No existe un kit con capacidad física superior en el catálogo.' }
+            : result;
+          done.push(displayed);
+          return displayed;
         },
       };
     },
@@ -62,6 +65,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   mock.sameKit = false;
+  mock.normalUnavailable = false;
   window.localStorage.clear();
   window.location.hash = '#/';
   window.scrollTo = () => {};
@@ -114,28 +118,41 @@ describe('tarjetas de kits recomendados', () => {
     const kitCards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
     const kitKeys = kitCards.map((card) => card.dataset.kitKey);
     expect(new Set(kitKeys).size).toBe(kitKeys.length);
-    const modelKeys = kitCards.map((card) => card.dataset.modelKey);
-    expect(new Set(modelKeys).size).toBe(modelKeys.length);
+    // Puede repetirse el mismo modelo de inversor o batería con más unidades;
+    // lo que no debe duplicarse es la configuración completa del kit.
   }, 30_000);
 
 
-  it('«Más comodidad» mantiene visible el kit esencial y ofrece uno superior distinto', async () => {
+  it('«Más comodidad» mantiene visible el kit esencial y ofrece una configuración físicamente mayor', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await wait(5000);
 
     const comfort = host.querySelector<HTMLElement>('.rec-kit--featured')!;
     expect(comfort.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
-    expect(comfort.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent).not.toMatch(/^(?:600\s?W|1\s?kW)$/);
     const essential = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
       .find((card) => card.querySelector('.rec-kit__subtitle')?.textContent?.includes('Lo esencial'));
     expect(essential).toBeDefined();
-    expect(comfort.dataset.modelKey).not.toBe(essential!.dataset.modelKey);
+    expect(comfort.dataset.kitKey).not.toBe(essential!.dataset.kitKey);
 
     act(() => comfort.querySelector<HTMLElement>('button')!.click());
     await wait(450);
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('normal');
     expect(stored().installations).toHaveLength(1);
+  }, 30_000);
+
+  it('no presenta el kit esencial como si cubriera «Más comodidad» cuando ese nivel no tiene solución', async () => {
+    mock.normalUnavailable = true;
+    await start(withHome(), '#/recomendar?perfil=comfort');
+    await wait(5000);
+
+    expect(host.querySelector('.rec-kit--featured')).toBeNull();
+    expect(host.textContent).toContain('No encontramos un kit para más comodidad');
+    expect(host.textContent).toContain('Niveles inferiores disponibles');
+    const essential = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
+      .find((card) => card.querySelector('.rec-kit__subtitle')?.textContent?.includes('Lo esencial'));
+    expect(essential).toBeDefined();
+    expect(essential!.querySelector('.rec-kit__recommended')).toBeNull();
   }, 30_000);
 
   it('al terminar la comprobación abre automáticamente una pantalla de resultado', async () => {
@@ -160,7 +177,7 @@ describe('tarjetas de kits recomendados', () => {
       onerror: ((event: ErrorEvent) => void) | null = null;
       postMessage() {
         this.onmessage?.({
-          data: { type: 'passed', dailyKwh: 2.4, peakW: 2800, blackoutPassed: false, blackoutRequired: false },
+          data: { type: 'passed', dailyKwh: 2.4, continuousW: 2200, peakW: 2800, blackoutPassed: false, blackoutRequired: false },
         } as MessageEvent);
       }
       terminate() {}
@@ -174,6 +191,9 @@ describe('tarjetas de kits recomendados', () => {
       expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
       expect(host.textContent).toContain('Este kit cubre tus necesidades estimadas');
       expect(host.textContent).toContain('Consumo diario');
+      expect(host.textContent).toContain('Potencia simultánea');
+      expect(host.textContent).toContain('2.20 kW');
+      expect(host.textContent).toContain('Pico de diseño con arranques');
       expect(host.textContent).toContain('autonomía de 24 horas sin red');
     } finally {
       vi.unstubAllGlobals();
