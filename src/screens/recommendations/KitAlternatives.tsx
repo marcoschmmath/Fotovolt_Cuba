@@ -7,10 +7,11 @@ import { systemParams } from '../../domain/system/types';
 import { Button } from '../../ui/components';
 import { KitCard } from './KitCard';
 
-export function KitAlternatives({ household, panels, batteries, inverters, main, omittedKeys, onSelect }: CatalogInput & {
+export function KitAlternatives({ household, panels, batteries, inverters, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
   household: HouseholdProfile;
   main: KitChoice;
   omittedKeys: readonly string[];
+  omittedModelKeys: readonly string[];
   onSelect: (choice: KitChoice) => void;
 }) {
   const [alternatives, setAlternatives] = useState<KitChoice[] | null>(null);
@@ -21,7 +22,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
     setAlternatives(null);
     setShowAll(false);
     const search = alternativeSearch(household, { panels, batteries, inverters }, systemParams(),
-      { kit, tier }, new Set(omittedKeys));
+      { kit, tier }, new Set(omittedKeys), new Set(omittedModelKeys));
     let timer = 0;
     const next = () => {
       timer = window.setTimeout(() => {
@@ -32,7 +33,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
     };
     next();
     return () => window.clearTimeout(timer);
-  }, [household, panels, batteries, inverters, kit, tier, omittedKeys]);
+  }, [household, panels, batteries, inverters, kit, tier, omittedKeys, omittedModelKeys]);
 
   const visible = alternatives?.slice(0, showAll ? undefined : 2) ?? [];
 
