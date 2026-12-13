@@ -257,6 +257,7 @@ export function StepAppliances({
   onLearn,
   household,
   simpleMode = false,
+  nextDisabled = false,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -266,6 +267,8 @@ export function StepAppliances({
   startOpen?: boolean;
   /** Selección breve posterior a elegir un kit: sólo equipos y cantidades. */
   simpleMode?: boolean;
+  /** Evita envíos dobles mientras la pantalla padre calcula la comprobación. */
+  nextDisabled?: boolean;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
@@ -473,7 +476,7 @@ export function StepAppliances({
           <span><strong>{fmtW(peak)}</strong> al arrancar</span>
         </p>
         <div className="action-bar__buttons">
-          <Button onClick={onNext} disabled={appliances.length === 0} icon="chevron" trailing>
+          <Button onClick={onNext} disabled={appliances.length === 0 || nextDisabled} icon="chevron" trailing>
             {appliances.length === 0 ? 'Añade un equipo' : simpleMode ? 'Comprobar este kit' : 'Continuar'}
           </Button>
         </div>
