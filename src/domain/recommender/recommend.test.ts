@@ -1,4 +1,5 @@
-import { withVerifiedEquipment } from '../catalog/equipmentDefaults';
+import { withCatalogEquipment } from '../catalog/equipmentDefaults';
+import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
@@ -98,7 +99,7 @@ describe('recommend', () => {
   });
 
   it('al recargar, los equipos verificados no pasan a ser plantillas', () => {
-    const state = withVerifiedEquipment(createInitialState());
+    const state = withCatalogEquipment(createInitialState());
     state.panels[0].isReference = true; // versión antigua con ficha mal marcada
     saveState(state);
     const loaded = loadState();
@@ -110,6 +111,56 @@ describe('recommend', () => {
 
   it('indica qué equipos deja fuera cada nivel', () => {
     expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
+  });
+
+  it('nunca recomienda más de 1 kW de inversor para «Lo imprescindible»', () => {
+    const essentialHouse = house({
+      appliances: [appliance({
+        id: 'nevera',
+        voltage: 220,
+        powerW: 150,
+        hoursPerDay: 24,
+        schedule: 'both',
+        priority: 'critical',
+        surgeFactor: 3,
+        usage: { kind: 'continuous', dailyKwh: 1.2 },
+      })],
+      activities: [],
+      night: { essentialIds: ['nevera'] },
+    });
+    const result = recommend(essentialHouse, {
+      panels: DEMO_PANELS,
+      batteries: DEMO_BATTERIES,
+      inverters: DEMO_INVERTERS,
+    }, params, 'essential');
+
+    expect(result.kit).not.toBeNull();
+    expect(result.kit!.inverter.ratedW).toBeLessThanOrEqual(1000);
+    expect(result.kit!.inverter.isDemo).toBe(true);
+  });
+
+  it('no sustituye un inversor pequeño inexistente por uno de más de 1 kW', () => {
+    const essentialHouse = house({
+      appliances: [appliance({
+        id: 'nevera',
+        voltage: 220,
+        powerW: 150,
+        hoursPerDay: 24,
+        schedule: 'both',
+        priority: 'critical',
+        usage: { kind: 'continuous', dailyKwh: 1.2 },
+      })],
+      activities: [],
+      night: { essentialIds: ['nevera'] },
+    });
+    const result = recommend(essentialHouse, {
+      panels: DEMO_PANELS,
+      batteries: DEMO_BATTERIES,
+      inverters: DEMO_INVERTERS.filter((item) => item.ratedW > 1000),
+    }, params, 'essential');
+
+    expect(result.kit).toBeNull();
+    expect(result.reason).toContain('1 kW o menos');
   });
 
   it('el nivel esencial conserva todas las comidas cuando no hay alternativa para cocinar', () => {
