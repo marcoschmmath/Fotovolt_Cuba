@@ -5,7 +5,6 @@ import {
   analyzeEnergy,
   buildDailyDemand,
   maxSimultaneousW,
-  peakDesignW,
   stepHours,
 } from './energy';
 import { labelDailyKwh, resolveCookingEquipment } from './consumption';
@@ -94,6 +93,8 @@ export function conservativeNightEnergyKwh(
 }
 
 interface MealEvent {
+  id: string;
+  applianceIds: string[];
   startHour: number;
   durationHours: number;
   powerW: number;
@@ -108,6 +109,8 @@ function mealEvents(household: Pick<HouseholdProfile, 'appliances' | 'activities
     if (activity.durationMinutes <= 0) continue;
     const resolved = resolveCookingEquipment(activity, household.appliances, allocationActivities);
     events.push({
+      id: activity.id,
+      applianceIds: [...activity.applianceIds],
       startHour: preferredPrepStartHour({ ...activity, durationMinutes: resolved.durationMinutes }),
       durationHours: resolved.durationMinutes / 60,
       powerW: resolved.powerW,
@@ -199,6 +202,56 @@ export function householdEnergySummary(
   return { dailyKwh, nightKwh, dayKwh, peakSimultaneousW: peak };
 }
 
+/**
+ * Máximo de potencia simultánea más los márgenes de arranque de los motores
+ * que sí están activos en ese mismo instante. No suma el arranque de equipos
+ * que trabajan en franjas diferentes.
+ */
+function maxSimultaneousWithStartSurges(
+  spans: ReadonlyArray<{ id: string; powerW: number; from: number; to: number }>,
+  surgeExtraById: ReadonlyMap<string, number>,
+): number {
+  if (spans.length === 0) return 0;
+  const edges = spans.flatMap((span) => [
+    { time: span.from, starts: true, id: span.id, powerW: span.powerW },
+    { time: span.to, starts: false, id: span.id, powerW: span.powerW },
+  ]).sort((a, b) => a.time - b.time || Number(a.starts) - Number(b.starts));
+
+  const activeCounts = new Map<string, number>();
+  let runningW = 0;
+  let surgeW = 0;
+  let peakW = 0;
+  let index = 0;
+  while (index < edges.length) {
+    const time = edges[index].time;
+    const sameTime: typeof edges = [];
+    while (index < edges.length && Math.abs(edges[index].time - time) <= 1e-9) {
+      sameTime.push(edges[index]);
+      index += 1;
+    }
+
+    // Los tramos que terminan dejan de contar antes de añadir los nuevos.
+    for (const edge of sameTime.filter((item) => !item.starts)) {
+      runningW -= edge.powerW;
+      const count = (activeCounts.get(edge.id) ?? 0) - 1;
+      if (count <= 0) {
+        activeCounts.delete(edge.id);
+        surgeW -= surgeExtraById.get(edge.id) ?? 0;
+      } else {
+        activeCounts.set(edge.id, count);
+      }
+    }
+    for (const edge of sameTime.filter((item) => item.starts)) {
+      runningW += edge.powerW;
+      const count = activeCounts.get(edge.id) ?? 0;
+      if (count === 0) surgeW += surgeExtraById.get(edge.id) ?? 0;
+      activeCounts.set(edge.id, count + 1);
+    }
+    peakW = Math.max(peakW, runningW + surgeW);
+  }
+  return Math.max(0, peakW);
+}
+
 export function electricalDemand(
   household: Pick<HouseholdProfile, 'appliances' | 'activities' | 'cooking'>,
   params: DesignParams,
@@ -208,23 +261,39 @@ export function electricalDemand(
   const activities = electricalCookingActivities(household, allActivities);
   const appliances = ordinaryAppliances(household.appliances, allActivities);
   const demand = buildDailyDemand(appliances, params);
-  // La demanda temporal usa sólo cargas ordinarias, pero el cálculo de picos
-  // debe conservar también los factores de arranque de los aparatos asociados
-  // a comidas. `analyzeEnergy` recibe todas las plantillas y la demanda común.
+
+  // Conserva el margen de arranque de cada equipo, pero sólo lo aplica cuando
+  // su carga coincide temporalmente con las demás.
   const energy = analyzeEnergy(household.appliances, params, demand);
-  // Para dimensionar, no suponemos que dos comidas con ventanas distintas
-  // nunca coincidan: podrían desplazarse o solaparse. Sumamos sus envolventes
-  // de potencia sobre el pico ordinario. Es deliberadamente más alto que el
-  // horario preferido y evita que una instalación quede corta por optimismo.
-  const mealDesignW = activities.reduce((sum, activity) => {
-    if (activity.durationMinutes <= 0) return sum;
-    return sum + Math.max(0, resolveCookingEquipment(activity, household.appliances, activities).powerW);
-  }, 0);
-  const ordinaryPeakW = energy.peakSimultaneousW;
-  const continuousW = Math.max(summary.peakSimultaneousW, ordinaryPeakW + mealDesignW);
-  // `peakDesignW` suma los excedentes de arranque de todos los motores, no
-  // sólo el mayor: sin información de fase, la coincidencia total es el
-  // escenario superior de diseño.
-  const surgeExtraW = peakDesignW(energy) - energy.peakSimultaneousW;
-  return { continuousW, peakW: continuousW + surgeExtraW };
+  const surgeExtraById = new Map(energy.peaks.map((item) => [item.applianceId, item.extraW]));
+  const events = mealEvents(household, activities);
+  const dt = stepHours(params);
+  for (const event of events) {
+    const linkedSurgeW = [...new Set(event.applianceIds)]
+      .reduce((sum, id) => sum + (surgeExtraById.get(id) ?? 0), 0);
+    if (linkedSurgeW > 0) surgeExtraById.set('meal-' + event.id, linkedSurgeW);
+  }
+
+  let peakW = summary.peakSimultaneousW;
+  for (const interval of demand) {
+    const from = interval.index * dt;
+    const to = from + dt;
+    const mealSpans = events.flatMap((event) =>
+      eventSegments(event.startHour, event.durationHours, from, to).map(([lo, hi]) => ({
+        id: 'meal-' + event.id,
+        powerW: event.powerW,
+        from: lo,
+        to: hi,
+      })),
+    );
+    peakW = Math.max(
+      peakW,
+      maxSimultaneousWithStartSurges([...(interval.spans ?? []), ...mealSpans], surgeExtraById),
+    );
+  }
+
+  // continuousW es el máximo de cargas que coinciden en el horario normal;
+  // peakW añade sólo los arranques de las cargas activas en ese instante.
+  // La simulación horaria continúa verificando escenarios y cocina flexible.
+  return { continuousW: summary.peakSimultaneousW, peakW };
 }
