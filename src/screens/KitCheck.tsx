@@ -123,7 +123,7 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
           kind: 'passed',
           dailyKwh: energy.dailyKwh,
           peakW: demand.peakW,
-          technical: technical.status,
+          technical: technical.status === 'verified' ? 'verified' : 'partial',
         });
         return;
       }
