@@ -8,7 +8,7 @@ import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from './demoEquipment';
  * con inventario real y se puedan retirar antes del lanzamiento comercial.
  */
 export function withCatalogEquipment(state: AppState): AppState {
-  function merge<T extends { id: string }>(stored: T[], defaults: readonly T[], copy: (item: T) => T): T[] {
+  function merge<T extends { id: string; isDemo?: boolean; note?: string }>(stored: T[], defaults: readonly T[], copy: (item: T) => T): T[] {
     const byId = new Map(defaults.map((item) => [item.id, item]));
     let upgraded = false;
     const refreshed = stored.map((item) => {
