@@ -109,11 +109,19 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
   return (
     <div className="stack kits-screen">
-      <ScreenHeading label="CATÁLOGO ORIENTATIVO" icon="shopping-cart" title="Kits recomendados para comprar">
+      <ScreenHeading label="CATÁLOGO ORIENTATIVO" icon="shopping-cart" title="Kits recomendados">
         {quickProfileId
-          ? 'Opciones orientativas calculadas según tu selección.'
-          : `Opciones orientativas para ${household.name}.`}
+          ? 'Opciones orientativas según tu selección.'
+          : 'Opciones orientativas para ' + household.name + '.'}
       </ScreenHeading>
+      <Button
+        variant="quiet"
+        icon="doc"
+        className="rec-kit-learn-link"
+        onClick={() => navigate('/aprender?tema=sistema&desde=' + encodeURIComponent('/recomendar?hogar=' + household.id))}
+      >
+        Aprender: conoce tu kit solar
+      </Button>
 
       {!complete && (
         <p className="field__hint" role="status">{results.length === 0 ? 'Calculando…' : `Calculando nivel ${results.length + 1} de ${TIER_IDS.length}…`}</p>
@@ -137,7 +145,6 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
             <header className="rec-kit-section__header">
               <div>
                 <h2 id="rec-kit-other-title">Más capacidad</h2>
-                <p>Para cubrir más equipos de tu casa.</p>
               </div>
             </header>
             <ul className="rec-kit-list">
@@ -152,10 +159,10 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       )}
 
       {groups.filter(({ result }) => !result.kit).map(({ tiers, result }) => (
-        <section className="block" key={tiers.join('-')}>
-          <h2>{groupTitle(tiers)}</h2>
-          <Note level="info">{result.reason}</Note>
-        </section>
+        <details className="rec-kit-unavailable" key={tiers.join('-')}>
+          <summary>Sin kit disponible: {groupTitle(tiers)}</summary>
+          <p>{result.reason}</p>
+        </details>
       ))}
 
       {complete && (
