@@ -184,6 +184,8 @@ describe('kits recomendados', () => {
     expect(host.textContent).toContain('¿Este kit se adapta a tu casa?');
     expect(host.textContent).toContain('Ajusta los equipos de tu casa');
     expect(host.textContent).toContain('consumos medios');
+    expect(host.textContent).toContain('110 V');
+    expect(host.textContent).toContain('220 V');
     expect(host.textContent).toContain('Nevera');
     expect(button('Comprobar este kit')).toBeDefined();
     expect(stored().households[0].appliances).toHaveLength(1);

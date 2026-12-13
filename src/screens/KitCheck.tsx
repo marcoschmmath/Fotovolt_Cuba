@@ -19,7 +19,7 @@ import './kit-check.css';
 type CheckState =
   | { kind: 'idle' }
   | { kind: 'checking' }
-  | { kind: 'passed'; dailyKwh: number; peakW: number; technical: 'verified' | 'partial' }
+  | { kind: 'passed'; dailyKwh: number; peakW: number }
   | { kind: 'searching'; reason: string }
   | { kind: 'failed'; reason: string; recommendations: Recommendation[] };
 
@@ -123,7 +123,6 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
           kind: 'passed',
           dailyKwh: energy.dailyKwh,
           peakW: demand.peakW,
-          technical: technical.status === 'verified' ? 'verified' : 'partial',
         });
         return;
       }
@@ -228,12 +227,12 @@ export function KitCheck({ navigate, installationId }: { navigate: (path: string
       {check.kind === 'passed' && (
         <section className="kit-check-result kit-check-result--passed" aria-live="polite">
           <span className="kit-check-result__icon">✓</span>
-          <h2>Este kit parece adecuado para tu hogar</h2>
+          <h2>Este kit parece cubrir tus necesidades</h2>
           <p>Consumo estimado: <strong>{fmtKwh(check.dailyKwh)} al día</strong>. Potencia simultánea estimada: <strong>{fmtW(check.peakW)}</strong>.</p>
-          <p>Según los consumos medios estimados de los equipos seleccionados, este kit parece adecuado para tu hogar. Antes de instalarlo, contacta al instalador para confirmar potencias, arranques y conexiones.</p>
-          {check.technical === 'partial' && (
-            <Note level="info">La comprobación usa datos típicos y tensiones asumidas; no sustituye la revisión técnica de la instalación.</Note>
-          )}
+          <p>Con las potencias medias y los consumos aproximados de los equipos seleccionados, este kit parece cubrir las necesidades indicadas. Hemos supuesto 110 V en los equipos habituales y 220 V en los aires acondicionados. Contacta al instalador para confirmar las potencias de placa, los arranques y las conexiones antes de instalar.</p>
+          <Note level="info">
+            Esta orientación no es una certificación de compatibilidad eléctrica. El instalador debe revisar la instalación y los datos reales antes de confirmar el kit.
+          </Note>
           <div className="kit-check-contact">
             <strong>{contact.businessName}</strong>
             {contactActions}

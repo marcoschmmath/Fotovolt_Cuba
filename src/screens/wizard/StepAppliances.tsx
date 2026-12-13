@@ -456,7 +456,7 @@ export function StepAppliances({
 
       {simpleMode && (
         <Note level="info" title="Estimación inicial">
-          Usamos consumos medios para cada tipo de equipo. No necesitas conocer potencias ni voltajes; los datos se revisarán antes de instalar.
+          Usamos consumos medios y asumimos 110 V en los equipos habituales y 220 V en los aires acondicionados. El instalador confirmará los datos reales antes de instalar.
         </Note>
       )}
 
