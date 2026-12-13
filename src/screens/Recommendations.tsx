@@ -10,6 +10,7 @@ import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
 import { Button, Note } from '../ui/components';
+import { Icon } from '../ui/icons';
 
 import { KitCard } from './recommendations/KitCard';
 import { KitAlternatives } from './recommendations/KitAlternatives';
@@ -21,6 +22,15 @@ const recommendationCache = new Map<string, Recommendation[]>();
 
 function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, tiers: readonly RecommendationTierId[]): string {
   return JSON.stringify({ household, catalog, params, tiers });
+}
+
+function storeRecommendationCache(key: string, results: Recommendation[]): void {
+  recommendationCache.delete(key);
+  recommendationCache.set(key, results);
+  if (recommendationCache.size > 8) {
+    const oldest = recommendationCache.keys().next().value;
+    if (oldest) recommendationCache.delete(oldest);
+  }
 }
 
 const QUICK_PROFILE_TIER: Record<QuickProfileId, RecommendationTierId> = {
@@ -101,7 +111,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           if (!result) return;
           collected.push(result);
           setResults([...collected]);
-          if (collected.length === requestedTiers.length) recommendationCache.set(cacheKey, [...collected]);
+          if (collected.length === requestedTiers.length) storeRecommendationCache(cacheKey, [...collected]);
           next();
         }, 30);
       };
@@ -116,7 +126,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           collected.push(message.recommendation);
           setResults([...collected]);
         } else if (message.type === 'complete') {
-          if (collected.length === requestedTiers.length) recommendationCache.set(cacheKey, [...collected]);
+          if (collected.length === requestedTiers.length) storeRecommendationCache(cacheKey, [...collected]);
         } else if (message.type === 'error') {
           setCalculationError(message.message);
           worker?.terminate();
@@ -126,6 +136,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       worker.onerror = () => {
         worker?.terminate();
         worker = undefined;
+        collected.length = 0;
         setResults([]);
         runFallback();
       };
