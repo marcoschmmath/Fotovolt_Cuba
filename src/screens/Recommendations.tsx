@@ -15,6 +15,14 @@ import { KitCard } from './recommendations/KitCard';
 import { KitAlternatives } from './recommendations/KitAlternatives';
 import './recommendations/kits.css';
 
+// Caché de sesión: volver desde Comprobar no debe repetir una búsqueda costosa.
+// La clave incluye hogar, catálogo, parámetros y niveles; cualquier cambio real invalida la entrada.
+const recommendationCache = new Map<string, Recommendation[]>();
+
+function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, tiers: readonly RecommendationTierId[]): string {
+  return JSON.stringify({ household, catalog, params, tiers });
+}
+
 const QUICK_PROFILE_TIER: Record<QuickProfileId, RecommendationTierId> = {
   essential: 'essential',
   comfort: 'normal',
@@ -65,6 +73,13 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
     const catalog = { panels, batteries, inverters };
     const params = systemParams();
+    const cacheKey = recommendationCacheKey(household, catalog, params, requestedTiers);
+    const cached = recommendationCache.get(cacheKey);
+    if (cached) {
+      setResults(cached);
+      return;
+    }
+    const collected: Recommendation[] = [];
     const request: RecommendationWorkerRequest = {
       household,
       catalog,
@@ -84,7 +99,9 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         timer = window.setTimeout(() => {
           const result = sequence.next();
           if (!result) return;
-          setResults((current) => [...current, result]);
+          collected.push(result);
+          setResults([...collected]);
+          if (collected.length === requestedTiers.length) recommendationCache.set(cacheKey, [...collected]);
           next();
         }, 30);
       };
@@ -96,7 +113,10 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       worker.onmessage = (event: MessageEvent<RecommendationWorkerResponse>) => {
         const message = event.data;
         if (message.type === 'result') {
-          setResults((current) => [...current, message.recommendation]);
+          collected.push(message.recommendation);
+          setResults([...collected]);
+        } else if (message.type === 'complete') {
+          if (collected.length === requestedTiers.length) recommendationCache.set(cacheKey, [...collected]);
         } else if (message.type === 'error') {
           setCalculationError(message.message);
           worker?.terminate();
@@ -227,9 +247,15 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       </Button>
 
       {!complete && !calculationError && (
-        <p className="field__hint" role="status">
-          {results.length === 0 ? 'Buscando una combinación adecuada…' : 'Comprobando otras opciones…'}
-        </p>
+        <div className="rec-loading" role="status" aria-live="polite">
+          <div className="rec-loading__icon" aria-hidden="true"><Icon name="solar-panel" size={23} /></div>
+          <div className="rec-loading__copy">
+            <strong>{results.length === 0 ? 'Buscando Kits que se ajusten a su nivel de consumo...' : 'Comprobando otras opciones...'}</strong>
+            <span>Estamos comparando equipos y verificando su compatibilidad.</span>
+            <div className="rec-loading__track" aria-hidden="true"><span /></div>
+          </div>
+          <span className="sr-only">{results.length} de {requestedTiers.length} niveles comprobados</span>
+        </div>
       )}
       {calculationError && (
         <Note level="warning" title="No se pudo completar la búsqueda">
@@ -288,6 +314,22 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           <p className="kits-screen__catalog-note">Catálogo orientativo · Precio, componentes y disponibilidad por confirmar.</p>
           <Button variant="quiet" full icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
         </>
+      )}
+
+      {complete && validQuickProfile && (
+        <section className="rec-change-level" aria-label="Cambiar nivel de consumo">
+          <div>
+            <strong>{validQuickProfile === 'whole' ? '¿Prefieres una solución intermedia?' : '¿Necesitas cubrir más equipos?'}</strong>
+            <p>{validQuickProfile === 'whole'
+              ? 'También puedes explorar el nivel mediano: Más comodidad.'
+              : 'Puedes cambiar el nivel de consumo y comparar otra selección de kits.'}</p>
+          </div>
+          <Button variant="quiet" full icon="chevron" trailing onClick={() => navigate(
+            '/recomendar?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort'),
+          )}>
+            {validQuickProfile === 'essential' ? 'Ver Más comodidad' : validQuickProfile === 'comfort' ? 'Ver Casi toda la casa' : 'Ver Más comodidad'}
+          </Button>
+        </section>
       )}
     </div>
   );
