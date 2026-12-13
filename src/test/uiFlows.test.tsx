@@ -92,7 +92,7 @@ describe('recursos y administración en Inicio', () => {
 describe('herramientas avanzadas', () => {
   it('«Editar vivienda» abre la casa guardada desde el menú secundario', async () => {
     await start(withHome());
-    await click(button('Abrir menú'));
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
     const editHousehold = [...host.querySelectorAll<HTMLElement>('.mobile-drawer__item')]
       .find((item) => item.textContent?.includes('Editar vivienda'))!;
     await click(editHousehold);
