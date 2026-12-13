@@ -3,6 +3,7 @@ import { createInitialState } from '../persistence/storage';
 import { withCatalogEquipment } from './equipmentDefaults';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from './demoEquipment';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
+import { eligibleCatalog } from '../recommender/recommend';
 
 describe('catálogo local para recomendaciones', () => {
   it('incluye fichas verificadas y equipos demo antes de las plantillas genéricas', () => {
@@ -21,6 +22,30 @@ describe('catálogo local para recomendaciones', () => {
     expect(prepared.batteries.filter((item) => item.isDemo)).toHaveLength(DEMO_BATTERIES.length);
     expect(prepared.inverters.filter((item) => item.isDemo)).toHaveLength(DEMO_INVERTERS.length);
     expect(DEMO_INVERTERS.filter((item) => item.ratedW <= 1000)).toHaveLength(4);
+  });
+
+  it('el recomendador sólo recibe fichas eléctricas completas', () => {
+    const prepared = withCatalogEquipment(createInitialState());
+    const eligible = eligibleCatalog({
+      panels: prepared.panels,
+      batteries: prepared.batteries,
+      inverters: prepared.inverters,
+    });
+
+    expect(eligible.panels).toHaveLength(VERIFIED_PANELS.length + DEMO_PANELS.length);
+    expect(eligible.batteries).toHaveLength(VERIFIED_BATTERIES.length + DEMO_BATTERIES.length);
+    expect(eligible.batteries.every((battery) => (battery.maxDischargeA ?? 0) > 0)).toBe(true);
+
+    // Las fichas reales incompletas se conservan en el catálogo para revisión,
+    // pero las variantes DEMO completas son las que entran en la simulación.
+    expect(eligible.inverters).toHaveLength(DEMO_INVERTERS.length + 1);
+    expect(eligible.inverters.some((item) => item.id === 'ver-inv-srne-10')).toBe(true);
+    expect(eligible.inverters.some((item) => item.id === 'ver-inv-deye-5')).toBe(false);
+    expect(eligible.inverters.every((item) =>
+      item.maxPvChargeA! > 0 &&
+      ((item.gridChargerW ?? 0) > 0 || (item.gridChargerA ?? 0) > 0) &&
+      item.mppt.length > 0 && item.acVoltages.length > 0,
+    )).toBe(true);
   });
 
   it('conserva fichas editadas sin duplicarlas', () => {
