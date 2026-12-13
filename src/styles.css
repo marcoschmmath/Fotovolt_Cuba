@@ -10,20 +10,20 @@
    ========================================================================== */
 :root,
 :root[data-theme="white"] {
-  --background: #ffffff;
-  --background-deep: #f5f7fa;
-  --background-elevated: #edf2f8;
-  --surface: #ffffff;
-  --surface-raised: #f4f7fc;
-  --surface-subtle: #eef2f7;
-  --border: #cbd5e2;
-  --control-border: #78899f;
-  --text: #17263c;
-  --muted: #4b5e76;
-  --primary: #204bb7;
-  --accent-text: #20449f;
+  --background: #e9efed;
+  --background-deep: #dde7e3;
+  --background-elevated: #f1f6f3;
+  --surface: #f8faf8;
+  --surface-raised: #eff5f1;
+  --surface-subtle: #e5eeea;
+  --border: #bdcbc4;
+  --control-border: #657d73;
+  --text: #1a2f2a;
+  --muted: #526b63;
+  --primary: #12665a;
+  --accent-text: #105b51;
   --secondary-control-border: var(--control-border);
-  --primary-hover: #183b96;
+  --primary-hover: #0d5048;
   --primary-ink: #ffffff;
   --solar: #ffc857;
   --solar-ink: #261a00;
@@ -39,8 +39,8 @@
   --bad-bg: #fff0ef;
   --bad-ink: #932636;
   --bad-border: #ce7884;
-  --selected: #e6eefc;
-  --info-bg: #eaf2ff;
+  --selected: #dcece5;
+  --info-bg: #e3eeeb;
   --storage: #147265;
   --storage-bg: #e7f5f1;
   --storage-ink: #105c51;
@@ -48,16 +48,15 @@
   --demand-on-dark: #ff9e80;
   --grid: #45668e;
   --disabled-ink: #5e6c80;
-  --nav-ink: #4b5e76;
+  --nav-ink: #526b63;
   --on-dark: #f5faff;
   --on-dark-muted: #d0deea;
   --alert-border: #a85b11;
   --alert-bg: #fff4de;
   --alert-ink: #75480a;
-  --shadow-color: rgba(23, 38, 60, 0.15);
+  --shadow-color: rgba(24, 55, 46, 0.12);
 
   /* Patrón de celdas fotovoltaicas (módulo 240×288 con 4×4 celdas, chaflanes y busbars) */
-  --pv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%23a9b5c3' stroke-width='.7' stroke-opacity='.09'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.28'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.24'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%23f9fafc'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%238396af' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
 
   /* Aliases semánticos y compatibilidad con diagramas */
   --paper: var(--background);
@@ -103,11 +102,15 @@
   --color-battery: var(--storage);
   --color-danger: var(--demand);
   --solar-line: var(--solar-text);
+  --ambient-one: rgba(18, 102, 90, .10);
+  --ambient-two: rgba(214, 160, 72, .10);
   color-scheme: light;
 }
 
 :root[data-theme="black"] {
   --solar-line: var(--solar);
+  --ambient-one: rgba(39, 188, 231, .10);
+  --ambient-two: rgba(255, 200, 87, .055);
   color-scheme: dark;
   --background: #080d15;
   --background-deep: #05080d;
@@ -154,7 +157,6 @@
   --alert-ink: #fde68a;
   --shadow-color: rgba(0, 0, 0, 0.65);
 
-  --pv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%234d7094' stroke-width='.7' stroke-opacity='.15'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%23304860' stroke-width='1' stroke-opacity='.45'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%233c5975' stroke-width='1' stroke-opacity='.38'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%230a111b'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23070b12'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23070b12'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%230c1420'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%230c1420'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%230a111b'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23070b12'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%230a111b'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%23446482' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; }
@@ -162,10 +164,11 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background-color: var(--background);
-  background-image: var(--pv-pattern);
-  background-repeat: repeat;
-  background-size: 240px 288px;
-  background-position: top center;
+  background-image:
+    radial-gradient(54rem 36rem at 0% 0%, var(--ambient-one), transparent 72%),
+    radial-gradient(42rem 32rem at 100% 4%, var(--ambient-two), transparent 70%),
+    linear-gradient(180deg, var(--background) 0%, var(--background-deep) 100%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-body);
   font-size: 1rem;
