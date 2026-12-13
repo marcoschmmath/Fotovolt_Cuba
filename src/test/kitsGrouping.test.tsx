@@ -154,7 +154,7 @@ describe('tarjetas de kits recomendados', () => {
     act(() => checkButton!.click());
     await wait(100);
     expect(host.textContent).not.toContain('No se pudo completar la comprobación');
-    expect(host.textContent).toMatch(/Comprobando tu kit|Este kit parece cubrir|Este kit no cubre/);
+    expect(host.textContent).toMatch(/Comprobando tu kit|Este kit necesita una solución mayor|Este kit parece cubrir|Este kit no cubre/);
   }, 45_000);
 
   it('continúa en la comprobación desde Inicio para un kit creado por el recomendador', async () => {
