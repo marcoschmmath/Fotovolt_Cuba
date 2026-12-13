@@ -204,7 +204,7 @@ describe('tarjetas de kits recomendados', () => {
       await wait(500);
       expect(window.location.hash).toMatch(/^#\/resultado\?id=/);
       expect(host.textContent).toContain('DETALLE DEL RESULTADO');
-      expect(host.textContent).toContain('4 de 4 etapas completadas');
+      expect(host.querySelector('.workflow-progress')).toBeNull();
       expect(host.textContent).toContain('Condiciones de la simulación');
       expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
 
