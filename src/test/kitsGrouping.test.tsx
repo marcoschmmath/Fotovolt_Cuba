@@ -151,10 +151,27 @@ describe('tarjetas de kits recomendados', () => {
     const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.includes('Comprobar este kit'));
     expect(checkButton).toBeDefined();
-    act(() => checkButton!.click());
-    await wait(100);
-    expect(host.textContent).not.toContain('No se pudo completar la comprobación');
-    expect(host.textContent).toMatch(/Comprobando tu kit|Este kit necesita una solución mayor|Este kit parece cubrir|Este kit no cubre/);
+
+    // Happy DOM no ejecuta módulos Worker: simulamos el resultado del worker
+    // para probar que el botón envía la petición y que la pantalla reacciona.
+    vi.stubGlobal('Worker', class {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      postMessage() {
+        this.onmessage?.({
+          data: { type: 'passed', dailyKwh: 2.4, peakW: 2800, blackoutPassed: false, blackoutRequired: false },
+        } as MessageEvent);
+      }
+      terminate() {}
+    });
+    try {
+      act(() => checkButton!.click());
+      await wait(100);
+      expect(host.textContent).toContain('Este kit parece cubrir tus necesidades');
+      expect(host.textContent).toContain('Esta prueba de autonomía completa');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }, 45_000);
 
   it('continúa en la comprobación desde Inicio para un kit creado por el recomendador', async () => {
