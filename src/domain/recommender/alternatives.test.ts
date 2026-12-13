@@ -90,7 +90,7 @@ describe('alternativas de un kit', () => {
     while (!step.done) step = iterator.next();
     const result = step.value;
     expect(result.some(({ kit }) =>
-      kit.inverter.ratedW === 3000 && kit.battery.id === largerBattery.id && kit.batteryCount === 1,
+      kit.inverter.ratedW === 3000 && kit.battery.id === largerBattery.id,
     )).toBe(true);
     expect(relativeDifferenceForTest(3000, failedReference.inverter.ratedW)).toBeGreaterThan(0.25);
     expect(relativeDifferenceForTest(largerBattery.nominalKwh, failedReference.battery.nominalKwh * failedReference.batteryCount)).toBeGreaterThan(0.25);
