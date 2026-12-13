@@ -12,8 +12,8 @@
  * Los tres niveles forman una escalera: cada kit debe ser MÁS GRANDE que el
  * del nivel anterior (más inversor o más batería, y nunca menos de ninguna de
  * las dos ni de paneles). Los paneles se vuelven a calcular para el kit mayor.
- * Si el catálogo no ofrece nada mayor que funcione, el nivel repite el kit
- * anterior y la pantalla lo muestra una sola vez (ver `groups.ts`).
+ * Si no hay un kit mayor, se busca otra combinación de modelos que no
+ * reduzca capacidad. Si tampoco existe, el nivel se informa como no disponible.
  */
 
 import type { BatterySpec, DesignParams } from '../core/types';
@@ -245,10 +245,15 @@ interface Floor {
   step: number;
   /** Configuraciones completas ya mostradas; no se deben recomendar otra vez. */
   excludedKitKeys?: ReadonlySet<string>;
+  /** Combinaciones de modelos ya mostradas; el fallback cambia al menos un equipo. */
+  excludedModelKeys?: ReadonlySet<string>;
 }
 
 const kitIdentity = (kit: Kit): string =>
   [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+
+const kitModelIdentity = (kit: Pick<Kit, 'panel' | 'battery' | 'inverter'>): string =>
+  [kit.panel.id, kit.battery.id, kit.inverter.id].join('|');
 
 /** El kit de menor capacidad que cumple, con sus paneles mínimos. */
 function bestByCapacity(
@@ -269,7 +274,9 @@ function bestByCapacity(
     const counts = panelCounts.filter((panelCount) => {
       if (priority({ ...base, panelCount }) >= bestPriority) return false;
       if (floor && panelCount * base.panel.powerW < floor.size.pvW - EPS) return false;
-      return !floor?.excludedKitKeys?.has(kitIdentity({ ...base, panelCount }));
+      const kit = { ...base, panelCount };
+      return !floor?.excludedKitKeys?.has(kitIdentity(kit)) &&
+        !floor?.excludedModelKeys?.has(kitModelIdentity(kit));
     });
     if (!counts.length) continue;
     let powerStatus = check({ ...base, panelCount: counts[counts.length - 1] });
@@ -293,8 +300,9 @@ function bestByCapacity(
 
 export interface RecommendOptions {
   /**
-   * Kit del nivel anterior. El kit devuelto es mayor que éste (más inversor o
-   * más batería) siempre que el catálogo lo permita; si no, es el mismo kit.
+   * Kit del nivel anterior. Primero se busca una configuración claramente
+   * mayor; como fallback se admite otro modelo de capacidad no inferior, nunca
+   * repetir la misma combinación de equipos.
    */
   previous?: Kit;
 }
@@ -377,7 +385,12 @@ function recommendTier(
     ? { size: floorSize, step: MIN_SIZE_STEP }
     : undefined;
   const distinctFloor: Floor | undefined = floorSize && options.previous
-    ? { size: floorSize, step: 0, excludedKitKeys: new Set([kitIdentity(options.previous)]) }
+    ? {
+        size: floorSize,
+        step: 0,
+        excludedKitKeys: new Set([kitIdentity(options.previous)]),
+        excludedModelKeys: new Set([kitModelIdentity(options.previous)]),
+      }
     : undefined;
   let best: ReturnType<typeof bestByCapacity> = null;
 
