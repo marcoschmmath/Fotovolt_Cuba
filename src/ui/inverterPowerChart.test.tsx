@@ -2,11 +2,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { InverterPowerChart } from './charts';
 
-const interval = (servedW: number, gridToLoadW: number) => ({
+const interval = (
+  servedW: number,
+  gridToLoadW: number,
+  peakDemandW?: number,
+  peakDemandAtHour?: number,
+) => ({
   servedW,
   gridToLoadW,
   gridW: gridToLoadW + 2000,
   pvAcW: 4000,
+  ...(peakDemandW !== undefined ? { peakDemandW } : {}),
+  ...(peakDemandAtHour !== undefined ? { peakDemandAtHour } : {}),
 });
 
 describe('InverterPowerChart', () => {
@@ -21,7 +28,7 @@ describe('InverterPowerChart', () => {
     expect(summaryId).toBeTruthy();
     expect(html).toContain(`id="${summaryId}"`);
     expect(html).toContain('Límite nominal: 2,5 kW');
-    expect(html).toContain('Pico: 1,5 kW a las 16:00');
+    expect(html).toContain('Pico medio FV + batería: 1,5 kW a las 16:00');
     expect(html).toContain('>02:00</text>');
   });
 
@@ -42,7 +49,7 @@ describe('InverterPowerChart', () => {
     expect(beforeChange).toEqual([(first[0] + last[0]) / 2, first[1]]);
     expect(afterChange).toEqual([beforeChange[0], last[1]]);
     expect(last[1]).toBeLessThan(Number(limit?.[3]));
-    expect(html).toContain('Pico: 3,5 kW a las 18:00');
+    expect(html).toContain('Pico medio FV + batería: 3,5 kW a las 18:00');
     expect(html).toContain('>0 kW</text>');
   });
 
@@ -50,9 +57,25 @@ describe('InverterPowerChart', () => {
     const withZero = renderToStaticMarkup(<InverterPowerChart intervals={[interval(500, 500)]} ratedW={0} />);
     const empty = renderToStaticMarkup(<InverterPowerChart intervals={[]} ratedW={0} />);
 
-    expect(withZero).toContain('Pico: 0 kW');
+    expect(withZero).toContain('Pico medio FV + batería: 0 kW');
     expect(empty).toContain('Sin datos de potencia');
     expect(empty).not.toContain('Pico:');
     expect(`${withZero}${empty}`).not.toMatch(/NaN|Infinity/);
   });
+  
+  it('dibuja y etiqueta el pico instantáneo de demanda aunque sea mayor que la media suministrada', () => {
+    const html = renderToStaticMarkup(<InverterPowerChart
+      intervals={[
+        interval(300, 0, 875, 12.25),
+        interval(250, 0, 1450, 20.5),
+      ]}
+      ratedW={1000}
+      startHour={8}
+    />);
+
+    expect(html).toContain('Demanda simultánea (pico instantáneo)');
+    expect(html).toContain('Pico instantáneo de demanda: 1,45 kW a las 20:30');
+    expect(html).toMatch(/class="chart__line chart__line--demand"/);
+  });
+
 });
