@@ -1,15 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useApp } from '../app/AppContext';
-import type { Recommendation } from '../domain/recommender/recommend';
 import type { KitCheckWorkerRequest, KitCheckWorkerResponse } from '../domain/recommender/kitCheck.worker';
 import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
-import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
-import { uid } from '../domain/persistence/storage';
 import { Button, Note, fmt, fmtW } from '../ui/components';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
-import { KitCard } from './recommendations/KitCard';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
 import './kit-check.css';
