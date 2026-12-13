@@ -216,9 +216,9 @@ describe('recommend', () => {
 
   it.each(variants)('encuentra el mismo mínimo que la fuerza bruta (%s)', (_name, household, gridChargerW) => {
     const small = {
-      panels: VERIFIED_PANELS,
-      batteries: VERIFIED_BATTERIES.slice(0, 1),
-      inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-deye-5' || i.id === 'ver-inv-solis-8').map((i) => ({ ...i, gridChargerW })),
+      panels: VERIFIED_PANELS.filter((panel) => panel.imppA < 18),
+      batteries: VERIFIED_BATTERIES.filter((battery) => battery.id === 'ver-batt-must-10'),
+      inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-growatt-5').map((i) => ({ ...i, gridChargerW })),
     };
     // El nivel «normal» recibe la casa completa de este test. La fuerza bruta
     // debe evaluar exactamente ese mismo perfil y priorizar primero los kits
@@ -242,6 +242,7 @@ describe('recommend', () => {
     const expected = Number.isFinite(bruteBalanced) ? bruteBalanced : bruteAny;
     const found = recommend(complete, small, params, 'normal').kit;
     expect(expected).toBeLessThan(Infinity);
+    expect(found).not.toBeNull();
     expect(weight(found!)).toBe(expected);
   }, 60_000);
 
