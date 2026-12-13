@@ -762,6 +762,7 @@ img { max-width: 100%; }
 .chart__line--demand { stroke: var(--demand); stroke-dasharray: 6 5; }
 .chart__line--soc { stroke: var(--storage); }
 .chart__limit { stroke: var(--solar-text); stroke-width: 2; stroke-dasharray: 4 4; }
+.chart__limit--surge { stroke: var(--alert-ink); stroke-width: 1.7; stroke-dasharray: 2 3; }
 .chart__axis { fill: var(--muted); font-size: 12px; }
 .chart__legend { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--muted); }
 .dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.3rem; border-radius: 50%; }
@@ -769,6 +770,7 @@ img { max-width: 100%; }
 .dot--demand { background: var(--demand); }
 .dot--storage { background: var(--storage); }
 .dot--limit { background: var(--solar-text); }
+.dot--surge { background: var(--alert-ink); }
 .app__body--fit { padding-block: 0; }
 .simulation-screen { display: flex; flex-direction: column; gap: 0.5rem; height: calc(100vh - 3.5rem - 1px - var(--nav-h)); height: calc(100dvh - 3.5rem - 1px - var(--nav-h)); min-height: 24rem; padding-block: 0.5rem; }
 .simulation-scenario { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; }
