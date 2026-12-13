@@ -23,6 +23,7 @@ export function* alternativeSearch(
   params: DesignParams,
   reference: KitChoice,
   omitted: ReadonlySet<string> = new Set(),
+  omittedModels: ReadonlySet<string> = new Set(),
 ): Generator<void, KitChoice[]> {
   const { tier, kit: main } = reference;
   const profile = householdForTier(household, tier);
@@ -51,7 +52,7 @@ export function* alternativeSearch(
   const demand = electricalDemand(profile, params);
   const voltage = applianceVoltageRequirements(profile.appliances);
   const seen = new Set(omitted);
-  const chosenModels = new Set([models(main)]);
+  const chosenModels = new Set([models(main), ...omittedModels]);
   const alternatives: KitChoice[] = [];
   let checks = 0;
   for (const { kit, balance } of ranked) {
