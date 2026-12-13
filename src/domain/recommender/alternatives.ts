@@ -11,7 +11,6 @@ import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, t
 export type KitChoice = Pick<Recommendation, 'tier'> & { kit: RecommendedKit };
 
 // Define qué tamaños merece la pena comparar, no qué kits son técnicamente válidos.
-const MAX_SIZE_CHANGE = 0.25;
 const MAX_OPTIONS = 6;
 const models = (kit: Kit) => kitModelKey(kit);
 const relativeDifference = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
@@ -29,19 +28,20 @@ export function* alternativeSearch(
   const profile = householdForTier(household, tier);
   const size = kitSize(main);
   const eligible = eligibleCatalog(catalog);
+  // La alternativa no debe limitarse a equipos ±25 % del kit fallido:
+  // precisamente puede ser necesario saltar de 1 kW a 3 kW o usar una
+  // batería de mayor capacidad para evitar paralelizar muchos módulos.
   const candidates = electricalCandidates(profile, {
     ...eligible,
     inverters: eligible.inverters.filter(({ ratedW }) =>
-      (tier !== 'essential' || ratedW <= 1000) && relativeDifference(ratedW, size.inverterW) <= MAX_SIZE_CHANGE),
+      tier !== 'essential' || ratedW <= 1000),
   }, params, () => 0);
 
   const ranked = candidates.flatMap(({ base, panelCounts }) => {
     const inverter = relativeDifference(base.inverter.ratedW, size.inverterW);
     const battery = relativeDifference(base.battery.nominalKwh * base.batteryCount, size.batteryKwh);
-    if (battery > MAX_SIZE_CHANGE) return [];
     return panelCounts.flatMap((panelCount) => {
       const pv = relativeDifference(base.panel.powerW * panelCount, size.pvW);
-      if (pv > MAX_SIZE_CHANGE) return [];
       const kit = { ...base, panelCount };
       const balance = assessBatteryBalance(profile, params, kit);
       return [{ kit, balance, distance: inverter + battery + pv }];
