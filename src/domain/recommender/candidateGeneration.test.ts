@@ -138,7 +138,10 @@ describe('generación eléctrica por restricciones', () => {
       const simulated = createRequirement(profile, params, tier === 'blackout').check(kit);
       expect(electrical.compatible).toBe(true);
       expect(simulated).not.toBe('fails');
-      expect(kit.status).toBe(electrical.status === 'partial' || simulated === 'partial' ? 'partial' : 'verified');
+      const synthetic = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
+      expect(kit.status).toBe(
+        synthetic || electrical.status === 'partial' || simulated === 'partial' ? 'partial' : 'verified',
+      );
     }
   });
 });
