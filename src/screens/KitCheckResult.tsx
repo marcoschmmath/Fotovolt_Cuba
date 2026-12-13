@@ -146,7 +146,8 @@ function KitCheckResultView({
               <strong>Compatible con el nivel de respaldo seleccionado</strong>
               <div className="kit-check-result__metrics">
                 <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
-                <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.peakW)}</strong></div>
+                <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.continuousW)}</strong></div>
+                <div><span>Pico de diseño con arranques</span><strong>{fmtW(kitCheckResult.peakW)}</strong></div>
               </div>
             </div>
           </div>
@@ -219,16 +220,21 @@ function KitCheckResultView({
         </section>
       )}
 
-      {kitCheckResult.kind !== 'error' && (
-        <div className="kit-check-result__actions">
-          <Button full variant="outline" onClick={() => navigate(checkPath())}>
-            Modificar equipos
-          </Button>
-          <Button full variant="quiet" onClick={() => navigate(fromPath)}>
-            Volver a los kits
-          </Button>
-        </div>
-      )}
+      <div className="kit-check-result__actions">
+        <Button full icon="grid" onClick={() => navigate(`/resultado?id=${system.id}`)}>
+          Ver escenarios y gráficas de energía
+        </Button>
+        {kitCheckResult.kind !== 'error' && (
+          <>
+            <Button full variant="outline" onClick={() => navigate(checkPath())}>
+              Modificar equipos
+            </Button>
+            <Button full variant="quiet" onClick={() => navigate(fromPath)}>
+              Volver a los kits
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
