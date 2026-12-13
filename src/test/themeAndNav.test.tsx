@@ -149,6 +149,26 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(window.location.hash).toBe('#/necesidades');
   });
 
+  it('muestra el progreso general desde el inicio hasta el resultado', async () => {
+    await mountApp('#/');
+    let progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.textContent).toContain('Inicio');
+    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0');
+
+    await mountApp('#/necesidades');
+    progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
+
+    await mountApp('#/recomendar?perfil=comfort');
+    progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('2');
+
+    await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');
+    progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('4');
+    expect(progress?.textContent).toContain('Resultado');
+  });
+
   it('sincroniza el estado activo en navegación superior e inferior', async () => {
     await mountApp('#/contacto');
     const bottomActive = host.querySelector('.bottom-nav [aria-current="page"]');
