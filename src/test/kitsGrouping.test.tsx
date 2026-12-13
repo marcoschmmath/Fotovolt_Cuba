@@ -153,7 +153,29 @@ describe('tarjetas de kits recomendados', () => {
     expect(checkButton).toBeDefined();
     act(() => checkButton!.click());
     await wait(100);
-    expect(host.textContent).toMatch(/Comprobando tu kit|Este kit parece cubrir|Este kit no cubre|No se pudo completar la comprobación/);
+    expect(host.textContent).not.toContain('No se pudo completar la comprobación');
+    expect(host.textContent).toMatch(/Comprobando tu kit|Este kit parece cubrir|Este kit no cubre/);
+  }, 45_000);
+
+  it('continúa en la comprobación desde Inicio para un kit creado por el recomendador', async () => {
+    await start(withHome(), '#/recomendar?perfil=comfort');
+    await wait(5000);
+
+    const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
+    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
+    act(() => main.querySelector<HTMLButtonElement>('button')!.click());
+    await wait(450);
+    const [, query = ''] = window.location.hash.split('?');
+    const installationId = new URLSearchParams(query).get('id');
+    expect(installationId).toBeTruthy();
+
+    await act(async () => {
+      window.location.hash = '#/';
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(host.querySelector('.home-hero__cta')?.textContent).toContain('Comprobar mi kit');
+    act(() => host.querySelector<HTMLButtonElement>('.home-hero__cta')!.click());
+    expect(window.location.hash).toBe(`#/comprobar?id=${installationId}`);
   }, 45_000);
 
   it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
