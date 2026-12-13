@@ -38,9 +38,10 @@ describe('catálogo local para recomendaciones', () => {
 
     // Las fichas reales incompletas se conservan en el catálogo para revisión,
     // pero las variantes DEMO completas son las que entran en la simulación.
-    expect(eligible.inverters).toHaveLength(DEMO_INVERTERS.length + 1);
+    expect(eligible.inverters).toHaveLength(VERIFIED_INVERTERS.length + DEMO_INVERTERS.length);
     expect(eligible.inverters.some((item) => item.id === 'ver-inv-srne-10')).toBe(true);
-    expect(eligible.inverters.some((item) => item.id === 'ver-inv-deye-5')).toBe(false);
+    expect(eligible.inverters.some((item) => item.id === 'ver-inv-deye-5')).toBe(true);
+    expect(eligible.inverters.filter((item) => item.isDemo)).toHaveLength(3);
     expect(eligible.inverters.every((item) =>
       item.maxPvChargeA! > 0 &&
       ((item.gridChargerW ?? 0) > 0 || (item.gridChargerA ?? 0) > 0) &&
