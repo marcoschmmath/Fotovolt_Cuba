@@ -54,7 +54,11 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
   ];
 
   return (
-    <article className={'rec-kit' + (feature ? ' rec-kit--featured' : '')} aria-labelledby={heading}>
+    <article
+      className={'rec-kit' + (feature ? ' rec-kit--featured' : '')}
+      aria-labelledby={heading}
+      data-kit-key={[panel.id, panelCount, battery.id, batteryCount, inverter.id].join('|')}
+    >
       <div className="rec-kit__visual" aria-hidden="true">
         <Icon name="solar-panel" size={36} className="rec-kit__visual-panel" />
         <div className="rec-kit__visual-parts">
