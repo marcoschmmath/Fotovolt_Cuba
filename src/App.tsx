@@ -150,32 +150,8 @@ export default function App() {
 
   const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'].includes(route.path);
   const secondaryLinks = [
-    { label: 'Revisar una oferta', desc: 'Comprueba compatibilidad antes de comprar', icon: 'shield' as IconName, to: '/oferta' },
-    { label: 'Mis equipos', desc: 'Equipos guardados y manuales', icon: 'layers' as IconName, to: '/catalogo' },
-    {
-      label: 'Editar vivienda',
-      desc: 'Modificar equipos y hábitos de consumo',
-      icon: 'house' as IconName,
-      to: selection.household ? householdPath(state) : '/hogar',
-    },
-    {
-      label: 'Configurar sistema manualmente',
-      desc: 'Elegir paneles, batería e inversor por separado',
-      icon: 'inverter' as IconName,
-      to: selection.household ? systemPath(state) : '/necesidades',
-    },
-    {
-      label: 'Resultado detallado',
-      desc: 'Ver escenarios, autonomía y cobertura',
-      icon: 'grid' as IconName,
-      to: selection.installation ? resultPath(state) : '/necesidades',
-    },
-    {
-      label: 'Simulación animada',
-      desc: 'Explorar un día de funcionamiento del sistema',
-      icon: 'play' as IconName,
-      to: selection.installation ? `/simulacion?id=${selection.installation.id}` : '/necesidades',
-    },
+    { label: 'Revisar una oferta', desc: 'Comprueba un kit que ya estás valorando', icon: 'shield' as IconName, to: '/oferta' },
+    { label: 'Mis equipos', desc: 'Equipos guardados y fichas manuales', icon: 'layers' as IconName, to: '/catalogo' },
   ];
 
   useEffect(() => {
@@ -264,8 +240,12 @@ export default function App() {
             </div>
 
             {!isKitFlow && (
-              <button type="button" className="btn btn--primary topbar__cta" onClick={() => navigate('/necesidades')}>
-                {isHome ? 'Iniciar simulación' : 'Nuevo kit'}
+              <button
+                type="button"
+                className="btn btn--primary topbar__cta"
+                onClick={() => navigate(isHome && selection.household ? `/recomendar?hogar=${selection.household.id}` : '/necesidades')}
+              >
+                {isHome ? 'Encontrar mi kit' : 'Nuevo kit'}
               </button>
             )}
 
@@ -301,7 +281,7 @@ export default function App() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mobile-drawer__head">
-              <strong>Más opciones · herramientas avanzadas</strong>
+              <strong>Más recursos</strong>
               <button
                 type="button"
                 className="icon-btn"
