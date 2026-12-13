@@ -20,7 +20,7 @@ describe('catálogo local para recomendaciones', () => {
 
     expect(prepared.panels.filter((item) => item.isDemo)).toHaveLength(DEMO_PANELS.length);
     expect(prepared.batteries.filter((item) => item.isDemo)).toHaveLength(DEMO_BATTERIES.length + 1);
-    expect(prepared.inverters.filter((item) => item.isDemo)).toHaveLength(DEMO_INVERTERS.length);
+    expect(prepared.inverters.filter((item) => item.isDemo)).toHaveLength(DEMO_INVERTERS.length + 4);
     expect(DEMO_INVERTERS.filter((item) => item.ratedW <= 1000)).toHaveLength(4);
   });
 
