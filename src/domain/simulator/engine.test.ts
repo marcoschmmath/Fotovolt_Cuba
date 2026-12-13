@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate, unservedEvents } from './engine';
+import { defaultCookingActivities } from '../household/types';
 import { appliance, battery, config, grid, inverter, panel, params } from '../../test/fixtures';
 
 describe('simulación temporal', () => {
@@ -117,5 +118,85 @@ describe('simulación temporal', () => {
   it('el panel de la plantilla no excede límites del inversor en la configuración base', () => {
     const result = simulate(config({ panelCount: 2, panel: panel() }));
     expect(result.intervals.every((i) => i.soc >= 0 && i.soc <= 1)).toBe(true);
+  });
+});
+
+
+describe('picos instantáneos identificables', () => {
+  it('registra la potencia instantánea y los equipos activos, sin diluir un uso corto en el promedio', () => {
+    const p = params();
+    const rice = appliance({
+      id: 'rice',
+      name: 'Arrocera familiar',
+      powerW: 700,
+      instantaneousPowerSource: 'estimated',
+      usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.25, durationMinutes: 21.4, powerW: 700 },
+      cookingMealIds: ['lunch', 'dinner'],
+    });
+    const activities = defaultCookingActivities().map((activity) =>
+      activity.id === 'lunch' || activity.id === 'dinner'
+        ? { ...activity, applianceIds: ['rice'] }
+        : activity,
+    );
+    const result = simulate(
+      config({
+        params: p,
+        appliances: [rice],
+        inverter: inverter({ ratedW: 2000 }),
+        grid: grid({ available: new Array(96).fill(false) }, p),
+      }),
+      {
+        days: 1,
+        startHour: 0,
+        startSoc: 1,
+        cooking: {
+          activities,
+          mode: 'usual',
+          substitution: 'electric-first',
+          hasFuel: false,
+        },
+      },
+    );
+
+    const ricePeaks = result.intervals.filter((interval) =>
+      interval.peakDemandLoads?.some((load) => load.name === 'Arrocera familiar'),
+    );
+    expect(ricePeaks.length).toBeGreaterThan(0);
+    expect(Math.max(...ricePeaks.map((interval) => interval.peakDemandW ?? 0)).toBeGreaterThanOrEqual(875);
+    expect(ricePeaks.some((interval) => {
+      const hour = interval.peakDemandAtHour ?? 0;
+      return hour >= 11 && hour < 13.75;
+    })).toBe(true);
+    expect(ricePeaks.some((interval) => {
+      const hour = interval.peakDemandAtHour ?? 0;
+      return hour >= 18 && hour < 21;
+    })).toBe(true);
+  });
+
+  it('no suma arranques de motores que trabajan en ventanas distintas', () => {
+    const p = params();
+    const pump = appliance({
+      id: 'pump', name: 'Bomba', powerW: 750, hoursPerDay: 1,
+      schedule: 'custom', startHour: 8, surgeFactor: 4,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 8, endHour: 9 },
+    });
+    const washer = appliance({
+      id: 'washer', name: 'Lavadora', powerW: 1200, hoursPerDay: 1,
+      schedule: 'custom', startHour: 10, surgeFactor: 3,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 10, endHour: 11 },
+    });
+    const result = simulate(
+      config({
+        params: p,
+        appliances: [pump, washer],
+        inverter: inverter({ ratedW: 5000 }),
+        grid: grid({ available: new Array(96).fill(false) }, p),
+      }),
+      { days: 1, startHour: 0, startSoc: 1 },
+    );
+
+    expect(result.totals.peakSurgeW).toBe(3600);
   });
 });
