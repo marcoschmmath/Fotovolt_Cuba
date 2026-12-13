@@ -46,7 +46,7 @@ export function* alternativeSearch(
       const balance = assessBatteryBalance(profile, params, kit);
       return [{ kit, balance, distance: inverter + battery + pv }];
     });
-  }).sort((a, b) => Number(b.balance.preferred) - Number(a.balance.preferred) || a.distance - b.distance || a.kit.batteryCount - b.kit.batteryCount || a.kit.inverter.ratedW - b.kit.inverter.ratedW);
+  }).sort((a, b) => Number(b.balance.preferred) - Number(a.balance.preferred) || a.kit.batteryCount - b.kit.batteryCount || a.distance - b.distance || a.kit.inverter.ratedW - b.kit.inverter.ratedW);
 
   const { check } = createRequirement(profile, params, tier === 'blackout');
   const demand = electricalDemand(profile, params);
