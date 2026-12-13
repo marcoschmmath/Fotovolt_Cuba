@@ -15,7 +15,7 @@ import { cookingActivities } from '../domain/household/types';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { ResultScenario } from './ResultScenario';
 import { Icon } from '../ui/icons';
-import { Button, Note, Panel, SectionTitle, Segmented, Toast, fmtW } from '../ui/components';
+import { Button, Note, Panel, SectionTitle, Segmented, Toast, fmtKwh, fmtW } from '../ui/components';
 
 type View = 'worst' | 'schedule' | 'blackout';
 const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
