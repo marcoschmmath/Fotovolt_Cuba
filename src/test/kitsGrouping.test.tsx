@@ -98,9 +98,8 @@ describe('tarjetas de kits recomendados', () => {
     expect(feature.textContent).toContain('Recomendación principal');
     expect(feature.textContent).toContain('Equipo de prueba');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
-    expect(feature.querySelector('.rec-kit__spec strong')?.textContent).toMatch(/\b(?:600\s?W|1\s?kW)\b/);
     expect(feature.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent)
-      .not.toMatch(/^[2-9]\s?kW/);
+      .toMatch(/^(?:600\s?W|1\s?kW)$/);
     expect(host.textContent).toContain('Alternativas de tamaño similar');
     expect(host.textContent).not.toContain('Otros niveles de cobertura');
     expect(host.textContent).not.toContain('Calculando');
