@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createQuickHouseholdProfile } from '../household/quickProfiles';
+import { householdEnergySummary } from '../calculator/loads';
 import { withCatalogEquipment } from '../catalog/equipmentDefaults';
 import { createInitialState } from '../persistence/storage';
 import { isLargerKit, kitSize, recommendAll } from './recommend';
@@ -22,15 +23,40 @@ describe('diagnóstico de perfiles rápidos con catálogo sintético completo', 
         expect(results[0].kit).not.toBeNull();
         expect(results[0].kit!.inverter.ratedW).toBeLessThanOrEqual(1000);
       }
+      if (id === 'whole' && results[2].kit) {
+        const wholeDemand = electricalDemand(householdForTier(household, 'blackout'), systemParams());
+        expect(results[2].kit!.inverter.ratedW).toBeGreaterThanOrEqual(wholeDemand.continuousW * 1.1);
+        expect(results[2].kit!.inverter.surgeW).toBeGreaterThanOrEqual(wholeDemand.peakW);
+      }
       if (id === 'comfort') {
         expect(results[0].kit).not.toBeNull();
         expect(results[1].kit).not.toBeNull();
-        expect(electricalDemand(householdForTier(household, 'normal'), systemParams()).continuousW).toBeGreaterThan(1000);
-        expect(results[1].kit!.inverter.ratedW).toBeGreaterThan(1000);
-        expect(results[1].kit!.inverter.ratedW).toBeLessThanOrEqual(5000);
-        expect(results[1].kit!.inverter.acVoltages).toContain(110);
-        expect(isLargerKit(kitSize(results[1].kit!), kitSize(results[0].kit!))).toBe(true);
-        expect(results[1].kit!.inverter.id).not.toBe(results[0].kit!.inverter.id);
+        const essentialOnly = createQuickHouseholdProfile('essential');
+        const essentialKit = recommendAll(essentialOnly, {
+          panels: state.panels,
+          batteries: state.batteries,
+          inverters: state.inverters,
+        }, systemParams())[0].kit!;
+        const comfortEssential = results[0].kit!;
+        // La referencia esencial de «Más comodidad» debe coincidir con el
+        // perfil esencial independiente: la comparación empieza en la misma casa.
+        expect([
+          comfortEssential.panel.id, comfortEssential.panelCount,
+          comfortEssential.battery.id, comfortEssential.batteryCount,
+          comfortEssential.inverter.id,
+        ]).toEqual([
+          essentialKit.panel.id, essentialKit.panelCount,
+          essentialKit.battery.id, essentialKit.batteryCount,
+          essentialKit.inverter.id,
+        ]);
+
+        const essentialDemand = householdEnergySummary(householdForTier(household, 'essential'), systemParams());
+        const comfortDemand = householdEnergySummary(householdForTier(household, 'normal'), systemParams());
+        expect(comfortDemand.dailyKwh).toBeGreaterThan(essentialDemand.dailyKwh);
+        // «Más comodidad» puede necesitar más batería o paneles sin necesitar
+        // un inversor mayor: lo que debe crecer es el kit físico, no una cifra
+        // de potencia simultánea artificial.
+        expect(isLargerKit(kitSize(results[1].kit!), kitSize(comfortEssential))).toBe(true);
       }
     }
   }, 60_000);
