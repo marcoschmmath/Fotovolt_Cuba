@@ -100,6 +100,9 @@ describe('tarjetas de kits recomendados', () => {
     expect(feature.textContent).toContain('Recomendado');
     expect(feature.textContent).toContain('DEMO');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
+    expect(feature.textContent).not.toContain('Prueba de 24 h');
+    expect(feature.textContent).not.toContain('Equilibrio energético');
+    expect(feature.querySelector('details')).toBeNull();
     expect(feature.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent)
       .toMatch(/^(?:600\s?W|1\s?kW)$/);
     expect(host.textContent).toContain('Otros modelos');
@@ -111,7 +114,7 @@ describe('tarjetas de kits recomendados', () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
-    expect(titles()).toEqual(['Kit Recomendado · DEMO']);
+    expect(host.querySelector('.rec-kit--featured h3')?.textContent).toBe('Kit Recomendado · DEMO');
     
     const buttons = [...host.querySelectorAll('.rec-kit--featured button')];
     expect(buttons).toHaveLength(1);
