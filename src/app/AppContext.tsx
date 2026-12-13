@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppState, SimulationSnapshot } from '../domain/persistence/storage';
+import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
 import { createInitialState, loadState, saveState, uid } from '../domain/persistence/storage';
 
 interface AppContextValue {
   state: AppState;
   persistenceError: boolean;
   equipmentReady: boolean;
+  kitCheckResult: KitCheckResult | null;
+  setKitCheckResult: (result: KitCheckResult | null) => void;
   prepareEquipment: (addDefaults: (current: AppState) => AppState) => void;
   patch: (value: Partial<AppState> | ((current: AppState) => Partial<AppState>)) => void;
   /** Guarda una foto del resultado actual (nunca se recalcula sola). */
@@ -19,6 +22,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState(() => ({ state: loadState(), equipmentReady: false }));
   const { state, equipmentReady } = session;
   const [persistenceError, setPersistenceError] = useState(false);
+  // Resultado transitorio del último chequeo: no forma parte del catálogo persistente.
+  const [kitCheckResult, setKitCheckResult] = useState<KitCheckResult | null>(null);
 
   // Persistencia con debounce: antes se serializaba TODO el estado en cada
   // tecla. 350 ms es imperceptible al escribir y evita escribir por pulsación.
@@ -34,6 +39,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       state,
       persistenceError,
       equipmentReady,
+      kitCheckResult,
+      setKitCheckResult,
       prepareEquipment: (addDefaults) => setSession((current) => current.equipmentReady ? current : {
         state: addDefaults(current.state), equipmentReady: true,
       }),
@@ -51,10 +58,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           },
         })),
       reset: () => {
+        setKitCheckResult(null);
         setSession({ state: createInitialState(), equipmentReady: false });
       },
     }),
-    [state, persistenceError, equipmentReady],
+    [state, persistenceError, equipmentReady, kitCheckResult],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
