@@ -18,7 +18,7 @@ import {
   type DemandSpan,
 } from '../calculator/energy';
 import { eventSegments } from '../core/time';
-import { maxSimultaneousWithStartSurges, ordinaryAppliances } from '../calculator/loads';
+import { maxSimultaneousWithStartSurgesDetails, ordinaryAppliances } from '../calculator/loads';
 import { resolveCookingEquipment, usageDailyKwh } from '../calculator/consumption';
 import { batteryDischargeLimits, batteryPack } from '../calculator/battery';
 import { conservativePvDcPowerBetween } from '../calculator/pv';
@@ -595,7 +595,10 @@ function dispatch(
   // con la política híbrida esa batería puede no llegar a usarse nunca.
   totals.solarFraction = totals.demandKwh > 0 ? totals.pvToLoadKwh / totals.demandKwh : 0;
   totals.finalSoc = socOfLast(intervals, 1);
-  totals.peakSurgeW = peakDesignWFromConfig(config, cooking, options.cooking?.activities ?? []);
+  const designPeak = peakDesignFromConfig(config, cooking, options.cooking?.activities ?? []);
+  totals.peakSurgeW = designPeak.peakW;
+  totals.peakSurgeAtHour = designPeak.atHour;
+  totals.peakSurgeLoads = designPeak.loads;
 
   const unverifiedApplianceNames = config.appliances
     .filter((appliance) => {
@@ -717,11 +720,11 @@ function formatHour(hour: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-function peakDesignWFromConfig(
+function peakDesignFromConfig(
   config: EnergySystemConfig,
   cooking?: CookingPlanSummary,
   cookingActivities: CookingActivity[] = [],
-): number {
+): { peakW: number; atHour?: number; loads: NonNullable<SimulationTotals['peakSurgeLoads']> } {
   const ordinary = ordinaryAppliances(config.appliances, cookingActivities);
   // Construimos intervalos vacíos también cuando sólo hay comidas: así se
   // puede evaluar la simultaneidad de cada placement sin depender de otras
@@ -739,25 +742,38 @@ function peakDesignWFromConfig(
     if (extraW > 0) surgeExtraById.set(`meal-${activity.id}`, extraW);
   }
 
+  const activityById = new Map(cookingActivities.map((activity) => [activity.id, activity]));
   const dt = stepHours(config.params);
   const count = intervalCount(config.params);
-  let peakW = 0;
+  let peak: ReturnType<typeof maxSimultaneousWithStartSurgesDetails> = { peakW: 0, loads: [] };
   for (let index = 0; index < count; index += 1) {
     const from = index * dt;
     const to = (index + 1) * dt;
     const mealSpans = (cooking?.placements ?? [])
       .filter((placement) => !placement.coveredByFuel)
-      .flatMap((placement) => eventSegments(placement.startIndex * dt, placement.durationHours, from, to)
-        .map(([start, end]) => ({
-          id: `meal-${placement.activityId}`,
-          powerW: placement.powerW,
-          from: start,
-          to: end,
-        })));
+      .flatMap((placement) => {
+        const activity = activityById.get(placement.activityId);
+        const applianceNames = [...new Set(activity?.applianceIds ?? [])]
+          .map((id) => config.appliances.find((appliance) => appliance.id === id)?.name)
+          .filter((name): name is string => Boolean(name));
+        const name = applianceNames.length > 0
+          ? `${applianceNames.join(' + ')} (${placement.label.toLowerCase()})`
+          : placement.label;
+        return eventSegments(placement.startIndex * dt, placement.durationHours, from, to)
+          .map(([start, end]) => ({
+            id: `meal-${placement.activityId}`,
+            name,
+            kind: 'cooking' as const,
+            powerW: placement.powerW,
+            from: start,
+            to: end,
+          }));
+      });
     const spans = [...(demand[index]?.spans ?? []), ...mealSpans];
-    peakW = Math.max(peakW, maxSimultaneousWithStartSurges(spans, surgeExtraById));
+    const current = maxSimultaneousWithStartSurgesDetails(spans, surgeExtraById);
+    if (current.peakW > peak.peakW + 1e-6) peak = current;
   }
-  return Math.max(0, peakW);
+  return peak;
 }
 
 export function unservedEvents(
