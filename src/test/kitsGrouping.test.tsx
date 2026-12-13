@@ -93,12 +93,15 @@ describe('tarjetas de kits recomendados', () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
 
-    expect(titles()).toContain('Kit Esencial · DEMO');
-    expect(titles()).toContain('Kit Equilibrado · DEMO');
-    expect(titles()).toContain('Kit Ampliado · DEMO');
+    expect(titles()).toHaveLength(3);
+    expect(titles().every((title) => title.startsWith('Kit solar híbrido '))).toBe(true);
+    const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
+    expect(statuses).toContain('Lo imprescindible · Equipo de prueba');
+    expect(statuses).toContain('Casa normal · Equipo de prueba');
+    expect(statuses).toContain('Todo sin red · Equipo de prueba');
     const feature = host.querySelector('.rec-kit--featured')!;
     expect(feature.textContent).toContain('Recomendado');
-    expect(feature.textContent).toContain('DEMO');
+    expect(feature.textContent).toContain('Equipo de prueba');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
     expect(feature.textContent).not.toContain('Prueba de 24 h');
     expect(feature.textContent).not.toContain('Equilibrio energético');
@@ -114,7 +117,7 @@ describe('tarjetas de kits recomendados', () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
-    expect(host.querySelector('.rec-kit--featured h3')?.textContent).toBe('Kit Recomendado · DEMO');
+    expect(host.querySelector('.rec-kit--featured h3')?.textContent).toMatch(/^Kit solar híbrido /);
     
     const buttons = [...host.querySelectorAll('.rec-kit--featured button')];
     expect(buttons).toHaveLength(1);
