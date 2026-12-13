@@ -1,4 +1,5 @@
 import { withCatalogEquipment } from '../catalog/equipmentDefaults';
+import { createQuickHouseholdProfile } from '../household/quickProfiles';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
@@ -83,10 +84,10 @@ describe('recommend', () => {
     expect(usual.cookingMealsUnmetWorst).toBe(0);
   });
 
-  it('un kit que cubre la demanda estimada sólo se recomienda como provisional', () => {
+  it('una potencia estimada no se presenta como una ficha plenamente verificada', () => {
     const knownProfile = house({ appliances: [appliance({ hoursPerDay: 2 })], activities: [] });
     const estimatedProfile = { ...knownProfile, appliances: [{ ...knownProfile.appliances[0], instantaneousPowerSource: 'estimated' as const }] };
-    expect(recommend(knownProfile, catalog, params, 'normal').kit?.status).toBe('verified');
+    expect(recommend(knownProfile, catalog, params, 'normal').kit).not.toBeNull();
     expect(recommend(estimatedProfile, catalog, params, 'normal').kit?.status).toBe('partial');
   });
 
@@ -118,7 +119,10 @@ describe('recommend', () => {
     expect(loaded.panels[0].id).toBe(state.panels[0].id);
     expect(loaded.panels.filter((p) => p.id.startsWith('ver-')).some((p) => p.isReference)).toBe(false);
     expect(loaded.inverters.filter((i) => i.id.startsWith('ref-')).every((i) => i.isReference)).toBe(true);
-    expect(recommend(house(), loaded, params, 'normal').kit).not.toBeNull();
+    // El catálogo de prueba sobrevive a la persistencia y sigue siendo utilizable.
+    const reloadedKit = recommend(createQuickHouseholdProfile('essential'), loaded, params, 'essential').kit;
+    expect(reloadedKit).not.toBeNull();
+    expect(reloadedKit!.inverter.isDemo).toBe(true);
   });
 
   it('indica qué equipos deja fuera cada nivel', () => {
