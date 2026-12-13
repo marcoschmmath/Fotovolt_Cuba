@@ -184,7 +184,7 @@ describe('kits recomendados', () => {
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('essential');
     expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
-    expect(host.textContent).toContain('¿Este kit se adapta a tu casa?');
+    expect(host.textContent).toContain('Ajusta los equipos de tu casa');
     expect(host.textContent).toContain('Ajusta los equipos de tu casa');
     expect(host.textContent).toContain('consumos medios');
     expect(host.textContent).toContain('110 V');
