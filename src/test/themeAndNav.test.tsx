@@ -121,7 +121,7 @@ describe('Solar Cell Design — tema y navegación', () => {
   it('mantiene acciones de simulación accesibles en la cabecera y el hero', async () => {
     await mountApp();
     const hero = host.querySelector('.home-hero')!;
-    expect(hero.querySelector('h1')?.textContent).toBe('¿Qué sistema solar necesita tu casa?');
+    expect(hero.querySelector('h1')?.textContent).toBe('Que los apagones no decidan por tu casa.');
     expect(hero.querySelector('.hero-diagram')).toBeNull();
     const headerCta = host.querySelector<HTMLButtonElement>('.topbar__cta');
     expect(headerCta?.textContent?.trim()).toBe('Encontrar mi kit');
