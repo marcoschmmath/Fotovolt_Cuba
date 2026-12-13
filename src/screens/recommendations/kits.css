@@ -232,3 +232,41 @@
     font-size: .66rem;
   }
 }
+
+
+/* Búsqueda de kits: estado visible sin bloquear la pantalla. */
+.rec-loading {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-raised);
+}
+.rec-loading__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.65rem;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--primary);
+  animation: rec-loading-bob 1.7s ease-in-out infinite;
+}
+.rec-loading__copy { display: grid; flex: 1; min-width: 0; gap: .25rem; }
+.rec-loading__copy strong { font-size: .9rem; line-height: 1.35; }
+.rec-loading__copy > span { color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.rec-loading__track { height: .3rem; margin-top: .3rem; overflow: hidden; border-radius: 999px; background: var(--surface-subtle); }
+.rec-loading__track span { display: block; width: 38%; height: 100%; border-radius: inherit; background: var(--primary); animation: rec-loading-sweep 1.35s ease-in-out infinite; }
+.rec-change-level { display: grid; gap: .65rem; margin-top: .35rem; padding: .95rem 1rem; border: 1px dashed var(--border); border-radius: 12px; background: var(--surface-subtle); }
+.rec-change-level > div { display: grid; gap: .2rem; }
+.rec-change-level strong { font-size: .9rem; }
+.rec-change-level p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+@keyframes rec-loading-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-5deg); } }
+@keyframes rec-loading-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+@media (prefers-reduced-motion: reduce) {
+  .rec-loading__icon, .rec-loading__track span { animation: none; }
+  .rec-loading__track span { width: 100%; opacity: .65; }
+}
