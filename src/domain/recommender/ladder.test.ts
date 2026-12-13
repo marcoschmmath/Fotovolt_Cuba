@@ -194,7 +194,7 @@ describe('escalera de kits', () => {
     const result = recommend(fridgeOnly(), {
       panels: [VERIFIED_PANELS[0]],
       batteries: [VERIFIED_BATTERIES[0]],
-      inverters: DEMO_INVERTERS.filter((item) => item.id === 'demo-inv-growatt-5-grid'),
+      inverters: VERIFIED_INVERTERS.filter((item) => item.id === 'ver-inv-growatt-5'),
     }, params, 'normal', { previous });
 
     expect(result.kit).toBeNull();
@@ -212,7 +212,7 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
   const single = {
     panels: VERIFIED_PANELS.slice(0, 1),
     batteries: VERIFIED_BATTERIES.slice(0, 1),
-    inverters: DEMO_INVERTERS.filter((inverter) => inverter.id === 'demo-inv-deye-5-grid'),
+    inverters: VERIFIED_INVERTERS.filter((inverter) => inverter.id === 'ver-inv-deye-5'),
   };
   /** Con una sola batería y un solo equipo de cada tipo no se puede crecer. */
   const withoutRoomToGrow = <T,>(run: () => T): T => {
