@@ -49,10 +49,10 @@ describe('Solar Cell Design — tema y navegación', () => {
     host.remove();
   });
 
-  it('usa Blanco por defecto, cambia a Negro y persiste en localStorage', async () => {
+  it('usa el tema Claro por defecto, cambia a Negro y persiste en localStorage', async () => {
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('white');
-    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#ffffff');
+    expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#e9efed');
 
     const blackBtn = host.querySelector<HTMLButtonElement>('[aria-label="Tema Negro"]')!;
     await click(blackBtn);
@@ -69,7 +69,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('black');
 
-    await click(host.querySelector('[aria-label="Tema Blanco"]')!);
+    await click(host.querySelector('[aria-label="Tema Claro"]')!);
     expect(document.documentElement.dataset.theme).toBe('white');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('white');
   });
