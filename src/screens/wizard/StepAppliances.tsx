@@ -257,6 +257,7 @@ export function StepAppliances({
   startOpen,
   onLearn,
   household,
+  onActivitiesChange,
   simpleMode = false,
   nextDisabled = false,
   hideHeading = false,
