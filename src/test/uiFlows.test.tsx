@@ -93,7 +93,9 @@ describe('herramientas avanzadas', () => {
   it('«Editar vivienda» abre la casa guardada desde el menú secundario', async () => {
     await start(withHome());
     await click(button('Abrir menú'));
-    await click(button('Editar vivienda'));
+    const editHousehold = [...host.querySelectorAll<HTMLElement>('.mobile-drawer__item')]
+      .find((item) => item.textContent?.includes('Editar vivienda'))!;
+    await click(editHousehold);
     expect(window.location.hash).toBe('#/hogar?id=h1');
   });
 });
