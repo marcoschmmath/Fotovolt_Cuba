@@ -3,7 +3,7 @@ import { electricalDemand } from '../calculator/loads';
 import type { DesignParams } from '../core/types';
 import { householdForTier } from '../household/tiers';
 import type { HouseholdProfile } from '../household/types';
-import { kitKey } from './groups';
+import { kitKey, kitModelKey } from './groups';
 import { kitPrice } from './kitPrice';
 import { assessBlackout, createRequirement, type Kit } from './meets';
 import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, type CatalogInput, type Recommendation, type RecommendedKit } from './recommend';
@@ -13,7 +13,7 @@ export type KitChoice = Pick<Recommendation, 'tier'> & { kit: RecommendedKit };
 // Define qué tamaños merece la pena comparar, no qué kits son técnicamente válidos.
 const MAX_SIZE_CHANGE = 0.25;
 const MAX_OPTIONS = 6;
-const models = ({ inverter, battery, panel }: Kit) => JSON.stringify([inverter.id, battery.id, panel.id]);
+const models = (kit: Kit) => kitModelKey(kit);
 const relativeDifference = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
 
 /** Candidatos del mismo nivel, más cercanos primero. Cede el turno cada pocas comprobaciones. */
