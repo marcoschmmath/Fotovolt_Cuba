@@ -35,13 +35,14 @@ describe('catálogo local para recomendaciones', () => {
     expect(eligible.panels).toHaveLength(VERIFIED_PANELS.length + DEMO_PANELS.length);
     expect(eligible.batteries).toHaveLength(VERIFIED_BATTERIES.length + DEMO_BATTERIES.length);
     expect(eligible.batteries.every((battery) => (battery.maxDischargeA ?? 0) > 0)).toBe(true);
+    expect(eligible.batteries.find((battery) => battery.id === 'ver-batt-srne-5')?.isDemo).toBe(true);
 
     // Las fichas que recibieron hipótesis temporales se marcan isDemo y
     // se incluyen completas para probar el motor, nunca como verificadas.
     expect(eligible.inverters).toHaveLength(VERIFIED_INVERTERS.length + DEMO_INVERTERS.length);
     expect(eligible.inverters.some((item) => item.id === 'ver-inv-srne-10')).toBe(true);
     expect(eligible.inverters.some((item) => item.id === 'ver-inv-deye-5')).toBe(true);
-    expect(eligible.inverters.filter((item) => item.isDemo)).toHaveLength(4);
+    expect(eligible.inverters.every((item) => item.isDemo === true)).toBe(true);
     expect(eligible.inverters.every((item) =>
       item.maxPvChargeA! > 0 &&
       ((item.gridChargerW ?? 0) > 0 || (item.gridChargerA ?? 0) > 0) &&
