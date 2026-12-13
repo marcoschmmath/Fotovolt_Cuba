@@ -13,7 +13,8 @@ import { createRequirement, type Kit } from './meets';
 /**
  * Los tres niveles forman una escalera: cada kit es mayor que el anterior (más
  * inversor o más batería, nunca menos de nada) y los paneles se recalculan.
- * Si el catálogo no da más de sí, el nivel repite el kit y se muestra una vez.
+ * Si el catálogo no ofrece otro modelo, los niveles siguientes quedan sin kit
+ * en vez de repetir el producto anterior.
  */
 const params = systemParams();
 const catalog = {
@@ -220,19 +221,18 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
     }
   };
 
-  it('sin inversor de 1 kW o menos, deja esencial sin kit y conserva los niveles superiores', () => {
+  it('no repite un mismo modelo: si solo hay un inversor, el nivel siguiente queda sin kit', () => {
     const results = withoutRoomToGrow(() => recommendAll(fridgeOnly(), single, params));
     expect(results.map(({ tier, kit }) => [tier, kit !== null])).toEqual([
-      ['essential', false], ['normal', true], ['blackout', true],
+      ['essential', false], ['normal', true], ['blackout', false],
     ]);
+    expect(results[2].reason).toContain('No hay una combinación compatible');
     const groups = groupRecommendations(results);
-    expect(groups).toHaveLength(2);
-    expect(groups[0].tiers).toEqual(['essential']);
-    expect(groups[1].tiers).toEqual(['normal', 'blackout']);
-    expect(groups[1].result.tier).toBe('blackout');
+    expect(groups).toHaveLength(3);
+    expect(groups.map((group) => group.tiers)).toEqual([['essential'], ['normal'], ['blackout']]);
   }, 60_000);
 
-  it('mantiene la restricción esencial y separa los niveles superiores si cambian los consumos', () => {
+  it('mantiene la restricción esencial y no duplica el modelo entre niveles superiores', () => {
     const profile = fridgeOnly();
     const results = withoutRoomToGrow(() => recommendAll({
       ...profile,
@@ -240,13 +240,10 @@ describe('cuando el catálogo no ofrece nada mayor', () => {
     }, single, params));
     expect(results[0].kit).toBeNull();
     expect(results[1].kit).not.toBeNull();
-    expect(results[2].kit).not.toBeNull();
-    const sizes = results.slice(1).map((result) => kitSize(result.kit!));
-    expect(sizes[1].inverterW).toBeGreaterThanOrEqual(sizes[0].inverterW);
-    expect(sizes[1].pvW).toBeGreaterThanOrEqual(sizes[0].pvW);
+    expect(results[2].kit).toBeNull();
+    expect(results[2].reason).toContain('No hay una combinación compatible');
     const groups = groupRecommendations(results);
-    expect(groups[0].tiers).toEqual(['essential']);
-    expect(groups.length).toBeGreaterThanOrEqual(2);
+    expect(groups.map((group) => group.tiers)).toEqual([['essential'], ['normal'], ['blackout']]);
   }, 60_000);
 });
 
