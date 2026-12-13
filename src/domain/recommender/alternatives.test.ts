@@ -81,11 +81,14 @@ describe('alternativas de un kit', () => {
       maxDischargeA: (main.battery.maxDischargeA ?? 0) * 2,
     };
     const failedReference = { ...main, inverter: referenceInverter };
-    const result = search({
+    const iterator = alternativeSearch(recommenderHouse, {
       panels: [main.panel],
       batteries: [largerBattery],
       inverters: [largerInverter],
-    });
+    }, params, { tier: reference.tier, kit: failedReference });
+    let step = iterator.next();
+    while (!step.done) step = iterator.next();
+    const result = step.value;
     expect(result.some(({ kit }) =>
       kit.inverter.ratedW === 3000 && kit.battery.id === largerBattery.id && kit.batteryCount === 1,
     )).toBe(true);
