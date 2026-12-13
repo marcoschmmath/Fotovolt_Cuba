@@ -98,6 +98,14 @@ describe('recommend', () => {
     expect(loadState().installations[0].recommendationTier).toBe('essential');
   });
 
+  it('conserva la marca de equipo sintético al guardar y recargar el catálogo', () => {
+    const state = createInitialState();
+    state.inverters.unshift({ ...DEMO_INVERTERS[0] });
+    saveState(state);
+    const loaded = loadState();
+    expect(loaded.inverters.find((item) => item.id === DEMO_INVERTERS[0].id)?.isDemo).toBe(true);
+  });
+
   it('al recargar, los equipos verificados no pasan a ser plantillas', () => {
     const state = withCatalogEquipment(createInitialState());
     state.panels[0].isReference = true; // versión antigua con ficha mal marcada
