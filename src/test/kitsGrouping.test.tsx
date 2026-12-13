@@ -89,11 +89,11 @@ const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
 describe('tarjetas de kits recomendados', () => {
-  it('mantiene el nivel esencial bajo 1 kW cuando el hogar sólo tiene una nevera', async () => {
+  it('muestra los tres niveles y mantiene el esencial bajo 1 kW', async () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
 
-    expect(titles()).toEqual(['Lo imprescindible']);
+    expect(titles()).toEqual(['Lo imprescindible', 'Casa normal', 'Todo, aun sin corriente']);
     const feature = host.querySelector('.rec-kit--featured')!;
     expect(feature.textContent).toContain('Recomendación principal');
     expect(feature.textContent).toContain('Equipo de prueba');
@@ -101,7 +101,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(feature.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent)
       .toMatch(/^(?:600\s?W|1\s?kW)$/);
     expect(host.textContent).toContain('Alternativas de tamaño similar');
-    expect(host.textContent).not.toContain('Otros niveles de cobertura');
+    expect(host.textContent).toContain('Otros niveles de cobertura');
     expect(host.textContent).not.toContain('Calculando');
   }, 30_000);
 
