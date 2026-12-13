@@ -113,6 +113,7 @@ export function HouseholdWizard({
           household={draft}
           appliances={draft.appliances}
           params={params}
+          onActivitiesChange={(activities) => setDraft((current) => ({ ...current, activities }))}
           onChange={(appliances) =>
             setDraft((current) => {
               // Resolver una actualización funcional una sola vez evita aplicar
