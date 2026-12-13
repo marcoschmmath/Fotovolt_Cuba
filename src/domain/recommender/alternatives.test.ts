@@ -35,7 +35,6 @@ describe('alternativas de un kit', () => {
     const alternatives = search();
     expect(alternatives.map(({ kit }) => kit.panel.id)).toEqual([alternativePanel.id]);
     const { check } = createRequirement(householdForTier(recommenderHouse, reference.tier), params, false);
-    const size = kitSize(main);
     for (const { kit, tier } of alternatives) {
       expect(tier).toBe(reference.tier);
       expect(check(kit)).not.toBe('fails');
@@ -76,7 +75,6 @@ describe('alternativas de un kit', () => {
       model: 'Batería de mayor capacidad',
       nominalKwh: main.battery.nominalKwh * 2,
       capacityAh: main.battery.capacityAh * 2,
-      maxChargeW: main.battery.maxChargeW * 2,
       maxDischargeW: Math.max(main.battery.maxDischargeW * 2, 5000),
       maxDischargeA: Math.max((main.battery.maxDischargeA ?? 0) * 2, 300),
       maxChargeW: Math.max(main.battery.maxChargeW * 2, 5000),
