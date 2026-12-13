@@ -51,14 +51,26 @@ describe('catálogo local para recomendaciones', () => {
 
   it('actualiza campos vacíos de fichas de prueba ya guardadas sin borrar valores del usuario', () => {
     const base = createInitialState();
-    base.inverters.unshift({
-      ...DEMO_INVERTERS[0],
-      ratedW: 777,
-      maxPvChargeA: undefined,
-      gridChargerA: undefined,
-      mppt: [],
-      acVoltages: [],
-    });
+    base.inverters.unshift(
+      {
+        ...DEMO_INVERTERS[0],
+        ratedW: 777,
+        maxPvChargeA: undefined,
+        gridChargerA: undefined,
+        mppt: [],
+        acVoltages: [],
+      },
+      {
+        ...VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-deye-5')!,
+        maxPvChargeA: undefined,
+        gridChargerA: undefined,
+        gridChargerW: undefined,
+        mppt: [],
+        acVoltages: [],
+        isDemo: false,
+        note: 'Ficha antigua guardada.',
+      },
+    );
     base.batteries.unshift({ ...VERIFIED_BATTERIES[0], maxDischargeA: undefined });
 
     const prepared = withCatalogEquipment(base);
@@ -70,6 +82,11 @@ describe('catálogo local para recomendaciones', () => {
     expect(inverter.gridChargerA).toBe(DEMO_INVERTERS[0].gridChargerA);
     expect(inverter.mppt.length).toBeGreaterThan(0);
     expect(inverter.acVoltages).toEqual([110, 220]);
+    const oldDeye = prepared.inverters.find((item) => item.id === 'ver-inv-deye-5')!;
+    expect(oldDeye.isDemo).toBe(true);
+    expect(oldDeye.maxPvChargeA).toBeGreaterThan(0);
+    expect(oldDeye.gridChargerW).toBeGreaterThan(0);
+    expect(oldDeye.note).toContain('FICHA SINTÉTICA TEMPORAL');
     expect(battery.maxDischargeA).toBe(VERIFIED_BATTERIES[0].maxDischargeA);
   });
 
