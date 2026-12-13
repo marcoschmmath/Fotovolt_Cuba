@@ -7,7 +7,7 @@ import { TIER_IDS, householdForTier } from '../household/tiers';
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { appliance } from '../../test/fixtures';
 import { MIN_SIZE_STEP, RECOMMENDER_LIMITS, createRecommendationSequence, electricalCandidates, isLargerKit, kitSize, lastKit, recommend, recommendAll, type RecommendedKit } from './recommend';
-import { groupRecommendations } from './groups';
+import { groupRecommendations, kitModelKey } from './groups';
 import { createRequirement, type Kit } from './meets';
 
 /**
@@ -111,8 +111,11 @@ describe('escalera de kits', () => {
     }
   });
 
-  it('los tres kits son distintos con este catálogo, así que salen tres tarjetas', () => {
+  it('los tres kits usan modelos de equipos distintos con este catálogo', () => {
     expect(new Set(kits().map(key)).size).toBe(3);
+    const modelKeys = ladder().flatMap((result) => result.kit ? [kitModelKey(result.kit)] : []);
+    expect(modelKeys).toHaveLength(3);
+    expect(new Set(modelKeys).size).toBe(3);
     expect(groupRecommendations(ladder())).toHaveLength(3);
   });
 
