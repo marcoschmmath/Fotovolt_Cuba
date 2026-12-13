@@ -327,18 +327,22 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         </>
       )}
 
-      {complete && validQuickProfile && (
+      {complete && (
         <section className="rec-change-level" aria-label="Cambiar nivel de consumo">
           <div>
-            <strong>{validQuickProfile === 'whole' ? '¿Prefieres una solución intermedia?' : '¿Necesitas cubrir más equipos?'}</strong>
+            <strong>{validQuickProfile === 'whole' ? '¿Prefieres una solución intermedia?' : '¿Quieres cambiar el nivel de consumo?'}</strong>
             <p>{validQuickProfile === 'whole'
               ? 'También puedes explorar el nivel mediano: Más comodidad.'
-              : 'Puedes cambiar el nivel de consumo y comparar otra selección de kits.'}</p>
+              : validQuickProfile
+                ? 'Puedes explorar el siguiente nivel de consumo y comparar otra selección de kits.'
+                : 'Vuelve a elegir qué necesitas mantener funcionando para actualizar las recomendaciones.'}</p>
           </div>
           <Button variant="quiet" full icon="chevron" trailing onClick={() => navigate(
-            '/recomendar?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort'),
+            validQuickProfile
+              ? '/necesidades?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort')
+              : '/necesidades',
           )}>
-            {validQuickProfile === 'essential' ? 'Ver Más comodidad' : validQuickProfile === 'comfort' ? 'Ver Casi toda la casa' : 'Ver Más comodidad'}
+            {validQuickProfile === 'essential' ? 'Cambiar a Más comodidad' : validQuickProfile === 'comfort' ? 'Cambiar a Casi toda la casa' : validQuickProfile === 'whole' ? 'Cambiar a Más comodidad' : 'Cambiar nivel de consumo'}
           </Button>
         </section>
       )}
