@@ -204,7 +204,7 @@ describe('recommend', () => {
     const small = {
       panels: VERIFIED_PANELS.slice(1, 2),
       batteries: VERIFIED_BATTERIES.slice(0, 1),
-      inverters: DEMO_INVERTERS.filter((i) => i.id === 'demo-inv-growatt-5-grid').map((i) => ({ ...i, gridChargerW })),
+      inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-growatt-5').map((i) => ({ ...i, gridChargerW })),
     };
     const { meets } = createRequirement(household, params, false);
     for (const { base, panelCounts } of electricalCandidates(household, small, params, () => 0)) {
@@ -217,7 +217,7 @@ describe('recommend', () => {
     const small = {
       panels: VERIFIED_PANELS,
       batteries: VERIFIED_BATTERIES.slice(0, 1),
-      inverters: DEMO_INVERTERS.filter((i) => i.id === 'demo-inv-deye-5-grid' || i.id === 'demo-inv-solis-8-grid').map((i) => ({ ...i, gridChargerW })),
+      inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-deye-5' || i.id === 'ver-inv-solis-8').map((i) => ({ ...i, gridChargerW })),
     };
     // El nivel «normal» recibe la casa completa de este test. La fuerza bruta
     // debe evaluar exactamente ese mismo perfil y priorizar primero los kits
