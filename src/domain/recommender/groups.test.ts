@@ -32,6 +32,18 @@ describe('groupRecommendations', () => {
     expect(groups[0].tiers).toEqual(['essential', 'normal', 'blackout']);
   });
 
+  it('sólo agrupa niveles cuando coincide todo el conjunto de configuraciones compatibles', () => {
+    const first = found('essential', small());
+    first.compatibleKits = [small(), medium()];
+    const same = found('normal', small());
+    same.compatibleKits = [small(), medium()];
+    const different = found('blackout', small());
+    different.compatibleKits = [small()];
+
+    const groups = groupRecommendations([first, same, different]);
+    expect(groups.map((group) => group.tiers)).toEqual([['essential', 'normal'], ['blackout']]);
+  });
+
   it('del grupo se queda el resultado del nivel más grande, que cubre a todos', () => {
     const results = [found('essential', small()), found('normal', small()), found('blackout', small())];
     expect(groupRecommendations(results)[0].result).toBe(results[2]);
