@@ -330,20 +330,30 @@ interface Floor {
   step: number;
 }
 
-/** El kit de menor capacidad que cumple, con sus paneles mínimos. */
+/**
+ * Encuentra la frontera de Pareto de las configuraciones que cumplen.
+ *
+ * Para cada combinación de modelos se busca por bisección su menor número
+ * de paneles válido. Cualquier cantidad mayor del mismo conjunto de equipos
+ * queda dominada. Se conservan ambos kits cuando uno ahorra paneles y el otro
+ * baterías (o cuando las cantidades empatan pero los modelos son distintos).
+ */
 function bestByCapacity(
   candidates: Candidate[],
-  priority: (kit: Kit) => number,
   check: ReturnType<typeof createRequirement>['check'],
   floor?: Floor,
-): { kit: Kit; powerStatus: 'verified' | 'partial' } | null {
-  let best: { kit: Kit; powerStatus: 'verified' | 'partial' } | null = null;
-  let bestPriority = Infinity;
-  for (const { base, panelCounts, lowerBound } of candidates) {
-    if (lowerBound >= bestPriority) break;
+): Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> {
+  const frontier: Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> = [];
+  const ordered = [...candidates].sort((a, b) =>
+    a.panelCounts[0] - b.panelCounts[0] ||
+    a.base.batteryCount - b.base.batteryCount ||
+    a.lowerBound - b.lowerBound,
+  );
+
+  for (const candidate of ordered) {
+    const { base, panelCounts } = candidate;
     if (floor && !notSmaller(baseSize(base), floor.size)) continue;
     const counts = panelCounts.filter((panelCount) => {
-      if (priority({ ...base, panelCount }) >= bestPriority) return false;
       if (!floor) return true;
       const size: KitSize = {
         ...baseSize(base),
@@ -353,23 +363,45 @@ function bestByCapacity(
         (floor.step <= 0 || grewBy(size, floor.size, floor.step));
     });
     if (!counts.length) continue;
-    let powerStatus = check({ ...base, panelCount: counts[counts.length - 1] });
-    if (powerStatus === 'fails') continue;
+
+    // Si una opción ya encontrada domina incluso el límite inferior de este
+    // candidato, ningún número de paneles de esta combinación podrá entrar
+    // en la frontera.
+    const lowerBoundKit = { ...base, panelCount: counts[0] };
+    if (frontier.some(({ kit }) =>
+      dominatesModuleCounts(kitModuleCounts(kit), kitModuleCounts(lowerBoundKit)),
+    )) continue;
+
+    const high = counts.length - 1;
+    if (check({ ...base, panelCount: counts[high] }) === 'fails') continue;
     let low = 0;
-    let high = counts.length - 1; // `counts[high]` siempre es un número que cumple
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      const status = check({ ...base, panelCount: counts[middle] });
-      if (status === 'fails') low = middle + 1;
-      else {
-        high = middle;
-        powerStatus = status;
+    let upper = high;
+    while (low < upper) {
+      const middle = (low + upper) >> 1;
+      if (check({ ...base, panelCount: counts[middle] }) === 'fails') low = middle + 1;
+      else upper = middle;
+    }
+    const kit = { ...base, panelCount: counts[low] };
+    const powerStatus = check(kit);
+    if (powerStatus === 'fails') continue;
+
+    if (frontier.some(({ kit: existing }) =>
+      dominatesModuleCounts(kitModuleCounts(existing), kitModuleCounts(kit)),
+    )) continue;
+
+    for (let index = frontier.length - 1; index >= 0; index -= 1) {
+      if (dominatesModuleCounts(kitModuleCounts(kit), kitModuleCounts(frontier[index].kit))) {
+        frontier.splice(index, 1);
       }
     }
-    best = { kit: { ...base, panelCount: counts[high] }, powerStatus };
-    bestPriority = priority(best.kit);
+    frontier.push({ kit, powerStatus });
   }
-  return best;
+
+  return frontier.sort((a, b) =>
+    a.kit.panelCount - b.kit.panelCount ||
+    a.kit.batteryCount - b.kit.batteryCount ||
+    a.kit.inverter.ratedW - b.kit.inverter.ratedW,
+  );
 }
 
 export interface RecommendOptions {
