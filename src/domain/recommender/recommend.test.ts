@@ -66,6 +66,23 @@ describe('prioridad de dimensionamiento de baterías', () => {
       .toBe(oneLarge.battery.nominalKwh * oneLarge.batteryCount);
     expect(priority(oneLarge)).toBeLessThan(priority(twoSmall));
   });
+
+  it('prefiere menos paneles cuando la potencia FV total es exactamente la misma', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const panel200 = { ...base.panel, id: 'panel-200w', powerW: 200 };
+    const panel600 = { ...base.panel, id: 'panel-600w', powerW: 600 };
+    const priority = createKitSelectionPriority({
+      panels: [panel200, panel600],
+      batteries: [base.battery],
+      inverters: [base.inverter],
+    }, params);
+    const nineSmall = { ...base, panel: panel200, panelCount: 9 };
+    const threeLarge = { ...base, panel: panel600, panelCount: 3 };
+
+    expect(nineSmall.panelCount * nineSmall.panel.powerW).toBe(1800);
+    expect(threeLarge.panelCount * threeLarge.panel.powerW).toBe(1800);
+    expect(priority(threeLarge)).toBeLessThan(priority(nineSmall));
+  });
 });
 
 describe('recommend', () => {
