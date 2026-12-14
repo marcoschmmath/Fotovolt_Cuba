@@ -205,27 +205,35 @@ export function assessBatteryBalance(
 }
 
 /**
- * Orden lexicográfico expresado como escalar seguro: primero menor energía
- * AC utilizable del banco, después menor potencia FV y por último menor
- * inversor. El precio comercial nunca decide qué kit es el recomendado.
+ * Orden lexicográfico expresado como escalar seguro:
+ * 1. menor energía AC utilizable del banco;
+ * 2. menor potencia FV total necesaria;
+ * 3. menor cantidad física de paneles para esa misma potencia FV;
+ * 4. menor inversor y, finalmente, menos baterías.
+ *
+ * El precio comercial nunca decide qué kit es el recomendado. La prioridad
+ * por cantidad de paneles evita estructuras y cableado innecesarios cuando,
+ * por ejemplo, 3 paneles de 600 W generan lo mismo que 9 de 200 W.
  */
 export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
   const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;
   const maxInverterW = Math.max(...catalog.inverters.map((inverter) => inverter.ratedW), 0);
   const batteryCountWeight = RECOMMENDER_LIMITS.maxBatteries + 1;
-  const pvWeight = (maxInverterW + 1) * batteryCountWeight;
+  const lowerElectricalSpan = (maxInverterW + 1) * batteryCountWeight;
+  const panelCountWeight = lowerElectricalSpan + 1;
+  const lowerPanelSpan = RECOMMENDER_LIMITS.maxPanels * panelCountWeight + lowerElectricalSpan;
+  const pvWeight = lowerPanelSpan + 1;
   // Una diferencia de 1 Wh de almacenamiento utilizable domina cualquier
-  // diferencia posible de paneles, inversor y número de módulos.
-  const batteryWeight = (maxPvW + 1) * pvWeight + (maxInverterW + 1) * batteryCountWeight;
+  // diferencia posible de potencia FV, paneles, inversor y baterías.
+  const batteryWeight = (maxPvW + 1) * pvWeight + lowerPanelSpan;
   return (kit) => {
     const pack = batteryPack(kit.battery, kit.batteryCount, params);
     const usableAcWh = Math.round(
       pack.usableKwh * pack.dischargeEff * effectiveInverterEfficiency(kit.inverter, params) * 1000,
     );
     const pvW = kit.panelCount * kit.panel.powerW;
-    // Si la capacidad utilizable, FV e inversor empatan, preferir menos
-    // módulos evita bancos de cinco o seis baterías pequeñas innecesarios.
     return usableAcWh * batteryWeight + pvW * pvWeight +
+      kit.panelCount * panelCountWeight +
       kit.inverter.ratedW * batteryCountWeight + kit.batteryCount;
   };
 }
