@@ -366,7 +366,10 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
       {complete && (
         <>
-          <p className="kits-screen__catalog-note">Catálogo orientativo · Precio, componentes y disponibilidad por confirmar.</p>
+          <p className="kits-screen__catalog-note">
+            Los precios mostrados corresponden sólo a los equipos; no incluyen estructura, cableado,
+            protecciones ni montaje. Confirma existencias y presupuesto con el instalador.
+          </p>
           <Button variant="quiet" full icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
         </>
       )}
