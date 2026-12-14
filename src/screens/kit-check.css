@@ -398,3 +398,15 @@
   .kit-check-contact__identity { gap: .6rem; }
   .kit-check-contact__identity img { width: 3.8rem; }
 }
+
+.kit-check-autonomy {
+  padding: .85rem .95rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-raised);
+}
+.kit-check-autonomy label { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; }
+.kit-check-autonomy input { margin-top: .2rem; accent-color: var(--accent); }
+.kit-check-autonomy span { display: grid; gap: .2rem; }
+.kit-check-autonomy strong { font-size: .88rem; }
+.kit-check-autonomy small { color: var(--muted); font-size: .76rem; line-height: 1.45; }

@@ -108,7 +108,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     const runFallback = () => {
       if (fallbackStarted) return;
       fallbackStarted = true;
-      const sequence = createRecommendationSequence(household, catalog, params, undefined, requestedTiers);
+      const sequence = createRecommendationSequence(household, catalog, params, requestedTiers);
       const next = () => {
         timer = window.setTimeout(() => {
           const result = sequence.next();

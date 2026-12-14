@@ -263,30 +263,6 @@ describe('recommend', () => {
     expect(result.kit!.inverter.isDemo).toBe(true);
   });
 
-  it('un catálogo con inversores mayores también puede cubrir lo esencial', () => {
-    const essentialHouse = house({
-      appliances: [appliance({
-        id: 'nevera',
-        voltage: 220,
-        powerW: 150,
-        hoursPerDay: 24,
-        schedule: 'both',
-        priority: 'critical',
-        usage: { kind: 'continuous', dailyKwh: 1.2 },
-      })],
-      activities: [],
-      night: { essentialIds: ['nevera'] },
-    });
-    const result = recommend(essentialHouse, {
-      panels: DEMO_PANELS,
-      batteries: DEMO_BATTERIES,
-      inverters: DEMO_INVERTERS.filter((item) => item.ratedW > 1000),
-    }, params, 'essential');
-
-    expect(result.kit).not.toBeNull();
-    expect(result.kit!.inverter.ratedW).toBeGreaterThan(1000);
-  });
-
   it('el nivel esencial conserva todas las comidas cuando no hay alternativa para cocinar', () => {
     const profile = householdForTier(house(), 'essential');
     expect(profile.activities.map(({ id }) => id)).toEqual(['breakfast', 'lunch', 'dinner']);

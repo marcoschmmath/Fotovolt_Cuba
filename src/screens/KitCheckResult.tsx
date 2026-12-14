@@ -130,6 +130,7 @@ function KitCheckResultView({
           params: system!.params,
           origin: 'user' as const,
           recommendationTier: recommendation.tier,
+          requireBlackout: system!.requireBlackout ?? false,
           createdAt: now,
           updatedAt: now,
         },

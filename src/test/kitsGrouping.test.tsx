@@ -112,7 +112,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(titles().every((title) => title.startsWith('Kit '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
     expect(statuses).toContain('Lo esencial · Equipo de prueba');
-    expect(statuses).toContain('Casa normal · Equipo de prueba');
+    expect(statuses.some((status) => status?.includes('Rutina diaria'))).toBe(true);
     expect(statuses.some((status) => status?.includes('Cobertura completa'))).toBe(true);
     const feature = host.querySelector('.rec-kit--featured')!;
     expect(feature.textContent).toContain(

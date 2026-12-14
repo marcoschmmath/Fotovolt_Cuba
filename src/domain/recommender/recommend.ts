@@ -469,27 +469,11 @@ function recommendTier(
   // La escalera sigue creciendo respecto a todas las alternativas del
   // nivel anterior. El equilibrio batería/FV es un diagnóstico orientativo,
   // no un filtro: la simulación de todos los escenarios decide si el kit cumple.
-  const previousKits = options.previous
-    ? Array.isArray(options.previous) ? options.previous : [options.previous]
-    : [];
-  const previousSizes = previousKits.map(kitSize);
-  // El siguiente nivel debe superar todas las alternativas del anterior,
-  // no sólo la primera que se haya elegido para destacarla en la interfaz.
-  const floorSize = previousSizes.length ? {
-    inverterW: Math.max(...previousSizes.map((size) => size.inverterW)),
-    batteryKwh: Math.max(...previousSizes.map((size) => size.batteryKwh)),
-    pvW: Math.max(...previousSizes.map((size) => size.pvW)),
-  } : null;
-  const strictFloor: Floor | undefined = floorSize
-    ? { size: floorSize, step: MIN_SIZE_STEP }
-    : undefined;
-  const best = bestByCapacity(candidates, priority, check, strictFloor);
+  const best = bestByCapacity(candidates, priority, check);
 
   if (!best.length) {
     return none(
-      options.previous
-        ? 'No hay una combinación compatible para este nivel que mantenga o aumente el tamaño del kit anterior.'
-        : `Con este catálogo, hasta ${RECOMMENDER_LIMITS.maxPanels} paneles y ${RECOMMENDER_LIMITS.maxBatteries} baterías no alcanzan.`,
+      `Con este catálogo, hasta ${RECOMMENDER_LIMITS.maxPanels} paneles y ${RECOMMENDER_LIMITS.maxBatteries} baterías no alcanzan.`,
       stats.simulations,
     );
   }
