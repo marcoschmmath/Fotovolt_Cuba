@@ -352,7 +352,7 @@ describe('recommend', () => {
 
     expect(expected.length).toBeGreaterThan(0);
     expect(countKeys(found)).toEqual(countKeys(expected));
-  }, 60_000);;
+  }, 60_000);
 
   it('prioriza el menor almacenamiento utilizable aunque el banco grande sea mucho más barato', () => {
     const [panel] = VERIFIED_PANELS;
