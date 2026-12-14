@@ -28,6 +28,8 @@ function shortTierName(title: string): string {
   if (normalized.includes('lo esencial') || normalized.includes('imprescindible')) return 'Lo esencial';
   if (normalized.includes('más comodidad') || normalized.includes('mas comodidad')) return 'Más comodidad';
   if (normalized.includes('casi toda la casa')) return 'Casi toda la casa';
+  // En un grupo que cubre «Casa normal» y «Todo sin red», el nivel superior
+  // debe ser el que identifique la tarjeta compacta.
   if (normalized.includes('todo') || normalized.includes('corriente')) return 'Todo sin red';
   if (normalized.includes('normal')) return 'Casa normal';
   if (normalized.includes('recomendado')) return 'Recomendado';
