@@ -281,45 +281,7 @@ const batterySignature = (b: BatterySpec, priced: boolean) =>
   [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
 
 /** Tamaño de un kit en las tres magnitudes que se comparan entre niveles. */
-export interface KitSize {
-  inverterW: number;
-  batteryKwh: number;
-  pvW: number;
-}
 
-export function kitSize(kit: Kit): KitSize {
-  return {
-    inverterW: kit.inverter.ratedW,
-    batteryKwh: kit.batteryCount * kit.battery.nominalKwh,
-    pvW: kit.panelCount * kit.panel.powerW,
-  };
-}
-
-const EPS = 1e-6;
-
-/**
- * Referencia de comparación entre tamaños físicos. No impone una escalera
- * artificial entre niveles de cobertura.
- */
-export const MIN_SIZE_STEP = 0.1;
-
-/** ¿`size` no es menor que `floor` en inversor ni en batería? */
-const notSmaller = (size: { inverterW: number; batteryKwh: number }, floor: KitSize): boolean =>
-  size.inverterW >= floor.inverterW - EPS && size.batteryKwh >= floor.batteryKwh - EPS;
-
-/** ¿Tiene `size` al menos `step` más inversor, batería o paneles que `floor`? */
-const grewBy = (size: KitSize, floor: KitSize, step: number): boolean =>
-  size.inverterW >= floor.inverterW * (1 + step) - EPS ||
-  size.batteryKwh >= floor.batteryKwh * (1 + step) - EPS ||
-  size.pvW >= floor.pvW * (1 + step) - EPS;
-
-/**
- * ¿`kit` es mayor que `floor`? Sin menos en ninguna magnitud (inversor,
- * batería, paneles) y con al menos `step` más en una de ellas.
- */
-export function isLargerKit(kit: KitSize, floor: KitSize, step: number = MIN_SIZE_STEP): boolean {
-  return notSmaller(kit, floor) && kit.pvW >= floor.pvW - EPS && grewBy(kit, floor, step);
-}
 
 /**
  * Encuentra la frontera de Pareto de las configuraciones que cumplen.

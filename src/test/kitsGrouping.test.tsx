@@ -151,7 +151,7 @@ describe('tarjetas de kits recomendados', () => {
   it('no presenta el kit esencial como si cubriera «Más comodidad» cuando ese nivel no tiene solución', async () => {
     mock.normalUnavailable = true;
     await start(withHome(), '#/recomendar?perfil=comfort');
-    await wait(5000);
+    await waitFor(() => host.textContent?.includes('2 de 2 niveles comprobados') ?? false);
 
     expect(host.querySelector('.rec-kit--featured')).toBeNull();
     expect(host.textContent).toContain('No encontramos un kit para más comodidad');
@@ -164,7 +164,7 @@ describe('tarjetas de kits recomendados', () => {
 
   it('al terminar la comprobación abre automáticamente una pantalla de resultado', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
-    await wait(5000);
+    await waitFor(() => host.textContent?.includes('2 de 2 niveles comprobados') ?? false);
 
     const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
     expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
@@ -254,7 +254,7 @@ describe('tarjetas de kits recomendados', () => {
 
   it('muestra una pantalla de diagnóstico independiente cuando el kit no cumple', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
-    await wait(5000);
+    await waitFor(() => host.textContent?.includes('2 de 2 niveles comprobados') ?? false);
     const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
     act(() => main.querySelector<HTMLButtonElement>('button')!.click());
     await wait(450);
@@ -289,7 +289,7 @@ describe('tarjetas de kits recomendados', () => {
 
   it('continúa en la comprobación desde Inicio para un kit creado por el recomendador', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
-    await wait(5000);
+    await waitFor(() => host.textContent?.includes('2 de 2 niveles comprobados') ?? false);
 
     const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
     expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
@@ -337,8 +337,8 @@ describe('tarjetas de kits recomendados', () => {
 
   it('si un kit cubre todos los niveles, se guarda con la cobertura más completa', async () => {
     mock.sameKit = true;
-    await start(withHome(), '#/recomendar?hogar=h1');
-    await wait(1500);
+    await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
+    await waitFor(() => host.textContent?.includes('3 de 3 niveles comprobados') ?? false);
     act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
     await wait(450);
     const [installation] = stored().installations;
