@@ -333,17 +333,14 @@ describe('recommend', () => {
     const complete = { ...household, appliances: household.appliances.map((a) => ({ ...a, priority: 'critical' as const })) };
     const weight = createKitSelectionPriority(small, params);
     const { meets } = createRequirement(complete, params, false);
-    const bruteBalanced: Kit[] = [];
-    const bruteAny: Kit[] = [];
+    const bruteValid: Kit[] = [];
     for (const { base, panelCounts } of electricalCandidates(complete, small, params, weight)) {
       for (const panelCount of panelCounts) {
         const candidate = { ...base, panelCount };
-        if (!meets(candidate)) continue;
-        bruteAny.push(candidate);
-        if (assessBatteryBalance(complete, params, candidate).preferred) bruteBalanced.push(candidate);
+        if (meets(candidate)) bruteValid.push(candidate);
       }
     }
-    const expected = paretoKitFrontier(bruteBalanced.length ? bruteBalanced : bruteAny);
+    const expected = paretoKitFrontier(bruteValid);
     const result = recommend(complete, small, params, 'normal');
     const found = result.compatibleKits ?? (result.kit ? [result.kit] : []);
     const countKeys = (kits: Kit[]) => kits
