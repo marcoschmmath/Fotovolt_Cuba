@@ -49,9 +49,9 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
   );
 
   const specs = [
-    { key: 'battery', label: 'Batería', value: fmt(batteryCount * battery.nominalKwh, 2) + ' kWh' },
-    { key: 'inverter', label: 'Inversor', value: inverterCapacity(inverter.ratedW) },
-    { key: 'solar', label: 'Solar', value: solarCapacity(panelCount * panel.powerW) },
+    { key: 'battery', label: 'Baterías · ' + batteryCount, value: fmt(batteryCount * battery.nominalKwh, 2) + ' kWh' },
+    { key: 'inverter', label: 'Inversores · 1', value: inverterCapacity(inverter.ratedW) },
+    { key: 'solar', label: 'Paneles · ' + panelCount, value: solarCapacity(panelCount * panel.powerW) },
   ];
 
   return (
