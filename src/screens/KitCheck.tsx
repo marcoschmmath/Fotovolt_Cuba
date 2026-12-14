@@ -4,6 +4,7 @@ import { useApp } from '../app/AppContext';
 import type { KitCheckWorkerRequest, KitCheckWorkerResponse } from '../domain/recommender/kitCheck.worker';
 import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
 import { Button, Note, fmt, fmtW } from '../ui/components';
+import { Icon } from '../ui/icons';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
@@ -18,18 +19,28 @@ type CheckState =
 
 function SelectedKit({ kit }: { kit: Kit }) {
   return (
-    <section className="kit-check-selected" aria-label="Kit que quieres comprobar">
+    <section className="kit-check-selected" aria-label="Kit que vas a comprobar">
       <div className="kit-check-selected__head">
-        <span className="eyebrow">Kit seleccionado</span>
-        <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de batería</strong>
+        <span className="eyebrow">Kit que vas a comprobar</span>
+        <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
       </div>
-      <p>{kit.inverter.brand} {kit.inverter.model} · inversor {fmtW(kit.inverter.ratedW)}</p>
-      <p>{kit.batteryCount} × {kit.battery.brand} {kit.battery.model}</p>
-      <p>{kit.panelCount} × {kit.panel.brand} {kit.panel.model} · {fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp</p>
+      <div className="kit-check-selected__items">
+        <article className="kit-check-equipment">
+          <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
+          <div><small>Inversor</small><strong>{kit.inverter.brand} {kit.inverter.model}</strong><span>{fmtW(kit.inverter.ratedW)} de potencia</span></div>
+        </article>
+        <article className="kit-check-equipment">
+          <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
+          <div><small>Batería</small><strong>{kit.batteryCount} × {kit.battery.brand} {kit.battery.model}</strong><span>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh en total</span></div>
+        </article>
+        <article className="kit-check-equipment">
+          <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
+          <div><small>Paneles solares</small><strong>{kit.panelCount} × {kit.panel.brand} {kit.panel.model}</strong><span>{fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp · {fmtW(kit.panel.powerW)} c/u</span></div>
+        </article>
+      </div>
     </section>
   );
 }
-
 function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (path: string) => void; installationId?: string; returnPath?: string }) {
   const { state, patch, setKitCheckResult } = useApp();
   const system = state.installations.find((item) => item.id === installationId) ?? null;
