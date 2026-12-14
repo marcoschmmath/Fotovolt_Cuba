@@ -31,7 +31,7 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
             ? { ...single!, tier, compatibleKits: single!.kit ? [single!.kit] : [] }
             : actual.recommend(household, catalog, params, tier);
           return mock.normalUnavailable && tier === 'normal'
-            ? { ...result, kit: null, reason: 'No existe un kit compatible con esta cobertura en el catálogo.' }
+            ? { ...result, kit: null, compatibleKits: [], reason: 'No existe un kit compatible con esta cobertura en el catálogo.' }
             : result;
         },
       };
