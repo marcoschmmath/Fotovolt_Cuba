@@ -5,7 +5,7 @@ import { useApp } from '../app/AppContext';
 import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../domain/household/tiers';
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { groupRecommendations, groupTitle, kitKey, kitModelKey } from '../domain/recommender/groups';
-import { createRecommendationSequence, type Recommendation } from '../domain/recommender/recommend';
+import { createRecommendationSequence, recommendationKits, type Recommendation } from '../domain/recommender/recommend';
 import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '../domain/recommender/recommend.worker';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
@@ -156,23 +156,40 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     };
   }, [household, panels, batteries, inverters, requestedTiers]);
 
-  // En «Más comodidad» también mostramos el kit esencial que sirve de
-  // referencia, no solo la propuesta superior. En «Casi toda la casa» se
-  // conserva toda la escalera; en «Lo esencial» solo se pide ese nivel.
+  // Cada nivel conserva todas las configuraciones no dominadas por número
+  // de paneles, baterías e inversores. Los conjuntos completos, no sólo su
+  // primera tarjeta, se usan para agrupar niveles idénticos.
   const visibleResults = results;
   const groups = useMemo(() => groupRecommendations(visibleResults), [visibleResults]);
-  const configurations = groups.flatMap(({ tiers, result }) =>
-    result.kit ? [{ tiers, choice: { kit: result.kit, tier: result.tier } }] : []);
   // Sólo se destaca el nivel que la persona eligió. Si no existe un kit para
   // ese nivel, nunca se promociona uno inferior como sustituto silencioso.
   const preferredTier = validQuickProfile ? QUICK_PROFILE_TIER[validQuickProfile] : 'essential';
-  // También excluye los kits de referencia que no se muestran en el perfil
-  // rápido, para que no reaparezcan como «otros modelos».
-  const omittedKeys = useMemo(() => results.flatMap((result) => result.kit ? [kitKey(result.kit)] : []), [results]);
-  const omittedModelKeys = useMemo(() => results.flatMap((result) => result.kit ? [kitModelKey(result.kit)] : []), [results]);
+  const preferredGroup = groups.find(({ tiers }) => tiers.includes(preferredTier));
+  const preferredKits = preferredGroup ? recommendationKits(preferredGroup.result) : [];
+  const main = preferredGroup && preferredKits.length
+    ? { tiers: preferredGroup.tiers, choice: { kit: preferredKits[0], tier: preferredGroup.result.tier } }
+    : undefined;
+  const sameLevelOptions = preferredKits.slice(1).map((kit) => ({
+    tiers: preferredGroup!.tiers,
+    choice: { kit, tier: preferredGroup!.result.tier },
+  }));
+  const otherLevels = groups
+    .filter((group) => group !== preferredGroup)
+    .flatMap(({ tiers, result }) => recommendationKits(result).map((kit) => ({
+      tiers,
+      choice: { kit, tier: result.tier },
+    })));
+  // Excluye todos los kits ya incluidos en la frontera de recomendaciones
+  // para que no reaparezcan como duplicados en «Otros modelos».
+  const omittedKeys = useMemo(
+    () => results.flatMap((result) => recommendationKits(result).map((kit) => kitKey(kit))),
+    [results],
+  );
+  const omittedModelKeys = useMemo(
+    () => results.flatMap((result) => recommendationKits(result).map((kit) => kitModelKey(kit))),
+    [results],
+  );
   const complete = results.length === requestedTiers.length;
-  const main = configurations.find(({ tiers }) => tiers.includes(preferredTier));
-  const otherLevels = configurations.filter((configuration) => configuration !== main);
   const unavailablePreferred = groups.find(({ tiers, result }) =>
     tiers.includes(preferredTier) && !result.kit,
   );
