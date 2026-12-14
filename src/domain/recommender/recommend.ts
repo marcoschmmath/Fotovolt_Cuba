@@ -1,9 +1,9 @@
 /**
  * Recomendador de kits como búsqueda con restricciones:
  *  1. se descartan sin simular las combinaciones eléctricamente inválidas;
- *  2. los candidatos se ordenan por menor almacenamiento AC utilizable;
- *  3. en cada uno se busca por bisección el menor número de paneles que cumple;
- *  4. se detiene cuando el siguiente candidato no puede mejorar el orden de capacidad.
+ *  2. cada combinación busca por bisección su menor número de paneles que cumple;
+ *  3. se conserva la frontera de configuraciones no dominadas en paneles,
+ *     baterías e inversores, sin inventar pesos entre magnitudes diferentes.
  *
  * La optimalidad supone que añadir paneles nunca empeora el cumplimiento (lo
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
@@ -502,10 +502,9 @@ function recommendTier(
   // Primera pasada: sólo candidatos equilibrados que además superan TODOS los
   // escenarios. Segunda pasada: si no existe ninguno, se permite un candidato
   // físicamente válido, que llevará una advertencia de equilibrio en la UI.
-  const balancedCheck: typeof check = (kit) => balanceOf(kit).preferred ? check(kit) : 'fails';
-
-  // La escalera sigue creciendo respecto al kit de referencia anterior.
-  // Entre las configuraciones que cumplen, se conserva la frontera de Pareto.
+  // La escalera sigue creciendo respecto a todas las alternativas del
+  // nivel anterior. El equilibrio batería/FV es un diagnóstico orientativo,
+  // no un filtro: la simulación de todos los escenarios decide si el kit cumple.
   const previousKits = options.previous
     ? Array.isArray(options.previous) ? options.previous : [options.previous]
     : [];
@@ -520,23 +519,7 @@ function recommendTier(
   const strictFloor: Floor | undefined = floorSize
     ? { size: floorSize, step: MIN_SIZE_STEP }
     : undefined;
-  let best: ReturnType<typeof bestByCapacity> = [];
-
-  // Primero se buscan opciones equilibradas. Sólo si no existe ninguna se
-  // permite una configuración válida con advertencia de equilibrio.
-  const searches: Array<{ check: typeof check; floor?: Floor }> = floorSize
-    ? [
-        { check: balancedCheck, floor: strictFloor },
-        { check, floor: strictFloor },
-      ]
-    : [
-        { check: balancedCheck },
-        { check },
-      ];
-  for (const search of searches) {
-    best = bestByCapacity(candidates, priority, search.check, search.floor);
-    if (best.length) break;
-  }
+  const best = bestByCapacity(candidates, priority, check, strictFloor);
 
   if (!best.length) {
     return none(
