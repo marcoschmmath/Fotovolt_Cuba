@@ -297,7 +297,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       )}
 
       {main && (
-        <KitCard feature={sameLevelOptions.length === 0} kit={main.choice.kit} title={titleFor(main.tiers)}
+        <KitCard feature featureLabel={sameLevelOptions.length > 0 ? 'Opción' : 'Recomendado'}
+          kit={main.choice.kit} title={titleFor(main.tiers)}
           onSelect={() => select(main.choice)} />
       )}
 
