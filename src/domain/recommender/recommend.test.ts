@@ -11,7 +11,7 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, electricalCandidates, recommend } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, dominatesModuleCounts, electricalCandidates, kitModuleCounts, paretoKitFrontier, recommend } from './recommend';
 import { createRequirement, type Kit } from './meets';
 
 const params = systemParams();
@@ -82,6 +82,52 @@ describe('prioridad de dimensionamiento de baterías', () => {
     expect(nineSmall.panelCount * nineSmall.panel.powerW).toBe(1800);
     expect(threeLarge.panelCount * threeLarge.panel.powerW).toBe(1800);
     expect(priority(threeLarge)).toBeLessThan(priority(nineSmall));
+  });
+});
+
+describe('comparación de configuraciones por cantidad de módulos', () => {
+  it('elimina una configuración sólo cuando otra usa igual o menos de cada módulo y menos de alguno', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const fewerPanelsMoreBatteries = { ...base, panelCount: 3, batteryCount: 2 };
+    const morePanelsFewerBatteries = { ...base, panelCount: 4, batteryCount: 1 };
+    const dominated = { ...base, panelCount: 4, batteryCount: 2 };
+
+    expect(dominatesModuleCounts(
+      kitModuleCounts(fewerPanelsMoreBatteries),
+      kitModuleCounts(dominated),
+    )).toBe(true);
+    expect(dominatesModuleCounts(
+      kitModuleCounts(morePanelsFewerBatteries),
+      kitModuleCounts(dominated),
+    )).toBe(true);
+
+    // Una opción ahorra paneles y la otra baterías: ninguna domina a la otra.
+    expect(dominatesModuleCounts(
+      kitModuleCounts(fewerPanelsMoreBatteries),
+      kitModuleCounts(morePanelsFewerBatteries),
+    )).toBe(false);
+    expect(dominatesModuleCounts(
+      kitModuleCounts(morePanelsFewerBatteries),
+      kitModuleCounts(fewerPanelsMoreBatteries),
+    )).toBe(false);
+    expect(kitModuleCounts(base).inverters).toBe(1);
+  });
+
+  it('conserva ambas configuraciones no comparables y elimina las dominadas', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const fewerPanelsMoreBatteries = { ...base, panelCount: 3, batteryCount: 2 };
+    const morePanelsFewerBatteries = { ...base, panelCount: 4, batteryCount: 1 };
+    const dominated = { ...base, panelCount: 4, batteryCount: 2 };
+    const frontier = paretoKitFrontier([
+      dominated,
+      fewerPanelsMoreBatteries,
+      morePanelsFewerBatteries,
+    ]);
+
+    expect(frontier).toHaveLength(2);
+    expect(frontier).toContain(fewerPanelsMoreBatteries);
+    expect(frontier).toContain(morePanelsFewerBatteries);
+    expect(frontier).not.toContain(dominated);
   });
 });
 
