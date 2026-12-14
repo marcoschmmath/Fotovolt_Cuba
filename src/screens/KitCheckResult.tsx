@@ -187,7 +187,7 @@ function KitCheckResultView({
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
             <div>
               <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
-                ? '¡Más de 24 horas de respaldo para tu hogar!'
+                ? '¡Tu hogar puede contar con 24 horas de respaldo!'
                 : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
               <div className="kit-check-result__metrics">
                 <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
