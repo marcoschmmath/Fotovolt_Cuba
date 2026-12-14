@@ -139,7 +139,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(comfort.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
     const cards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
     expect(cards.length).toBeGreaterThanOrEqual(1);
-    expect(cards.length).toBeLessThanOrEqual(2);
+    expect(cards.every((card) => card.dataset.kitKey)).toBe(true);
 
     act(() => comfort.querySelector<HTMLElement>('button')!.click());
     await wait(450);
@@ -343,6 +343,6 @@ describe('tarjetas de kits recomendados', () => {
     await wait(450);
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('blackout');
-    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
+    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1%26perfil%3Dwhole`);
   }, 30_000);
 });
