@@ -76,6 +76,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
   const [activities, setActivities] = useState(() => household?.activities ?? []);
+  const [requireBlackout, setRequireBlackout] = useState(() => system?.requireBlackout ?? false);
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
   const workerRef = useRef<Worker | null>(null);
 
@@ -98,7 +99,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter };
 
   function saveHouseholdAndSystem(fullHousehold: HouseholdProfile) {
-    const fullSystem = { ...system!, updatedAt: new Date().toISOString() };
+    const fullSystem = { ...system!, requireBlackout, updatedAt: new Date().toISOString() };
     patch((current) => ({
       households: current.households.map((item) => item.id === fullHousehold.id ? fullHousehold : item),
       installations: current.installations.map((item) => item.id === fullSystem.id ? fullSystem : item),
@@ -203,6 +204,21 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       </ScreenHeading>
 
       <SelectedKit kit={selectedKit} />
+
+      <section className="kit-check-autonomy">
+        <label>
+          <input type="checkbox" checked={requireBlackout}
+            onChange={(event) => {
+              setRequireBlackout(event.currentTarget.checked);
+              setKitCheckResult(null);
+              setCheck({ kind: 'idle' });
+            }} />
+          <span>
+            <strong>Exigir 24 horas continuas sin red</strong>
+            <small>Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.</small>
+          </span>
+        </label>
+      </section>
 
       <StepAppliances
         household={{ ...household, appliances, activities }}

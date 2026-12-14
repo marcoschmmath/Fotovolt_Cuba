@@ -7,7 +7,6 @@ import { TIER_IDS } from '../household/tiers';
 import type { SystemConfiguration } from '../system/types';
 import { createRecommendationSequence, type Recommendation } from './recommend';
 import type { CatalogInput } from './candidateGeneration';
-import type { Kit } from './meets';
 
 export interface KitCheckWorkerRequest {
   household: HouseholdProfile;
@@ -32,15 +31,7 @@ const workerScope = self as unknown as {
 workerScope.onmessage = (event) => {
   try {
     const { household, system, panel, battery, inverter, catalog } = event.data;
-    const selectedKit: Kit = {
-      panel,
-      panelCount: system.panelCount,
-      battery,
-      batteryCount: system.batteryCount,
-      inverter,
-    };
-
-    const evaluation = evaluateSystem({ household, system, panel, battery, inverter });
+     const evaluation = evaluateSystem({ household, system, panel, battery, inverter });
     const outcome = evaluation.behaviors.usual;
     const technical = checkInverterCompatibility({
       inverter,
@@ -62,8 +53,8 @@ workerScope.onmessage = (event) => {
       outcome.blackout.balanceValid &&
       !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
       outcome.blackout.cookingMealsUnmet === 0;
-    // Sólo el nivel «Todo, aun sin corriente» exige además un apagón de 24 h.
-    const blackoutRequired = system.recommendationTier === 'blackout';
+    // La autonomía es independiente de la cobertura de cargas.
+    const blackoutRequired = system.requireBlackout ?? false;
     const needsAlternative =
       !returnScenariosPass ||
       (blackoutRequired && !blackoutPass) ||
@@ -97,7 +88,8 @@ workerScope.onmessage = (event) => {
       household,
       catalog,
       system.params,
-      selectedKit,
+      TIER_IDS,
+      blackoutRequired,
     );
     const recommendations: Recommendation[] = [];
     const next = () => {

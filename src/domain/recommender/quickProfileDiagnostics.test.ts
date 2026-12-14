@@ -3,7 +3,7 @@ import { createQuickHouseholdProfile } from '../household/quickProfiles';
 import { householdEnergySummary } from '../calculator/loads';
 import { withCatalogEquipment } from '../catalog/equipmentDefaults';
 import { createInitialState } from '../persistence/storage';
-import { isLargerKit, kitSize, recommendAll } from './recommend';
+import { recommendAll } from './recommend';
 import { systemParams } from '../system/types';
 import { electricalDemand } from '../calculator/loads';
 import { householdForTier } from '../household/tiers';
@@ -21,7 +21,9 @@ describe('diagnóstico de perfiles rápidos con catálogo sintético completo', 
       expect(results).toHaveLength(3);
       if (id === 'essential') {
         expect(results[0].kit).not.toBeNull();
-        expect(results[0].kit!.inverter.ratedW).toBeLessThanOrEqual(1000);
+        const demand = electricalDemand(householdForTier(household, 'essential'), systemParams());
+        expect(results[0].kit!.inverter.ratedW).toBeGreaterThanOrEqual(demand.continuousW);
+        expect(results[0].kit!.inverter.surgeW).toBeGreaterThanOrEqual(demand.peakW);
       }
       if (id === 'whole' && results[2].kit) {
         const wholeDemand = electricalDemand(householdForTier(household, 'blackout'), systemParams());
@@ -53,10 +55,9 @@ describe('diagnóstico de perfiles rápidos con catálogo sintético completo', 
         const essentialDemand = householdEnergySummary(householdForTier(household, 'essential'), systemParams());
         const comfortDemand = householdEnergySummary(householdForTier(household, 'normal'), systemParams());
         expect(comfortDemand.dailyKwh).toBeGreaterThan(essentialDemand.dailyKwh);
-        // «Más comodidad» puede necesitar más batería o paneles sin necesitar
-        // un inversor mayor: lo que debe crecer es el kit físico, no una cifra
-        // de potencia simultánea artificial.
-        expect(isLargerKit(kitSize(results[1].kit!), kitSize(comfortEssential))).toBe(true);
+        // Los niveles describen cobertura, no tamaños mínimos: el kit puede
+        // ser igual si ya cubre ambas selecciones, o cambiar si la demanda lo exige.
+        expect(results[1].kit).not.toBeNull();
       }
     }
   }, 60_000);

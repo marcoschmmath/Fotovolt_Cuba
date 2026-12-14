@@ -9,10 +9,10 @@
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
  * simulado y cumple, se cumpla o no esa suposición.
  *
- * Los tres niveles forman una escalera estricta: cada kit debe crecer al menos
- * un 10 % en inversor, batería o campo FV, sin reducir ninguna de las otras
- * magnitudes. Si el catálogo no permite un crecimiento físico real, el nivel
- * superior se informa como no disponible; no se recicla otro modelo del mismo tamaño.
+ * Los niveles representan coberturas de cargas distintas. Cada uno se calcula
+ * de forma independiente: un mismo kit puede cubrir varios niveles si supera
+ * sus simulaciones. La autonomía sin red es una condición adicional opcional,
+ * no una propiedad del nivel de cobertura.
  */
 
 import type { BatterySpec, DesignParams, PanelSpec } from '../core/types';
@@ -298,16 +298,10 @@ export function kitSize(kit: Kit): KitSize {
 const EPS = 1e-6;
 
 /**
- * Aumento mínimo (relativo) en al menos una magnitud física para llamar
- * «mayor» a un kit: inversor, batería o campo FV.
+ * Referencia de comparación entre tamaños físicos. No impone una escalera
+ * artificial entre niveles de cobertura.
  */
 export const MIN_SIZE_STEP = 0.1;
-
-/** Inversor y batería de un candidato (los paneles se deciden después, por bisección). */
-const baseSize = (base: Candidate['base']) => ({
-  inverterW: base.inverter.ratedW,
-  batteryKwh: base.batteryCount * base.battery.nominalKwh,
-});
 
 /** ¿`size` no es menor que `floor` en inversor ni en batería? */
 const notSmaller = (size: { inverterW: number; batteryKwh: number }, floor: KitSize): boolean =>
@@ -327,12 +321,6 @@ export function isLargerKit(kit: KitSize, floor: KitSize, step: number = MIN_SIZ
   return notSmaller(kit, floor) && kit.pvW >= floor.pvW - EPS && grewBy(kit, floor, step);
 }
 
-interface Floor {
-  size: KitSize;
-  /** Aumento relativo mínimo en una magnitud física, sin reducir las restantes. */
-  step: number;
-}
-
 /**
  * Encuentra la frontera de Pareto de las configuraciones que cumplen.
  *
@@ -345,7 +333,6 @@ function bestByCapacity(
   candidates: Candidate[],
   priority: (kit: Kit) => number,
   check: ReturnType<typeof createRequirement>['check'],
-  floor?: Floor,
 ): Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> {
   const frontier: Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> = [];
   const ordered = [...candidates].sort((a, b) =>
@@ -356,17 +343,7 @@ function bestByCapacity(
 
   for (const candidate of ordered) {
     const { base, panelCounts } = candidate;
-    if (floor && !notSmaller(baseSize(base), floor.size)) continue;
-    const counts = panelCounts.filter((panelCount) => {
-      if (!floor) return true;
-      const size: KitSize = {
-        ...baseSize(base),
-        pvW: panelCount * base.panel.powerW,
-      };
-      return size.pvW >= floor.size.pvW - EPS &&
-        (floor.step <= 0 || grewBy(size, floor.size, floor.step));
-    });
-    if (!counts.length) continue;
+    const counts = panelCounts;
 
     // Si una opción ya encontrada domina incluso el límite inferior de este
     // candidato, ningún número de paneles de esta combinación podrá entrar
@@ -422,8 +399,8 @@ function bestByCapacity(
 }
 
 export interface RecommendOptions {
-  /** Kits del nivel anterior: el nuevo debe superar el tamaño de todos ellos. */
-  previous?: Kit | Kit[];
+  /** Exige además superar una simulación continua de 24 h sin red. */
+  requireBlackout?: boolean;
 }
 
 export function recommend(
@@ -458,22 +435,9 @@ function recommendTier(
     return none('Ningún equipo de tu casa entra en este nivel.');
   }
   const eligible = eligibleCatalog(catalog);
-  // Límites de tamaño de cada escalón: esencial hasta 1 kW y casa normal
-  // hasta 5 kW. El nivel de apagón puede crecer más si la demanda lo exige.
-  // Son topes de clasificación, no sustituyen la comprobación eléctrica.
-  const maxInverterW = tier === 'essential' ? 1000 : tier === 'normal' ? 5000 : Infinity;
-  const tierCatalog = {
-    ...eligible,
-    inverters: eligible.inverters.filter((inverter) => inverter.ratedW <= maxInverterW),
-  };
+  // Los niveles describen cobertura, nunca bandas de potencia.
+  const tierCatalog = eligible;
   if (!tierCatalog.panels.length || !tierCatalog.batteries.length || !tierCatalog.inverters.length) {
-    if (tierCatalog.inverters.length === 0 && eligible.inverters.length > 0) {
-      return none(tier === 'essential'
-        ? 'No hay inversores de 1 kW o menos en el catálogo para cubrir lo imprescindible.'
-        : tier === 'normal'
-          ? 'No hay inversores de hasta 5 kW en el catálogo para cubrir la casa normal.'
-          : 'Faltan inversores con datos completos en el catálogo.');
-    }
     return none('Faltan equipos con datos completos en el catálogo.');
   }
   const currency = commonPriceCurrency(tierCatalog);
@@ -489,7 +453,7 @@ function recommendTier(
     return none('Ningún inversor del catálogo admite a la vez la potencia de tus equipos, la batería y los paneles.');
   }
 
-  const { check, stats } = createRequirement(profile, params, tier === 'blackout');
+  const { check, stats } = createRequirement(profile, params, options.requireBlackout ?? false);
   const balanceCache = new Map<string, BatteryBalanceAssessment>();
   const balanceOf = (kit: Kit) => {
     const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
@@ -565,7 +529,7 @@ function recommendTier(
   };
 }
 
-/** Todas las opciones del último nivel disponible, para mantener la escalera completa. */
+/** Todas las opciones del último nivel disponible. */
 export function lastKits(results: Recommendation[]): RecommendedKit[] {
   for (let index = results.length - 1; index >= 0; index -= 1) {
     const kits = recommendationKits(results[index]);
@@ -588,8 +552,8 @@ export function createRecommendationSequence(
   household: HouseholdProfile,
   catalog: CatalogInput,
   params: DesignParams,
-  initialPrevious?: Kit,
   tiers: readonly RecommendationTierId[] = TIER_IDS,
+  requireBlackout = false,
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
   const generate = createCandidateGenerator(params);
@@ -602,7 +566,7 @@ export function createRecommendationSequence(
         catalog,
         params,
         tier,
-        { previous: lastKits(results).length ? lastKits(results) : initialPrevious },
+        { requireBlackout },
         generate,
       );
       results.push(result);
@@ -611,9 +575,14 @@ export function createRecommendationSequence(
   };
 }
 
-/** Los tres niveles en orden, cada uno mayor que el anterior. */
-export function recommendAll(household: HouseholdProfile, catalog: CatalogInput, params: DesignParams): Recommendation[] {
-  const sequence = createRecommendationSequence(household, catalog, params);
+/** Calcula los tres niveles de cobertura sin imponer diferencias de tamaño entre kits. */
+export function recommendAll(
+  household: HouseholdProfile,
+  catalog: CatalogInput,
+  params: DesignParams,
+  requireBlackout = false,
+): Recommendation[] {
+  const sequence = createRecommendationSequence(household, catalog, params, TIER_IDS, requireBlackout);
   const results: Recommendation[] = [];
   let next = sequence.next();
   while (next) {

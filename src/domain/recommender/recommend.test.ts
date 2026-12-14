@@ -237,7 +237,7 @@ describe('recommend', () => {
     expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
   });
 
-  it('nunca recomienda más de 1 kW de inversor para «Lo imprescindible»', () => {
+  it('no impone un tope de potencia al inversor del nivel esencial', () => {
     const essentialHouse = house({
       appliances: [appliance({
         id: 'nevera',
@@ -255,15 +255,15 @@ describe('recommend', () => {
     const result = recommend(essentialHouse, {
       panels: DEMO_PANELS,
       batteries: DEMO_BATTERIES,
-      inverters: DEMO_INVERTERS,
+      inverters: DEMO_INVERTERS.filter((item) => item.ratedW > 1000),
     }, params, 'essential');
 
     expect(result.kit).not.toBeNull();
-    expect(result.kit!.inverter.ratedW).toBeLessThanOrEqual(1000);
+    expect(result.kit!.inverter.ratedW).toBeGreaterThan(1000);
     expect(result.kit!.inverter.isDemo).toBe(true);
   });
 
-  it('no sustituye un inversor pequeño inexistente por uno de más de 1 kW', () => {
+  it('un catálogo con inversores mayores también puede cubrir lo esencial', () => {
     const essentialHouse = house({
       appliances: [appliance({
         id: 'nevera',
@@ -283,8 +283,8 @@ describe('recommend', () => {
       inverters: DEMO_INVERTERS.filter((item) => item.ratedW > 1000),
     }, params, 'essential');
 
-    expect(result.kit).toBeNull();
-    expect(result.reason).toContain('1 kW o menos');
+    expect(result.kit).not.toBeNull();
+    expect(result.kit!.inverter.ratedW).toBeGreaterThan(1000);
   });
 
   it('el nivel esencial conserva todas las comidas cuando no hay alternativa para cocinar', () => {

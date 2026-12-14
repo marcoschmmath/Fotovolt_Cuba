@@ -23,7 +23,7 @@ const workerScope = self as unknown as {
 
 workerScope.onmessage = (event) => {
   const { household, catalog, params, tiers } = event.data;
-  const sequence = createRecommendationSequence(household, catalog, params, undefined, tiers);
+  const sequence = createRecommendationSequence(household, catalog, params, tiers);
 
   const next = () => {
     try {

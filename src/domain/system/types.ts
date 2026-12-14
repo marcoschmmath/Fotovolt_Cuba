@@ -22,8 +22,10 @@ export interface SystemConfiguration {
   params: DesignParams;
   /** Origen del dato: diseñado en la app o introducido desde una oferta. */
   origin: 'user' | 'offer';
-  /** Nivel recomendado: la evaluación sólo incluye los consumos de ese nivel. */
+  /** Nivel de cobertura recomendado: qué cargas se incluyen en la evaluación. */
   recommendationTier?: RecommendationTierId;
+  /** Exige además superar 24 h continuas sin red. Por defecto sólo se exigen escenarios de retorno. */
+  requireBlackout?: boolean;
   createdAt: string;
   updatedAt: string;
 }

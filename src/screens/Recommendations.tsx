@@ -77,9 +77,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const [results, setResults] = useState<Recommendation[]>([]);
   const [calculationError, setCalculationError] = useState<string | null>(null);
 
-  // El perfil rápido pide directamente el nivel que la persona seleccionó:
-  // básico → essential, comodidad → normal, casa completa → blackout.
-  // Para viviendas guardadas se conserva la escalera completa de tres niveles.
+  // Los perfiles rápidos seleccionan una cobertura orientativa. Los niveles
+  // se calculan de forma independiente y no representan bandas de potencia.
   // El cálculo se ejecuta en un Worker para que la pantalla no quede bloqueada.
   useEffect(() => {
     setResults([]);
