@@ -129,6 +129,17 @@ describe('comparación de configuraciones por cantidad de módulos', () => {
     expect(frontier).toContain(morePanelsFewerBatteries);
     expect(frontier).not.toContain(dominated);
   });
+
+  it('no duplica alternativas que usan exactamente la misma cantidad de módulos', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const sameCountsDifferentModels = {
+      ...base,
+      panel: { ...base.panel, id: 'same-count-panel-model' },
+      battery: { ...base.battery, id: 'same-count-battery-model' },
+      inverter: { ...base.inverter, id: 'same-count-inverter-model' },
+    };
+    expect(paretoKitFrontier([base, sameCountsDifferentModels])).toHaveLength(1);
+  });
 });
 
 describe('recommend', () => {
