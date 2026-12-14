@@ -161,12 +161,12 @@ describe('kits recomendados', () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
     const main = host.querySelector('.rec-kit--featured')!;
-    expect(main.textContent).toContain('Rutina diaria');
+    expect(main.textContent).toContain('Lo esencial');
     await click(main.querySelector<HTMLElement>('button')!);
     await wait(450);
 
     const [installation] = stored().installations;
-    expect(installation.recommendationTier).toBe('normal');
+    expect(installation.recommendationTier).toBe('essential');
     expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
     expect(host.textContent).toContain('Ajusta los equipos de tu casa');
     expect(host.textContent).toContain('Ajusta los equipos de tu casa');
