@@ -5,6 +5,7 @@ import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/
 import { uid } from '../domain/persistence/storage';
 import type { Kit } from '../domain/recommender/meets';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
+import { Icon } from '../ui/icons';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { KitCard } from './recommendations/KitCard';
 import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
@@ -13,18 +14,28 @@ import './recommendations/kits.css';
 
 function SelectedKit({ kit }: { kit: Kit }) {
   return (
-    <section className="kit-check-selected" aria-label="Kit comprobado">
+    <section className="kit-check-selected" aria-label="Equipos de tu kit">
       <div className="kit-check-selected__head">
-        <span className="eyebrow">Kit comprobado</span>
-        <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de batería</strong>
+        <span className="eyebrow">Equipos de tu kit</span>
+        <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
       </div>
-      <p>{kit.inverter.brand} {kit.inverter.model} · inversor {fmtW(kit.inverter.ratedW)}</p>
-      <p>{kit.batteryCount} × {kit.battery.brand} {kit.battery.model}</p>
-      <p>{kit.panelCount} × {kit.panel.brand} {kit.panel.model} · {fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp</p>
+      <div className="kit-check-selected__items">
+        <article className="kit-check-equipment">
+          <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
+          <div><small>Inversor</small><strong>{kit.inverter.brand} {kit.inverter.model}</strong><span>{fmtW(kit.inverter.ratedW)} de potencia</span></div>
+        </article>
+        <article className="kit-check-equipment">
+          <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
+          <div><small>Batería</small><strong>{kit.batteryCount} × {kit.battery.brand} {kit.battery.model}</strong><span>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh en total</span></div>
+        </article>
+        <article className="kit-check-equipment">
+          <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
+          <div><small>Paneles solares</small><strong>{kit.panelCount} × {kit.panel.brand} {kit.panel.model}</strong><span>{fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp · {fmtW(kit.panel.powerW)} c/u</span></div>
+        </article>
+      </div>
     </section>
   );
 }
-
 function KitCheckResultView({
   navigate,
   installationId,
@@ -143,7 +154,9 @@ function KitCheckResultView({
           <div className="kit-check-result__summary">
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
             <div>
-              <strong>Compatible con el nivel de respaldo seleccionado</strong>
+              <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
+                ? '¡Con estos equipos, tu kit puede superar las 24 horas de respaldo!'
+                : '¡Tu kit cubre el nivel de consumo que seleccionaste!'}</strong>
               <div className="kit-check-result__metrics">
                 <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
                 <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.continuousW)}</strong></div>
@@ -161,10 +174,17 @@ function KitCheckResultView({
           <Note level="info">
             Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.
           </Note>
-          <div className="kit-check-contact">
-            <strong>{contact.businessName}</strong>
+          <section className="kit-check-contact" aria-label="Contacto del instalador">
+            <div className="kit-check-contact__brand">
+              <img src={`${import.meta.env.BASE_URL}images/chavez-mark.webp`} width={128} height={56} alt="" />
+              <div><strong>{contact.businessName}</strong><span>Instalación y asesoramiento fotovoltaico</span></div>
+            </div>
+            <div className="kit-check-contact__person">
+              <strong>{contact.installerName}</strong>
+              <span>{contact.zones}</span>
+            </div>
             {contactActions}
-          </div>
+          </section>
         </section>
       )}
 
