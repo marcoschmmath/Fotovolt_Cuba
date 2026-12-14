@@ -25,17 +25,41 @@ function SelectedKit({ kit }: { kit: Kit }) {
         <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
       </div>
       <div className="kit-check-selected__items">
-        <article className="kit-check-equipment">
-          <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
-          <div><small>Inversor</small><strong>{kit.inverter.brand} {kit.inverter.model}</strong><span>{fmtW(kit.inverter.ratedW)} de potencia</span></div>
+        <article className="kit-check-equipment kit-check-equipment--inverter">
+          <div className="kit-check-equipment__top">
+            <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
+            <span className="kit-check-equipment__category">Inversor</span>
+            <span className="kit-check-equipment__quantity">1 unidad</span>
+          </div>
+          <div className="kit-check-equipment__details">
+            <strong>{kit.inverter.brand} {kit.inverter.model}</strong>
+            <span className="kit-check-equipment__value">{fmtW(kit.inverter.ratedW)}</span>
+            <span className="kit-check-equipment__caption">Potencia nominal</span>
+          </div>
         </article>
-        <article className="kit-check-equipment">
-          <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
-          <div><small>Batería</small><strong>{kit.batteryCount} × {kit.battery.brand} {kit.battery.model}</strong><span>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh en total</span></div>
+        <article className="kit-check-equipment kit-check-equipment--battery">
+          <div className="kit-check-equipment__top">
+            <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
+            <span className="kit-check-equipment__category">Batería</span>
+            <span className="kit-check-equipment__quantity">{kit.batteryCount} {kit.batteryCount === 1 ? 'unidad' : 'unidades'}</span>
+          </div>
+          <div className="kit-check-equipment__details">
+            <strong>{kit.battery.brand} {kit.battery.model}</strong>
+            <span className="kit-check-equipment__value">{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh</span>
+            <span className="kit-check-equipment__caption">Almacenamiento total</span>
+          </div>
         </article>
-        <article className="kit-check-equipment">
-          <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
-          <div><small>Paneles solares</small><strong>{kit.panelCount} × {kit.panel.brand} {kit.panel.model}</strong><span>{fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp · {fmtW(kit.panel.powerW)} c/u</span></div>
+        <article className="kit-check-equipment kit-check-equipment--solar">
+          <div className="kit-check-equipment__top">
+            <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
+            <span className="kit-check-equipment__category">Paneles solares</span>
+            <span className="kit-check-equipment__quantity">{kit.panelCount} {kit.panelCount === 1 ? 'panel' : 'paneles'}</span>
+          </div>
+          <div className="kit-check-equipment__details">
+            <strong>{kit.panel.brand} {kit.panel.model}</strong>
+            <span className="kit-check-equipment__value">{fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp</span>
+            <span className="kit-check-equipment__caption">{fmtW(kit.panel.powerW)} por panel</span>
+          </div>
         </article>
       </div>
     </section>
