@@ -143,6 +143,25 @@ describe('comparación de configuraciones por cantidad de módulos', () => {
 });
 
 describe('recommend', () => {
+  it('devuelve sólo configuraciones no dominadas por la cantidad de módulos', () => {
+    const result = recommend(house(), catalog, params, 'normal');
+    const kits = result.compatibleKits ?? (result.kit ? [result.kit] : []);
+    expect(kits.length).toBeGreaterThan(0);
+    expect(kits[0]).toEqual(result.kit);
+
+    const countKeys = kits.map((kit) => {
+      const counts = kitModuleCounts(kit);
+      return [counts.panels, counts.batteries, counts.inverters].join('|');
+    });
+    expect(new Set(countKeys).size).toBe(countKeys.length);
+    for (let i = 0; i < kits.length; i += 1) {
+      for (let j = 0; j < kits.length; j += 1) {
+        if (i === j) continue;
+        expect(dominatesModuleCounts(kitModuleCounts(kits[i]), kitModuleCounts(kits[j]))).toBe(false);
+      }
+    }
+  });
+
   it('devuelve un kit que la pantalla de resultado también da por bueno', () => {
     const { kit } = recommend(house(), catalog, params, 'normal');
     expect(kit).not.toBeNull();
