@@ -422,8 +422,8 @@ function bestByCapacity(
 }
 
 export interface RecommendOptions {
-  /** Kit anterior: el nuevo debe crecer realmente en una magnitud física. */
-  previous?: Kit;
+  /** Kits del nivel anterior: el nuevo debe superar el tamaño de todos ellos. */
+  previous?: Kit | Kit[];
 }
 
 export function recommend(
@@ -506,7 +506,17 @@ function recommendTier(
 
   // La escalera sigue creciendo respecto al kit de referencia anterior.
   // Entre las configuraciones que cumplen, se conserva la frontera de Pareto.
-  const floorSize = options.previous ? kitSize(options.previous) : null;
+  const previousKits = options.previous
+    ? Array.isArray(options.previous) ? options.previous : [options.previous]
+    : [];
+  const previousSizes = previousKits.map(kitSize);
+  // El siguiente nivel debe superar todas las alternativas del anterior,
+  // no sólo la primera que se haya elegido para destacarla en la interfaz.
+  const floorSize = previousSizes.length ? {
+    inverterW: Math.max(...previousSizes.map((size) => size.inverterW)),
+    batteryKwh: Math.max(...previousSizes.map((size) => size.batteryKwh)),
+    pvW: Math.max(...previousSizes.map((size) => size.pvW)),
+  } : null;
   const strictFloor: Floor | undefined = floorSize
     ? { size: floorSize, step: MIN_SIZE_STEP }
     : undefined;
@@ -572,13 +582,18 @@ function recommendTier(
   };
 }
 
-/** Último kit encontrado: el punto de partida del nivel siguiente. */
-export function lastKit(results: Recommendation[]): RecommendedKit | undefined {
+/** Todas las opciones del último nivel disponible, para mantener la escalera completa. */
+export function lastKits(results: Recommendation[]): RecommendedKit[] {
   for (let index = results.length - 1; index >= 0; index -= 1) {
-    const kit = results[index].kit;
-    if (kit) return kit;
+    const kits = recommendationKits(results[index]);
+    if (kits.length) return kits;
   }
-  return undefined;
+  return [];
+}
+
+/** Primera opción del último nivel; se conserva para consumidores que necesitan una sola. */
+export function lastKit(results: Recommendation[]): RecommendedKit | undefined {
+  return lastKits(results)[0];
 }
 
 /**
@@ -604,7 +619,7 @@ export function createRecommendationSequence(
         catalog,
         params,
         tier,
-        { previous: lastKit(results) ?? initialPrevious },
+        { previous: lastKits(results).length ? lastKits(results) : initialPrevious },
         generate,
       );
       results.push(result);
