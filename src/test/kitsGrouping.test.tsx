@@ -274,7 +274,7 @@ describe('tarjetas de kits recomendados', () => {
       act(() => checkButton!.click());
       await wait(100);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
-      expect(host.textContent).toContain('Este kit no cubre todas las necesidades estimadas');
+      expect(host.textContent).toContain('La configuración seleccionada no cubre todas las necesidades del nivel elegido.');
       expect(host.textContent).toContain('potencia simultánea supera');
       expect(host.querySelector('.kit-check')).toBeNull();
     } finally {
