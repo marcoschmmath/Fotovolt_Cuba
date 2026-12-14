@@ -191,7 +191,12 @@ describe('tarjetas de kits recomendados', () => {
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
       expect(host.querySelector('.kit-check')).toBeNull();
       expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
-      expect(host.textContent).toContain('Este kit cubre tus necesidades estimadas');
+      expect(host.textContent).toContain('¡Tu kit cubre el nivel de consumo que elegiste!');
+      expect(host.textContent).not.toContain('La comprobación orientativa ha terminado.');
+      expect(host.querySelector('.kit-check-contact__brand img')?.getAttribute('src')).toContain('images/chavez-mark.webp');
+      expect(host.querySelector('.kit-check-contact__actions')).not.toBeNull();
+      expect(host.querySelector('.kit-check-contact__actions')?.textContent).toContain('Contactar por WhatsApp');
+      expect(host.querySelector('.kit-check-contact__actions')?.textContent).toContain('Llamar al instalador');
       expect(host.textContent).toContain('Consumo diario');
       expect(host.textContent).toContain('Potencia simultánea');
       expect(host.textContent).toContain('2.20 kW');
