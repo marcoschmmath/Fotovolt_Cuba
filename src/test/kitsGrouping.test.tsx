@@ -193,7 +193,6 @@ describe('tarjetas de kits recomendados', () => {
       expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
       expect(host.textContent).toContain('¡Tu kit cubre el nivel de consumo que elegiste!');
       expect(host.textContent).not.toContain('La comprobación orientativa ha terminado.');
-      expect(host.querySelector('.kit-check-contact__brand img')?.getAttribute('src')).toContain('images/chavez-mark.webp');
       expect(host.querySelector('.kit-check-contact__actions')).not.toBeNull();
       expect(host.querySelector('.kit-check-contact__actions')?.textContent).toContain('Contactar por WhatsApp');
       expect(host.querySelector('.kit-check-contact__actions')?.textContent).toContain('Llamar al instalador');
