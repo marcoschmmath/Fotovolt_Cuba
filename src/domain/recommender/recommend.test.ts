@@ -321,37 +321,41 @@ describe('recommend', () => {
     }
   }, 60_000);
 
-  it.each(variants)('encuentra el mismo mínimo que la fuerza bruta (%s)', (_name, household, gridChargerW) => {
+  it.each(variants)('encuentra la misma frontera de configuraciones que la fuerza bruta (%s)', (_name, household, gridChargerW) => {
     const small = {
       panels: VERIFIED_PANELS.filter((panel) => panel.imppA < 18),
       batteries: VERIFIED_BATTERIES.filter((battery) => battery.id === 'ver-batt-must-10'),
       inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-growatt-5').map((i) => ({ ...i, gridChargerW })),
     };
     // El nivel «normal» recibe la casa completa de este test. La fuerza bruta
-    // debe evaluar exactamente ese mismo perfil y priorizar primero los kits
-    // equilibrados; sólo recurre a cualquier kit válido si no hay uno así.
+    // evalúa todos los candidatos válidos; el recomendador debe devolver la
+    // misma frontera no dominada, no sólo el mínimo de una puntuación escalar.
     const complete = { ...household, appliances: household.appliances.map((a) => ({ ...a, priority: 'critical' as const })) };
     const weight = createKitSelectionPriority(small, params);
     const { meets } = createRequirement(complete, params, false);
-    let bruteBalanced = Infinity;
-    let bruteAny = Infinity;
+    const bruteBalanced: Kit[] = [];
+    const bruteAny: Kit[] = [];
     for (const { base, panelCounts } of electricalCandidates(complete, small, params, weight)) {
       for (const panelCount of panelCounts) {
-        const kit = { ...base, panelCount };
-        if (!meets(kit)) continue;
-        const score = weight(kit);
-        bruteAny = Math.min(bruteAny, score);
-        if (assessBatteryBalance(complete, params, kit).preferred) {
-          bruteBalanced = Math.min(bruteBalanced, score);
-        }
+        const candidate = { ...base, panelCount };
+        if (!meets(candidate)) continue;
+        bruteAny.push(candidate);
+        if (assessBatteryBalance(complete, params, candidate).preferred) bruteBalanced.push(candidate);
       }
     }
-    const expected = Number.isFinite(bruteBalanced) ? bruteBalanced : bruteAny;
-    const found = recommend(complete, small, params, 'normal').kit;
-    expect(expected).toBeLessThan(Infinity);
-    expect(found).not.toBeNull();
-    expect(weight(found!)).toBe(expected);
-  }, 60_000);
+    const expected = paretoKitFrontier(bruteBalanced.length ? bruteBalanced : bruteAny);
+    const result = recommend(complete, small, params, 'normal');
+    const found = result.compatibleKits ?? (result.kit ? [result.kit] : []);
+    const countKeys = (kits: Kit[]) => kits
+      .map((kit) => {
+        const counts = kitModuleCounts(kit);
+        return [counts.panels, counts.batteries, counts.inverters].join('|');
+      })
+      .sort();
+
+    expect(expected.length).toBeGreaterThan(0);
+    expect(countKeys(found)).toEqual(countKeys(expected));
+  }, 60_000);;
 
   it('prioriza el menor almacenamiento utilizable aunque el banco grande sea mucho más barato', () => {
     const [panel] = VERIFIED_PANELS;
