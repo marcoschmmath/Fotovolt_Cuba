@@ -208,3 +208,11 @@
 @media (max-width: 370px) {
   .kit-check-result-navigation__secondary { grid-template-columns: 1fr; }
 }
+
+
+.kit-check-contact__intro { display: grid; gap: .2rem; }
+.kit-check-contact__intro strong { font-size: 1rem; line-height: 1.25; }
+.kit-check-contact__intro span { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.kit-check-contact__actions .btn { display: inline-flex; align-items: center; gap: .5rem; }
+.kit-check-equipment { box-shadow: 0 2px 8px rgb(0 0 0 / .035); }
+.kit-check-equipment__icon { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); }
