@@ -7,6 +7,7 @@ interface KitCardProps {
   kit: RecommendedKit;
   title: string;
   feature?: boolean;
+  featureLabel?: string;
   onSelect: () => void;
 }
 
@@ -34,7 +35,7 @@ function shortTierName(title: string): string {
 }
 
 /** Una tarjeta de catálogo: modelo, estado, tres datos y acceso a la ficha. */
-export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps) {
+export function KitCard({ kit, title, feature = false, featureLabel = 'Recomendado', onSelect }: KitCardProps) {
   const heading = useId();
   const { inverter, battery, batteryCount, panel, panelCount, price } = kit;
   const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo);
@@ -72,7 +73,7 @@ export function KitCard({ kit, title, feature = false, onSelect }: KitCardProps)
         <header className="rec-kit__header">
           <div className="rec-kit__product-title">
             <h3 id={heading}>{productName}</h3>
-            {feature && <span className="rec-kit__recommended">Recomendado</span>}
+            {feature && <span className="rec-kit__recommended">{featureLabel}</span>}
           </div>
           <p className="rec-kit__subtitle" title={subtitle}>{subtitle}</p>
         </header>
