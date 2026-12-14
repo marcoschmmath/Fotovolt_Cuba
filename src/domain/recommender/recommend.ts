@@ -254,12 +254,15 @@ export function dominatesModuleCounts(a: KitModuleCounts, b: KitModuleCounts): b
 
 /** Elimina kits dominados; conserva todas las alternativas no comparables y los empates de cantidades. */
 export function paretoKitFrontier<T extends Kit>(kits: T[]): T[] {
-  const unique = new Map<string, T>();
+  // Configuraciones con las mismas cantidades son equivalentes bajo este
+  // criterio: se conserva un representante, no se multiplican tarjetas por SKU.
+  const byCounts = new Map<string, T>();
   for (const kit of kits) {
-    const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
-    if (!unique.has(key)) unique.set(key, kit);
+    const counts = kitModuleCounts(kit);
+    const key = [counts.panels, counts.batteries, counts.inverters].join('|');
+    if (!byCounts.has(key)) byCounts.set(key, kit);
   }
-  const values = [...unique.values()];
+  const values = [...byCounts.values()];
   return values.filter((candidate, index) =>
     !values.some((other, otherIndex) =>
       otherIndex !== index && dominatesModuleCounts(kitModuleCounts(other), kitModuleCounts(candidate)),
@@ -340,6 +343,7 @@ interface Floor {
  */
 function bestByCapacity(
   candidates: Candidate[],
+  priority: (kit: Kit) => number,
   check: ReturnType<typeof createRequirement>['check'],
   floor?: Floor,
 ): Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> {
@@ -384,6 +388,19 @@ function bestByCapacity(
     const kit = { ...base, panelCount: counts[low] };
     const powerStatus = check(kit);
     if (powerStatus === 'fails') continue;
+
+    const equivalentIndex = frontier.findIndex(({ kit: existing }) => {
+      const a = kitModuleCounts(existing);
+      const b = kitModuleCounts(kit);
+      return a.panels === b.panels && a.batteries === b.batteries && a.inverters === b.inverters;
+    });
+    if (equivalentIndex >= 0) {
+      // Empate en cantidades: se conserva la opción más ajustada al tamaño
+      // eléctrico necesario, sin presentarla como superior por accesorios
+      // cuyo costo todavía no está en el catálogo.
+      if (priority(kit) >= priority(frontier[equivalentIndex].kit)) continue;
+      frontier.splice(equivalentIndex, 1);
+    }
 
     if (frontier.some(({ kit: existing }) =>
       dominatesModuleCounts(kitModuleCounts(existing), kitModuleCounts(kit)),
@@ -507,7 +524,7 @@ function recommendTier(
         { check },
       ];
   for (const search of searches) {
-    best = bestByCapacity(candidates, search.check, search.floor);
+    best = bestByCapacity(candidates, priority, search.check, search.floor);
     if (best.length) break;
   }
 
