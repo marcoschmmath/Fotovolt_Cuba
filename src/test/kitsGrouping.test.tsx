@@ -195,7 +195,7 @@ describe('tarjetas de kits recomendados', () => {
       await wait(50);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
       expect(host.querySelector('.kit-check')).toBeNull();
-      expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
+      await waitFor(() => host.querySelector('.kit-check-result-screen') !== null);
       expect(host.textContent).toContain('¡Tu kit es compatible con los equipos seleccionados!');
       expect(host.textContent).toContain('¡Tu kit cubre el consumo estimado de tu hogar!');
       expect(host.textContent).not.toContain('La comprobación orientativa ha terminado.');
