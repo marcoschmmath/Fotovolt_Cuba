@@ -246,6 +246,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           params: systemParams(),
           origin: 'user' as const,
           recommendationTier: tier,
+          requireBlackout: false,
           createdAt: now,
           updatedAt: now,
         },

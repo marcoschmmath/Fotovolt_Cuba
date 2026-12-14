@@ -54,7 +54,9 @@ workerScope.onmessage = (event) => {
       !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
       outcome.blackout.cookingMealsUnmet === 0;
     // La autonomía es independiente de la cobertura de cargas.
-    const blackoutRequired = system.requireBlackout ?? false;
+    // Las instalaciones antiguas asociaban el nivel blackout a las 24 h.
+    // Las nuevas guardan false explícito cuando sólo piden cobertura completa.
+    const blackoutRequired = system.requireBlackout ?? system.recommendationTier === 'blackout';
     const needsAlternative =
       !returnScenariosPass ||
       (blackoutRequired && !blackoutPass) ||

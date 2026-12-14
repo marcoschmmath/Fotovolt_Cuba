@@ -76,7 +76,9 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
   const [activities, setActivities] = useState(() => household?.activities ?? []);
-  const [requireBlackout, setRequireBlackout] = useState(() => system?.requireBlackout ?? false);
+  const [requireBlackout, setRequireBlackout] = useState(() =>
+    system?.requireBlackout ?? system?.recommendationTier === 'blackout',
+  );
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
   const workerRef = useRef<Worker | null>(null);
 
