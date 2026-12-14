@@ -200,7 +200,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   return (
     <div className="stack wizard-page kit-check">
       <ScreenHeading label="05 / Comprobar kit" icon="check-circle" title="Ajusta los equipos de tu casa">
-        Añade los equipos que tienes y quita los que no utilizas. Después comprobaremos el kit seleccionado.
+        Esta es una lista estimada para empezar. Añade los equipos que tienes y quita los que no utilizas; después comprobaremos el kit con esa selección.
       </ScreenHeading>
 
       <SelectedKit kit={selectedKit} />

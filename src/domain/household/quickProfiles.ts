@@ -88,7 +88,7 @@ export function createQuickHouseholdProfile(profileId: QuickProfileId): Househol
     return [{
       ...appliance,
       // Las cargas base se mantienen en todos los niveles; las demás conservan
-      // la prioridad definida en el catálogo para formar la escalera de cobertura.
+      // la prioridad definida en el catálogo para formar los niveles de cobertura.
       priority: ESSENTIAL_EQUIPMENT_SET.has(name)
         ? 'critical' as const
         : profileId === 'comfort'

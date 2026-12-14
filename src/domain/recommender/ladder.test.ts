@@ -19,7 +19,7 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
     id: 'h', name: 'Casa',
     appliances: [
       appliance({ id: 'nevera', powerW: 150, hoursPerDay: 24, schedule: 'both' }),
-      appliance({ id: 'tv', powerW: 120, hoursPerDay: 4, schedule: 'night', priority: 'discretionary' }),
+      appliance({ id: 'tv', name: 'Televisión', powerW: 120, hoursPerDay: 4, schedule: 'night', priority: 'discretionary' }),
       appliance({ id: 'bomba', name: 'Bomba de agua', category: 'Bombeo', powerW: 500, hoursPerDay: 0.7, schedule: 'day', priority: 'important', surgeFactor: 3 }),
     ],
     cooking: { ...DEFAULT_COOKING }, activities: defaultCookingActivities(),

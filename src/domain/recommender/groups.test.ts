@@ -96,7 +96,7 @@ describe('groupRecommendations', () => {
 
 describe('textos de cada grupo', () => {
   it('un nivel usa su nombre y su descripción', () => {
-    expect(groupTitle(['normal'])).toBe('Casa normal');
+    expect(groupTitle(['normal'])).toBe('Rutina diaria');
     expect(groupDescription(['normal'])).toBe(TIER_INFO.normal.description);
   });
 
@@ -108,9 +108,9 @@ describe('textos de cada grupo', () => {
   });
 
   it('dos niveles juntos nombran a los dos', () => {
-    expect(groupTitle(['essential', 'normal'])).toBe('Lo imprescindible y casa normal');
-    expect(groupTitle(['normal', 'blackout'])).toBe('Casa normal y todo, aun sin corriente');
-    expect(groupDescription(['normal', 'blackout'])).toContain('casa normal y todo, aun sin corriente');
+    expect(groupTitle(['essential', 'normal'])).toBe('Lo imprescindible y rutina diaria');
+    expect(groupTitle(['normal', 'blackout'])).toBe('Rutina diaria y cobertura completa');
+    expect(groupDescription(['normal', 'blackout'])).toContain('rutina diaria y cobertura completa');
     expect(groupDescription(['normal', 'blackout'])).toContain(TIER_INFO.blackout.description);
   });
 });

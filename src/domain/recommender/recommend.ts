@@ -463,12 +463,8 @@ function recommendTier(
     balanceCache.set(key, assessment);
     return assessment;
   };
-  // Primera pasada: sólo candidatos equilibrados que además superan TODOS los
-  // escenarios. Segunda pasada: si no existe ninguno, se permite un candidato
-  // físicamente válido, que llevará una advertencia de equilibrio en la UI.
-  // La escalera sigue creciendo respecto a todas las alternativas del
-  // nivel anterior. El equilibrio batería/FV es un diagnóstico orientativo,
-  // no un filtro: la simulación de todos los escenarios decide si el kit cumple.
+  // El equilibrio batería/FV es un diagnóstico orientativo, no un filtro.
+  // La simulación de todos los escenarios aplicables decide si el kit cumple.
   const best = bestByCapacity(candidates, priority, check);
 
   if (!best.length) {

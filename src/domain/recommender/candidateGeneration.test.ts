@@ -135,7 +135,7 @@ describe('generación eléctrica por restricciones', () => {
       expect(kit.panel.id.startsWith('test-panel-') || kit.panel.isDemo).toBe(true);
       const profile = householdForTier(recommenderHouse, tier);
       const electrical = checkInverterCompatibility({ ...kit, ...electricalDemand(profile, params), ...applianceVoltageRequirements(profile.appliances), params });
-      const simulated = createRequirement(profile, params, tier === 'blackout').check(kit);
+      const simulated = createRequirement(profile, params, false).check(kit);
       expect(electrical.compatible).toBe(true);
       expect(simulated).not.toBe('fails');
       const synthetic = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);

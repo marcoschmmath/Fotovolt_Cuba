@@ -31,7 +31,7 @@ const workerScope = self as unknown as {
 workerScope.onmessage = (event) => {
   try {
     const { household, system, panel, battery, inverter, catalog } = event.data;
-     const evaluation = evaluateSystem({ household, system, panel, battery, inverter });
+    const evaluation = evaluateSystem({ household, system, panel, battery, inverter });
     const outcome = evaluation.behaviors.usual;
     const technical = checkInverterCompatibility({
       inverter,

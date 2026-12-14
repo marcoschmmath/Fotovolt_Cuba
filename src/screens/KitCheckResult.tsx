@@ -156,12 +156,12 @@ function KitCheckResultView({
   );
 
   const title = kitCheckResult.kind === 'passed'
-    ? '¡Tu kit está listo para tu hogar!'
+    ? '¡Tu kit es compatible con los equipos seleccionados!'
     : kitCheckResult.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'
       : 'No pudimos comprobar el kit';
   const description = kitCheckResult.kind === 'passed'
-    ? 'Una configuración pensada para las necesidades que seleccionaste.'
+    ? 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
     : kitCheckResult.kind === 'failed'
       ? 'La configuración seleccionada no cubre todas las necesidades del nivel elegido.'
       : 'Se produjo un problema durante el cálculo.';
