@@ -127,14 +127,18 @@ function KitCheckResultView({
   );
 
   const title = kitCheckResult.kind === 'passed'
-    ? 'Este kit cubre tus necesidades estimadas'
+    ? kitCheckResult.blackoutPassed
+      ? '¡Con estos equipos, tu kit puede ofrecer más de 24 horas de respaldo!'
+      : '¡Tu kit cubre el nivel de consumo que elegiste!'
     : kitCheckResult.kind === 'failed'
-      ? 'Este kit no cubre todas las necesidades estimadas'
+      ? 'Este kit necesita una configuración diferente'
       : 'No pudimos comprobar el kit';
   const description = kitCheckResult.kind === 'passed'
-    ? 'La comprobación orientativa ha terminado.'
+    ? kitCheckResult.blackoutPassed
+      ? 'La autonomía real dependerá del consumo, la radiación solar y las condiciones de instalación.'
+      : 'La autonomía dependerá del uso diario y de la disponibilidad de energía solar.'
     : kitCheckResult.kind === 'failed'
-      ? 'La configuración seleccionada no supera todas las comprobaciones del nivel elegido.'
+      ? 'La configuración seleccionada no cubre todas las necesidades del nivel elegido.'
       : 'Se produjo un problema durante el cálculo.';
 
   return (
