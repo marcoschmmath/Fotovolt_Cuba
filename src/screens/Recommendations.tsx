@@ -297,8 +297,29 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       )}
 
       {main && (
-        <KitCard feature kit={main.choice.kit} title={titleFor(main.tiers)}
+        <KitCard feature={sameLevelOptions.length === 0} kit={main.choice.kit} title={titleFor(main.tiers)}
           onSelect={() => select(main.choice)} />
+      )}
+
+      {sameLevelOptions.length > 0 && (
+        <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
+          <header className="rec-kit-section__header">
+            <div>
+              <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
+              <p className="field__hint">
+                Estas opciones también cumplen los requisitos. No hay una que use menos paneles,
+                baterías e inversores a la vez: cada una ahorra módulos de un tipo a cambio de otro.
+              </p>
+            </div>
+          </header>
+          <ul className="rec-kit-list">
+            {sameLevelOptions.map(({ choice }) => (
+              <li key={kitKey(choice.kit)}>
+                <KitCard kit={choice.kit} title={titleFor(main!.tiers)} onSelect={() => select(choice)} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {!main && complete && (
