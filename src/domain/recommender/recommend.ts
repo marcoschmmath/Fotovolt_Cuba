@@ -487,16 +487,16 @@ function recommendTier(
   // físicamente válido, que llevará una advertencia de equilibrio en la UI.
   const balancedCheck: typeof check = (kit) => balanceOf(kit).preferred ? check(kit) : 'fails';
 
-  // La escalera sigue creciendo si el catálogo lo permite. Dentro de cada
-  // fase se prioriza el menor almacenamiento utilizable, luego PV e inversor.
+  // La escalera sigue creciendo respecto al kit de referencia anterior.
+  // Entre las configuraciones que cumplen, se conserva la frontera de Pareto.
   const floorSize = options.previous ? kitSize(options.previous) : null;
   const strictFloor: Floor | undefined = floorSize
     ? { size: floorSize, step: MIN_SIZE_STEP }
     : undefined;
-  let best: ReturnType<typeof bestByCapacity> = null;
+  let best: ReturnType<typeof bestByCapacity> = [];
 
-  // No se permite sustituir el kit anterior por otro modelo de igual tamaño:
-  // si no existe un crecimiento real, este nivel queda sin recomendación.
+  // Primero se buscan opciones equilibradas. Sólo si no existe ninguna se
+  // permite una configuración válida con advertencia de equilibrio.
   const searches: Array<{ check: typeof check; floor?: Floor }> = floorSize
     ? [
         { check: balancedCheck, floor: strictFloor },
@@ -507,11 +507,11 @@ function recommendTier(
         { check },
       ];
   for (const search of searches) {
-    best = bestByCapacity(candidates, priority, search.check, search.floor);
-    if (best) break;
+    best = bestByCapacity(candidates, search.check, search.floor);
+    if (best.length) break;
   }
 
-  if (!best) {
+  if (!best.length) {
     return none(
       options.previous
         ? 'No hay una combinación compatible para este nivel que mantenga o aumente el tamaño del kit anterior.'
@@ -519,30 +519,36 @@ function recommendTier(
       stats.simulations,
     );
   }
-  const { kit, powerStatus } = best;
-  const batteryBalance = balanceOf(kit);
-  // La prueba de 24 h sin red se calcula para cada kit que llega a la interfaz.
-  // Sólo el nivel blackout la usa como condición obligatoria de selección.
-  const blackoutAssessment = assessBlackout(profile, params, kit);
+
   const { continuousW, peakW } = electricalDemand(profile, params);
-  const { status: technicalStatus } = checkInverterCompatibility({ ...kit, continuousW, peakW, ...voltageRequirements, params });
-  // Cualquier ficha sintética se presenta como parcial aunque todos sus campos
-  // estén completos: valores inventados para prueba nunca equivalen a una
-  // verificación de fabricante.
-  const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
-  const status = hasSyntheticEquipment || powerStatus !== 'verified'
-    ? 'partial'
-    : technicalStatus;
-  return {
-    tier,
-    kit: {
+  const compatibleKits: RecommendedKit[] = best.map(({ kit, powerStatus }) => {
+    const batteryBalance = balanceOf(kit);
+    // La prueba de 24 h sin red se calcula para cada opción que llega a la interfaz.
+    // Sólo el nivel blackout la usa como condición obligatoria de selección.
+    const blackoutAssessment = assessBlackout(profile, params, kit);
+    const { status: technicalStatus } = checkInverterCompatibility({
+      ...kit, continuousW, peakW, ...voltageRequirements, params,
+    });
+    // Cualquier ficha sintética se presenta como parcial aunque todos sus campos
+    // estén completos: valores inventados para prueba nunca equivalen a una
+    // verificación de fabricante.
+    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
+    const status = hasSyntheticEquipment || powerStatus !== 'verified'
+      ? 'partial'
+      : technicalStatus;
+    return {
       ...kit,
       status,
       price: kitPrice(kit),
       equivalentBatteries: (groups.get(batterySignature(kit.battery, Boolean(currency))) ?? []).slice(1),
       batteryBalance,
       blackoutAssessment,
-    },
+    };
+  });
+  return {
+    tier,
+    kit: compatibleKits[0],
+    compatibleKits,
     reason: null,
     excluded,
     simulations: stats.simulations,
