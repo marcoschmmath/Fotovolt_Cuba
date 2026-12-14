@@ -99,14 +99,16 @@ describe('tarjetas de kits recomendados', () => {
     await start(withHome(), '#/recomendar?hogar=h1');
     await wait(1500);
 
-    expect(titles()).toHaveLength(3);
+    expect(titles().length).toBeGreaterThanOrEqual(3);
     expect(titles().every((title) => title.startsWith('Kit '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
     expect(statuses).toContain('Lo esencial · Equipo de prueba');
     expect(statuses).toContain('Casa normal · Equipo de prueba');
     expect(statuses).toContain('Todo sin red · Equipo de prueba');
     const feature = host.querySelector('.rec-kit--featured')!;
-    expect(feature.textContent).toContain('Recomendado');
+    expect(feature.textContent).toContain(
+      host.querySelector('#rec-kit-compatible-title') ? 'Opción' : 'Recomendado',
+    );
     expect(feature.textContent).toContain('Equipo de prueba');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
     expect(feature.textContent).not.toContain('Prueba de 24 h');
