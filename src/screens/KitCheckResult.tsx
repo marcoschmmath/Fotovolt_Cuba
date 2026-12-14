@@ -144,7 +144,7 @@ function KitCheckResultView({
   return (
     <div className="stack kit-check-result-screen">
       <ScreenHeading
-        label="RESULTADO DE LA COMPROBACIÓN"
+        label={kitCheckResult.kind === 'passed' ? 'TU KIT SOLAR' : kitCheckResult.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
         icon={kitCheckResult.kind === 'passed' ? 'check-circle' : 'warning'}
         title={title}
       >
