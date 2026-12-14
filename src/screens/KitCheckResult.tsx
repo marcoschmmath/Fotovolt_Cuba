@@ -119,8 +119,12 @@ function KitCheckResultView({
 
   const contactActions = phoneConfigured(contact.phone) ? (
     <div className="kit-check-contact__actions">
-      <a className="btn btn--primary" href={whatsappHref(contact.phone)} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>
-      <a className="btn btn--outline" href={telHref(contact.phone)}>Llamar al instalador</a>
+      <a className="btn btn--primary" href={whatsappHref(contact.phone)} target="_blank" rel="noreferrer">
+        <Icon name="whatsapp" size={18} /> Contactar por WhatsApp
+      </a>
+      <a className="btn btn--outline" href={telHref(contact.phone)}>
+        <Icon name="phone" size={18} /> Llamar al instalador
+      </a>
     </div>
   ) : (
     <Button full onClick={() => navigate('/contacto')}>Contactar al instalador</Button>
@@ -179,6 +183,10 @@ function KitCheckResultView({
             Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.
           </Note>
           <section className="kit-check-contact" aria-label="Contacto del instalador">
+            <div className="kit-check-contact__intro">
+              <strong>¿Quieres instalar este kit?</strong>
+              <span>Consulta disponibilidad y coordina una visita.</span>
+            </div>
             <div className="kit-check-contact__brand">
               <img src={`${import.meta.env.BASE_URL}images/chavez-mark.webp`} width={128} height={56} alt="" />
               <div><strong>{contact.businessName}</strong><span>Instalación y asesoramiento fotovoltaico</span></div>
