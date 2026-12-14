@@ -65,7 +65,10 @@ export interface BatteryBalanceAssessment {
 
 export interface Recommendation {
   tier: RecommendationTierId;
+  /** Primera opción compatible, conservada por compatibilidad con consumidores existentes. */
   kit: RecommendedKit | null;
+  /** Frontera de configuraciones no dominadas por cantidad de módulos. */
+  compatibleKits?: RecommendedKit[];
   /** Motivo cuando no hay kit. */
   reason: string | null;
   /** Equipos de la casa que este nivel no incluye. */
