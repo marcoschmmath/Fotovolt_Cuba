@@ -191,7 +191,8 @@ describe('tarjetas de kits recomendados', () => {
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
       expect(host.querySelector('.kit-check')).toBeNull();
       expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
-      expect(host.textContent).toContain('¡Tu kit cubre el nivel de consumo que elegiste!');
+      expect(host.textContent).toContain('¡Tu kit está listo para tu hogar!');
+      expect(host.textContent).toContain('¡Tu kit cubre el consumo estimado de tu hogar!');
       expect(host.textContent).not.toContain('La comprobación orientativa ha terminado.');
       expect(host.querySelector('.kit-check-contact__actions')).not.toBeNull();
       expect(host.querySelector('.kit-check-contact__actions')?.textContent).toContain('Contactar por WhatsApp');
