@@ -155,7 +155,7 @@ function KitCheckResultView({
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
             <div>
               <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
-                ? '¡Con estos equipos, tu kit puede superar las 24 horas de respaldo!'
+                ? '¡Con estos equipos, tu kit puede ofrecer 24 horas de respaldo!'
                 : '¡Tu kit cubre el nivel de consumo que seleccionaste!'}</strong>
               <div className="kit-check-result__metrics">
                 <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
@@ -240,21 +240,17 @@ function KitCheckResultView({
         </section>
       )}
 
-      <div className="kit-check-result__actions">
+      <section className="kit-check-result-navigation" aria-label="Más opciones">
         <Button full icon="grid" onClick={() => navigate(`/resultado?id=${system.id}`)}>
-          Ver escenarios y gráficas de energía
+          Ver gráficas y detalles del sistema
         </Button>
         {kitCheckResult.kind !== 'error' && (
-          <>
-            <Button full variant="outline" onClick={() => navigate(checkPath())}>
-              Modificar equipos
-            </Button>
-            <Button full variant="quiet" onClick={() => navigate(fromPath)}>
-              Volver a los kits
-            </Button>
-          </>
+          <div className="kit-check-result-navigation__secondary">
+            <Button full variant="outline" onClick={() => navigate(checkPath())}>Modificar equipos</Button>
+            <Button full variant="quiet" onClick={() => navigate(fromPath)}>Volver a los kits</Button>
+          </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
