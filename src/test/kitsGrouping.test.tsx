@@ -27,7 +27,16 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
           const tier = tiers[index++];
           if (!tier) return undefined;
           const result = mock.sameKit
-            ? { ...actual.recommend(household, catalog, params, 'essential'), tier }
+            ? (() => {
+                // Esta prueba simula de forma explícita un único kit idéntico
+                // y válido para los tres niveles, sin alternativas adicionales.
+                const single = actual.recommend(household, catalog, params, 'essential');
+                return {
+                  ...single,
+                  tier,
+                  compatibleKits: single.kit ? [single.kit] : [],
+                };
+              })()
             : actual.recommend(household, catalog, params, tier, { previous: actual.lastKit(done) });
           const displayed = mock.normalUnavailable && tier === 'normal'
             ? { ...result, kit: null, reason: 'No existe un kit con capacidad física superior en el catálogo.' }
