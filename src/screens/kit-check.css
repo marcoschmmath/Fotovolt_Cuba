@@ -126,3 +126,48 @@
 }
 .kit-check-result__more .rec-kit-list { padding-top: .55rem; }
 .kit-check-result__actions { display: grid; gap: .5rem; }
+
+
+/* Equipos del kit: presentación visual y legible en móvil. */
+.kit-check-selected { gap: .8rem; padding: .9rem; }
+.kit-check-selected__head { align-items: flex-start; }
+.kit-check-selected__head strong { font-size: .95rem; text-align: right; }
+.kit-check-selected__items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.kit-check-equipment {
+  display: grid; align-content: start; gap: .45rem; min-width: 0;
+  padding: .6rem .5rem; border: 1px solid var(--border); border-radius: 11px;
+  background: var(--surface); text-align: center;
+}
+.kit-check-equipment__icon {
+  display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin: 0 auto;
+  border-radius: 9px; background: var(--selected); color: var(--primary);
+}
+.kit-check-equipment__icon--battery { background: var(--storage-bg); color: var(--storage); }
+.kit-check-equipment__icon--solar { background: var(--mid-bg); color: var(--solar-text); }
+.kit-check-equipment > div { display: grid; gap: .16rem; min-width: 0; }
+.kit-check-equipment small { color: var(--muted); font-size: .66rem; font-weight: 700; }
+.kit-check-equipment strong { font-size: .72rem; line-height: 1.25; overflow-wrap: anywhere; }
+.kit-check-equipment span:last-child { color: var(--muted); font-size: .66rem; line-height: 1.3; }
+.kit-check-result__headline { display: block; margin-bottom: .65rem; color: var(--storage); font-size: 1.12rem; line-height: 1.3; }
+.kit-check-contact {
+  gap: .7rem; padding: .85rem; border: 1px solid var(--border); border-radius: 13px;
+  background: var(--surface-raised);
+}
+.kit-check-contact__brand { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.kit-check-contact__brand img {
+  flex: none; width: 3.35rem; height: 2.5rem; object-fit: contain; padding: .2rem;
+  border-radius: 8px; background: #fff;
+}
+.kit-check-contact__brand > div, .kit-check-contact__person { display: grid; gap: .1rem; min-width: 0; }
+.kit-check-contact__brand strong { font-size: .95rem; }
+.kit-check-contact__brand span, .kit-check-contact__person span { color: var(--muted); font-size: .75rem; line-height: 1.3; }
+.kit-check-contact__person { padding-top: .55rem; border-top: 1px solid var(--border); }
+.kit-check-contact__person strong { font-size: .84rem; }
+.kit-check-contact__actions { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.kit-check-contact__actions .btn { min-height: 2.8rem; padding-inline: .55rem; font-size: .78rem; }
+@media (max-width: 370px) {
+  .kit-check-selected__items { gap: .3rem; }
+  .kit-check-equipment { padding-inline: .3rem; }
+  .kit-check-equipment strong { font-size: .66rem; }
+  .kit-check-equipment span:last-child { font-size: .61rem; }
+}
