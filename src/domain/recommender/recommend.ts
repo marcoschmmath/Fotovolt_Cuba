@@ -208,15 +208,9 @@ export function assessBatteryBalance(
 }
 
 /**
- * Orden lexicográfico expresado como escalar seguro:
- * 1. menor energía AC utilizable del banco;
- * 2. menor potencia FV total necesaria;
- * 3. menor cantidad física de paneles para esa misma potencia FV;
- * 4. menor inversor y, finalmente, menos baterías.
- *
- * El precio comercial nunca decide qué kit es el recomendado. La prioridad
- * por cantidad de paneles evita estructuras y cableado innecesarios cuando,
- * por ejemplo, 3 paneles de 600 W generan lo mismo que 9 de 200 W.
+ * Orden heurístico para recorrer candidatos con rapidez. No decide por sí
+ * solo qué configuraciones se recomiendan: la selección final conserva toda
+ * la frontera de Pareto por cantidad de paneles, baterías e inversores.
  */
 export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
   const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;
@@ -226,8 +220,6 @@ export function createKitSelectionPriority(catalog: CatalogInput, params: Design
   const panelCountWeight = lowerElectricalSpan + 1;
   const lowerPanelSpan = RECOMMENDER_LIMITS.maxPanels * panelCountWeight + lowerElectricalSpan;
   const pvWeight = lowerPanelSpan + 1;
-  // Una diferencia de 1 Wh de almacenamiento utilizable domina cualquier
-  // diferencia posible de potencia FV, paneles, inversor y baterías.
   const batteryWeight = (maxPvW + 1) * pvWeight + lowerPanelSpan;
   return (kit) => {
     const pack = batteryPack(kit.battery, kit.batteryCount, params);
@@ -239,6 +231,47 @@ export function createKitSelectionPriority(catalog: CatalogInput, params: Design
       kit.panelCount * panelCountWeight +
       kit.inverter.ratedW * batteryCountWeight + kit.batteryCount;
   };
+}
+
+/** Cantidades físicas comparadas por separado; el kit actual contiene un inversor. */
+export interface KitModuleCounts {
+  panels: number;
+  batteries: number;
+  inverters: number;
+}
+
+export function kitModuleCounts(kit: Kit): KitModuleCounts {
+  return { panels: kit.panelCount, batteries: kit.batteryCount, inverters: 1 };
+}
+
+/** Una opción domina a otra sólo si no usa más módulos de ninguna clase y usa menos de al menos una. */
+export function dominatesModuleCounts(a: KitModuleCounts, b: KitModuleCounts): boolean {
+  return a.panels <= b.panels &&
+    a.batteries <= b.batteries &&
+    a.inverters <= b.inverters &&
+    (a.panels < b.panels || a.batteries < b.batteries || a.inverters < b.inverters);
+}
+
+/** Elimina kits dominados; conserva todas las alternativas no comparables y los empates de cantidades. */
+export function paretoKitFrontier<T extends Kit>(kits: T[]): T[] {
+  const unique = new Map<string, T>();
+  for (const kit of kits) {
+    const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+    if (!unique.has(key)) unique.set(key, kit);
+  }
+  const values = [...unique.values()];
+  return values.filter((candidate, index) =>
+    !values.some((other, otherIndex) =>
+      otherIndex !== index && dominatesModuleCounts(kitModuleCounts(other), kitModuleCounts(candidate)),
+    ),
+  );
+}
+
+export function recommendationKits(recommendation: Recommendation): RecommendedKit[] {
+  if (!recommendation.kit) return [];
+  return recommendation.compatibleKits?.length
+    ? recommendation.compatibleKits
+    : [recommendation.kit];
 }
 
 const batterySignature = (b: BatterySpec, priced: boolean) =>
