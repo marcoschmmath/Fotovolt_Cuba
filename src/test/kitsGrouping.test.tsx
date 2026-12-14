@@ -199,7 +199,7 @@ describe('tarjetas de kits recomendados', () => {
       expect(host.textContent).toContain('autonomía de 24 horas sin red');
 
       const detailedResults = [...host.querySelectorAll<HTMLButtonElement>('button')]
-        .find((button) => button.textContent?.includes('Ver escenarios y gráficas de energía'));
+        .find((button) => button.textContent?.includes('Ver gráficas y detalles del sistema'));
       expect(detailedResults).toBeDefined();
       act(() => detailedResults!.click());
       await act(async () => vi.dynamicImportSettled());
