@@ -201,7 +201,13 @@ describe('tarjetas de kits recomendados', () => {
       expect(host.textContent).toContain('Potencia simultánea');
       expect(host.textContent).toContain('2.20 kW');
       expect(host.textContent).toContain('Pico de diseño con arranques');
-      expect(host.textContent).toContain('autonomía de 24 horas sin red');
+      expect(host.textContent).toContain('Si deseas más autonomía durante apagones prolongados');
+      expect(host.textContent).not.toContain('prueba adicional');
+      expect(host.querySelectorAll('.kit-check-equipment')).toHaveLength(3);
+      expect(host.querySelector('.kit-check-equipment__value')?.textContent).toBeTruthy();
+      expect(host.querySelector('.kit-check-contact__identity img')?.getAttribute('src')).toContain('images/chavez-mark.webp');
+      expect(host.textContent).toContain('Instalemos tu sistema solar');
+      expect(host.querySelector('.kit-check-result-navigation__heading')?.textContent).toContain('Tu siguiente paso');
 
       const detailedResults = [...host.querySelectorAll<HTMLButtonElement>('button')]
         .find((button) => button.textContent?.includes('Ver gráficas y detalles del sistema'));
