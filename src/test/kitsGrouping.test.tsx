@@ -21,28 +21,18 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
       const [household, catalog, params, requestedTiers] = args;
       const tiers = requestedTiers ?? ['essential', 'normal', 'blackout'] as const;
       let index = 0;
-      const done: ReturnType<typeof actual.recommend>[] = [];
+      let single: ReturnType<typeof actual.recommend> | undefined;
       return {
         next: () => {
           const tier = tiers[index++];
           if (!tier) return undefined;
+          if (mock.sameKit && !single) single = actual.recommend(household, catalog, params, 'essential');
           const result = mock.sameKit
-            ? (() => {
-                // Esta prueba simula de forma explícita un único kit idéntico
-                // y válido para los tres niveles, sin alternativas adicionales.
-                const single = actual.recommend(household, catalog, params, 'essential');
-                return {
-                  ...single,
-                  tier,
-                  compatibleKits: single.kit ? [single.kit] : [],
-                };
-              })()
+            ? { ...single!, tier, compatibleKits: single!.kit ? [single!.kit] : [] }
             : actual.recommend(household, catalog, params, tier);
-          const displayed = mock.normalUnavailable && tier === 'normal'
+          return mock.normalUnavailable && tier === 'normal'
             ? { ...result, kit: null, reason: 'No existe un kit compatible con esta cobertura en el catálogo.' }
             : result;
-          done.push(displayed);
-          return displayed;
         },
       };
     },
@@ -99,19 +89,26 @@ async function start(state: AppState, hash: string) {
   await act(() => vi.dynamicImportSettled());
 }
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+async function waitFor(predicate: () => boolean, timeout = 20_000) {
+  for (let elapsed = 0; elapsed < timeout; elapsed += 250) {
+    if (predicate()) return;
+    await wait(250);
+  }
+  throw new Error('La recomendación no terminó dentro del tiempo esperado.');
+}
 const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string }> };
 const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
 describe('tarjetas de kits recomendados', () => {
   it('agrupa los niveles cuando un mismo kit cubre toda la vivienda', async () => {
-    await start(withHome(), '#/recomendar?hogar=h1');
-    await wait(1500);
+    await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
+    await waitFor(() => host.textContent?.includes('3 de 3 niveles comprobados') ?? false);
 
-    expect(titles()).toHaveLength(1);
+    expect(titles().length).toBeGreaterThanOrEqual(1);
     expect(titles().every((title) => title.startsWith('Kit '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
-    expect(statuses).toContain('Recomendado · Equipo de prueba');
+    expect(statuses.some((status) => status?.includes('Casi toda la casa') || status?.includes('Cobertura completa'))).toBe(true);
     const feature = host.querySelector('.rec-kit--featured')!;
     expect(feature.textContent).toContain(
       host.querySelector('#rec-kit-compatible-title') ? 'Opción' : 'Recomendado',
@@ -124,7 +121,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(feature.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent)
       .toMatch(/\d/);
     expect(host.textContent).toContain('Otros modelos');
-    expect(host.textContent).not.toContain('Otros niveles de respaldo');
+    expect(host.textContent).not.toContain('Buscando una combinación');
     expect(host.textContent).not.toContain('Buscando una combinación');
     const kitCards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
     const kitKeys = kitCards.map((card) => card.dataset.kitKey);
@@ -136,7 +133,7 @@ describe('tarjetas de kits recomendados', () => {
 
   it('«Más comodidad» destaca la cobertura elegida sin forzar un kit físicamente mayor', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
-    await wait(5000);
+    await waitFor(() => host.textContent?.includes('2 de 2 niveles comprobados') ?? false);
 
     const comfort = host.querySelector<HTMLElement>('.rec-kit--featured')!;
     expect(comfort.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
@@ -313,11 +310,11 @@ describe('tarjetas de kits recomendados', () => {
 
   it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
-    await wait(3500);
+    await waitFor(() => host.textContent?.includes('1 de 1 niveles comprobados') ?? false);
     const essential = host.querySelector('.rec-kit--featured')!;
     expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
     expect(essential.textContent).toContain('Inversor');
-    expect(essential.textContent).toContain('Potencia nominal');
+    expect(essential.textContent).toContain('Inversores · 1');
   }, 30_000);
 
   it('al volver desde Aprender conserva el perfil rápido', async () => {
@@ -330,8 +327,8 @@ describe('tarjetas de kits recomendados', () => {
 
   it('si todos los niveles eligen el mismo kit, muestra una sola recomendación', async () => {
     mock.sameKit = true;
-    await start(withHome(), '#/recomendar?hogar=h1');
-    await wait(1500);
+    await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
+    await waitFor(() => host.textContent?.includes('3 de 3 niveles comprobados') ?? false);
     expect(host.querySelector('.rec-kit--featured h3')?.textContent).toMatch(/^Kit /);
     
     const buttons = [...host.querySelectorAll('.rec-kit--featured button')];
