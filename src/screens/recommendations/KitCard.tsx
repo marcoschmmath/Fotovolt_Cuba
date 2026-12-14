@@ -28,10 +28,9 @@ function shortTierName(title: string): string {
   if (normalized.includes('lo esencial') || normalized.includes('imprescindible')) return 'Lo esencial';
   if (normalized.includes('más comodidad') || normalized.includes('mas comodidad')) return 'Más comodidad';
   if (normalized.includes('casi toda la casa')) return 'Casi toda la casa';
-  // En un grupo que cubre «Casa normal» y «Cobertura completa», el nivel superior
-  // debe ser el que identifique la tarjeta compacta.
-  if (normalized.includes('todo') || normalized.includes('corriente')) return 'Cobertura completa';
-  if (normalized.includes('normal')) return 'Casa normal';
+  if (normalized.includes('cobertura completa') || normalized.includes('todo') || normalized.includes('corriente')) return 'Cobertura completa';
+  if (normalized.includes('rutina diaria')) return 'Rutina diaria';
+  if (normalized.includes('normal')) return 'Rutina diaria';
   if (normalized.includes('recomendado')) return 'Recomendado';
   return 'Kit orientativo';
 }

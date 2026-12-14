@@ -208,6 +208,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       <section className="kit-check-autonomy">
         <label>
           <input type="checkbox" checked={requireBlackout}
+            disabled={check.kind === 'checking' || check.kind === 'searching'}
             onChange={(event) => {
               setRequireBlackout(event.currentTarget.checked);
               setKitCheckResult(null);
