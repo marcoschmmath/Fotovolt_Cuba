@@ -163,7 +163,25 @@ describe('generación eléctrica por restricciones', () => {
       const candidates = electricalCandidates(recommenderHouse, catalog, params, () => 0);
       const generated = new Set(candidates.flatMap(({ base, panelCounts }) => panelCounts.map((panelCount) => key({ ...base, panelCount }))));
       const verifiedArray = checkBalancedArrayConfiguration(kit.panel, kit.inverter, kit.panelCount, params).status === 'verified';
-      const accepted = verifiedArray && checkInverterCompatibility({ ...kit, ...demand, ...applianceVoltageRequirements(recommenderHouse.appliances), params }).compatible;
+      // El generador ya no enumera bancos de 1..maxBatteries: calcula un único
+      // banco mínimo por modelo. Un kit sintético con más módulos que ese mínimo
+      // no forma parte del espacio de candidatos que se está contrastando.
+      const inverterEfficiency = kit.inverter.efficiency > 0 ? kit.inverter.efficiency : params.inverterEfficiency;
+      const dischargeEfficiency = kit.battery.dischargeEff > 0 ? kit.battery.dischargeEff : params.batteryDischargeEff;
+      const usable = 1 - effectiveMinSoc(params, kit.battery);
+      const energyCount = energy.nightKwh > 0
+        ? Math.ceil(energy.nightKwh * Math.max(0, params.autonomyDays) /
+          (usable * dischargeEfficiency * inverterEfficiency * kit.battery.nominalKwh) - 1e-10)
+        : 1;
+      const requiredAcW = (kit.battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
+      const requiredDcW = requiredAcW > 0 ? requiredAcW / (dischargeEfficiency * inverterEfficiency) : 0;
+      const moduleW = batteryModuleDischargeW(kit.battery);
+      const powerCount = requiredDcW > 0 && moduleW > 0
+        ? Math.ceil(requiredDcW / moduleW - 1e-10)
+        : 1;
+      const minimumBatteryCount = Math.max(1, energyCount, powerCount);
+      const accepted = verifiedArray && kit.batteryCount === minimumBatteryCount &&
+        checkInverterCompatibility({ ...kit, ...demand, ...applianceVoltageRequirements(recommenderHouse.appliances), params }).compatible;
       expect(generated.has(key(kit))).toBe(accepted);
       return accepted;
     });
