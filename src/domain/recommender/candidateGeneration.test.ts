@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
-import { electricalDemand } from '../calculator/loads';
+import { electricalDemand, householdEnergySummary } from '../calculator/loads';
+import { batteryModuleDischargeW, effectiveMinSoc } from '../calculator/battery';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { appliance } from '../../test/fixtures';
 import { recommenderCatalog, recommenderHouse, sampleKits } from '../../test/recommenderFixtures';
@@ -101,6 +102,41 @@ describe('generación eléctrica por restricciones', () => {
     expect(generate(overload, catalog, cost)).toEqual([]);
     expect(generate(recommenderHouse, catalog, cost)).toEqual(first);
     expect(check).not.toHaveBeenCalled();
+  });
+
+  it('calcula una sola cantidad mínima de baterías por modelo e inversor', () => {
+    const check = vi.mocked(checkBalancedArrayConfiguration);
+    check.mockClear();
+    const candidates = electricalCandidates(recommenderHouse, smallCatalog, params, () => 0);
+    const demand = electricalDemand(recommenderHouse, params);
+    const energy = householdEnergySummary(recommenderHouse, params);
+    for (const { base } of candidates) {
+      const { battery, inverter, batteryCount } = base;
+      const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
+      const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
+      const usable = 1 - effectiveMinSoc(params, battery);
+      const energyCount = energy.nightKwh > 0
+        ? Math.ceil(energy.nightKwh * params.autonomyDays /
+          (usable * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
+        : 1;
+      const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
+      const requiredDcW = requiredAcW > 0 ? requiredAcW / (dischargeEfficiency * inverterEfficiency) : 0;
+      const moduleW = batteryModuleDischargeW(battery);
+      const powerCount = requiredDcW > 0 && moduleW > 0
+        ? Math.ceil(requiredDcW / moduleW - 1e-10)
+        : 1;
+      expect(batteryCount).toBe(Math.max(1, energyCount, powerCount));
+    }
+  });
+
+  it('calcula el máximo FV por fórmula y comprueba primero la configuración mayor', () => {
+    const check = vi.mocked(checkBalancedArrayConfiguration);
+    check.mockClear();
+    electricalCandidates(recommenderHouse, { panels: [smallCatalog.panels[0]], batteries: [smallCatalog.batteries[0]], inverters: [smallCatalog.inverters[0]] }, params, () => 0);
+    const first = check.mock.calls[0];
+    expect(first).toBeDefined();
+    const maxByPower = Math.floor(first[1].maxPvInputW / first[0].powerW + 1e-9);
+    expect(first[2]).toBe(Math.min(RECOMMENDER_LIMITS.maxPanels, maxByPower));
   });
 
   it('contrasta 256 kits sintéticos reproducibles con los validadores del simulador', () => {
