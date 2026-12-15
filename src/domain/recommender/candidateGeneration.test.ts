@@ -29,21 +29,36 @@ const smallCatalog: CatalogInput = {
 /** Enumeración exhaustiva acotada: sin índices ni comprobaciones precalculadas. */
 function bruteForce(household: HouseholdProfile, catalog: CatalogInput, cost: (kit: Kit) => number) {
   const demand = electricalDemand(household, params);
+  const energy = householdEnergySummary(household, params);
   const found = [];
   for (const panel of catalog.panels) {
     for (const inverter of catalog.inverters) {
       for (const battery of catalog.batteries) {
-        for (let batteryCount = 1; batteryCount <= RECOMMENDER_LIMITS.maxBatteries; batteryCount += 1) {
-          const base = { panel, inverter, battery, batteryCount };
-          const panelCounts = [];
-          for (let panelCount = 1; panelCount <= RECOMMENDER_LIMITS.maxPanels; panelCount += 1) {
-            if (checkBalancedArrayConfiguration(panel, inverter, panelCount, params).status !== 'verified') continue;
-            if (checkInverterCompatibility({ ...base, panelCount, ...demand, ...applianceVoltageRequirements(household.appliances), params }).compatible) {
-              panelCounts.push(panelCount);
-            }
+        const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
+        const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
+        const usable = 1 - effectiveMinSoc(params, battery);
+        if (!(battery.nominalKwh > 0 && usable > 0 && inverterEfficiency > 0 && dischargeEfficiency > 0)) continue;
+        const energyCount = energy.nightKwh > 0
+          ? Math.ceil(energy.nightKwh * Math.max(0, params.autonomyDays) /
+            (usable * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
+          : 1;
+        const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
+        const requiredDcW = requiredAcW > 0 ? requiredAcW / (dischargeEfficiency * inverterEfficiency) : 0;
+        const moduleW = batteryModuleDischargeW(battery);
+        const powerCount = requiredDcW > 0 && moduleW > 0
+          ? Math.ceil(requiredDcW / moduleW - 1e-10)
+          : 1;
+        const batteryCount = Math.max(1, energyCount, powerCount);
+        if (batteryCount > RECOMMENDER_LIMITS.maxBatteries) continue;
+        const base = { panel, inverter, battery, batteryCount };
+        const panelCounts = [];
+        for (let panelCount = 1; panelCount <= RECOMMENDER_LIMITS.maxPanels; panelCount += 1) {
+          if (checkBalancedArrayConfiguration(panel, inverter, panelCount, params).status !== 'verified') continue;
+          if (checkInverterCompatibility({ ...base, panelCount, ...demand, ...applianceVoltageRequirements(household.appliances), params }).compatible) {
+            panelCounts.push(panelCount);
           }
-          if (panelCounts.length) found.push({ base, panelCounts, lowerBound: cost({ ...base, panelCount: panelCounts[0] }) });
         }
+        if (panelCounts.length) found.push({ base, panelCounts, lowerBound: cost({ ...base, panelCount: panelCounts[0] }) });
       }
     }
   }
