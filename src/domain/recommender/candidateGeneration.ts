@@ -6,7 +6,7 @@ import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core
 import type { HouseholdProfile } from '../household/types';
 import type { Kit } from './meets';
 
-export const RECOMMENDER_LIMITS = { maxPanels: 30, maxBatteries: 8 };
+export const RECOMMENDER_LIMITS = { maxPanels: 30, maxBatteries: 5 };
 
 export interface CatalogInput {
   panels: PanelSpec[];
@@ -88,8 +88,13 @@ export function createCandidateGenerator(designParams: DesignParams) {
         const batteryCount = Math.max(1, energyCount, powerCount);
         if (batteryCount > RECOMMENDER_LIMITS.maxBatteries) continue;
 
-        const diagnostics = checkInverterBank({ inverter, battery, batteryCount, ...demand, ...voltageRequirements, params });
-        if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount });
+        // La fórmula fija el mínimo necesario, pero no el único banco candidato.
+        // También exploramos bancos mayores hasta el límite residencial: pueden
+        // mejorar autonomía/reserva aunque no sean imprescindibles para pasar el filtro.
+        for (let count = batteryCount; count <= RECOMMENDER_LIMITS.maxBatteries; count += 1) {
+          const diagnostics = checkInverterBank({ inverter, battery, batteryCount: count, ...demand, ...voltageRequirements, params });
+          if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount: count });
+        }
       }
       if (!banks.length) continue;
       catalog.panels.forEach((panel, index) => {
