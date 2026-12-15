@@ -62,7 +62,7 @@ Por tanto, el banco candidato mínimo es:
 N_b = max(1, N_E, N_P)
 ```
 
-Si `N_b` supera el máximo de módulos permitido por la búsqueda, se descarta ese modelo para esa combinación. Después se comprueban los límites eléctricos del banco y del inversor.
+Esta fórmula determina el **mínimo necesario**, no la única cantidad que se debe generar. Para cada modelo se exploran todos los bancos desde `N_b` hasta el máximo residencial de **5 módulos**. Así se conservan alternativas con mayor reserva/autonomía cuando son eléctricamente válidas y pueden superar la simulación. Si `N_b` supera 5, se descarta ese modelo para esa combinación. Después se comprueban los límites eléctricos del banco y del inversor.
 
 Este filtro **no descuenta una producción solar diaria estimada**. El sistema es híbrido: los paneles pueden alimentar directamente las cargas diurnas y cargar la batería con excedentes. Restar la generación diaria del consumo diario ignoraría la coincidencia temporal entre carga y producción y podría descartar un kit válido. La simulación temporal conserva la decisión definitiva.
 
@@ -98,7 +98,7 @@ La bisección sólo es correcta si se mantiene la misma combinación de equipos 
 Para cada perfil:
 
 1. Construir el conjunto de cargas del nivel y calcular demanda eléctrica y energía.
-2. Por cada inversor y modelo de batería, calcular (N_b) con la fórmula cerrada. No probar cantidades inferiores ni recorrer módulos de batería uno a uno.
+2. Por cada inversor y modelo de batería, calcular el mínimo `N_b` con la fórmula cerrada. No probar cantidades inferiores ni recorrer desde 1 hasta el mínimo; generar las cantidades `N_b, N_b + 1, ..., 5`.
 3. Comprobar compatibilidad del inversor y banco. Ante el primer diagnóstico de incompatibilidad, descartar inmediatamente esa combinación.
 4. Calcular el límite superior FV por fórmula.
 5. Comprobar configuraciones de strings empezando por la cantidad máxima; descartar una configuración en cuanto se detecte el primer incumplimiento.
@@ -108,7 +108,7 @@ Para cada perfil:
 9. En cada kit, recorrer los escenarios obligatorios y detenerse en el primer fallo. No ejecutar el resto de escenarios de un kit ya rechazado.
 10. Ejecutar diagnósticos adicionales (por ejemplo, la evaluación informativa de 24 h) sólo para kits que puedan llegar a mostrarse, y reutilizar resultados si ya se calcularon como requisito.
 
-Los límites actuales de búsqueda son `RECOMMENDER_LIMITS.maxPanels` y `RECOMMENDER_LIMITS.maxBatteries`. Son límites de exploración, no especificaciones eléctricas del equipo.
+Los límites actuales son `RECOMMENDER_LIMITS.maxPanels` y `RECOMMENDER_LIMITS.maxBatteries`. Para baterías, el máximo residencial se fija en **5 módulos** (antes el límite de búsqueda era 8). Es una decisión de alcance del producto, no una afirmación de que un banco de más de cinco módulos sea eléctricamente inválido: en una vivienda habitual, bancos mayores pueden exigir un espacio dedicado, más inversión y una complejidad de instalación que no suele estar justificada. Si un proyecto requiere más capacidad, debe tratarse como un diseño residencial especial/comercial y no ampliarse silenciosamente el espacio de búsqueda estándar.
 
 ## 6. Comprobaciones eléctricas
 
@@ -159,6 +159,7 @@ No sustituir esta simulación por una comparación de kWh diarios: la coincidenc
 - **Máximo FV primero:** el máximo por potencia es fórmula cerrada; la compatibilidad de strings se verifica separadamente.
 - **Monotonía acotada:** sólo usar búsqueda binaria dentro de una familia fija de equipos y configuraciones FV válidas.
 - **Sin subestimación:** el filtro rápido sólo descarta por condiciones necesarias. No puede usar una estimación diaria de FV para descartar un kit que podría cubrir cargas directamente durante el día.
+- **Límite residencial explícito:** explorar entre la cantidad mínima calculada y 5 baterías. El máximo de 5 es una decisión de producto por espacio y escala residencial, no un límite eléctrico del fabricante.
 - **Sin reglas arbitrarias:** no introducir límites de potencia, porcentajes de crecimiento o bandas de capacidad que no procedan de especificaciones, decisiones de producto confirmadas o pruebas.
 - **Sin repetir simulaciones:** cachear resultados por identidad completa del kit y del requisito/escenario; compartirlos cuando los parámetros sean idénticos.
 - **Worker:** mantener la búsqueda intensiva fuera del hilo principal de la interfaz.
