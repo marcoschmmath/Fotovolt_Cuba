@@ -160,6 +160,7 @@ describe('generación eléctrica por restricciones', () => {
     const samples = sampleKits(20261212, 256);
     const key = (kit: Kit) => JSON.stringify(composition(kit));
     const demand = electricalDemand(recommenderHouse, params);
+    const energy = householdEnergySummary(recommenderHouse, params);
     const verdicts = samples.map((kit) => {
       const catalog = { panels: [kit.panel], batteries: [kit.battery], inverters: [kit.inverter] };
       const candidates = electricalCandidates(recommenderHouse, catalog, params, () => 0);
