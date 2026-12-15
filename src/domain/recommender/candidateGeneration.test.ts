@@ -148,8 +148,8 @@ describe('generación eléctrica por restricciones', () => {
     const check = vi.mocked(checkBalancedArrayConfiguration);
     check.mockClear();
     electricalCandidates(recommenderHouse, { panels: [smallCatalog.panels[0]], batteries: [smallCatalog.batteries[0]], inverters: [smallCatalog.inverters[0]] }, params, () => 0);
-    const first = check.mock.calls[0];
-    expect(first).toBeDefined();
+    expect(check.mock.calls.length).toBeGreaterThan(0);
+    const first = check.mock.calls[0]!;
     const maxByPower = Math.floor(first[1].maxPvInputW / first[0].powerW + 1e-9);
     expect(first[2]).toBe(Math.min(RECOMMENDER_LIMITS.maxPanels, maxByPower));
   });
