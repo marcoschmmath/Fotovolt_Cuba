@@ -22,12 +22,14 @@ La autonomía sin red es una condición adicional a la cobertura de cargas:
 
 - Los niveles `essential` y `normal` se validan frente a los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio.
 - El nivel `blackout` representa cobertura completa de cargas. **Por sí solo, su nombre no debe interpretarse como autonomía de 24 horas**.
-- La prueba de 24 horas continuas sin red se activa mediante `requireBlackout`. La definición funcional del flujo rápido es exigirla al nivel «Todo, aun sin corriente» (el nivel de cobertura completa), no a los dos niveles inferiores.
-- La prueba de apagón también puede calcularse como diagnóstico informativo para un kit que no tenga esa condición como requisito. Un resultado informativo no debe confundirse con una condición de aceptación.
+- La decisión funcional descrita en el PR #7 fue que la prueba de 24 horas continuas sin red fuera obligatoria sólo para «Todo, aun sin corriente», no para los dos niveles inferiores.
+- Esa decisión está separada de la cobertura: el requisito se expresa mediante `requireBlackout`, no mediante el nombre del perfil.
 
 En `src/domain/recommender/meets.ts`, `createRequirement()` evalúa todos los escenarios aplicables y rechaza un kit en el primer escenario que falla. Para los escenarios con red, además de cobertura y comidas, comprueba la recuperación del SOC inicial. En el escenario de apagón no exige recuperar el SOC inicial, porque no existe una fuente externa durante ese día.
 
-**Nota de implementación:** `recommend()` recibe `requireBlackout` como opción explícita; `recommendAll()` y `createRecommendationSequence()` lo propagan. Al cambiar sus valores por defecto o el punto donde se activa, conservar la regla funcional anterior y añadir una prueba que demuestre qué nivel exige el escenario de 24 h.
+**Discrepancia que no debe ocultarse:** en la cabeza remota actual del PR, `recommendAll()` y `createRecommendationSequence()` dejan `requireBlackout` en `false` por defecto; además, `Recommendations.tsx` guarda explícitamente `requireBlackout: false` al crear la instalación rápida. Por tanto, el flujo rápido actual **no impone** las 24 h ni siquiera al perfil completo. El worker de comprobación sí usa `system.requireBlackout ?? system.recommendationTier === 'blackout'`, pero el valor `false` guardado prevalece sobre ese valor alternativo.
+
+La definición funcional acordada en el PR y el comportamiento efectivo del flujo rápido no coinciden. Antes de cambiarlo, hay que confirmar si «Todo, aun sin corriente» debe volver a guardar `true` y si las pantallas de recomendación deben simular ese escenario obligatorio para el último nivel. No marcar como implementada una regla que sólo aparece en la descripción del PR.
 
 ## 3. Filtro rápido de capacidad de batería
 
