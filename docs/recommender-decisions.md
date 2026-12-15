@@ -37,37 +37,32 @@ El filtro previo a la simulación debe ser barato y conservador. Su objetivo es 
 
 Para un modelo de batería y un inversor dados:
 
-- (E_n): energía AC consumida durante la noche por el perfil del nivel.
-- (C_b): capacidad nominal de una batería, en kWh.
-- (f_u): fracción utilizable, calculada con el SOC mínimo efectivo común al simulador.
-- (eta_b): eficiencia de descarga de la batería.
-- (eta_i): eficiencia del inversor.
-- (A): autonomía nocturna configurada mediante `params.autonomyDays`.
+- `E_n`: energía AC consumida durante la noche por el perfil del nivel.
+- `C_b`: capacidad nominal de una batería, en kWh.
+- `f_u`: fracción utilizable, calculada con el SOC mínimo efectivo común al simulador.
+- `eta_b`: eficiencia de descarga de la batería.
+- `eta_i`: eficiencia del inversor.
+- `A`: autonomía nocturna configurada mediante `params.autonomyDays`.
 
 La cantidad mínima por energía se calcula directamente:
 
-[
-N_E = left\lceil
-\frac{E_n A}{C_b f_u \eta_b \eta_i}
-\right\rceil.
-]
+```text
+N_E = ceil((E_n * A) / (C_b * f_u * eta_b * eta_i))
+```
 
 La cantidad también debe respetar la potencia continua de descarga del banco. En fichas con corriente continua de descarga declarada, se utiliza la demanda continua; en fichas antiguas sin ese dato, se conserva el criterio conservador basado en el pico de diseño:
 
-[
-N_P = \left\lceil
-\frac{P_{\mathrm{AC,req}}}
-{P_{\mathrm{descarga,módulo}}\eta_b\eta_i}
-\right\rceil.
-]
+```text
+N_P = ceil(P_AC_req / (P_discharge_module * eta_b * eta_i))
+```
 
 Por tanto, el banco candidato mínimo es:
 
-[
-N_b = \max(1,N_E,N_P).
-]
+```text
+N_b = max(1, N_E, N_P)
+```
 
-Si (N_b) supera el máximo de módulos permitido por la búsqueda, se descarta ese modelo para esa combinación. Después se comprueban los límites eléctricos del banco y del inversor.
+Si `N_b` supera el máximo de módulos permitido por la búsqueda, se descarta ese modelo para esa combinación. Después se comprueban los límites eléctricos del banco y del inversor.
 
 Este filtro **no descuenta una producción solar diaria estimada**. El sistema es híbrido: los paneles pueden alimentar directamente las cargas diurnas y cargar la batería con excedentes. Restar la generación diaria del consumo diario ignoraría la coincidencia temporal entre carga y producción y podría descartar un kit válido. La simulación temporal conserva la decisión definitiva.
 
@@ -75,14 +70,11 @@ La fórmula de energía nocturna es un límite inferior útil para los escenario
 
 ## 4. Filtro y búsqueda de paneles
 
-Para un panel de potencia nominal (P_p) y un inversor con potencia FV máxima declarada (P_{FV,max}), el máximo por potencia se obtiene sin recorrer cantidades:
+Para un panel de potencia nominal `P_p` y un inversor con potencia FV máxima declarada `P_FV,max`, el máximo por potencia se obtiene sin recorrer cantidades:
 
-[
-N_{P,max}=\min\left(
-N_{\mathrm{límite\ de\ búsqueda}},
-\left\lfloor\frac{P_{FV,max}}{P_p}\right\rfloor
-\right).
-]
+```text
+N_PV,max = min(N_search_limit, floor(P_FV,max / P_p))
+```
 
 Ese valor es sólo un **límite superior**. No garantiza que exista una conexión de strings válida.
 
