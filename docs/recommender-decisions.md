@@ -62,7 +62,9 @@ Por tanto, el banco candidato mínimo es:
 N_b = max(1, N_E, N_P)
 ```
 
-Esta fórmula determina el **mínimo necesario**, no la única cantidad que se debe generar. Para cada modelo se exploran todos los bancos desde `N_b` hasta el máximo residencial de **5 módulos**. Así se conservan alternativas con mayor reserva/autonomía cuando son eléctricamente válidas y pueden superar la simulación. Si `N_b` supera 5, se descarta ese modelo para esa combinación. Después se comprueban los límites eléctricos del banco y del inversor.
+Esta fórmula determina el **mínimo necesario**, pero no autoriza a conservar automáticamente cualquier banco mayor. Para cada modelo se pueden generar inicialmente cantidades desde `N_b` hasta el máximo residencial de **5 módulos**, siempre que sean eléctricamente válidas. Después debe comprobarse el aprovechamiento del banco en los escenarios diarios representativos: si, tras atender el consumo del escenario, permanece sin utilizar más del **60 % de su capacidad útil**, el banco se considera sobredimensionado para ese perfil y se descarta.
+
+Ese umbral es un criterio de adecuación del producto residencial, no un límite electroquímico ni una regla universal para cualquier instalación. Sólo debe admitirse una reserva mayor cuando exista una necesidad explícita que la justifique (por ejemplo, autonomía ampliada solicitada por el cliente o una contingencia de diseño concreta); esa excepción debe quedar identificada y explicada, no aparecer como una alternativa ordinaria. Si `N_b` supera 5, se descarta ese modelo para esa combinación. En todos los casos se comprueban los límites eléctricos del banco y del inversor.
 
 Este filtro **no descuenta una producción solar diaria estimada**. El sistema es híbrido: los paneles pueden alimentar directamente las cargas diurnas y cargar la batería con excedentes. Restar la generación diaria del consumo diario ignoraría la coincidencia temporal entre carga y producción y podría descartar un kit válido. La simulación temporal conserva la decisión definitiva.
 
@@ -92,6 +94,30 @@ La validez de strings puede ser discontinua: no todo número entero entre 1 y el
 Para una combinación fija de panel, batería y modelo de inversor, la búsqueda de recomendación prueba primero la mayor cantidad de paneles eléctricamente válida. Si no cumple, las cantidades inferiores de esa misma familia no pueden rescatarla bajo la hipótesis de monotonía energética. Si cumple, se busca por bisección la cantidad mínima que cumple.
 
 La bisección sólo es correcta si se mantiene la misma combinación de equipos y una secuencia ordenada de configuraciones válidas, y si añadir paneles no empeora el resultado de la simulación. No extrapolar esta monotonía entre distintos inversores, baterías o topologías de strings. La hipótesis debe permanecer cubierta por pruebas contra enumeración exhaustiva en catálogos pequeños.
+
+### Mínimo energético del campo FV y recuperación del banco
+
+El límite inferior de paneles no debe ser únicamente el primer número de módulos que admite una conexión eléctrica. Debe calcularse a partir de dos necesidades energéticas independientes y tomar el máximo:
+
+```text
+N_PV,min = max(N_PV,compatibilidad_energetica,
+               N_PV,recuperacion_banco)
+```
+
+- `N_PV,compatibilidad_energetica`: mínimo de paneles cuya producción estimada, bajo el escenario solar de diseño, permite cubrir la energía que debe aportar el sistema FV al consumo del perfil.
+- `N_PV,recuperacion_banco`: mínimo de paneles cuya producción permite atender las cargas diurnas y reponer la energía que el banco entregó durante el ciclo diario, considerando las eficiencias de carga y conversión.
+
+Como aproximación inicial, la energía FV diaria requerida para recuperar el banco no es la capacidad nominal completa del banco ni toda su energía útil: es la energía realmente extraída y que se pretende reponer, más la energía de las cargas que se alimentan directamente durante las horas solares. La estimación debe evitar contar dos veces la misma energía. Las fórmulas deben usar HSP/irradiación y eficiencias coherentes con el escenario de diseño; la simulación temporal continúa siendo el veredicto final.
+
+El límite inferior definitivo es el máximo de ambos mínimos, pero sólo se puede usar si existe al menos una configuración de strings eléctricamente válida para esa cantidad o para una cantidad superior. La compatibilidad eléctrica no se deduce de la potencia total: deben verificarse las tensiones, corrientes, potencia por MPPT y distribución real de strings. Como las cantidades válidas pueden ser discontinuas, el recomendador debe elegir la primera cantidad eléctricamente válida igual o superior al mínimo energético, no asumir que todos los enteros intermedios son conectables.
+
+No se debe dimensionar el campo para recargar diariamente el **100 % de la capacidad nominal** de un banco sobredimensionado. Primero se descartan los bancos cuyo aprovechamiento resulte insuficiente según el criterio del apartado 3; después se calcula el campo FV para el banco y el perfil que sí tienen sentido.
+
+### Días nublados y comunicación al cliente
+
+La contingencia de días nublados debe reflejarse mediante una irradiación/HSP conservadora o escenarios de producción reducida, adecuados a la ubicación y al período de diseño. No debe suponerse que un día nublado implica producción FV nula: la generación disminuye, pero normalmente no desaparece. Tampoco debe prometerse una producción fija; hay variabilidad meteorológica y estacional.
+
+La explicación al cliente debe dejar claro que los paneles también producen con cielo nublado, aunque menos que con sol directo; que la energía disponible puede no alcanzar para cubrir todo el consumo y recuperar completamente la batería ese día; y que la reserva de batería y los hábitos de consumo ayudan a gestionar esos períodos. El dimensionamiento no debe convertir una contingencia de menor irradiación en la hipótesis ordinaria de cero generación, ni ocultar que varios días nublados consecutivos pueden requerir reducir consumo o recurrir a la red/respaldo.
 
 ## 5. Orden de evaluación y salida temprana
 
@@ -158,6 +184,9 @@ No sustituir esta simulación por una comparación de kWh diarios: la coincidenc
 - **No simular combinaciones imposibles:** banco, inversor y strings incompatibles quedan fuera de la búsqueda energética.
 - **Máximo FV primero:** el máximo por potencia es fórmula cerrada; la compatibilidad de strings se verifica separadamente.
 - **Monotonía acotada:** sólo usar búsqueda binaria dentro de una familia fija de equipos y configuraciones FV válidas.
+- **Mínimo FV energético:** el límite inferior de paneles es el máximo entre el mínimo para cubrir la energía requerida y el mínimo para atender cargas diurnas y reponer la energía realmente extraída del banco; después se ajusta a una cantidad con strings verificados.
+- **Banco aprovechado:** descartar bancos que, tras el consumo del escenario diario representativo, conserven sin utilizar más del 60 % de su capacidad útil, salvo reserva especial solicitada y documentada.
+- **Días nublados:** contemplar producción reducida mediante irradiación conservadora/escenarios adecuados; no modelar automáticamente la generación FV como cero. Explicar al cliente que la producción disminuye y puede no cubrir toda la demanda o recuperar completamente la batería.
 - **Sin subestimación:** el filtro rápido sólo descarta por condiciones necesarias. No puede usar una estimación diaria de FV para descartar un kit que podría cubrir cargas directamente durante el día.
 - **Límite residencial explícito:** explorar entre la cantidad mínima calculada y 5 baterías. El máximo de 5 es una decisión de producto por espacio y escala residencial, no un límite eléctrico del fabricante.
 - **Sin reglas arbitrarias:** no introducir límites de potencia, porcentajes de crecimiento o bandas de capacidad que no procedan de especificaciones, decisiones de producto confirmadas o pruebas.
