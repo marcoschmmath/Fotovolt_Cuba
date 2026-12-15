@@ -1,5 +1,6 @@
 import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower } from '../calculator/inverter';
-import { electricalDemand } from '../calculator/loads';
+import { batteryModuleDischargeW, effectiveMinSoc } from '../calculator/battery';
+import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
@@ -34,11 +35,18 @@ export function createCandidateGenerator(designParams: DesignParams) {
     }
     const cached = inverterArrays.get(panel);
     if (cached) return cached;
+    // El límite superior por potencia se obtiene directamente; no se recorre
+    // una cantidad de paneles que ya sabemos que excede la entrada FV.
+    const maxByInputPower = Math.floor(inverter.maxPvInputW / panel.powerW + 1e-9);
+    const maxCount = Math.min(RECOMMENDER_LIMITS.maxPanels, maxByInputPower);
     const counts: number[] = [];
-    for (let count = 1; count <= RECOMMENDER_LIMITS.maxPanels; count += 1) {
+    // La validez de strings puede tener huecos (divisibilidad serie/paralelo),
+    // por eso sí comprobamos las cantidades posibles, empezando por la mayor.
+    for (let count = maxCount; count >= 1; count -= 1) {
       if (exceedsPvInputPower(inverter, panel.powerW * count)) continue;
       if (checkBalancedArrayConfiguration(panel, inverter, count, params).status === 'verified') counts.push(count);
     }
+    counts.reverse(); // el buscador binario recibe cantidades válidas ascendentes
     inverterArrays.set(panel, counts);
     return counts;
   }
@@ -46,15 +54,42 @@ export function createCandidateGenerator(designParams: DesignParams) {
   return (household: HouseholdProfile, catalog: CatalogInput, priority: (kit: Kit) => number): Candidate[] => {
     if (!catalog.panels.length || !catalog.batteries.length || !catalog.inverters.length) return [];
     const demand = electricalDemand(household, params);
+    const energy = householdEnergySummary(household, params);
     const voltageRequirements = applianceVoltageRequirements(household.appliances);
     const byPanel: Candidate[][] = catalog.panels.map(() => []);
     for (const inverter of catalog.inverters) {
       const banks: { battery: BatterySpec; batteryCount: number }[] = [];
       for (const battery of catalog.batteries) {
-        for (let batteryCount = 1; batteryCount <= RECOMMENDER_LIMITS.maxBatteries; batteryCount += 1) {
-          const diagnostics = checkInverterBank({ inverter, battery, batteryCount, ...demand, ...voltageRequirements, params });
-          if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount });
-        }
+        // Filtro energético cerrado: el banco debe poder entregar la energía
+        // nocturna AC tras DoD/SOC mínimo, eficiencia de batería e inversor.
+        // No se intenta estimar aquí el aporte solar diurno: el simulador híbrido
+        // decide la factibilidad de cada campo FV.
+        const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
+        const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
+        const usableFraction = Math.max(0, 1 - effectiveMinSoc(params, battery));
+        if (!(battery.nominalKwh > 0 && usableFraction > 0 && inverterEfficiency > 0 && dischargeEfficiency > 0)) continue;
+        const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
+        const energyCount = requiredNightKwh > 0
+          ? Math.ceil(requiredNightKwh / (usableFraction * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
+          : 1;
+
+        // La cantidad también debe soportar la descarga continua (o el pico
+        // conservador en fichas sin corriente continua explícita). Si el límite
+        // del inversor es insuficiente, checkInverterBank lo descarta después:
+        // añadir módulos no corrige ese límite propio del inversor.
+        const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
+        const requiredDcW = requiredAcW > 0
+          ? requiredAcW / (dischargeEfficiency * inverterEfficiency)
+          : 0;
+        const moduleDischargeW = batteryModuleDischargeW(battery);
+        const powerCount = requiredDcW > 0 && moduleDischargeW > 0
+          ? Math.ceil(requiredDcW / moduleDischargeW - 1e-10)
+          : 1;
+        const batteryCount = Math.max(1, energyCount, powerCount);
+        if (batteryCount > RECOMMENDER_LIMITS.maxBatteries) continue;
+
+        const diagnostics = checkInverterBank({ inverter, battery, batteryCount, ...demand, ...voltageRequirements, params });
+        if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount });
       }
       if (!banks.length) continue;
       catalog.panels.forEach((panel, index) => {
