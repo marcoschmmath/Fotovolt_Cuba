@@ -48,17 +48,18 @@ function bruteForce(household: HouseholdProfile, catalog: CatalogInput, cost: (k
         const powerCount = requiredDcW > 0 && moduleW > 0
           ? Math.ceil(requiredDcW / moduleW - 1e-10)
           : 1;
-        const batteryCount = Math.max(1, energyCount, powerCount);
-        if (batteryCount > RECOMMENDER_LIMITS.maxBatteries) continue;
-        const base = { panel, inverter, battery, batteryCount };
-        const panelCounts = [];
-        for (let panelCount = 1; panelCount <= RECOMMENDER_LIMITS.maxPanels; panelCount += 1) {
-          if (checkBalancedArrayConfiguration(panel, inverter, panelCount, params).status !== 'verified') continue;
-          if (checkInverterCompatibility({ ...base, panelCount, ...demand, ...applianceVoltageRequirements(household.appliances), params }).compatible) {
-            panelCounts.push(panelCount);
+        const minimumBatteryCount = Math.max(1, energyCount, powerCount);
+        for (let batteryCount = minimumBatteryCount; batteryCount <= RECOMMENDER_LIMITS.maxBatteries; batteryCount += 1) {
+          const base = { panel, inverter, battery, batteryCount };
+          const panelCounts = [];
+          for (let panelCount = 1; panelCount <= RECOMMENDER_LIMITS.maxPanels; panelCount += 1) {
+            if (checkBalancedArrayConfiguration(panel, inverter, panelCount, params).status !== 'verified') continue;
+            if (checkInverterCompatibility({ ...base, panelCount, ...demand, ...applianceVoltageRequirements(household.appliances), params }).compatible) {
+              panelCounts.push(panelCount);
+            }
           }
+          if (panelCounts.length) found.push({ base, panelCounts, lowerBound: cost({ ...base, panelCount: panelCounts[0] }) });
         }
-        if (panelCounts.length) found.push({ base, panelCounts, lowerBound: cost({ ...base, panelCount: panelCounts[0] }) });
       }
     }
   }
@@ -119,7 +120,7 @@ describe('generación eléctrica por restricciones', () => {
     expect(check).not.toHaveBeenCalled();
   });
 
-  it('calcula una sola cantidad mínima de baterías por modelo e inversor', () => {
+  it('explora desde la cantidad mínima de baterías hasta el máximo residencial', () => {
     const check = vi.mocked(checkBalancedArrayConfiguration);
     check.mockClear();
     const candidates = electricalCandidates(recommenderHouse, smallCatalog, params, () => 0);
@@ -140,7 +141,8 @@ describe('generación eléctrica por restricciones', () => {
       const powerCount = requiredDcW > 0 && moduleW > 0
         ? Math.ceil(requiredDcW / moduleW - 1e-10)
         : 1;
-      expect(batteryCount).toBe(Math.max(1, energyCount, powerCount));
+      expect(batteryCount).toBeGreaterThanOrEqual(Math.max(1, energyCount, powerCount));
+      expect(batteryCount).toBeLessThanOrEqual(5);
     }
   });
 
@@ -163,9 +165,8 @@ describe('generación eléctrica por restricciones', () => {
       const candidates = electricalCandidates(recommenderHouse, catalog, params, () => 0);
       const generated = new Set(candidates.flatMap(({ base, panelCounts }) => panelCounts.map((panelCount) => key({ ...base, panelCount }))));
       const verifiedArray = checkBalancedArrayConfiguration(kit.panel, kit.inverter, kit.panelCount, params).status === 'verified';
-      // El generador ya no enumera bancos de 1..maxBatteries: calcula un único
-      // banco mínimo por modelo. Un kit sintético con más módulos que ese mínimo
-      // no forma parte del espacio de candidatos que se está contrastando.
+      // El generador calcula el mínimo por fórmula y explora desde ese mínimo
+      // hasta el límite residencial de módulos.
       const inverterEfficiency = kit.inverter.efficiency > 0 ? kit.inverter.efficiency : params.inverterEfficiency;
       const dischargeEfficiency = kit.battery.dischargeEff > 0 ? kit.battery.dischargeEff : params.batteryDischargeEff;
       const usable = 1 - effectiveMinSoc(params, kit.battery);
@@ -180,7 +181,7 @@ describe('generación eléctrica por restricciones', () => {
         ? Math.ceil(requiredDcW / moduleW - 1e-10)
         : 1;
       const minimumBatteryCount = Math.max(1, energyCount, powerCount);
-      const accepted = verifiedArray && kit.batteryCount === minimumBatteryCount &&
+      const accepted = verifiedArray && kit.batteryCount >= minimumBatteryCount && kit.batteryCount <= RECOMMENDER_LIMITS.maxBatteries &&
         checkInverterCompatibility({ ...kit, ...demand, ...applianceVoltageRequirements(recommenderHouse.appliances), params }).compatible;
       expect(generated.has(key(kit))).toBe(accepted);
       return accepted;
