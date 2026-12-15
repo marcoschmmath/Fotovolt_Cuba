@@ -1,0 +1,179 @@
+# Decisiones y definiciones del recomendador
+
+> Documento funcional de referencia. Distingue las reglas confirmadas del comportamiento técnico actual y de los puntos que requieren una decisión explícita. No sustituye las fichas de fabricante ni la validación eléctrica de una instalación.
+
+## 1. Niveles de cobertura
+
+Los niveles indican **qué cargas de la vivienda se pretende cubrir**. No son bandas de potencia del inversor ni niveles automáticos de autonomía.
+
+| ID interno | Nombre funcional | Cargas incluidas |
+|---|---|---|
+| `essential` | Lo esencial / Lo imprescindible | Equipos críticos y equipos marcados como imprescindibles durante la noche. Incluye las comidas eléctricas imprescindibles cuando no hay combustible alternativo o la familia no permite sustituirlas. |
+| `normal` | Más comodidad / Rutina diaria | Equipos críticos e importantes y las comidas necesarias. Excluye equipos discrecionales/opcionales. |
+| `blackout` | Casi toda la casa / Cobertura completa | Todos los equipos y comidas seleccionados, incluidos los opcionales. |
+
+La implementación de estos conjuntos está centralizada en `src/domain/household/tiers.ts`, en `householdForTier()`. Las etiquetas de interfaz pueden variar; los identificadores internos no deben cambiar sin migración y pruebas.
+
+**No imponer diferencias artificiales entre kits de niveles distintos.** Si un mismo kit satisface varios perfiles, puede reutilizarse. La cobertura adicional se demuestra con las cargas y simulaciones del perfil correspondiente, no con porcentajes arbitrarios de crecimiento en inversor, batería o paneles.
+
+## 2. Autonomía de 24 horas y escenarios de red
+
+La autonomía sin red es una condición adicional a la cobertura de cargas:
+
+- Los niveles `essential` y `normal` se validan frente a los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio.
+- El nivel `blackout` representa cobertura completa de cargas. **Por sí solo, su nombre no debe interpretarse como autonomía de 24 horas**.
+- La prueba de 24 horas continuas sin red se activa mediante `requireBlackout`. La definición funcional del flujo rápido es exigirla al nivel «Todo, aun sin corriente» (el nivel de cobertura completa), no a los dos niveles inferiores.
+- La prueba de apagón también puede calcularse como diagnóstico informativo para un kit que no tenga esa condición como requisito. Un resultado informativo no debe confundirse con una condición de aceptación.
+
+En `src/domain/recommender/meets.ts`, `createRequirement()` evalúa todos los escenarios aplicables y rechaza un kit en el primer escenario que falla. Para los escenarios con red, además de cobertura y comidas, comprueba la recuperación del SOC inicial. En el escenario de apagón no exige recuperar el SOC inicial, porque no existe una fuente externa durante ese día.
+
+**Nota de implementación:** `recommend()` recibe `requireBlackout` como opción explícita; `recommendAll()` y `createRecommendationSequence()` lo propagan. Al cambiar sus valores por defecto o el punto donde se activa, conservar la regla funcional anterior y añadir una prueba que demuestre qué nivel exige el escenario de 24 h.
+
+## 3. Filtro rápido de capacidad de batería
+
+El filtro previo a la simulación debe ser barato y conservador. Su objetivo es descartar bancos que ni siquiera pueden cubrir la energía nocturna de referencia; no pretende predecir el balance híbrido completo.
+
+Para un modelo de batería y un inversor dados:
+
+- (E_n): energía AC consumida durante la noche por el perfil del nivel.
+- (C_b): capacidad nominal de una batería, en kWh.
+- (f_u): fracción utilizable, calculada con el SOC mínimo efectivo común al simulador.
+- (eta_b): eficiencia de descarga de la batería.
+- (eta_i): eficiencia del inversor.
+- (A): autonomía nocturna configurada mediante `params.autonomyDays`.
+
+La cantidad mínima por energía se calcula directamente:
+
+[
+N_E = left\lceil
+\frac{E_n A}{C_b f_u \eta_b \eta_i}
+\right\rceil.
+]
+
+La cantidad también debe respetar la potencia continua de descarga del banco. En fichas con corriente continua de descarga declarada, se utiliza la demanda continua; en fichas antiguas sin ese dato, se conserva el criterio conservador basado en el pico de diseño:
+
+[
+N_P = \left\lceil
+\frac{P_{\mathrm{AC,req}}}
+{P_{\mathrm{descarga,módulo}}\eta_b\eta_i}
+\right\rceil.
+]
+
+Por tanto, el banco candidato mínimo es:
+
+[
+N_b = \max(1,N_E,N_P).
+]
+
+Si (N_b) supera el máximo de módulos permitido por la búsqueda, se descarta ese modelo para esa combinación. Después se comprueban los límites eléctricos del banco y del inversor.
+
+Este filtro **no descuenta una producción solar diaria estimada**. El sistema es híbrido: los paneles pueden alimentar directamente las cargas diurnas y cargar la batería con excedentes. Restar la generación diaria del consumo diario ignoraría la coincidencia temporal entre carga y producción y podría descartar un kit válido. La simulación temporal conserva la decisión definitiva.
+
+La fórmula de energía nocturna es un límite inferior útil para los escenarios diarios y para el día sin red: durante la noche no hay aporte FV. No significa que la batería deba almacenar toda la energía diaria cuando existe producción solar diurna.
+
+## 4. Filtro y búsqueda de paneles
+
+Para un panel de potencia nominal (P_p) y un inversor con potencia FV máxima declarada (P_{FV,max}), el máximo por potencia se obtiene sin recorrer cantidades:
+
+[
+N_{P,max}=\min\left(
+N_{\mathrm{límite\ de\ búsqueda}},
+\left\lfloor\frac{P_{FV,max}}{P_p}\right\rfloor
+\right).
+]
+
+Ese valor es sólo un **límite superior**. No garantiza que exista una conexión de strings válida.
+
+La configuración debe respetar además:
+
+- tensión de circuito abierto corregida a la temperatura mínima;
+- tensión de trabajo corregida a la temperatura de célula caliente;
+- ventana mínima/máxima de tensión de cada MPPT;
+- corriente de cortocircuito de diseño y corriente máxima por MPPT;
+- potencia máxima por MPPT y potencia FV máxima total del inversor;
+- número de strings y reparto equilibrado entre MPPT.
+
+La validez de strings puede ser discontinua: no todo número entero entre 1 y el máximo tiene necesariamente una distribución válida. Por eso se calcula el máximo por fórmula y se buscan configuraciones eléctricamente válidas desde ese máximo hacia abajo. No se debe confundir ese recorrido discreto con el cálculo del máximo.
+
+Para una combinación fija de panel, batería y modelo de inversor, la búsqueda de recomendación prueba primero la mayor cantidad de paneles eléctricamente válida. Si no cumple, las cantidades inferiores de esa misma familia no pueden rescatarla bajo la hipótesis de monotonía energética. Si cumple, se busca por bisección la cantidad mínima que cumple.
+
+La bisección sólo es correcta si se mantiene la misma combinación de equipos y una secuencia ordenada de configuraciones válidas, y si añadir paneles no empeora el resultado de la simulación. No extrapolar esta monotonía entre distintos inversores, baterías o topologías de strings. La hipótesis debe permanecer cubierta por pruebas contra enumeración exhaustiva en catálogos pequeños.
+
+## 5. Orden de evaluación y salida temprana
+
+Para cada perfil:
+
+1. Construir el conjunto de cargas del nivel y calcular demanda eléctrica y energía.
+2. Por cada inversor y modelo de batería, calcular (N_b) con la fórmula cerrada. No probar cantidades inferiores ni recorrer módulos de batería uno a uno.
+3. Comprobar compatibilidad del inversor y banco. Ante el primer diagnóstico de incompatibilidad, descartar inmediatamente esa combinación.
+4. Calcular el límite superior FV por fórmula.
+5. Comprobar configuraciones de strings empezando por la cantidad máxima; descartar una configuración en cuanto se detecte el primer incumplimiento.
+6. Eliminar candidatos dominados antes de simularlos cuando la dominancia esté demostrada por las cantidades de módulos.
+7. Simular primero la mayor cantidad FV válida de cada combinación superviviente. Si falla, no probar cantidades menores de esa misma combinación.
+8. Si cumple, localizar por bisección la menor cantidad válida que cumple.
+9. En cada kit, recorrer los escenarios obligatorios y detenerse en el primer fallo. No ejecutar el resto de escenarios de un kit ya rechazado.
+10. Ejecutar diagnósticos adicionales (por ejemplo, la evaluación informativa de 24 h) sólo para kits que puedan llegar a mostrarse, y reutilizar resultados si ya se calcularon como requisito.
+
+Los límites actuales de búsqueda son `RECOMMENDER_LIMITS.maxPanels` y `RECOMMENDER_LIMITS.maxBatteries`. Son límites de exploración, no especificaciones eléctricas del equipo.
+
+## 6. Comprobaciones eléctricas
+
+Las comprobaciones previas a la simulación están centralizadas principalmente en `src/domain/calculator/inverter.ts` y `src/domain/calculator/pv.ts`.
+
+### Inversor y banco
+
+- Salidas AC disponibles frente a las tensiones requeridas por los equipos (110/220 V).
+- Potencia continua del inversor frente a la demanda simultánea, con el margen de diseño implementado.
+- Potencia de sobrecarga declarada frente al pico de diseño; si no se declara, no se inventa.
+- Tensión nominal del banco frente a la tensión admitida por el inversor.
+- Corriente máxima de descarga del inversor.
+- Potencia/corriente máxima de descarga conjunta de las baterías (BMS), teniendo en cuenta el número de módulos.
+- Límites de carga conocidos y advertencias cuando faltan datos; un dato desconocido no debe presentarse como verificado.
+
+### Campo fotovoltaico
+
+- Potencia total del campo frente a `maxPvInputW`.
+- Tensión de string en frío frente a los máximos absolutos y de MPPT.
+- Tensión de trabajo en caliente frente al mínimo MPPT.
+- Corriente de strings, con el margen de diseño usado por el comprobador.
+- Potencia por MPPT.
+- Existencia de una distribución de strings con módulos en serie uniformes y reparto equilibrado entre MPPT.
+
+Una advertencia por dato no declarado no equivale necesariamente a una incompatibilidad física: el estado puede ser parcial/no verificado. No convertir datos desconocidos en valores supuestos para afirmar compatibilidad.
+
+## 7. Qué decide la simulación
+
+La simulación híbrida es el veredicto final porque modela la coincidencia temporal:
+
+- FV alimentando directamente las cargas.
+- Excedentes FV cargando la batería.
+- Déficits de potencia/energía cubiertos por batería o red cuando están disponibles.
+- Eficiencias de conversión y de carga/descarga.
+- SOC inicial, mínimo, reserva y recuperación.
+- Límites de potencia de salida y de carga/descarga.
+- Cargas simultáneas y comidas programadas.
+- Energía no servida y comidas no cubiertas.
+- Ventanas horarias de retorno de la red y, cuando sea obligatorio, el día completo sin red.
+
+No sustituir esta simulación por una comparación de kWh diarios: la coincidencia temporal y los límites de potencia son parte esencial del modelo.
+
+## 8. Invariantes de rendimiento y corrección
+
+- **Primer fallo, salida inmediata:** no evaluar el resto de chequeos de un candidato una vez que una incompatibilidad conocida basta para descartarlo; no simular los escenarios restantes de un kit fallido.
+- **Filtro barato antes de simulación:** fórmulas cerradas y chequeos eléctricos antes de crear evaluadores temporales.
+- **No simular combinaciones imposibles:** banco, inversor y strings incompatibles quedan fuera de la búsqueda energética.
+- **Máximo FV primero:** el máximo por potencia es fórmula cerrada; la compatibilidad de strings se verifica separadamente.
+- **Monotonía acotada:** sólo usar búsqueda binaria dentro de una familia fija de equipos y configuraciones FV válidas.
+- **Sin subestimación:** el filtro rápido sólo descarta por condiciones necesarias. No puede usar una estimación diaria de FV para descartar un kit que podría cubrir cargas directamente durante el día.
+- **Sin reglas arbitrarias:** no introducir límites de potencia, porcentajes de crecimiento o bandas de capacidad que no procedan de especificaciones, decisiones de producto confirmadas o pruebas.
+- **Sin repetir simulaciones:** cachear resultados por identidad completa del kit y del requisito/escenario; compartirlos cuando los parámetros sean idénticos.
+- **Worker:** mantener la búsqueda intensiva fuera del hilo principal de la interfaz.
+- **Pruebas:** contrastar la búsqueda optimizada con fuerza bruta en catálogos pequeños y probar específicamente las fronteras eléctricas y los primeros fallos.
+
+## 9. Puntos que requieren confirmación antes de cambiar reglas
+
+- El valor funcional definitivo de `params.autonomyDays` para el consumo nocturno y si debe exponerse como preferencia o permanecer como parámetro técnico.
+- Si el flujo comercial debe activar siempre `requireBlackout` en «Todo, aun sin corriente» o si debe permitir que el usuario lo desactive explícitamente.
+- Si los límites máximos de módulos de búsqueda deben ser configurables por catálogo/tipo de equipo, en lugar de constantes globales.
+
+Cuando una decisión esté pendiente, mantener el comportamiento existente y marcarla como pendiente; no convertir una interpretación provisional en una regla silenciosa.
