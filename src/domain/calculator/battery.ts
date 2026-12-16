@@ -57,24 +57,24 @@ export function usableFraction(
 
 /**
  * Máxima fracción de energía útil que puede quedar sin utilizar tras cubrir
- * la demanda nocturna de diseño en una vivienda ordinaria.
+ * el consumo diario total en una vivienda ordinaria.
  */
 export const MAX_UNUSED_USABLE_BATTERY_FRACTION = 0.6;
 
 /**
  * Máximo número de módulos cuyo banco aún utiliza al menos el 40 % de su
- * capacidad útil al cubrir la energía nocturna de diseño.
+ * capacidad útil al cubrir el consumo energético diario total.
  *
  * La comparación se hace en energía AC entregable:
  * capacidad nominal × fracción útil × η_descarga × η_inversor.
  */
-export function maxBatteryCountForNightUse(
-  targetNightAcKwh: number,
+export function maxBatteryCountForDailyUse(
+  targetDailyAcKwh: number,
   battery: BatterySpec,
   inverterEfficiency: number,
   params: DesignParams,
 ): number {
-  if (!(targetNightAcKwh > 0)) return Number.POSITIVE_INFINITY;
+  if (!(targetDailyAcKwh > 0)) return Number.POSITIVE_INFINITY;
   const dischargeEfficiency = battery.dischargeEff > 0
     ? eta(battery.dischargeEff)
     : eta(params.batteryDischargeEff);
@@ -84,7 +84,7 @@ export function maxBatteryCountForNightUse(
     eta(inverterEfficiency);
   const minimumUseFraction = 1 - MAX_UNUSED_USABLE_BATTERY_FRACTION;
   if (!(usableAcPerModuleKwh > 0) || !(minimumUseFraction > 0)) return 0;
-  return Math.floor(targetNightAcKwh / (minimumUseFraction * usableAcPerModuleKwh) + 1e-10);
+  return Math.floor(targetDailyAcKwh / (minimumUseFraction * usableAcPerModuleKwh) + 1e-10);
 }
 
 const positive = (value: number | undefined): number =>
