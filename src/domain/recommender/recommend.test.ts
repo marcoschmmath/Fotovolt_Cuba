@@ -83,6 +83,20 @@ describe('prioridad de dimensionamiento de baterías', () => {
     expect(threeLarge.panelCount * threeLarge.panel.powerW).toBe(1800);
     expect(priority(threeLarge)).toBeLessThan(priority(nineSmall));
   });
+
+  it('prefiere el inversor de menor potencia nominal cuando el resto del kit es idéntico', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const smallerInverter = { ...base.inverter, ratedW: 5000 };
+    const largerInverter = { ...base.inverter, ratedW: 8000 };
+    const priority = createKitSelectionPriority({
+      panels: [base.panel],
+      batteries: [base.battery],
+      inverters: [smallerInverter, largerInverter],
+    }, params);
+
+    expect(priority({ ...base, inverter: smallerInverter }))
+      .toBeLessThan(priority({ ...base, inverter: largerInverter }));
+  });
 });
 
 describe('comparación de configuraciones por cantidad de módulos', () => {
