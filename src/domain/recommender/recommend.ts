@@ -42,15 +42,19 @@ export interface RecommendedKit extends Kit {
   blackoutAssessment?: BlackoutAssessment;
 }
 
-export const BATTERY_STORAGE_REFERENCE = { minimum: 1 / 3, maximum: 2 } as const;
+export const BATTERY_STORAGE_REFERENCE = { minimum: 0, maximum: 1 / (1 - 0.6) } as const;
 
 export interface BatteryBalanceAssessment {
   /** Energía AC aproximada entregable dentro del SOC utilizable (kWh). */
   usableAcStorageKwh: number;
   /** Demanda nocturna de referencia multiplicada por la autonomía solicitada (kWh). */
   targetNightKwh: number;
-  /** `usableAcStorageKwh / targetNightKwh`; null cuando no hay demanda nocturna. */
+  /** `usableAcStorageKwh / targetNightKwh`; diagnóstico específico de autonomía nocturna. */
   nightStorageRatio: number | null;
+  /** Consumo energético diario total multiplicado por la autonomía solicitada (kWh). */
+  targetDailyKwh: number;
+  /** `usableAcStorageKwh / targetDailyKwh`; relación usada para detectar bancos sobredimensionados. */
+  dailyStorageRatio: number | null;
   /** Energía diaria aproximada del campo PV, después de la eficiencia del sistema. */
   estimatedPvDailyKwh: number;
   /** Aporte AC→DC máximo estimado durante la ventana diaria de red (kWh). */
@@ -155,10 +159,10 @@ export function assessBatteryBalance(
   const usableAcStorageKwh = pack.usableKwh * pack.dischargeEff * inverterEfficiency;
   const targetNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
   const nightStorageRatio = targetNightKwh > 0 ? usableAcStorageKwh / targetNightKwh : null;
-  const withinStorageReference = nightStorageRatio === null || (
-    nightStorageRatio >= BATTERY_STORAGE_REFERENCE.minimum - 1e-9 &&
-    nightStorageRatio <= BATTERY_STORAGE_REFERENCE.maximum + 1e-9
-  );
+  const targetDailyKwh = energy.dailyKwh * Math.max(0, params.autonomyDays);
+  const dailyStorageRatio = targetDailyKwh > 0 ? usableAcStorageKwh / targetDailyKwh : null;
+  const withinStorageReference = dailyStorageRatio === null ||
+    dailyStorageRatio <= BATTERY_STORAGE_REFERENCE.maximum + 1e-9;
 
   // La aportación del cargador de red se mantiene como dato informativo,
   // pero no rebaja el suelo energético que debe poder aportar el campo FV.
@@ -202,6 +206,8 @@ export function assessBatteryBalance(
     usableAcStorageKwh,
     targetNightKwh,
     nightStorageRatio,
+    targetDailyKwh,
+    dailyStorageRatio,
     estimatedPvDailyKwh,
     estimatedGridChargeDailyKwh,
     dailyLoadPvRequirementKwh,
