@@ -41,6 +41,22 @@ describe('compatibilidad del inversor', () => {
     expect(check.diagnostics.some((d) => d.code === 'INV_SURGE')).toBe(true);
   });
 
+  it('mantiene la demanda sostenida como máximo al 80 % de la potencia continua nominal', () => {
+    const atBoundary = checkInverterCompatibility({
+      ...base,
+      continuousW: 2000,
+      inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
+    });
+    const aboveBoundary = checkInverterCompatibility({
+      ...base,
+      continuousW: 2001,
+      inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
+    });
+
+    expect(atBoundary.diagnostics.some((item) => item.code === 'INV_RATED')).toBe(false);
+    expect(aboveBoundary.diagnostics.some((item) => item.code === 'INV_RATED')).toBe(true);
+  });
+
   it('acepta un banco LiFePO₄ de 51,2 V en un inversor de 48 V', () => {
     const check = checkInverterCompatibility({ ...base, battery: inverterBattery51() });
     expect(check.diagnostics.some((d) => d.code === 'BATT_VOLTAGE')).toBe(false);
