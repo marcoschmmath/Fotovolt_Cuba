@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autonomyHours, batteryCountFor, batteryPack, maxBatteryCountForNightUse, requiredBatteryNominalKwh } from './battery';
+import { autonomyHours, batteryCountFor, batteryPack, maxBatteryCountForDailyUse, requiredBatteryNominalKwh } from './battery';
 import { analyzeEnergy } from './energy';
 import { appliance, battery, params } from '../../test/fixtures';
 
@@ -40,13 +40,13 @@ describe('dimensionamiento de baterías', () => {
     expect(autonomyHours(small, 1000, p)).toBeLessThan(autonomyHours(small, 500, p));
   });
 
-  it('limita el banco para que la demanda nocturna utilice al menos el 40 % de su capacidad útil', () => {
+  it('limita el banco para que el consumo diario utilice al menos el 40 % de su capacidad útil', () => {
     const p = params({ dod: 0.8, minSoc: 0.2 });
     const module = battery({ nominalKwh: 10, dod: 0.8, dischargeEff: 0.9 });
     const inverterEfficiency = 0.9;
     const usableAcPerModule = 10 * 0.8 * 0.9 * 0.9;
-    const targetNightKwh = usableAcPerModule * 2.5;
-    expect(maxBatteryCountForNightUse(targetNightKwh, module, inverterEfficiency, p)).toBe(2);
-    expect(maxBatteryCountForNightUse(0, module, inverterEfficiency, p)).toBe(Number.POSITIVE_INFINITY);
+    const targetDailyKwh = usableAcPerModule * 2.5;
+    expect(maxBatteryCountForDailyUse(targetDailyKwh, module, inverterEfficiency, p)).toBe(2);
+    expect(maxBatteryCountForDailyUse(0, module, inverterEfficiency, p)).toBe(Number.POSITIVE_INFINITY);
   });
 });
