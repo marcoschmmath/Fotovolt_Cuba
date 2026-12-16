@@ -1,5 +1,5 @@
 import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower } from '../calculator/inverter';
-import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForNightUse } from '../calculator/battery';
+import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyUse } from '../calculator/battery';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
@@ -62,8 +62,8 @@ export function createCandidateGenerator(designParams: DesignParams) {
       const banks: { battery: BatterySpec; batteryCount: number }[] = [];
       for (const battery of catalog.batteries) {
         // El mínimo energético usa la noche de diseño, cuando no existe
-        // aporte solar directo. El límite superior evita bancos que dejarían
-        // sin utilizar más del 60 % de su capacidad útil tras ese consumo.
+        // aporte solar directo. Por separado, el límite superior compara la
+        // capacidad útil AC con el CONSUMO TOTAL diario (no sólo el nocturno).
         const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
         const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
         const usableFraction = Math.max(0, 1 - effectiveMinSoc(params, battery));
@@ -87,12 +87,13 @@ export function createCandidateGenerator(designParams: DesignParams) {
         const batteryCount = Math.max(1, energyCount, powerCount);
         const maximumUsefulCount = Math.min(
           RECOMMENDER_LIMITS.maxBatteries,
-          maxBatteryCountForNightUse(requiredNightKwh, battery, inverterEfficiency, params),
+          maxBatteryCountForDailyUse(energy.dailyKwh, battery, inverterEfficiency, params),
         );
         if (batteryCount > maximumUsefulCount) continue;
 
-        // Explorar desde el mínimo energético/de potencia hasta el máximo
-        // que mantiene un aprovechamiento útil de al menos el 40 %.
+        // Explorar desde el mínimo nocturno/de potencia hasta el máximo
+        // que deja como máximo un 60 % de capacidad útil sin usar tras cubrir
+        // el consumo energético total de un día.
         for (let count = batteryCount; count <= maximumUsefulCount; count += 1) {
           const diagnostics = checkInverterBank({ inverter, battery, batteryCount: count, ...demand, ...voltageRequirements, params });
           if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount: count });
