@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
-import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForNightUse } from '../calculator/battery';
+import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyUse } from '../calculator/battery';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { appliance } from '../../test/fixtures';
 import { recommenderCatalog, recommenderHouse, sampleKits } from '../../test/recommenderFixtures';
@@ -53,7 +53,7 @@ function bruteForce(household: HouseholdProfile, catalog: CatalogInput, cost: (k
         const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
         const maximumBatteryCount = Math.min(
           RECOMMENDER_LIMITS.maxBatteries,
-          maxBatteryCountForNightUse(requiredNightKwh, battery, inverterEfficiency, params),
+          maxBatteryCountForDailyUse(energy.dailyKwh, battery, inverterEfficiency, params),
         );
         for (let batteryCount = minimumBatteryCount; batteryCount <= maximumBatteryCount; batteryCount += 1) {
           const base = { panel, inverter, battery, batteryCount };
@@ -127,7 +127,7 @@ describe('generación eléctrica por restricciones', () => {
     expect(check).not.toHaveBeenCalled();
   });
 
-  it('explora sólo bancos cuyo uso nocturno deja como máximo un 60 % de capacidad útil sin utilizar', () => {
+  it('limita bancos comparando la capacidad útil con el consumo diario total', () => {
     const candidates = electricalCandidates(recommenderHouse, smallCatalog, params, () => 0);
     const demand = electricalDemand(recommenderHouse, params);
     const energy = householdEnergySummary(recommenderHouse, params);
@@ -136,7 +136,7 @@ describe('generación eléctrica por restricciones', () => {
       const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
       const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
       const usable = 1 - effectiveMinSoc(params, battery);
-      const targetNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
+      const targetDailyKwh = energy.dailyKwh;
       const energyCount = targetNightKwh > 0
         ? Math.ceil(targetNightKwh /
           (usable * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
@@ -149,14 +149,14 @@ describe('generación eléctrica por restricciones', () => {
         : 1;
       const maximumUsefulCount = Math.min(
         RECOMMENDER_LIMITS.maxBatteries,
-        maxBatteryCountForNightUse(targetNightKwh, battery, inverterEfficiency, params),
+        maxBatteryCountForDailyUse(targetDailyKwh, battery, inverterEfficiency, params),
       );
       expect(batteryCount).toBeGreaterThanOrEqual(Math.max(1, energyCount, powerCount));
       expect(batteryCount).toBeLessThanOrEqual(maximumUsefulCount);
       expect(batteryCount).toBeLessThanOrEqual(RECOMMENDER_LIMITS.maxBatteries);
-      if (targetNightKwh > 0) {
+      if (targetDailyKwh > 0) {
         const usableAcStorageKwh = battery.nominalKwh * usable * dischargeEfficiency * inverterEfficiency * batteryCount;
-        expect(1 - targetNightKwh / usableAcStorageKwh).toBeLessThanOrEqual(0.6 + 1e-9);
+        expect(1 - targetDailyKwh / usableAcStorageKwh).toBeLessThanOrEqual(0.6 + 1e-9);
       }
     }
   });
@@ -233,7 +233,7 @@ describe('generación eléctrica por restricciones', () => {
       const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
       const maximumBatteryCount = Math.min(
         RECOMMENDER_LIMITS.maxBatteries,
-        maxBatteryCountForNightUse(requiredNightKwh, kit.battery, inverterEfficiency, params),
+        maxBatteryCountForDailyUse(energy.dailyKwh, kit.battery, inverterEfficiency, params),
       );
       const minimumPanelCount = pvEnergySizing(energy, kit.panel, kit.battery, kit.inverter, params).minimumPanelCount;
       const accepted = verifiedArray &&
