@@ -53,7 +53,7 @@ function bruteForce(household: HouseholdProfile, catalog: CatalogInput, cost: (k
         const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
         const maximumBatteryCount = Math.min(
           RECOMMENDER_LIMITS.maxBatteries,
-          maxBatteryCountForDailyUse(energy.dailyKwh, battery, inverterEfficiency, params),
+          maxBatteryCountForDailyUse(energy.dailyKwh * Math.max(0, params.autonomyDays), battery, inverterEfficiency, params),
         );
         for (let batteryCount = minimumBatteryCount; batteryCount <= maximumBatteryCount; batteryCount += 1) {
           const base = { panel, inverter, battery, batteryCount };
@@ -136,9 +136,9 @@ describe('generación eléctrica por restricciones', () => {
       const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
       const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
       const usable = 1 - effectiveMinSoc(params, battery);
-      const targetDailyKwh = energy.dailyKwh;
-      const energyCount = targetNightKwh > 0
-        ? Math.ceil(targetNightKwh /
+      const targetDailyKwh = energy.dailyKwh * Math.max(0, params.autonomyDays);
+      const energyCount = energy.nightKwh > 0
+        ? Math.ceil(energy.nightKwh * Math.max(0, params.autonomyDays) /
           (usable * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
         : 1;
       const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
