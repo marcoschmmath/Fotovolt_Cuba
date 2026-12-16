@@ -245,6 +245,8 @@ export function computeSizing(input: SizingInput): SizingResult {
     // de NO_LOADS, con `config = null`.
     return {
       energy,
+      peakW,
+      surgeProfiles,
       targetBatteryKwh: 0,
       batteryCount: 0,
       targetPvW: 0,
