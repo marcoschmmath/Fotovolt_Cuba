@@ -2,8 +2,8 @@
  * Recomendador de kits como búsqueda con restricciones:
  *  1. se descartan sin simular las combinaciones eléctricamente inválidas;
  *  2. cada combinación busca por bisección su menor número de paneles que cumple;
- *  3. se conserva la frontera de configuraciones no dominadas en paneles,
- *     baterías e inversores, sin inventar pesos entre magnitudes diferentes.
+ *  3. se conserva la frontera no dominada por potencia FV, batería AC útil,
+ *     potencia nominal del inversor y coste cuando es comparable.
  *
  * La optimalidad supone que añadir paneles nunca empeora el cumplimiento (lo
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
@@ -42,7 +42,7 @@ export interface RecommendedKit extends Kit {
   blackoutAssessment?: BlackoutAssessment;
 }
 
-/** Capacidad AC útil estándar máxima: equivalente a un día de consumo. */
+/** HEURÍSTICA COMERCIAL: capacidad AC útil estándar máxima equivalente a un día de consumo. */
 export const BATTERY_STORAGE_REFERENCE = { minimum: 0, maximum: 1 } as const;
 
 export interface BatteryBalanceAssessment {

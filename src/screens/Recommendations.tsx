@@ -155,9 +155,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     };
   }, [household, panels, batteries, inverters, requestedTiers]);
 
-  // Cada nivel conserva todas las configuraciones no dominadas por número
-  // de paneles, baterías e inversores. Los conjuntos completos, no sólo su
-  // primera tarjeta, se usan para agrupar niveles idénticos.
+  // Cada nivel conserva la frontera no dominada por Wp FV, kWh AC útiles de
+  // batería, W nominales del inversor y precio comparable. La prioridad sólo ordena.
   const visibleResults = results;
   const groups = useMemo(() => groupRecommendations(visibleResults), [visibleResults]);
   // Sólo se destaca el nivel que la persona eligió. Si no existe un kit para
