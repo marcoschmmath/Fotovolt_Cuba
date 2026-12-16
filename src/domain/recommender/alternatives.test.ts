@@ -55,7 +55,7 @@ describe('alternativas de un kit', () => {
     })).toEqual([]);
   });
 
-  it('permite saltar más de un 25 % de potencia y de capacidad cuando el kit falla', () => {
+  it('permite una alternativa con un salto superior al 25 % sin exceder una jornada de almacenamiento', () => {
     const referenceInverter = {
       ...main.inverter,
       id: 'test-reference-1kw',
@@ -76,19 +76,14 @@ describe('alternativas de un kit', () => {
     const largerBattery = {
       ...main.battery,
       id: 'test-alternative-large-battery',
-      model: 'Batería de mayor capacidad',
-      nominalKwh: main.battery.nominalKwh * 2,
-      capacityAh: main.battery.capacityAh * 2,
-      maxDischargeW: Math.max(main.battery.maxDischargeW * 2, 5000),
-      maxDischargeA: Math.max((main.battery.maxDischargeA ?? 0) * 2, 300),
-      maxChargeW: Math.max(main.battery.maxChargeW * 2, 5000),
+      model: 'Batería alternativa compatible',
     };
     const smallerReferenceBattery = {
       ...main.battery,
       nominalKwh: main.battery.nominalKwh / 2,
       capacityAh: main.battery.capacityAh / 2,
     };
-    const failedReference = { ...main, battery: smallerReferenceBattery, inverter: referenceInverter };
+    const failedReference = { ...main, battery: smallerReferenceBattery, batteryCount: 1, inverter: referenceInverter };
     const higherDemandHouse = {
       ...recommenderHouse,
       appliances: [
