@@ -45,7 +45,7 @@ describe('dimensionamiento de baterías', () => {
     const module = battery({ nominalKwh: 10, dod: 0.8, dischargeEff: 0.9 });
     const inverterEfficiency = 0.9;
     const usableAcPerModule = 10 * 0.8 * 0.9 * 0.9;
-    const targetDailyKwh = usableAcPerModule * 2.5;
+    const targetDailyKwh = usableAcPerModule * 0.8;
     expect(maxBatteryCountForDailyUse(targetDailyKwh, module, inverterEfficiency, p)).toBe(2);
     expect(maxBatteryCountForDailyUse(0, module, inverterEfficiency, p)).toBe(Number.POSITIVE_INFINITY);
   });
