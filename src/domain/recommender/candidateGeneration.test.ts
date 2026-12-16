@@ -155,7 +155,9 @@ describe('generación eléctrica por restricciones', () => {
       expect(batteryCount).toBeLessThanOrEqual(RECOMMENDER_LIMITS.maxBatteries);
       if (targetDailyKwh > 0) {
         const usableAcStorageKwh = battery.nominalKwh * usable * dischargeEfficiency * inverterEfficiency * batteryCount;
-        expect(usableAcStorageKwh).toBeLessThanOrEqual(targetDailyKwh + 1e-9);
+        const oneModuleAlreadyExceedsDailyUse =
+          batteryCount === 1 && battery.nominalKwh * usable * dischargeEfficiency * inverterEfficiency > targetDailyKwh;
+        expect(oneModuleAlreadyExceedsDailyUse || usableAcStorageKwh <= targetDailyKwh + 1e-9).toBe(true);
       }
     }
   });

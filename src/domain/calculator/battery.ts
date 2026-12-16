@@ -62,6 +62,9 @@ export function usableFraction(
  * Se comparan magnitudes en el mismo lado del sistema:
  * capacidad nominal × fracción utilizable × η_descarga × η_inversor.
  * No se multiplica por la autonomía configurada: ésta sólo dimensiona el mínimo.
+ * Si una sola batería comercial ya supera el día de consumo, se conserva esa
+ * unidad indivisible como mínimo físico; nunca se permite añadir una segunda
+ * unidad por encima de ese caso excepcional.
  */
 export function maxBatteryCountForDailyConsumption(
   targetDailyAcKwh: number,
@@ -78,7 +81,7 @@ export function maxBatteryCountForDailyConsumption(
     dischargeEfficiency *
     eta(inverterEfficiency);
   if (!(usableAcPerModuleKwh > 0)) return 0;
-  return Math.floor(targetDailyAcKwh / usableAcPerModuleKwh + 1e-10);
+  return Math.max(1, Math.floor(targetDailyAcKwh / usableAcPerModuleKwh + 1e-10));
 }
 
 const positive = (value: number | undefined): number =>

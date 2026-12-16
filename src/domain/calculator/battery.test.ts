@@ -48,7 +48,9 @@ describe('dimensionamiento de baterías', () => {
 
     expect(maxBatteryCountForDailyConsumption(usableAcPerModule * 2, module, inverterEfficiency, p)).toBe(2);
     expect(maxBatteryCountForDailyConsumption(usableAcPerModule * 1.999, module, inverterEfficiency, p)).toBe(1);
-    expect(maxBatteryCountForDailyConsumption(usableAcPerModule * 0.999, module, inverterEfficiency, p)).toBe(0);
+    // La batería es indivisible: se admite una unidad si el catálogo no ofrece
+    // una capacidad menor, pero no se permite añadir una segunda.
+    expect(maxBatteryCountForDailyConsumption(usableAcPerModule * 0.999, module, inverterEfficiency, p)).toBe(1);
     expect(maxBatteryCountForDailyConsumption(0, module, inverterEfficiency, p)).toBe(0);
   });
 });
