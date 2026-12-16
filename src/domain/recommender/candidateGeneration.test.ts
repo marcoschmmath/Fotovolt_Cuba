@@ -50,7 +50,6 @@ function bruteForce(household: HouseholdProfile, catalog: CatalogInput, cost: (k
           ? Math.ceil(requiredDcW / moduleW - 1e-10)
           : 1;
         const minimumBatteryCount = Math.max(1, energyCount, powerCount);
-        const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
         const maximumBatteryCount = Math.min(
           RECOMMENDER_LIMITS.maxBatteries,
           maxBatteryCountForDailyUse(energy.dailyKwh * Math.max(0, params.autonomyDays), battery, inverterEfficiency, params),
