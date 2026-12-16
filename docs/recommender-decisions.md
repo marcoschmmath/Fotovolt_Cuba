@@ -219,3 +219,72 @@ No sustituir esta simulación por una comparación de kWh diarios: la coincidenc
 - Si los límites máximos de módulos de búsqueda deben ser configurables por catálogo/tipo de equipo, en lugar de constantes globales.
 
 Cuando una decisión esté pendiente, mantener el comportamiento existente y marcarla como pendiente; no convertir una interpretación provisional en una regla silenciosa.
+
+
+## 10. Dimensionamiento de potencia del inversor
+
+La demanda eléctrica se separa en dos magnitudes que no deben confundirse:
+
+- **continuousW**: máxima potencia de funcionamiento simultáneo de las cargas, sin sumar arranques.
+- **peakW**: envolvente de diseño en el instante de mayor coincidencia, que añade los márgenes de arranque de los equipos activos en ese momento.
+
+La potencia continua nominal del inversor debe satisfacer:
+
+~~~text
+P_inversor,nominal >= P_continua / 0.80
+~~~
+
+Por tanto, la demanda sostenida prevista no debe superar el **80 % de la potencia continua nominal**. Esto equivale a dimensionar una potencia nominal de al menos 1,25 veces la demanda continua y deja un 20 % de reserva de diseño. El chequeo anterior de 110 % queda sustituido por esta condición, más conservadora.
+
+La sobrecarga de arranque se comprueba por separado:
+
+~~~text
+P_inversor,surge >= P_pico
+~~~
+
+No se exige que la potencia continua nominal supere el pico transitorio: para eso existe la capacidad de sobrecarga declarada por el fabricante. La duración del arranque debe contrastarse con la duración de sobrecarga admitida; el modelo actual compara amplitudes y aún no dispone de duración de arranque por carga.
+
+### Justificación y límites de la reserva del 20 %
+
+No existe una regla universal según la cual un inversor correctamente especificado se dañe por trabajar al 100 % de su potencia continua nominal. Algunos fabricantes declaran operación continua a plena potencia dentro de un intervalo de temperatura; otros reducen la potencia disponible cuando aumenta la temperatura. Por ejemplo, el manual Vertiv eSure declara plena potencia continua hasta 45 °C y reducción progresiva por encima de esa temperatura; Victron también indica que la potencia de salida disminuye con la temperatura ambiente y recomienda margen en ubicaciones cálidas o cerradas.
+
+Por tanto, el 80 % se adopta aquí como **criterio conservador de dimensionamiento del recomendador**, para reservar capacidad frente a variaciones de carga y condiciones térmicas. No se presenta como requisito normativo, como límite físico universal ni como garantía de que el equipo durará más. La ficha/manual del modelo concreto prevalece: si declara una curva de reducción térmica, debe dimensionarse usando la potencia disponible a la temperatura de instalación. Una instalación mal ventilada o expuesta a temperaturas superiores a las admitidas puede requerir una reserva mayor.
+
+La regla de selección es preferir el inversor compatible de menor potencia nominal. Un modelo mayor sólo debe mantenerse como alternativa cuando aporte una ventaja verificable que el menor no pueda ofrecer (por ejemplo, una configuración FV/MPPT necesaria o una capacidad de carga/descarga relevante). No se establece un máximo arbitrario en kW ni se limita el inversor por el nombre del nivel de cobertura.
+
+## 11. Por implementar
+
+Estos puntos son decisiones de diseño pendientes; no deben confundirse con reglas ya aplicadas.
+
+### Frontera de Pareto por magnitudes físicas y económicas
+
+La frontera actual compara principalmente cantidades de módulos (paneles y baterías); el número de inversores es siempre uno. Esto es insuficiente para comparar módulos de capacidades diferentes: dos kits con una batería cada uno pueden almacenar cantidades muy distintas, y dos paneles de diferente potencia no representan el mismo campo FV.
+
+La siguiente versión de la frontera debe comparar, como mínimo:
+
+- potencia FV instalada total (W o kWp);
+- energía AC útil entregable por el banco (kWh), calculada con SOC utilizable y eficiencias;
+- potencia continua nominal del inversor (W);
+- precio total, sólo cuando todos los componentes tengan precio conocido y estén expresados en la misma moneda.
+
+Un kit A dominará a B si no es peor en ninguna magnitud comparada y es estrictamente mejor en al menos una. Las opciones con compensaciones reales (por ejemplo, menos paneles pero más batería, o menor precio pero mayor inversor) deben conservarse como alternativas no comparables. La cantidad de módulos puede seguir mostrándose como dato logístico, pero no debe sustituir a las magnitudes físicas. No comparar precios incompletos ni monedas distintas.
+
+La selección entre opciones con magnitudes equivalentes puede usar precio y, como desempate, menor capacidad sobredimensionada. El orden heurístico de búsqueda no debe eliminar alternativas de la frontera por sí solo.
+
+### Otras tareas pendientes
+
+- **Dominancia y poda antes de simular:** adaptar la poda temprana a las mismas magnitudes físicas que use la frontera final; demostrar que una opción descartada no puede volver a la frontera.
+- **Duración de sobrecarga:** registrar o estimar la duración de arranque de cada carga y compararla con la curva/tiempo de sobrecarga del inversor. No considerar suficiente una coincidencia de vatios si el fabricante sólo admite esa potencia durante menos tiempo.
+- **Derating térmico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles. El margen fijo del 20 % es sólo la regla estándar inicial.
+- **Consistencia FV/simulador:** auditar que el filtro energético de paneles y las pérdidas de la simulación utilicen hipótesis compatibles, sin descartar configuraciones que podrían funcionar por consumo directo diurno.
+- **Escenario de apagón:** unificar requireBlackout entre recomendación principal, alternativas y sistema guardado; la discrepancia actual está descrita en el apartado 2 y debe resolverse explícitamente.
+- **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones sin inventar valores.
+- **Alternativas de nivel esencial:** revisar el filtro independiente de 1 kW en alternatives.ts, que contradice la regla general de no imponer un tope de potencia por nivel.
+- **Límites de búsqueda:** maxPanels y maxBatteries son límites del producto/búsqueda, no límites eléctricos universales; evaluar si deben configurarse según el tipo de instalación y catálogo.
+
+### Invariantes para las siguientes iteraciones
+
+- No introducir topes de kW, porcentajes de crecimiento entre niveles o factores de sobredimensionamiento sin una justificación física, una ficha técnica o una decisión de producto explícita.
+- Mantener el margen de diseño del 20 % para potencia continua mientras no se implemente el derating térmico específico por modelo; no interpretarlo como garantía de vida útil.
+- Separar siempre potencia continua y sobrecarga transitoria.
+- Mantener los filtros baratos antes de la simulación, la salida temprana ante incompatibilidades y las pruebas de búsqueda optimizada frente a fuerza bruta.
