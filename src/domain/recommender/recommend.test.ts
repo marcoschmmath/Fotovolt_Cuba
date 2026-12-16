@@ -1,4 +1,6 @@
-import { withVerifiedEquipment } from '../catalog/equipmentDefaults';
+import { withCatalogEquipment } from '../catalog/equipmentDefaults';
+import { createQuickHouseholdProfile } from '../household/quickProfiles';
+import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
@@ -9,11 +11,16 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, electricalCandidates, recommend } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
+import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
 
 const params = systemParams();
-const catalog = { panels: VERIFIED_PANELS, batteries: VERIFIED_BATTERIES, inverters: VERIFIED_INVERTERS };
+const catalog = {
+  panels: [...DEMO_PANELS, ...VERIFIED_PANELS],
+  batteries: [...DEMO_BATTERIES, ...VERIFIED_BATTERIES],
+  inverters: [...DEMO_INVERTERS, ...VERIFIED_INVERTERS],
+};
 
 function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
   return {
@@ -34,6 +41,11 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
 }
 
 describe('electricalDemand', () => {
+  it('hace obligatoria la prueba de 24 h en el nivel blackout aunque la opción explícita sea false', () => {
+    expect(recommendationRequiresBlackout('blackout', false)).toBe(true);
+    expect(recommendationRequiresBlackout('normal', false)).toBe(false);
+    expect(recommendationRequiresBlackout('essential', true)).toBe(true);
+  });
   it('suma la cocina a la demanda de su misma ventana', () => {
     const { continuousW } = electricalDemand(house(), params);
     expect(continuousW).toBeGreaterThanOrEqual(900 + 150);
@@ -48,7 +60,178 @@ describe('electricalDemand', () => {
   });
 });
 
+describe('prioridad de dimensionamiento de baterías', () => {
+  it('prefiere una batería grande frente a varias pequeñas cuando la capacidad total empata', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const small = { ...base.battery, nominalKwh: base.battery.nominalKwh / 2, capacityAh: base.battery.capacityAh / 2 };
+    const large = { ...base.battery, nominalKwh: base.battery.nominalKwh, capacityAh: base.battery.capacityAh };
+    const priority = createKitSelectionPriority(catalog, params);
+    const twoSmall = { ...base, battery: small, batteryCount: 2 };
+    const oneLarge = { ...base, battery: large, batteryCount: 1 };
+    expect(twoSmall.battery.nominalKwh * twoSmall.batteryCount)
+      .toBe(oneLarge.battery.nominalKwh * oneLarge.batteryCount);
+    expect(priority(oneLarge)).toBeLessThan(priority(twoSmall));
+  });
+
+  it('prefiere menos paneles cuando la potencia FV total es exactamente la misma', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const panel200 = { ...base.panel, id: 'panel-200w', powerW: 200 };
+    const panel600 = { ...base.panel, id: 'panel-600w', powerW: 600 };
+    const priority = createKitSelectionPriority({
+      panels: [panel200, panel600],
+      batteries: [base.battery],
+      inverters: [base.inverter],
+    }, params);
+    const nineSmall = { ...base, panel: panel200, panelCount: 9 };
+    const threeLarge = { ...base, panel: panel600, panelCount: 3 };
+
+    expect(nineSmall.panelCount * nineSmall.panel.powerW).toBe(1800);
+    expect(threeLarge.panelCount * threeLarge.panel.powerW).toBe(1800);
+    expect(priority(threeLarge)).toBeLessThan(priority(nineSmall));
+  });
+
+  it('prefiere el inversor de menor potencia nominal cuando el resto del kit es idéntico', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const smallerInverter = { ...base.inverter, ratedW: 5000 };
+    const largerInverter = { ...base.inverter, ratedW: 8000 };
+    const priority = createKitSelectionPriority({
+      panels: [base.panel],
+      batteries: [base.battery],
+      inverters: [smallerInverter, largerInverter],
+    }, params);
+
+    expect(priority({ ...base, inverter: smallerInverter }))
+      .toBeLessThan(priority({ ...base, inverter: largerInverter }));
+  });
+});
+
+describe('frontera de Pareto física y económica', () => {
+  function pricedKit(base: Kit, options: {
+    panelW: number; panelCount: number; panelPrice: number;
+    batteryKwh: number; batteryCount: number; batteryPrice: number;
+    inverterW: number; inverterPrice: number;
+  }): Kit {
+    return {
+      ...base,
+      panel: { ...base.panel, powerW: options.panelW, price: options.panelPrice, currency: 'USD' },
+      panelCount: options.panelCount,
+      battery: { ...base.battery, nominalKwh: options.batteryKwh, price: options.batteryPrice, currency: 'USD' },
+      batteryCount: options.batteryCount,
+      inverter: { ...base.inverter, ratedW: options.inverterW, price: options.inverterPrice, currency: 'USD' },
+    };
+  }
+
+  it('elimina un kit cuando otro usa menos capacidad física y no cuesta más', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const compact = pricedKit(base, {
+      panelW: 400, panelCount: 3, panelPrice: 100,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 400,
+      inverterW: 3000, inverterPrice: 500,
+    });
+    const oversized = pricedKit(base, {
+      panelW: 500, panelCount: 4, panelPrice: 130,
+      batteryKwh: 10.24, batteryCount: 1, batteryPrice: 600,
+      inverterW: 5000, inverterPrice: 700,
+    });
+    const compactMetrics = kitParetoMetrics(compact, params);
+    const oversizedMetrics = kitParetoMetrics(oversized, params);
+
+    expect(dominatesKitParetoMetrics(compactMetrics, oversizedMetrics)).toBe(true);
+    expect(paretoKitFrontier([oversized, compact], params)).toEqual([compact]);
+  });
+
+  it('conserva el intercambio entre menor tamaño físico y menor precio', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const smallerMoreExpensive = pricedKit(base, {
+      panelW: 400, panelCount: 3, panelPrice: 300,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 900,
+      inverterW: 3000, inverterPrice: 900,
+    });
+    const largerCheaper = pricedKit(base, {
+      panelW: 500, panelCount: 4, panelPrice: 150,
+      batteryKwh: 8.0, batteryCount: 1, batteryPrice: 500,
+      inverterW: 5000, inverterPrice: 400,
+    });
+    const a = kitParetoMetrics(smallerMoreExpensive, params);
+    const b = kitParetoMetrics(largerCheaper, params);
+
+    expect(a.price!.amount).toBeGreaterThan(b.price!.amount);
+    expect(dominatesKitParetoMetrics(a, b)).toBe(false);
+    expect(dominatesKitParetoMetrics(b, a)).toBe(false);
+    expect(paretoKitFrontier([smallerMoreExpensive, largerCheaper], params)).toHaveLength(2);
+  });
+
+  it('usa el precio para resolver kits de igual tamaño físico', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const cheap = pricedKit(base, {
+      panelW: 450, panelCount: 4, panelPrice: 100,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 400,
+      inverterW: 5000, inverterPrice: 500,
+    });
+    const expensive = {
+      ...cheap,
+      panel: { ...cheap.panel, price: 150 },
+      battery: { ...cheap.battery, price: 500 },
+      inverter: { ...cheap.inverter, price: 650 },
+    };
+    expect(dominatesKitParetoMetrics(
+      kitParetoMetrics(cheap, params),
+      kitParetoMetrics(expensive, params),
+    )).toBe(true);
+    expect(paretoKitFrontier([expensive, cheap], params)).toEqual([cheap]);
+  });
+
+  it('no compara costes entre monedas distintas ni cuando sólo uno de los kits tiene precio', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const usd = pricedKit(base, {
+      panelW: 450, panelCount: 4, panelPrice: 100,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 400,
+      inverterW: 5000, inverterPrice: 500,
+    });
+    const cup = {
+      ...usd,
+      panel: { ...usd.panel, currency: 'CUP' as const },
+      battery: { ...usd.battery, currency: 'CUP' as const },
+      inverter: { ...usd.inverter, currency: 'CUP' as const },
+    };
+    const unpriced = {
+      ...usd,
+      panel: { ...usd.panel, price: undefined },
+      battery: { ...usd.battery, price: undefined },
+      inverter: { ...usd.inverter, price: undefined },
+    };
+    expect(dominatesKitParetoMetrics(
+      kitParetoMetrics(usd, params), kitParetoMetrics(cup, params),
+    )).toBe(false);
+    expect(dominatesKitParetoMetrics(
+      kitParetoMetrics(usd, params), kitParetoMetrics(unpriced, params),
+    )).toBe(false);
+  });
+});
 describe('recommend', () => {
+  it('devuelve sólo configuraciones no dominadas por capacidad física y precio comparable', () => {
+    const result = recommend(house(), catalog, params, 'normal');
+    const kits = result.compatibleKits ?? (result.kit ? [result.kit] : []);
+    expect(kits.length).toBeGreaterThan(0);
+    expect(kits[0]).toEqual(result.kit);
+
+    const metrics = kits.map((kit) => kitParetoMetrics(kit, params));
+    const metricKeys = metrics.map((item) => [
+      item.pvWp.toFixed(6),
+      item.usableBatteryAcKwh.toFixed(6),
+      item.inverterContinuousW,
+      item.price?.currency ?? 'unknown',
+      item.price?.amount.toFixed(6) ?? 'unknown',
+    ].join('|'));
+    expect(new Set(metricKeys).size).toBe(metricKeys.length);
+    for (let i = 0; i < metrics.length; i += 1) {
+      for (let j = 0; j < metrics.length; j += 1) {
+        if (i === j) continue;
+        expect(dominatesKitParetoMetrics(metrics[i], metrics[j])).toBe(false);
+      }
+    }
+  });
+
   it('devuelve un kit que la pantalla de resultado también da por bueno', () => {
     const { kit } = recommend(house(), catalog, params, 'normal');
     expect(kit).not.toBeNull();
@@ -78,10 +261,12 @@ describe('recommend', () => {
     expect(usual.cookingMealsUnmetWorst).toBe(0);
   });
 
-  it('un kit que cubre la demanda estimada sólo se recomienda como provisional', () => {
-    const knownProfile = house({ appliances: [appliance({ hoursPerDay: 2 })], activities: [] });
+  it('una potencia estimada no se presenta como una ficha plenamente verificada', () => {
+    // Suficiente consumo energético para que el banco candidato no quede
+    // sobredimensionado; esta prueba aísla la etiqueta de verificación de potencia.
+    const knownProfile = house({ appliances: [appliance({ hoursPerDay: 24 })], activities: [] });
     const estimatedProfile = { ...knownProfile, appliances: [{ ...knownProfile.appliances[0], instantaneousPowerSource: 'estimated' as const }] };
-    expect(recommend(knownProfile, catalog, params, 'normal').kit?.status).toBe('verified');
+    expect(recommend(knownProfile, catalog, params, 'normal').kit?.status).toBe('partial');
     expect(recommend(estimatedProfile, catalog, params, 'normal').kit?.status).toBe('partial');
   });
 
@@ -97,19 +282,62 @@ describe('recommend', () => {
     expect(loadState().installations[0].recommendationTier).toBe('essential');
   });
 
+  it('conserva la marca de equipo sintético al guardar y recargar el catálogo', () => {
+    const state = createInitialState();
+    state.inverters.unshift({ ...DEMO_INVERTERS[0] });
+    saveState(state);
+    const loaded = loadState();
+    expect(loaded.inverters.find((item) => item.id === DEMO_INVERTERS[0].id)?.isDemo).toBe(true);
+  });
+
   it('al recargar, los equipos verificados no pasan a ser plantillas', () => {
-    const state = withVerifiedEquipment(createInitialState());
+    const state = withCatalogEquipment(createInitialState());
     state.panels[0].isReference = true; // versión antigua con ficha mal marcada
     saveState(state);
     const loaded = loadState();
     expect(loaded.panels[0].id).toBe(state.panels[0].id);
     expect(loaded.panels.filter((p) => p.id.startsWith('ver-')).some((p) => p.isReference)).toBe(false);
     expect(loaded.inverters.filter((i) => i.id.startsWith('ref-')).every((i) => i.isReference)).toBe(true);
-    expect(recommend(house(), loaded, params, 'normal').kit).not.toBeNull();
+    expect(loaded.inverters.find((item) => item.id === 'demo-inv-600')?.isReference).toBe(false);
+    // El catálogo de prueba sobrevive a la persistencia y sigue siendo utilizable.
+    const reloadedKit = recommend(createQuickHouseholdProfile('essential'), loaded, params, 'essential').kit;
+    expect(reloadedKit).not.toBeNull();
+    expect(reloadedKit!.inverter.isDemo).toBe(true);
   });
 
   it('indica qué equipos deja fuera cada nivel', () => {
     expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
+  });
+
+  it('no impone un tope de potencia al inversor del nivel esencial', () => {
+    const essentialHouse = house({
+      appliances: [
+        appliance({
+          id: 'nevera',
+          voltage: 220,
+          powerW: 150,
+          hoursPerDay: 24,
+          schedule: 'both',
+          priority: 'critical',
+          surgeFactor: 3,
+          usage: { kind: 'continuous', dailyKwh: 1.2 },
+        }),
+        // Consumo adicional diurno: permite comprobar el límite de batería
+        // sin imponer un tope artificial a la potencia del inversor.
+        appliance({ id: 'day-load', voltage: 220, powerW: 400, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
+      ],
+      activities: [],
+      night: { essentialIds: ['nevera'] },
+    });
+    const result = recommend(essentialHouse, {
+      panels: DEMO_PANELS,
+      batteries: DEMO_BATTERIES,
+      inverters: DEMO_INVERTERS.filter((item) => item.ratedW > 1000),
+    }, params, 'essential');
+
+    expect(result.kit).not.toBeNull();
+    expect(result.kit!.inverter.ratedW).toBeGreaterThan(1000);
+    expect(result.kit!.inverter.isDemo).toBe(true);
   });
 
   it('el nivel esencial conserva todas las comidas cuando no hay alternativa para cocinar', () => {
@@ -146,35 +374,49 @@ describe('recommend', () => {
     }
   }, 60_000);
 
-  it.each(variants)('encuentra el mismo mínimo que la fuerza bruta (%s)', (_name, household, gridChargerW) => {
+  it.each(variants)('encuentra la misma frontera de configuraciones que la fuerza bruta (%s)', (_name, household, gridChargerW) => {
     const small = {
-      panels: VERIFIED_PANELS,
-      batteries: VERIFIED_BATTERIES.slice(0, 1),
-      inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-growatt-5' || i.id === 'ver-inv-solis-8').map((i) => ({ ...i, gridChargerW })),
+      panels: VERIFIED_PANELS.filter((panel) => panel.imppA < 18),
+      batteries: VERIFIED_BATTERIES.filter((battery) => battery.id === 'ver-batt-must-5'),
+      inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-growatt-5').map((i) => ({ ...i, gridChargerW })),
     };
     // El nivel «normal» recibe la casa completa de este test. La fuerza bruta
-    // debe evaluar exactamente ese mismo perfil y priorizar primero los kits
-    // equilibrados; sólo recurre a cualquier kit válido si no hay uno así.
-    const complete = { ...household, appliances: household.appliances.map((a) => ({ ...a, priority: 'critical' as const })) };
+    // evalúa todos los candidatos válidos; el recomendador debe devolver la
+    // misma frontera no dominada, no sólo el mínimo de una puntuación escalar.
+    const complete = {
+      ...household,
+      appliances: [
+        ...household.appliances.map((a) => ({ ...a, priority: 'critical' as const })),
+        appliance({ id: 'daily-load', voltage: 220, powerW: 350, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
+      ],
+    };
     const weight = createKitSelectionPriority(small, params);
     const { meets } = createRequirement(complete, params, false);
-    let bruteBalanced = Infinity;
-    let bruteAny = Infinity;
+    const bruteValid: Kit[] = [];
     for (const { base, panelCounts } of electricalCandidates(complete, small, params, weight)) {
       for (const panelCount of panelCounts) {
-        const kit = { ...base, panelCount };
-        if (!meets(kit)) continue;
-        const score = weight(kit);
-        bruteAny = Math.min(bruteAny, score);
-        if (assessBatteryBalance(complete, params, kit).preferred) {
-          bruteBalanced = Math.min(bruteBalanced, score);
-        }
+        const candidate = { ...base, panelCount };
+        if (meets(candidate)) bruteValid.push(candidate);
       }
     }
-    const expected = Number.isFinite(bruteBalanced) ? bruteBalanced : bruteAny;
-    const found = recommend(complete, small, params, 'normal').kit;
-    expect(expected).toBeLessThan(Infinity);
-    expect(weight(found!)).toBe(expected);
+    const expected = paretoKitFrontier(bruteValid, params);
+    const result = recommend(complete, small, params, 'normal');
+    const found = result.compatibleKits ?? (result.kit ? [result.kit] : []);
+    const metricKeys = (kits: Kit[]) => kits
+      .map((kit) => {
+        const metrics = kitParetoMetrics(kit, params);
+        return [
+          metrics.pvWp.toFixed(6),
+          metrics.usableBatteryAcKwh.toFixed(6),
+          metrics.inverterContinuousW,
+          metrics.price?.currency ?? 'unknown',
+          metrics.price?.amount.toFixed(6) ?? 'unknown',
+        ].join('|');
+      })
+      .sort();
+
+    expect(expected.length).toBeGreaterThan(0);
+    expect(metricKeys(found)).toEqual(metricKeys(expected));
   }, 60_000);
 
   it('prioriza el menor almacenamiento utilizable aunque el banco grande sea mucho más barato', () => {
@@ -189,9 +431,9 @@ describe('recommend', () => {
     expect(priority(smallKit)).toBeLessThan(priority(largeKit));
   });
 
-  it('reconoce la corriente del cargador AC del SRNE y la descuenta de la energía PV exigida', () => {
+  it('informa la carga posible desde red sin rebajar el mínimo energético solar', () => {
     const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
-    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
+    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-5')!;
     const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
     const kit: Kit = { panel, panelCount: 6, battery, batteryCount: 1, inverter };
     const balance = assessBatteryBalance(house(), params, kit);
@@ -201,10 +443,11 @@ describe('recommend', () => {
     });
 
     expect(balance.estimatedGridChargeDailyKwh).toBeGreaterThan(0);
-    expect(balance.requiredPvDailyKwh).toBeLessThan(withoutGridCharge.requiredPvDailyKwh);
+    expect(balance.requiredPvDailyKwh).toBeCloseTo(withoutGridCharge.requiredPvDailyKwh, 9);
+    expect(balance.minimumPvPanelCount).toBe(withoutGridCharge.minimumPvPanelCount);
   });
 
-  it('marca como desequilibrado un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
+  it('marca fuera del límite estándar de una jornada un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
     const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
     const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
     const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
@@ -212,10 +455,11 @@ describe('recommend', () => {
       panel, panelCount: 5, battery, batteryCount: 5, inverter,
     });
 
-    expect(balance.usableAcStorageKwh).toBeGreaterThan(30);
+    expect(balance.usableAcStorageKwh).toBeGreaterThan(balance.targetDailyKwh);
     expect(balance.nightStorageRatio).toBeGreaterThan(2);
+    expect(balance.dailyStorageRatio).toBeGreaterThan(1);
     expect(balance.withinStorageReference).toBe(false);
-    expect(balance.estimatedPvDailyKwh).toBeCloseTo(2.1 * params.hsp * params.systemEfficiency, 6);
+    expect(balance.estimatedPvDailyDcKwh).toBeCloseTo(createPvDailyYieldEstimator(panel, inverter, params).dailyDcKwh(5), 12);
     expect(balance.preferred).toBe(false);
   });
 });

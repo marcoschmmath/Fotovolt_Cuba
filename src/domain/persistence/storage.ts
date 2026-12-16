@@ -1,4 +1,5 @@
 import { limitName } from '../core/names';
+import { estimatedApplianceVoltage } from '../core/applianceVoltage';
 import { isTierId } from '../household/tiers';
 import type {
   Appliance,
@@ -100,7 +101,7 @@ function strOr(value: unknown, fallback: string): string {
 
 /** Valida un registro guardado campo a campo. Nunca propaga basura. */
 function sanitizeCatalogItem<
-  T extends { id: string; brand: string; model: string; note?: string; isReference?: boolean },
+  T extends { id: string; brand: string; model: string; note?: string; isReference?: boolean; isDemo?: boolean },
 >(value: unknown, defaults: T): T {
   const source = isRecord(value) ? value : {};
   return {
@@ -112,9 +113,11 @@ function sanitizeCatalogItem<
     note: typeof source.note === 'string' ? source.note : defaults.note,
     sourceUrl: typeof source.sourceUrl === 'string' ? source.sourceUrl : undefined,
     // El prefijo ver- se reserva para fichas incluidas en el catálogo.
-    isReference: typeof source.id === 'string' && source.id.startsWith('ver-')
+    isReference: typeof source.id === 'string' &&
+      (source.id.startsWith('ver-') || source.id.startsWith('demo-') || source.id.startsWith('post-'))
       ? false
-      : boolOr(source.isReference, Boolean(defaults.isReference)),
+      : boolOr(source.isReference, typeof source.id === 'string' && source.id.startsWith('ref-')),
+    isDemo: boolOr(source.isDemo, Boolean(defaults.isDemo)),
     ...(typeof source.price === 'number' && Number.isFinite(source.price)
       ? { price: Math.max(0, source.price) }
       : { price: undefined }),
@@ -260,7 +263,13 @@ function sanitizeAppliance(value: unknown): Appliance | null {
   return {
     id: value.id,
     name: limitName(strOr(value.name, 'Equipo')),
-    voltage: value.voltage === 110 || value.voltage === 220 ? value.voltage : null,
+    voltage: value.voltage === 110 || value.voltage === 220
+      ? value.voltage
+      : estimatedApplianceVoltage({
+          name: strOr(value.name, 'Equipo'),
+          category: strOr(value.category, 'Otros'),
+          btuPerHour: typeof value.btuPerHour === 'number' ? value.btuPerHour : undefined,
+        }),
     category: strOr(value.category, 'Otros'),
     icon: strOr(value.icon, 'plug'),
     quantity,

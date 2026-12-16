@@ -15,11 +15,12 @@ import { cookingActivities } from '../domain/household/types';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { ResultScenario } from './ResultScenario';
 import { Icon } from '../ui/icons';
-import { Button, Note, Panel, SectionTitle, Segmented, Toast, fmtW } from '../ui/components';
+import { Button, Note, Panel, SectionTitle, Segmented, Toast, fmtKwh, fmtW } from '../ui/components';
 
-type View = 'worst' | 'blackout';
+type View = 'worst' | 'schedule' | 'blackout';
 const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
   { value: 'worst', label: 'Peor caso con red' },
+  { value: 'schedule', label: 'Elegir horario de red' },
   { value: 'blackout', label: 'Apagón de 24 h' },
 ];
 
@@ -35,9 +36,11 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const { state, saveSnapshot } = useApp();
   const [gridHours, setGridHours] = useState(GRID_RETURN_WINDOW_HOURS);
   const [view, setView] = useState<View>('worst');
+  const [scenarioId, setScenarioId] = useState('rt-14');
   const [behavior, setBehavior] = useState<CookingMode>('usual');
   const { evaluation, active } = useEvaluation(state, installationId, gridHours);
   const [toast, setToast] = useState('');
+  const [resultStep, setResultStep] = useState<1 | 2 | 3 | 4>(1);
 
   const household = active.household;
   const system = active.system;
@@ -137,15 +140,33 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
     ...applianceVoltageRequirements(household.appliances), params: system.params,
   });
   const technicalIncompatibility = technicalCheck.status === 'incompatible';
+  const technicalReserveWarning = technicalCheck.diagnostics.some(({ level }) => level === 'warning');
 
   const verdict = systemVerdict(outcome, technicalCheck.status);
 
   const isBlackout = view === 'blackout';
-  const selected = isBlackout ? outcome.blackout : worstReturnScenario(outcome.scenarios);
-  const scenario = isBlackout ? evaluation.blackoutScenario : evaluation.scenarios.find(({ id }) => id === selected?.scenarioId);
+  const selected = isBlackout
+    ? outcome.blackout
+    : view === 'schedule'
+      ? outcome.scenarios.find((candidate) => candidate.scenarioId === scenarioId) ?? worstReturnScenario(outcome.scenarios)
+      : worstReturnScenario(outcome.scenarios);
+  const scenario = isBlackout
+    ? evaluation.blackoutScenario
+    : evaluation.scenarios.find(({ id }) => id === selected?.scenarioId);
 
   return (
-    <div className="stack wizard-page result-screen">
+    <div className="stack wizard-page result-screen result-flow">
+      <header className="result-flow__tabs">
+        <span className="eyebrow">DETALLE DEL RESULTADO</span>
+        <nav className="result-flow__steps" aria-label="Secciones del resultado">
+          {(['Resumen', 'Potencia', 'Batería', 'Consumos'] as const).map((label, index) => (
+            <button type="button" key={label} className={resultStep === index + 1 ? 'is-active' : ''} aria-current={resultStep === index + 1 ? 'step' : undefined} onClick={() => setResultStep((index + 1) as 1 | 2 | 3 | 4)}>
+              <span>{index + 1}</span>{label}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {resultStep === 1 && <>
       <section className={`verdict verdict--${verdict.tone}`}>
         <span className="eyebrow verdict__label">03 / Evaluación del sistema</span>
         <p className="verdict__context">{household.name}, {system.name.toLowerCase()}</p>
@@ -155,6 +176,11 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           {system.panelCount} × {panel.powerW} W de paneles, {system.batteryCount} × {battery.nominalKwh} kWh de batería e inversor de {fmtW(inverter.ratedW)}.
         </p>
         <BatteryDischargeSummary battery={battery} count={system.batteryCount} inverter={inverter} />
+        <dl className="figures result-flow__summary-metrics">
+          <div><dt>Cobertura en el peor caso</dt><dd>{coveragePercent(outcome.coverageWorst)}</dd></div>
+          <div><dt>Energía no suministrada</dt><dd>{fmtKwh(outcome.unservedKwhWorst)}</dd></div>
+          <div><dt>Uso medio de la red</dt><dd>{fmtKwh(outcome.gridKwhMedian)}</dd></div>
+        </dl>
       </section>
 
       {system.recommendationTier && (
@@ -174,23 +200,40 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         {!isBlackout && (
           <label className="field">
             <span>Horas de corriente al día</span>
-            <select value={gridHours} onChange={(event) => setGridHours(Number(event.target.value))}>
+            <select value={gridHours} onChange={(event) => {
+              setGridHours(Number(event.target.value));
+              setScenarioId('rt-14');
+            }}>
               {GRID_HOURS.map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hora' : 'horas'}</option>)}
             </select>
-            <small className="field__hint">Una sola ventana continua. Se muestra el horario que deja menos demanda cubierta.</small>
+            <small className="field__hint">Una sola ventana continua de corriente al día.</small>
+          </label>
+        )}
+        {view === 'schedule' && (
+          <label className="field">
+            <span>¿En qué horario vuelve la corriente?</span>
+            <select value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>
+              {evaluation.scenarios.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </select>
+            <small className="field__hint">Puedes inspeccionar la carga de la batería y la potencia del inversor para cada uno de los 24 horarios posibles.</small>
           </label>
         )}
         <Segmented value={behavior} options={BEHAVIOR_LABELS} label="Comportamiento de cocina" onChange={setBehavior} />
       </section>
 
-      {selected && scenario && (
+      </>}
+
+      {resultStep > 1 && selected && scenario && (
         <ResultScenario input={{ household, system, panel, battery, inverter }} outcome={selected}
-          scenario={scenario} behavior={behavior} blackout={isBlackout} initialSoc={outcome.initialSoc} nightKwh={nightKwh} />
+          scenario={scenario} behavior={behavior} blackout={isBlackout} initialSoc={outcome.initialSoc} nightKwh={nightKwh}
+          section={resultStep === 2 ? 'power' : resultStep === 3 ? 'battery' : 'loads'} />
       )}
 
-      {technicalCheck.status !== 'verified' && (
+      {resultStep === 1 && (technicalCheck.status !== 'verified' || technicalReserveWarning) && (
         <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'}`}>
-          <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : 'Datos por confirmar'}</h2>
+          <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : technicalCheck.status === 'verified' && technicalReserveWarning ? 'Reserva de diseño' : 'Datos por confirmar'}</h2>
           <ul>
             {technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(diagnostic.code)).map((diagnostic) => (
               <li key={diagnostic.code}>{diagnostic.message}</li>
@@ -200,6 +243,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         </section>
       )}
 
+      {resultStep === 4 && <>
       <section className="block" aria-labelledby="siguiente">
         <h2 id="siguiente">¿Qué quieres hacer?</h2>
         <div className="menu-list">
@@ -238,6 +282,14 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         <p>El diagnóstico del sistema comprueba también si la batería recupera la carga inicial en todos los horarios con red. El apagón de 24 horas es una prueba de estrés separada.</p>
       </details>
 
+      </>}
+
+      <div className="result-flow__footer">
+        <Button variant="outline" disabled={resultStep === 1} onClick={() => setResultStep((step) => (step - 1) as 1 | 2 | 3 | 4)}>Anterior</Button>
+        {resultStep < 4
+          ? <Button onClick={() => setResultStep((step) => (step + 1) as 1 | 2 | 3 | 4)}>Continuar <Icon name="chevron" size={16} /></Button>
+          : <Button onClick={() => navigate('/contacto')}>Contactar al instalador</Button>}
+      </div>
       <Toast message={toast} tone="info" />
     </div>
   );

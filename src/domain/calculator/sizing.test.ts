@@ -3,6 +3,8 @@ import { buildComparison, computeSizing, requiredPvWatts } from './sizing';
 import { analyzeEnergy } from './energy';
 import { appliance, battery, grid, inverter, panel, params } from '../../test/fixtures';
 import { solarFromParams } from '../core/defaults';
+import { estimateConservativePvDailyDcKwhPerWp } from './pv';
+import { dailyRechargeKwh } from './battery';
 import { simulate } from '../simulator/engine';
 import { testedAutonomyHours } from '../simulator/analysis';
 
@@ -21,10 +23,26 @@ function sizingInput(overrides: Partial<Parameters<typeof computeSizing>[0]> = {
 }
 
 describe('motor de dimensionamiento', () => {
-  it('P_FV = E·F/(HSP·η)', () => {
-    const p = params({ hsp: 5, safetyFactor: 1.2, systemEfficiency: 0.85 });
+  it('dimensiona en el lado DC con la misma producción conservadora que el simulador', () => {
+    const p = params({ hsp: 5, safetyFactor: 1.2, systemEfficiency: 0.65 });
+    const panelSpec = panel({ noct: 52, tempCoeffPmpp: -0.004 });
+    const solar = solarFromParams(p, panelSpec);
     const energy = analyzeEnergy([appliance({ powerW: 1000, hoursPerDay: 5 })], p);
-    expect(requiredPvWatts(energy, p)).toBeCloseTo((5 * 1.2 * 1000) / (5 * 0.85), 6);
+    const etaInverter = p.inverterEfficiency;
+    const requiredDcKwh = energy.dayKwh / etaInverter + dailyRechargeKwh(energy, p);
+    const yieldKwhPerWp = estimateConservativePvDailyDcKwhPerWp(p, panelSpec, solar);
+
+    expect(requiredPvWatts(energy, p, undefined, panelSpec, solar))
+      .toBeCloseTo(requiredDcKwh * p.safetyFactor / yieldKwhPerWp, 6);
+  });
+
+  it('no cambia el tamaño FV al variar un factor global legado que ya no forma parte del simulador', () => {
+    const p = params({ hsp: 5, safetyFactor: 1.2, systemEfficiency: 0.65 });
+    const panelSpec = panel({ noct: 52, tempCoeffPmpp: -0.004 });
+    const energy = analyzeEnergy([appliance({ powerW: 1000, hoursPerDay: 5 })], p);
+    const first = requiredPvWatts(energy, p, undefined, panelSpec);
+    const second = requiredPvWatts(energy, { ...p, systemEfficiency: 0.95 }, undefined, panelSpec);
+    expect(second).toBeCloseTo(first, 12);
   });
 
   it('produce una configuración verificable', () => {
@@ -39,6 +57,49 @@ describe('motor de dimensionamiento', () => {
       const sim = simulate(sizing.config);
       expect(sim.valid).toBe(true);
     }
+  });
+
+  it('no suma los arranques de motores que trabajan en horarios separados', () => {
+    const pump = appliance({
+      id: 'pump',
+      name: 'Bomba de agua',
+      category: 'Otros',
+      powerW: 750,
+      hoursPerDay: 1,
+      schedule: 'custom',
+      startHour: 8,
+      surgeFactor: 4,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 8, endHour: 9 },
+    });
+    const washer = appliance({
+      id: 'washer',
+      name: 'Lavadora',
+      category: 'Otros',
+      powerW: 1200,
+      hoursPerDay: 1,
+      schedule: 'custom',
+      startHour: 10,
+      surgeFactor: 3,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 10, endHour: 11 },
+    });
+    const sizing = computeSizing(sizingInput({
+      appliances: [pump, washer],
+      inverters: [inverter({ ratedW: 5000, surgeW: 5000, surgeSeconds: 0.25 })],
+    }));
+
+    expect(sizing.peakW).toBeCloseTo(3600, 6);
+    expect(sizing.surgeProfiles.every((profile) =>
+      !(profile.surges.some((surge) => surge.id === 'pump') &&
+        profile.surges.some((surge) => surge.id === 'washer')),
+    )).toBe(true);
+  });
+
+  it('devuelve los perfiles temporales vacíos cuando no hay cargas que dimensionar', () => {
+    const sizing = computeSizing(sizingInput({ appliances: [] }));
+    expect(sizing.peakW).toBe(0);
+    expect(sizing.surgeProfiles).toEqual([]);
   });
 
   it('genera tres opciones derivadas de la necesidad', () => {

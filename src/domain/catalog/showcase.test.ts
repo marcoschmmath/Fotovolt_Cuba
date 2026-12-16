@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { datasheet, offersFor, OFFERS, SHOWCASE } from './showcase';
+import { datasheet, offersFor, OFFERS, SHOWCASE, EXTRA_EQUIPMENT } from './showcase';
 
 describe('catálogo público', () => {
   it('marca lo que falta en una ficha incompleta', () => {
@@ -7,6 +7,20 @@ describe('catálogo público', () => {
     expect(rows).toEqual([{ label: 'Potencia continua', value: '3000 W' }]);
     expect(missing).toContain('Entradas MPPT');
     expect(missing).toContain('Ficha técnica del fabricante');
+  });
+
+  it('completa las fichas del escaparate para pruebas sin presentarlas como verificadas', () => {
+    expect(EXTRA_EQUIPMENT).toHaveLength(21);
+    for (const item of EXTRA_EQUIPMENT) {
+      expect(item.provisionalSpecs).toBe(true);
+      expect(datasheet(item).missing).toEqual([]);
+    }
+
+    const powmr = datasheet(SHOWCASE.find((item) => item.id === 'post-inv-powmr-8')!);
+    expect(powmr.rows.find((row) => row.label === 'Tensiones de salida')?.value).toContain('230/400 V AC trifásica');
+
+    const felicity = datasheet(SHOWCASE.find((item) => item.id === 'post-inv-felicity-8')!);
+    expect(felicity.rows.find((row) => row.label === 'Tensiones de salida')?.value).toContain('120/240 V split-phase');
   });
 
   it('ordena los precios del más reciente al más antiguo', () => {

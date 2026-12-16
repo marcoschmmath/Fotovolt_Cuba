@@ -55,6 +55,32 @@ export function usableFraction(
   return Math.max(0, 1 - effectiveMinSoc(params, battery));
 }
 
+/**
+ * Máximo número de módulos cuya energía AC útil conjunta no supera un día
+ * de consumo de la vivienda.
+ *
+ * Se comparan magnitudes en el mismo lado del sistema:
+ * capacidad nominal × fracción utilizable × η_descarga × η_inversor.
+ * No se multiplica por la autonomía configurada: ésta sólo dimensiona el mínimo.
+ */
+export function maxBatteryCountForDailyConsumption(
+  targetDailyAcKwh: number,
+  battery: BatterySpec,
+  inverterEfficiency: number,
+  params: DesignParams,
+): number {
+  if (!(targetDailyAcKwh > 0) || !Number.isFinite(targetDailyAcKwh)) return 0;
+  const dischargeEfficiency = battery.dischargeEff > 0
+    ? eta(battery.dischargeEff)
+    : eta(params.batteryDischargeEff);
+  const usableAcPerModuleKwh = Math.max(0, battery.nominalKwh) *
+    usableFraction(params, battery) *
+    dischargeEfficiency *
+    eta(inverterEfficiency);
+  if (!(usableAcPerModuleKwh > 0)) return 0;
+  return Math.floor(targetDailyAcKwh / usableAcPerModuleKwh + 1e-10);
+}
+
 const positive = (value: number | undefined): number =>
   value !== undefined && Number.isFinite(value) && value > 0 ? value : 0;
 

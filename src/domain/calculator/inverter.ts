@@ -8,8 +8,24 @@ import type {
 } from '../core/types';
 import { batteryDischargeLimits } from './battery';
 import { checkBalancedArrayConfiguration } from './pv';
+import type { StartSurgeProfile } from './loads';
 
 export type TechnicalVerificationStatus = 'verified' | 'partial' | 'incompatible';
+
+/**
+ * HEURÍSTICA DE DISEÑO (no límite del fabricante): demanda sostenida ≤ 80 % de ratedW.
+ * El 20 % restante es reserva frente a variaciones y temperatura; no representa
+ * un límite universal ni garantiza una vida útil concreta.
+ */
+export const INVERTER_CONTINUOUS_LOAD_FACTOR = 0.8;
+
+/** HEURÍSTICA: reserva estándar; no determina la compatibilidad física del inversor. */
+export function meetsRecommendedContinuousReserve(
+  inverter: Pick<InverterSpec, 'ratedW'>,
+  continuousW: number,
+): boolean {
+  return continuousW <= inverter.ratedW * INVERTER_CONTINUOUS_LOAD_FACTOR + 1e-9;
+}
 
 export interface InverterCheck {
   /** Puede simularse energéticamente si no hay incompatibilidades conocidas. */
@@ -49,6 +65,8 @@ interface InverterBankOptions {
   batteryCount?: number;
   continuousW: number;
   peakW: number;
+  /** Perfiles orientativos de arranque simultáneo calculados desde los equipos del hogar. */
+  surgeProfiles?: readonly StartSurgeProfile[];
   /** Tensiones AC que necesitan los electrodomésticos. */
   requiredVoltages?: readonly (110 | 220)[];
   /** Electrodomésticos antiguos o pendientes sin tensión individual confirmada. */
@@ -59,9 +77,10 @@ interface InverterBankOptions {
 /** Comprobaciones AC y del banco, independientes del campo fotovoltaico. */
 export function checkInverterBank(options: InverterBankOptions): Diagnostic[] {
   const { inverter, battery, continuousW, peakW, requiredVoltages = [], params } = options;
+  const surgeProfiles = options.surgeProfiles ?? [];
   const batteryCount = Math.max(1, Math.floor(options.batteryCount ?? 1));
   const diagnostics: Diagnostic[] = [];
-  const requiredContinuous = continuousW * 1.1;
+  const requiredContinuous = continuousW / INVERTER_CONTINUOUS_LOAD_FACTOR;
 
   if ((options.unassignedVoltageCount ?? 0) > 0) {
     add(diagnostics, 'info', 'APPLIANCE_VOLTAGE_UNKNOWN', `Falta seleccionar 110 V o 220 V en ${options.unassignedVoltageCount} equipo(s).`);
@@ -82,20 +101,53 @@ export function checkInverterBank(options: InverterBankOptions): Diagnostic[] {
     }
   }
 
-  if (inverter.ratedW < requiredContinuous) {
+  // RESTRICCIÓN FÍSICA: la demanda continua nunca puede superar la potencia
+  // nominal AC declarada. El 80 % se evalúa aparte como heurística de recomendación.
+  if (continuousW > inverter.ratedW) {
     add(
       diagnostics,
       'error',
       'INV_RATED',
-      `Potencia continua insuficiente: se requieren ${Math.round(requiredContinuous)} W y el inversor declara ${inverter.ratedW} W.`,
+      `Potencia continua insuficiente: se estiman ${Math.round(continuousW)} W y el inversor declara ${inverter.ratedW} W.`,
+    );
+  } else if (!meetsRecommendedContinuousReserve(inverter, continuousW)) {
+    add(
+      diagnostics,
+      'warning',
+      'INV_CONTINUOUS_RESERVE',
+      `La demanda sostenida estimada (${Math.round(continuousW)} W) utiliza ${Math.round(continuousW / inverter.ratedW * 100)} % de la potencia nominal. No supera el límite continuo declarado, pero excede la reserva orientativa del ${Math.round(INVERTER_CONTINUOUS_LOAD_FACTOR * 100)} % usada para kits estándar; para cumplirla harían falta al menos ${Math.round(requiredContinuous)} W nominales.`,
     );
   }
 
   if (inverter.surgeW > 0) {
+    const maximumOverloadSeconds = Math.max(0, ...surgeProfiles.map((profile) => {
+      const ordered = [...profile.surges]
+        .filter((item) => item.extraW > 0 && item.durationSeconds > 0)
+        .sort((a, b) => a.durationSeconds - b.durationSeconds);
+      let activeExtraW = ordered.reduce((sum, item) => sum + item.extraW, 0);
+      if (profile.runningW + activeExtraW <= inverter.ratedW + 1e-6) return 0;
+      let overloadSeconds = 0;
+      for (let index = 0; index < ordered.length;) {
+        const duration = ordered[index].durationSeconds;
+        overloadSeconds = duration;
+        while (index < ordered.length && Math.abs(ordered[index].durationSeconds - duration) <= 1e-9) {
+          activeExtraW -= ordered[index].extraW;
+          index += 1;
+        }
+        if (profile.runningW + activeExtraW <= inverter.ratedW + 1e-6) break;
+      }
+      return overloadSeconds;
+    }));
     if (inverter.surgeW < peakW) {
       add(diagnostics, 'error', 'INV_SURGE', `Arranque insuficiente: se estiman ${Math.round(peakW)} W de pico y el inversor admite ${inverter.surgeW} W.`);
+    } else if (maximumOverloadSeconds > 0 && !(inverter.surgeSeconds > 0)) {
+      add(diagnostics, 'info', 'INV_SURGE_DURATION_UNKNOWN', 'La amplitud del pico cabe en la ficha, pero falta el tiempo de sobrecarga para comprobar la duración estimada del arranque.');
+    } else if (maximumOverloadSeconds > inverter.surgeSeconds + 1e-6) {
+      add(diagnostics, 'error', 'INV_SURGE_DURATION', `La potencia supera el límite continuo durante aproximadamente ${maximumOverloadSeconds.toFixed(1)} s; el inversor sólo admite la sobrecarga durante ${inverter.surgeSeconds} s.`);
     } else {
-      add(diagnostics, 'info', 'INV_SURGE_OK', `Margen de arranque: ${Math.round(inverter.surgeW - peakW)} W sobre el pico estimado.`);
+      add(diagnostics, 'info', 'INV_SURGE_OK', maximumOverloadSeconds > 0
+        ? `Pico estimado de ${Math.round(peakW)} W; sobrecarga sobre la potencia continua durante hasta ${maximumOverloadSeconds.toFixed(1)} s (límite declarado: ${inverter.surgeSeconds} s).`
+        : `Margen de arranque: ${Math.round(inverter.surgeW - peakW)} W sobre el pico estimado.`);
     }
   } else {
     add(diagnostics, 'info', 'INV_SURGE_UNKNOWN', 'No se conoce la potencia de sobrecarga. La simulación usa sólo la potencia continua y no acredita capacidad de arranque adicional.');
@@ -195,7 +247,7 @@ export function checkInverterCompatibility(options: InverterBankOptions & {
 
   const incompatible = diagnostics.some((diagnostic) => diagnostic.level === 'error');
   const partialCodes = new Set([
-    'AC_VOLTAGE_UNKNOWN', 'APPLIANCE_VOLTAGE_UNKNOWN', 'BATT_VOLTAGE_UNKNOWN', 'INV_SURGE_UNKNOWN',
+    'AC_VOLTAGE_UNKNOWN', 'APPLIANCE_VOLTAGE_UNKNOWN', 'BATT_VOLTAGE_UNKNOWN', 'INV_SURGE_UNKNOWN', 'INV_SURGE_DURATION_UNKNOWN',
     'INV_DISCHARGE_UNKNOWN', 'INV_DISCHARGE_UNVERIFIED', 'INV_CHARGE_UNKNOWN', 'BATT_DISCHARGE_UNKNOWN',
     'BATT_DISCHARGE_PEAK_UNVERIFIED', 'PV_INPUT_UNKNOWN', 'PV_STRINGS_UNVERIFIED', 'PV_THERMAL_ESTIMATE',
     'INV_EFFICIENCY_ESTIMATED', 'BATTERY_PARAMETERS_ESTIMATED',

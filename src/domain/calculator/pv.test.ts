@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkBalancedArrayConfiguration, checkStringDesign, conservativePvDcPowerBetween, irradianceAt, pvDcPowerAt, usablePvLimitW } from './pv';
+import { checkBalancedArrayConfiguration, checkStringDesign, conservativePvDcPowerBetween, createPvDailyYieldEstimator, irradianceAt, pvDcPowerAt, usablePvLimitW } from './pv';
 import { inverter, panel, params, battery } from '../../test/fixtures';
 import { solarFromParams } from '../core/defaults';
 
@@ -39,6 +39,31 @@ describe('modelo fotovoltaico', () => {
       max = Math.max(max, pvDcPowerAt((i + 0.5) * 0.25, 2000, solar));
     }
     expect(max).toBeLessThanOrEqual(2000.001);
+  });
+
+  it('el rendimiento diario integrado coincide intervalo por intervalo con el modelo que usa el simulador', () => {
+    const p = params({ hsp: 5.2, stepMinutes: 15 });
+    const module = panel({ powerW: 450, noct: 52, tempCoeffPmpp: -0.004 });
+    const inverterSpec = inverter({ maxPvInputW: 1100 });
+    const count = 3;
+    const dt = p.stepMinutes / 60;
+    const solar = solarFromParams(p, module);
+    const installedW = module.powerW * count;
+    let expectedKwh = 0;
+    for (let index = 0; index < 96; index += 1) {
+      const rawW = conservativePvDcPowerBetween(index * dt, (index + 1) * dt, installedW, solar);
+      expectedKwh += Math.min(rawW, inverterSpec.maxPvInputW) * dt / 1000;
+    }
+    const estimate = createPvDailyYieldEstimator(module, inverterSpec, p);
+
+    expect(estimate.dailyDcKwh(count)).toBeCloseTo(expectedKwh, 12);
+  });
+
+  it('prioriza NOCT y coeficiente térmico de la ficha del panel frente al respaldo global', () => {
+    const module = panel({ noct: 56, tempCoeffPmpp: -0.0042 });
+    const solar = solarFromParams(params({ noct: 45, tempCoeffPmpp: -0.0035 }), module);
+    expect(solar.noct).toBe(56);
+    expect(solar.tempCoeffPmpp).toBe(-0.0042);
   });
 
   it('calcula una ventana de serie viable y respeta el límite de tensión', () => {

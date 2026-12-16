@@ -57,7 +57,6 @@
   --shadow-color: rgba(23, 38, 60, 0.15);
 
   /* Patrón de celdas fotovoltaicas (módulo 240×288 con 4×4 celdas, chaflanes y busbars) */
-  --pv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%23a9b5c3' stroke-width='.7' stroke-opacity='.09'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.28'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%238b9bb0' stroke-width='1' stroke-opacity='.24'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%23f8f9fb'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%23f9fafc'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23f5f7fa'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%23f9fafc'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%238396af' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
 
   /* Aliases semánticos y compatibilidad con diagramas */
   --paper: var(--background);
@@ -103,11 +102,15 @@
   --color-battery: var(--storage);
   --color-danger: var(--demand);
   --solar-line: var(--solar-text);
+  --ambient-one: rgba(32, 75, 183, .065);
+  --ambient-two: rgba(39, 188, 231, .045);
   color-scheme: light;
 }
 
 :root[data-theme="black"] {
   --solar-line: var(--solar);
+  --ambient-one: rgba(39, 188, 231, .10);
+  --ambient-two: rgba(255, 200, 87, .055);
   color-scheme: dark;
   --background: #080d15;
   --background-deep: #05080d;
@@ -154,7 +157,6 @@
   --alert-ink: #fde68a;
   --shadow-color: rgba(0, 0, 0, 0.65);
 
-  --pv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='288' viewBox='0 0 240 288'%3E%3Cdefs%3E%3Cpattern id='c' width='60' height='72' patternUnits='userSpaceOnUse'%3E%3Cpath d='M20 0v72M40 0v72' stroke='%234d7094' stroke-width='.7' stroke-opacity='.15'/%3E%3Cpath d='M60 0H0v72' fill='none' stroke='%23304860' stroke-width='1' stroke-opacity='.45'/%3E%3Cpath d='M0 0l4 4M60 0l-4 4M0 72l4-4M60 72l-4-4' stroke='%233c5975' stroke-width='1' stroke-opacity='.38'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='60' height='72' x='0' y='0' fill='%230a111b'/%3E%3Crect width='60' height='72' x='60' y='72' fill='%23070b12'/%3E%3Crect width='60' height='72' x='120' y='0' fill='%23070b12'/%3E%3Crect width='60' height='72' x='180' y='144' fill='%230c1420'/%3E%3Crect width='60' height='72' x='60' y='216' fill='%230c1420'/%3E%3Crect width='60' height='72' x='180' y='0' fill='%230a111b'/%3E%3Crect width='60' height='72' x='0' y='144' fill='%23070b12'/%3E%3Crect width='60' height='72' x='120' y='216' fill='%230a111b'/%3E%3Crect width='240' height='288' fill='url(%23c)'/%3E%3Crect x='.75' y='.75' width='238.5' height='286.5' fill='none' stroke='%23446482' stroke-width='1.5' stroke-opacity='.42'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; }
@@ -162,10 +164,11 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background-color: var(--background);
-  background-image: var(--pv-pattern);
-  background-repeat: repeat;
-  background-size: 240px 288px;
-  background-position: top center;
+  background-image:
+    radial-gradient(54rem 36rem at 0% 0%, var(--ambient-one), transparent 72%),
+    radial-gradient(42rem 32rem at 100% 4%, var(--ambient-two), transparent 70%),
+    linear-gradient(180deg, var(--background) 0%, var(--background-deep) 100%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-body);
   font-size: 1rem;
@@ -740,6 +743,17 @@ img { max-width: 100%; }
 .scenario-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .scenario-table th, .scenario-table td { padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--border); text-align: left; font-variant-numeric: tabular-nums; }
 
+/* ---------- Picos instantáneos de demanda ---------- */
+.peak-list { display: grid; gap: 0.55rem; padding: 0.85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-subtle); }
+.peak-list h3 { margin: 0; }
+.peak-list__items { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.peak-list__item { display: grid; gap: 0.2rem; padding: 0.65rem 0; border-bottom: 1px solid var(--border); }
+.peak-list__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-variant-numeric: tabular-nums; }
+.peak-list__head strong { font-size: 1.05rem; }
+.peak-list__head span { color: var(--muted); font-size: 0.85rem; }
+.peak-list__item p { margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
+.peak-list__design { margin: 0.25rem 0 0; font-size: 0.9rem; }
+
 /* ---------- Gráfica de batería y simulación ---------- */
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart__grid { stroke: var(--border); }
@@ -748,6 +762,7 @@ img { max-width: 100%; }
 .chart__line--demand { stroke: var(--demand); stroke-dasharray: 6 5; }
 .chart__line--soc { stroke: var(--storage); }
 .chart__limit { stroke: var(--solar-text); stroke-width: 2; stroke-dasharray: 4 4; }
+.chart__limit--surge { stroke: var(--alert-ink); stroke-width: 1.7; stroke-dasharray: 2 3; }
 .chart__axis { fill: var(--muted); font-size: 12px; }
 .chart__legend { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--muted); }
 .dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.3rem; border-radius: 50%; }
@@ -755,6 +770,7 @@ img { max-width: 100%; }
 .dot--demand { background: var(--demand); }
 .dot--storage { background: var(--storage); }
 .dot--limit { background: var(--solar-text); }
+.dot--surge { background: var(--alert-ink); }
 .app__body--fit { padding-block: 0; }
 .simulation-screen { display: flex; flex-direction: column; gap: 0.5rem; height: calc(100vh - 3.5rem - 1px - var(--nav-h)); height: calc(100dvh - 3.5rem - 1px - var(--nav-h)); min-height: 24rem; padding-block: 0.5rem; }
 .simulation-scenario { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; }
@@ -918,4 +934,90 @@ img { max-width: 100%; }
   .learn-index__item:nth-of-type(2) { border-top: 0; }
   .learn-articles, .learn-next-step__articles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .learn-tool { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; gap: var(--space-md); }
+}
+
+
+/* ---------- Progreso del recorrido principal ---------- */
+.workflow-progress {
+  position: static;
+  top: auto;
+  z-index: auto;
+  display: grid;
+  gap: .45rem;
+  width: min(100% - 2rem, 42rem);
+  margin: .35rem auto .15rem;
+  padding: .7rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 5px 18px rgb(20 43 76 / .08);
+}
+.workflow-progress__meta, .workflow-progress__labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.workflow-progress__meta { font-size: .82rem; }
+.workflow-progress__meta span { color: var(--primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.workflow-progress__track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+.workflow-progress__track span { height: .32rem; border-radius: 999px; background: var(--surface-subtle); border: 1px solid var(--border); }
+.workflow-progress__track span.is-complete { background: var(--primary); border-color: var(--primary); }
+.workflow-progress__labels { color: var(--muted); font-size: .66rem; }
+.workflow-progress__labels span { min-width: 0; text-align: center; white-space: nowrap; }
+.workflow-progress__labels span:first-child { text-align: left; }
+.workflow-progress__labels span:last-child { text-align: right; }
+.workflow-progress__labels span.is-current { color: var(--primary); font-weight: 800; }
+@media (min-width: 640px) {
+  .workflow-progress { margin-top: 1rem; }
+}
+
+
+/* ---------- Resultados guiados: una pregunta por pantalla ---------- */
+.result-flow { gap: 1rem; }
+.result-flow__tabs {
+  display: grid;
+  gap: .55rem;
+  padding: .8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.result-flow__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+.result-flow__steps button {
+  display: grid; justify-items: center; gap: .25rem; min-width: 0; padding: .35rem .1rem;
+  border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted);
+  font-size: .68rem; font-weight: 600;
+}
+.result-flow__steps button span {
+  display: grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface-subtle); color: var(--muted); font-size: .72rem;
+}
+.result-flow__steps button.is-active { background: var(--selected); color: var(--primary); border-color: var(--primary); }
+.result-flow__steps button.is-active span { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.result-flow__footer {
+  position: sticky; bottom: calc(var(--nav-h) + .35rem); z-index: 3;
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: .55rem;
+  padding: .65rem; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); box-shadow: 0 8px 28px rgb(23 38 60 / .12);
+}
+.result-flow__footer .btn { min-height: 2.9rem; justify-content: center; }
+.result-flow .verdict { margin: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+.result-flow .block { margin: 0; }
+.result-flow .result-trace-heading { margin-bottom: .2rem; }
+@media (min-width: 640px) {
+  .result-flow { gap: 1.15rem; }
+  .result-flow__tabs { padding: 1rem 1.15rem; }
+}
+
+
+/* Entrada suave al cambiar de etapa del recorrido. */
+.app__body > * { animation: route-screen-enter 220ms cubic-bezier(.2, .7, .25, 1) both; }
+@keyframes route-screen-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app__body > * { animation: none; }
+  html { scroll-behavior: auto; }
 }

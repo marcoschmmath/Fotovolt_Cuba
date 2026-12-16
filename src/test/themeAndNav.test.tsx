@@ -49,7 +49,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     host.remove();
   });
 
-  it('usa Blanco por defecto, cambia a Negro y persiste en localStorage', async () => {
+  it('usa el tema Claro por defecto, cambia a Negro y persiste en localStorage', async () => {
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('white');
     expect(document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe('#ffffff');
@@ -69,7 +69,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('black');
 
-    await click(host.querySelector('[aria-label="Tema Blanco"]')!);
+    await click(host.querySelector('[aria-label="Tema Claro"]')!);
     expect(document.documentElement.dataset.theme).toBe('white');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('white');
   });
@@ -88,10 +88,11 @@ describe('Solar Cell Design — tema y navegación', () => {
     const drawer = host.querySelector<HTMLElement>('#mobile-menu')!;
     expect(drawer).toBeTruthy();
     expect(drawer.textContent).toContain('Revisar una oferta');
-    expect(drawer.textContent).toContain('Catálogo de equipos');
     expect(drawer.textContent).toContain('Mis equipos');
-    expect(drawer.textContent).toContain('Aprender');
-    expect(drawer.textContent).toContain('Kits recomendados');
+    expect(drawer.textContent).not.toContain('Editar vivienda');
+    expect(drawer.textContent).not.toContain('Configurar sistema manualmente');
+    expect(drawer.textContent).not.toContain('Resultado detallado');
+    expect(drawer.textContent).not.toContain('Simulación animada');
 
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -103,14 +104,16 @@ describe('Solar Cell Design — tema y navegación', () => {
     await mountApp();
     const simulator = host.querySelector('section[aria-labelledby="home-title"]')!;
     const commercial = host.querySelector('section[aria-labelledby="home-commercial-title"]')!;
-    expect(Array.from(simulator.querySelectorAll('ol button strong'), (node) => node.textContent))
-      .toEqual(['Tu casa', 'Tu sistema solar', 'Resultado']);
+    expect(simulator.querySelector('ol')).toBeNull();
+    expect(simulator.querySelector('.home-hero__cta')?.textContent).toContain('Encontrar mi kit');
     expect(commercial.textContent).toContain('Catálogo de equipos');
     expect(commercial.querySelector('h3')?.textContent).toBe('Catálogo de equipos');
     expect(commercial.textContent).toContain('Aprender lo básico');
     expect(commercial.textContent).toContain('Contactar');
     expect(commercial.textContent).not.toContain('Ya tengo una oferta');
-    const offer = Array.from(simulator.querySelectorAll('button')).find((button) => button.textContent?.includes('Ya tengo una oferta'))!;
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    const offer = [...host.querySelectorAll<HTMLButtonElement>('.mobile-drawer__item')]
+      .find((button) => button.textContent?.includes('Revisar una oferta'))!;
     await click(offer);
     expect(window.location.hash).toBe('#/oferta');
   });
@@ -118,21 +121,55 @@ describe('Solar Cell Design — tema y navegación', () => {
   it('mantiene acciones de simulación accesibles en la cabecera y el hero', async () => {
     await mountApp();
     const hero = host.querySelector('.home-hero')!;
-    expect(hero.querySelector('h1')?.textContent).toBe('¿Qué sistema solar necesita tu casa?');
+    expect(hero.querySelector('h1')?.textContent).toBe('Que los apagones no decidan por tu casa.');
     expect(hero.querySelector('.hero-diagram')).toBeNull();
     const headerCta = host.querySelector<HTMLButtonElement>('.topbar__cta');
-    expect(headerCta?.textContent?.trim()).toBe('Iniciar simulación');
+    expect(headerCta?.textContent?.trim()).toBe('Encontrar mi kit');
     const heroCta = hero.querySelector<HTMLButtonElement>('.home-hero__cta');
-    expect(heroCta?.textContent).toContain('Comenzar');
+    expect(heroCta?.textContent).toContain('Encontrar mi kit');
 
     await click(headerCta!);
-    expect(window.location.hash).toBe('#/hogar');
+    expect(window.location.hash).toBe('#/necesidades');
 
     await mountApp();
     const refreshedHeroCta = host.querySelector<HTMLButtonElement>('.home-hero__cta');
-    expect(refreshedHeroCta?.textContent).toContain('Comenzar');
+    expect(refreshedHeroCta?.textContent).toContain('Encontrar mi kit');
     await click(refreshedHeroCta!);
-    expect(window.location.hash).toBe('#/hogar');
+    expect(window.location.hash).toBe('#/necesidades');
+  });
+
+  it('mantiene el recorrido nuevo separado de las herramientas avanzadas', async () => {
+    await mountApp('#/recomendar?perfil=comfort');
+    expect(host.querySelector('.topbar__cta')).toBeNull();
+    expect([...host.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
+      .toEqual(['Inicio', 'Kits', 'Equipos', 'Aprender', 'Instalador']);
+    expect(host.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
+
+    await click(host.querySelector('.bottom-nav button[aria-current="page"]')!);
+    expect(window.location.hash).toBe('#/necesidades');
+  });
+
+  it('muestra el progreso solo durante la configuración y permite volver a etapas completadas', async () => {
+    await mountApp('#/');
+    expect(host.querySelector('.workflow-progress')).toBeNull();
+    expect(host.querySelector('.home-hero__image')).not.toBeNull();
+
+    await mountApp('#/necesidades');
+    let progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.textContent).toContain('Necesidades');
+    expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(4);
+    expect(progress?.querySelector<HTMLButtonElement>('.workflow-progress__labels button')?.disabled).toBe(false);
+
+    await mountApp('#/recomendar?perfil=comfort');
+    progress = host.querySelector<HTMLElement>('.workflow-progress');
+    const previousStep = progress?.querySelector<HTMLButtonElement>('.workflow-progress__segment');
+    expect(previousStep).not.toBeNull();
+    expect(previousStep?.disabled).toBe(false);
+    await click(previousStep!);
+    expect(window.location.hash).toBe('#/necesidades');
+
+    await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');
+    expect(host.querySelector('.workflow-progress')).toBeNull();
   });
 
   it('sincroniza el estado activo en navegación superior e inferior', async () => {

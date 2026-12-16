@@ -9,7 +9,8 @@ import type {
   PanelSpec,
   SolarInputs,
 } from '../core/types';
-import { analyzeEnergy, buildDailyDemand, peakDesignW, peakPriorityW, type EnergyBreakdown } from './energy';
+import { analyzeEnergy, buildDailyDemand, peakPriorityW, type EnergyBreakdown } from './energy';
+import { estimatedStartDurationSeconds, maxSimultaneousWithStartSurgesDetails, type StartSurgeProfile } from './loads';
 import {
   autonomyHours,
   batteryCountFor,
@@ -17,8 +18,9 @@ import {
   dailyRechargeKwh,
   requiredBatteryNominalKwh,
 } from './battery';
-import { checkBalancedArrayConfiguration, usablePvLimitW } from './pv';
+import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator, estimateConservativePvDailyDcKwhPerWp, usablePvLimitW } from './pv';
 import { applianceVoltageRequirements, checkInverterCompatibility } from './inverter';
+import { solarForPanel, solarFromParams } from '../core/defaults';
 
 export interface SizingInput {
   appliances: Appliance[];
@@ -40,6 +42,9 @@ export interface InverterRejection {
 
 export interface SizingResult {
   energy: EnergyBreakdown;
+  /** Envolvente temporal de arranques usada para validar amplitud y duración. */
+  peakW: number;
+  surgeProfiles: StartSurgeProfile[];
   targetBatteryKwh: number;
   batteryCount: number;
   targetPvW: number;
@@ -55,15 +60,32 @@ function note(list: Diagnostic[], level: Diagnostic['level'], code: string, mess
   list.push({ level, code, message });
 }
 
-/** P_FV = E_d · F / (HSP · η_sistema). E_d incluye la recarga diaria prevista. */
+/**
+ * Potencia pico FV requerida a partir de energía DC diaria / rendimiento DC
+ * por Wp. La carga diurna se convierte por eta_inversor; la energía nocturna
+ * usa la misma cadena de descarga/carga que dailyRechargeKwh().
+ */
 export function requiredPvWatts(
   energy: EnergyBreakdown,
   params: DesignParams,
   battery?: Pick<BatterySpec, 'dod' | 'dischargeEff' | 'chargeEff'>,
+  panel?: PanelSpec,
+  solar?: SolarInputs,
 ): number {
-  const energyToGenerateKwh = energy.dayKwh + dailyRechargeKwh(energy, params, battery);
-  const denominator = Math.max(0.1, params.hsp * params.systemEfficiency);
-  return (energyToGenerateKwh * params.safetyFactor * 1000) / denominator;
+  if (energy.dailyKwh <= 0) return 0;
+  const inverterEfficiency = Number.isFinite(params.inverterEfficiency) &&
+    params.inverterEfficiency > 0 && params.inverterEfficiency <= 1
+    ? params.inverterEfficiency
+    : 0.92;
+  const energyToGenerateKwh = energy.dayKwh / inverterEfficiency +
+    dailyRechargeKwh(energy, params, battery);
+  const dailyDcKwhPerWp = estimateConservativePvDailyDcKwhPerWp(
+    params,
+    panel,
+    solar ?? solarFromParams(params, panel),
+  );
+  if (!(dailyDcKwhPerWp > 0)) return Number.POSITIVE_INFINITY;
+  return energyToGenerateKwh * Math.max(0, params.safetyFactor) / dailyDcKwhPerWp;
 }
 
 /**
@@ -79,14 +101,18 @@ export function chooseInverterAndPanels(input: {
   unassignedVoltageCount?: number;
   continuousW: number;
   peakW: number;
+  surgeProfiles?: readonly StartSurgeProfile[];
   targetPvW: number;
   batteryCount?: number;
   preferredInverterId?: string;
+  solar?: SolarInputs;
   diagnostics: Diagnostic[];
 }): { inverter: InverterSpec | null; panelCount: number } {
-  const { inverters, panel, battery, params, requiredVoltages, unassignedVoltageCount, continuousW, peakW, targetPvW, preferredInverterId, diagnostics } = input;
+  const { inverters, panel, battery, params, requiredVoltages, unassignedVoltageCount, continuousW, peakW, targetPvW, preferredInverterId, solar, diagnostics } = input;
   const batteryCount = Math.max(1, Math.floor(input.batteryCount ?? 1));
-  const desiredPanels = Math.ceil(targetPvW / Math.max(1, panel.powerW));
+  const dailyDcKwhPerWp = estimateConservativePvDailyDcKwhPerWp(params, panel, solar);
+  const requiredDcKwh = targetPvW * dailyDcKwhPerWp;
+
   const candidates = [...inverters].sort((a, b) => {
     if (a.id === preferredInverterId) return -1;
     if (b.id === preferredInverterId) return 1;
@@ -95,8 +121,10 @@ export function chooseInverterAndPanels(input: {
 
   for (const inverter of candidates) {
     const maxPvW = usablePvLimitW(inverter, panel, params);
-    const panelCount = Math.min(desiredPanels, Math.floor(maxPvW / Math.max(1, panel.powerW)));
-    if (panelCount < 1) continue;
+    const maxPanelCount = Math.floor(maxPvW / Math.max(1, panel.powerW));
+    const yieldEstimator = createPvDailyYieldEstimator(panel, inverter, params, solar);
+    const panelCount = yieldEstimator.minimumPanelCount(requiredDcKwh, maxPanelCount);
+    if (!Number.isFinite(panelCount) || panelCount < 1) continue;
     const check = checkInverterCompatibility({
       inverter,
       battery,
@@ -105,6 +133,7 @@ export function chooseInverterAndPanels(input: {
       batteryCount,
       continuousW,
       peakW,
+      surgeProfiles: input.surgeProfiles,
       requiredVoltages,
       unassignedVoltageCount,
       params,
@@ -118,7 +147,7 @@ export function chooseInverterAndPanels(input: {
     'NO_INVERTER',
     'Ningún inversor del catálogo cumple simultáneamente potencia, arranque, batería y entrada PV. Revisa el catálogo o añade un modelo compatible.',
   );
-  return { inverter: null, panelCount: desiredPanels };
+  return { inverter: null, panelCount: Math.ceil(targetPvW / Math.max(1, panel.powerW)) };
 }
 
 const REJECTION_EXPLANATIONS: Record<string, string> = {
@@ -126,6 +155,7 @@ const REJECTION_EXPLANATIONS: Record<string, string> = {
   AC_OUTPUT_220_MISSING: 'No ofrece salida de 220 V para los equipos que la necesitan.',
   INV_RATED: 'Su potencia continua es menor de la que piden tus equipos a la vez.',
   INV_SURGE: 'No admite el pico de arranque de tus motores o compresores.',
+  INV_SURGE_DURATION: 'El pico supera durante demasiado tiempo la sobrecarga temporal admitida por el inversor.',
   BATT_VOLTAGE: 'La tensión del banco de baterías no coincide con la que admite.',
   INV_DISCHARGE_A: 'No puede entregar la corriente que exigiría ese arranque.',
   BATT_DISCHARGE_W: 'La batería no puede entregar esa potencia.',
@@ -142,6 +172,7 @@ export function explainInverterRejections(input: {
   unassignedVoltageCount?: number;
   continuousW: number;
   peakW: number;
+  surgeProfiles?: readonly StartSurgeProfile[];
   panelCount: number;
   batteryCount?: number;
 }): InverterRejection[] {
@@ -167,11 +198,32 @@ export function computeSizing(input: SizingInput): SizingResult {
   // sólo es una referencia estimada. La advertencia UNKNOWN_INSTANT_POWER
   // conserva explícita la falta de verificación de placa.
   const continuousW = energy.peakSimultaneousW;
-  const peakW = peakDesignW(energy);
+  const surgeExtraById = new Map(energy.peaks.map((peak) => [peak.applianceId, peak.extraW]));
+  const surgeDurationById = new Map(input.appliances.map((item) => [
+    item.id,
+    estimatedStartDurationSeconds(item),
+  ]));
+  const profilesByKey = new Map<string, StartSurgeProfile>();
+  let peakW = continuousW;
+  for (const interval of demand) {
+    const details = maxSimultaneousWithStartSurgesDetails(
+      interval.spans ?? [],
+      surgeExtraById,
+      surgeDurationById,
+    );
+    peakW = Math.max(peakW, details.peakW);
+    for (const profile of details.profiles) {
+      const key = `${profile.runningW.toFixed(4)}|${profile.surges
+        .map((item) => `${item.id}:${item.extraW.toFixed(4)}:${item.durationSeconds}`)
+        .sort().join('|')}`;
+      profilesByKey.set(key, profile);
+    }
+  }
+  const surgeProfiles = [...profilesByKey.values()];
 
   const targetBatteryKwh = requiredBatteryNominalKwh(energy, input.params, input.battery);
   const batteryCount = batteryCountFor(targetBatteryKwh, input.battery);
-  const targetPvW = requiredPvWatts(energy, input.params, input.battery);
+  const targetPvW = requiredPvWatts(energy, input.params, input.battery, input.panel, input.solar);
 
   const unknownInstantCount = input.appliances.filter((a) =>
     a.quantity > 0 && a.consumption && a.consumption.kwh > 0 &&
@@ -193,6 +245,8 @@ export function computeSizing(input: SizingInput): SizingResult {
     // de NO_LOADS, con `config = null`.
     return {
       energy,
+      peakW,
+      surgeProfiles,
       targetBatteryKwh: 0,
       batteryCount: 0,
       targetPvW: 0,
@@ -213,6 +267,7 @@ export function computeSizing(input: SizingInput): SizingResult {
     ...voltageRequirements,
     continuousW,
     peakW,
+    surgeProfiles,
     targetPvW,
     batteryCount,
     diagnostics,
@@ -227,6 +282,7 @@ export function computeSizing(input: SizingInput): SizingResult {
       batteryCount,
       continuousW,
       peakW,
+      surgeProfiles,
       ...voltageRequirements,
       params: input.params,
     });
@@ -261,6 +317,7 @@ export function computeSizing(input: SizingInput): SizingResult {
     ...voltageRequirements,
     continuousW,
     peakW,
+    surgeProfiles,
     panelCount,
     batteryCount,
   });
@@ -274,13 +331,15 @@ export function computeSizing(input: SizingInput): SizingResult {
         inverter,
         appliances: input.appliances,
         grid: input.grid,
-        solar: input.solar,
+        solar: solarForPanel(input.solar, input.panel),
         params: input.params,
       }
     : null;
 
   return {
     energy,
+    peakW,
+    surgeProfiles,
     targetBatteryKwh,
     batteryCount,
     targetPvW,
@@ -363,7 +422,8 @@ export function buildComparison(input: SizingInput, base: SizingResult): Compare
       ...applianceVoltageRequirements(input.appliances),
       battery: batteryForOption,
       continuousW: base.energy.peakSimultaneousW,
-      peakW: peakDesignW(base.energy),
+      peakW: base.peakW,
+      surgeProfiles: base.surgeProfiles,
       targetPvW: targetPv,
       batteryCount: 1,
       diagnostics: [],

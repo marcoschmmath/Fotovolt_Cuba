@@ -156,7 +156,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(state.households[0].cooking.hasAlternativeFuel).toBe(true);
   });
 
-  it('migra hogares v6 y deja pendiente el voltaje individual de sus equipos', () => {
+  it('asigna tensiones estimadas a hogares antiguos sin voltajes individuales', () => {
     storage.setItem(
       KEY_V6,
       JSON.stringify({
@@ -165,7 +165,10 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
           id: 'h-v6',
           name: 'Casa v6',
           voltage: 220,
-          appliances: [appliance('ac-v6')],
+          appliances: [
+            appliance('ac-v6', { name: 'Aire acondicionado convencional', category: 'Climatización', btuPerHour: 12000 }),
+            appliance('fan-v6', { name: 'Ventilador', category: 'Otros' }),
+          ],
           cooking: { fuelKind: 'gas', fuelConfirmed: true },
         }],
         installations: [],
@@ -175,7 +178,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
       }),
     );
     const household = loadState().households[0];
-    expect(household.appliances[0].voltage).toBeNull();
+    expect(household.appliances.map((item) => item.voltage)).toEqual([220, 110]);
     expect(household.cooking.hasAlternativeFuel).toBe(true);
     expect('voltage' in household).toBe(false);
   });

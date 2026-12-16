@@ -3,7 +3,7 @@ import { lazy, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './ui/icons';
 import { useApp } from './app/AppContext';
 import { Home } from './screens/Home';
-import { currentSelection, householdPath, resultPath, systemPath } from './app/selection';
+import { currentSelection } from './app/selection';
 import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
 import { ScreenBoundary } from './ui/ScreenBoundary';
@@ -19,16 +19,28 @@ const Learn = lazy(() => import('./screens/Learn').then((m) => ({ default: m.Lea
 const Contact = lazy(() => import('./screens/Contact').then((m) => ({ default: m.Contact })));
 const OfferCheck = lazy(() => import('./screens/OfferCheck').then((m) => ({ default: m.OfferCheck })));
 const Recommendations = lazy(() => import('./screens/Recommendations').then((m) => ({ default: m.Recommendations })));
+const NeedsWizard = lazy(() => import('./screens/NeedsWizard').then((m) => ({ default: m.NeedsWizard })));
+const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default: m.KitCheck })));
+const KitCheckResultScreen = lazy(() => import('./screens/KitCheckResult').then((m) => ({ default: m.KitCheckResultScreen })));
 
 /**
- * La barra sigue el recorrido real: mi casa → mi sistema → resultado. Cada
- * destino abre lo que ya está guardado; nunca crea una casa nueva por tocarlo.
+ * Navegación principal del recorrido comercial nuevo:
+ * Inicio → Kits → Equipos / Aprender / Instalador.
+ * El editor de vivienda, el diseño manual y la simulación detallada siguen
+ * disponibles como herramientas avanzadas en el menú secundario.
  */
 const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (state: AppState) => string }> = [
-  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas', '/oferta', '/catalogo', '/equipos', '/aprender'], to: () => '/' },
-  { label: 'Mi casa', icon: 'plug', activePaths: ['/hogar'], to: householdPath },
-  { label: 'Sistema', icon: 'inverter', activePaths: ['/instalacion', '/recomendar'], to: systemPath },
-  { label: 'Resultado', icon: 'grid', activePaths: ['/resultado', '/simulacion'], to: resultPath },
+  { label: 'Inicio', icon: 'home', activePaths: ['/', '/mas'], to: () => '/' },
+  {
+    label: 'Kits',
+    icon: 'calculator',
+    activePaths: ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'],
+    to: (state) => currentSelection(state).household
+      ? `/recomendar?hogar=${currentSelection(state).household!.id}`
+      : '/necesidades',
+  },
+  { label: 'Equipos', icon: 'catalog', activePaths: ['/equipos'], to: () => '/equipos' },
+  { label: 'Aprender', icon: 'spark', activePaths: ['/aprender'], to: () => '/aprender' },
   { label: 'Instalador', icon: 'phone', activePaths: ['/contacto'], to: () => '/contacto' },
 ];
 
@@ -40,6 +52,7 @@ const parse = (hash: string) => {
     path: path || '/',
     id: params.get('id'),
     kit: params.get('kit'),
+    perfil: params.get('perfil'),
     vista: params.get('vista'),
     scenario: params.get('escenario'),
     gridHours: params.get('red') ? Number(params.get('red')) : undefined,
@@ -54,6 +67,10 @@ const parse = (hash: string) => {
 
 function useHashRoute() {
   const read = () => parse(window.location.hash || '#/');
+  const scrollToTop = () => {
+    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    window.scrollTo({ top: 0, behavior });
+  };
   const [route, setRoute] = useState(read);
   const first = useRef(true);
   const programmatic = useRef(false);
@@ -68,7 +85,7 @@ function useHashRoute() {
       const main = document.querySelector<HTMLElement>('main.app__body');
       main?.focus({ preventScroll: true });
       if (programmatic.current) {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollToTop();
       }
       programmatic.current = false;
     };
@@ -78,7 +95,7 @@ function useHashRoute() {
 
   const navigate = (path: string) => {
     if (window.location.hash === `#${path}`) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     programmatic.current = true;
@@ -95,6 +112,9 @@ function headerTitle(path: string): string {
     '/resultado': 'Resultado',
     '/oferta': 'Revisar una oferta',
     '/recomendar': 'Kits recomendados',
+    '/necesidades': '¿Qué necesitas?',
+    '/comprobar': 'Comprobar mi kit',
+    '/resultado-kit': 'Resultado del kit',
     '/catalogo': 'Mis equipos',
     '/equipos': 'Catálogo de equipos',
     '/aprender': 'Aprender',
@@ -103,10 +123,19 @@ function headerTitle(path: string): string {
   return titles[path] ?? 'Fotovolt Cuba';
 }
 
-/** Con `desde` (un enlace rápido de otra zona), «Aprender» devuelve a esa zona. */
-function backTarget({ path, id, desde, kit }: ReturnType<typeof parse>): string {
+/** La flecha vuelve al paso anterior del mismo recorrido, no al flujo legado. */
+function backTarget({ path, id, desde, kit, hogar, perfil }: ReturnType<typeof parse>): string {
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
+  if (path === '/resultado-kit') return id ? `/comprobar?id=${id}&desde=${encodeURIComponent(desde ?? '/necesidades')}` : '/necesidades';
+  if (path === '/necesidades') return '/';
+  if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? '/' : '/necesidades';
+  if (path === '/comprobar') {
+    if (desde) return safeReturnPath(desde) ?? '/necesidades';
+    if (kit) return `/recomendar?kit=${kit}`;
+    if (hogar) return `/recomendar?hogar=${hogar}`;
+    return '/necesidades';
+  }
   if (path === '/equipos' && (id !== null || kit !== null)) return '/equipos';
   return '/';
 }
@@ -123,18 +152,19 @@ export default function App() {
   const isHome = route.path === '/' || route.path === '/mas';
   const selection = currentSelection(state);
 
-  const startSimulationPath = () => {
-    if (selection.installation) return `/simulacion?id=${selection.installation.id}`;
-    if (selection.household) return `/instalacion?hogar=${selection.household.id}`;
-    return '/hogar';
+  // El progreso acompaña solo las pantallas de configuración; Inicio y Resultados
+  // conservan su propio diseño y navegación, sin duplicar indicadores.
+  const flowRoutes: Record<string, number> = {
+    '/necesidades': 1, '/hogar': 1,
+    '/recomendar': 2, '/instalacion': 2,
+    '/comprobar': 3, '/simulacion': 3,
   };
-
+  const flowStep = flowRoutes[route.path];
+  const showWorkflowProgress = flowStep !== undefined;
+  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path);
   const secondaryLinks = [
-    { label: 'Revisar una oferta', desc: 'Comprueba compatibilidad antes de comprar', icon: 'shield' as IconName, to: '/oferta' },
-    { label: 'Catálogo de equipos', desc: 'Paneles, baterías, inversores y kits', icon: 'catalog' as IconName, to: '/equipos' },
-    { label: 'Mis equipos', desc: 'Equipos guardados y manuales', icon: 'layers' as IconName, to: '/catalogo' },
-    { label: 'Aprender', desc: 'Guía práctica sobre energía solar', icon: 'spark' as IconName, to: '/aprender' },
-    { label: 'Kits recomendados', desc: 'Propuestas según tu vivienda', icon: 'calculator' as IconName, to: selection.household ? `/recomendar?hogar=${selection.household.id}` : '/recomendar' },
+    { label: 'Revisar una oferta', desc: 'Comprueba un kit que ya estás valorando', icon: 'shield' as IconName, to: '/oferta' },
+    { label: 'Mis equipos', desc: 'Equipos guardados y fichas manuales', icon: 'layers' as IconName, to: '/catalogo' },
   ];
 
   useEffect(() => {
@@ -222,9 +252,19 @@ export default function App() {
               ))}
             </div>
 
-            <button type="button" className="btn btn--primary topbar__cta" onClick={() => navigate(startSimulationPath())}>
-              Iniciar simulación
-            </button>
+            {!isKitFlow && (
+              <button
+                type="button"
+                className="btn btn--primary topbar__cta"
+                onClick={() => navigate(isHome && selection.installation?.recommendationTier
+                  ? `/comprobar?id=${selection.installation.id}`
+                  : isHome && selection.household
+                    ? `/recomendar?hogar=${selection.household.id}`
+                    : '/necesidades')}
+              >
+                {isHome ? (selection.installation?.recommendationTier ? 'Comprobar mi kit' : 'Encontrar mi kit') : 'Nuevo kit'}
+              </button>
+            )}
 
             <button
               ref={menuBtnRef}
@@ -258,7 +298,7 @@ export default function App() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mobile-drawer__head">
-              <strong>Más secciones</strong>
+              <strong>Más recursos</strong>
               <button
                 type="button"
                 className="icon-btn"
@@ -291,6 +331,57 @@ export default function App() {
         </div>
       )}
 
+      {showWorkflowProgress && (
+        <nav className="workflow-progress" aria-label="Progreso del sistema solar">
+          <div className="workflow-progress__meta">
+            <strong>Tu sistema solar</strong>
+            <span>Etapa {flowStep} de 4</span>
+          </div>
+          <div className="workflow-progress__track" aria-label="Etapas completadas">
+            {([1, 2, 3, 4] as const).map((step) => {
+              const target = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'][step - 1];
+              const labels = ['Necesidades', 'Kits', 'Comprobar', 'Resultado'];
+              const canReturn = step < flowStep;
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  className={`workflow-progress__segment${step <= flowStep ? ' is-complete' : ''}`}
+                  aria-label={`Ir a ${labels[step - 1]}`}
+                  aria-current={step === flowStep ? 'step' : undefined}
+                  disabled={!canReturn}
+                  onClick={() => navigate(target)}
+                />
+              );
+            })}
+          </div>
+          <div className="workflow-progress__labels">
+            {([
+              { label: 'Inicio', target: '/' },
+              { label: 'Necesidades', target: '/necesidades', step: 1 },
+              { label: 'Kits', target: '/recomendar', step: 2 },
+              { label: 'Comprobar', target: '/comprobar', step: 3 },
+              { label: 'Resultado', target: '/resultado-kit', step: 4 },
+            ] as Array<{ label: string; target: string; step?: number }>).map((item) => {
+              const canReturn = item.step === undefined || item.step < flowStep;
+              const isCurrent = item.step === flowStep;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  className={isCurrent ? 'is-current' : ''}
+                  disabled={!canReturn}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  onClick={() => navigate(item.target)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
       {persistenceError && (
         <div className="persistence-notice" role="alert" aria-live="assertive">
           <strong>No se pudieron guardar tus cambios.</strong>
@@ -306,7 +397,10 @@ export default function App() {
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
-            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} />}
+            {route.path === '/necesidades' && <NeedsWizard navigate={navigate} initialProfile={route.perfil ?? undefined} />}
+            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? route.perfil ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} quickProfileId={route.perfil ?? undefined} />}
+            {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} returnPath={safeReturnPath(route.desde) ?? undefined} />}
+            {route.path === '/resultado-kit' && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
             {route.path === '/oferta' && <OfferCheck navigate={navigate} />}
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}

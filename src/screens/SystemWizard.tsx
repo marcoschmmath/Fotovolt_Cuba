@@ -393,7 +393,7 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
         <details className="more-info">
           <summary>Hipótesis de cálculo (para instaladores)</summary>
           <RangeField label="Horas solares pico (HSP)" value={draft.params.hsp} min={2} max={7} step={0.1} display={`${draft.params.hsp.toFixed(1)} h`} hint="Hipótesis de irradiación, no dato medido de tu localidad." onChange={(v) => setParams({ hsp: v })} />
-          <RangeField label="Eficiencia global del sistema" value={draft.params.systemEfficiency} min={0.65} max={0.95} step={0.01} display={`${Math.round(draft.params.systemEfficiency * 100)} %`} onChange={(v) => setParams({ systemEfficiency: v })} />
+          <p className="field__hint">La producción FV no usa un porcentaje global duplicado: se calcula con HSP, NOCT y coeficiente térmico del panel, inclinación, sombras y eficiencia del inversor. Es el mismo modelo conservador que utiliza la simulación.</p>
           <RangeField label="Profundidad de descarga (DoD)" value={draft.params.dod} min={0.4} max={1} step={0.05} display={`${Math.round(draft.params.dod * 100)} %`} onChange={(v) => setParams({ dod: v })} />
           <RangeField label="Eficiencia del inversor" value={draft.params.inverterEfficiency} min={0.7} max={0.98} step={0.01} display={`${Math.round(draft.params.inverterEfficiency * 100)} %`} onChange={(v) => setParams({ inverterEfficiency: v })} />
           <div className="field-grid">

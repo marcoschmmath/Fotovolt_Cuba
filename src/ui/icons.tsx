@@ -1,7 +1,7 @@
 import type { ReactElement, SVGProps } from 'react';
 
 export type IconName =
-  | 'home' | 'calculator' | 'layers' | 'catalog' | 'contact' | 'sun' | 'battery'
+  | 'home' | 'calculator' | 'layers' | 'catalog' | 'contact' | 'shopping-cart' | 'sun' | 'battery'
   | 'inverter' | 'house' | 'solar-panel' | 'check-circle' | 'grid' | 'fridge' | 'ac' | 'tv' | 'router' | 'bulb'
   | 'microwave' | 'stove' | 'rice' | 'pump' | 'fan' | 'washer' | 'plug'
   | 'bolt' | 'clock' | 'shield' | 'check' | 'plus' | 'minus' | 'trash'
@@ -14,6 +14,7 @@ const paths: Record<IconName, ReactElement> = {
   layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /><path d="m3 17 9 5 9-5" /></>,
   catalog: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9.5h18M9 9.5V20" /></>,
   contact: <><path d="M4 5.5h16v13H4z" /><circle cx="12" cy="10" r="2.5" /><path d="M7.5 16.5c.8-1.9 2.4-2.8 4.5-2.8s3.7.9 4.5 2.8" /></>,
+  'shopping-cart': <><circle cx="9" cy="20" r="1.2" /><circle cx="18" cy="20" r="1.2" /><path d="M3 4h2l2.2 11.5h11.2L21 8H6" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19" /></>,
   'solar-panel': <><path d="M4 5h16l2 12H2L4 5Z" /><path d="m9 5-1 12m7-12 1 12M3.5 11h17M12 17v4m-4 0h8" /></>,
   'check-circle': <><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.5 2.5 5.5-6" /></>,

@@ -32,6 +32,14 @@ describe('plantillas de electrodomésticos', () => {
     const phones = templateToAppliance(template!, 'phones');
     expect(phones.quantity).toBe(2);
     expect(phones.schedule).toBe('custom');
+    expect(phones.voltage).toBe(110);
+  });
+
+  it('asigna 220 V por defecto a la climatización y 110 V al resto', () => {
+    const ac = APPLIANCE_TEMPLATES.find((item) => item.name === 'Split inverter')!;
+    const fridge = APPLIANCE_TEMPLATES.find((item) => item.name === 'Nevera')!;
+    expect(templateToAppliance(ac, 'ac').voltage).toBe(220);
+    expect(templateToAppliance(fridge, 'fridge').voltage).toBe(110);
   });
 
   it('crea identificadores únicos por equipo añadido', () => {

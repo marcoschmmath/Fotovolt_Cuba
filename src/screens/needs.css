@@ -1,0 +1,74 @@
+.needs-page {
+  display: grid;
+  gap: 1.15rem;
+  width: min(100%, 42rem);
+  margin-inline: auto;
+  padding: 1rem 0 calc(var(--nav-h) + 1.25rem);
+}
+.needs-page__intro { display: grid; gap: .55rem; }
+.needs-page__intro h1 {
+  margin: 0;
+  max-width: 19ch;
+  font-family: var(--font-body);
+  font-size: clamp(1.8rem, 8vw, 2.55rem);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+}
+.needs-page__intro p, .needs-page__note { margin: 0; color: var(--muted); line-height: 1.5; }
+.needs-options { display: grid; gap: .65rem; }
+.needs-option {
+  display: grid;
+  grid-template-columns: 2.8rem minmax(0, 1fr) 1.5rem;
+  gap: .75rem;
+  align-items: start;
+  width: 100%;
+  min-height: 6.3rem;
+  padding: .95rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.needs-option.is-selected {
+  border: 2px solid var(--primary);
+  padding: calc(.95rem - 1px);
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.needs-option__icon {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: .9rem;
+  background: var(--selected);
+  color: var(--primary);
+}
+.needs-option__copy { display: grid; gap: .2rem; min-width: 0; }
+.needs-option__copy strong { font-size: 1.05rem; }
+.needs-option__copy > span { font-size: .9rem; line-height: 1.35; }
+.needs-option__copy small { color: var(--muted); line-height: 1.4; }
+.needs-option__choice { color: var(--muted); }
+.needs-option.is-selected .needs-option__choice { color: var(--primary); }
+.needs-page__footer {
+  position: sticky;
+  bottom: calc(var(--nav-h) + .4rem);
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr);
+  gap: .55rem;
+  padding: .65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .10);
+}
+@media (max-width: 22rem) {
+  .needs-page__footer { grid-template-columns: 1fr; }
+}
+@media (min-width: 48rem) {
+  .needs-page { padding-top: 2rem; }
+  .needs-option { min-height: 5.2rem; }
+}

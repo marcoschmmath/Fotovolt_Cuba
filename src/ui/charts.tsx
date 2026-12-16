@@ -106,43 +106,81 @@ function formatKw(kw: number): string {
 }
 
 interface InverterPowerChartProps {
-  intervals: ReadonlyArray<Pick<IntervalResult, 'servedW' | 'gridToLoadW'>>;
+  intervals: ReadonlyArray<
+    Pick<IntervalResult, 'servedW' | 'gridToLoadW'> &
+    Partial<Pick<IntervalResult, 'peakDemandW' | 'peakDemandAtHour'>>
+  >;
   ratedW: number;
+  surgeW?: number;
+  surgeSeconds?: number;
+  designPeakW?: number;
+  designPeakAtHour?: number;
   startHour?: number;
 }
 
-export function InverterPowerChart({ intervals, ratedW, startHour = 8 }: InverterPowerChartProps) {
+export function InverterPowerChart({
+  intervals,
+  ratedW,
+  surgeW = 0,
+  surgeSeconds,
+  designPeakW = 0,
+  designPeakAtHour,
+  startHour = 8,
+}: InverterPowerChartProps) {
   const id = useId();
   const durationHours = 24;
   const left = 54;
   const top = 10;
   const x = (fraction: number) => left + fraction * (CHART_W - left);
+  // La curva continua es el aporte medio dentro del intervalo. La discontinua
+  // conserva el mayor consumo simultáneo instantáneo sin diluir usos cortos.
   const powerKw = intervals.map(({ servedW, gridToLoadW }) => Math.max(0, servedW - gridToLoadW) / 1000);
   const peakKw = Math.max(0, ...powerKw);
   const peakIndex = powerKw.indexOf(peakKw);
+  const demandKw = intervals.map((interval) => Math.max(0, interval.peakDemandW ?? 0) / 1000);
+  const hasInstantaneousDemand = intervals.some((interval) => interval.peakDemandW !== undefined);
+  const maxDemandKw = hasInstantaneousDemand ? Math.max(0, ...demandKw) : 0;
+  const demandPeakIndex = demandKw.indexOf(maxDemandKw);
+  const demandPeakHour = demandPeakIndex >= 0 && maxDemandKw > 0
+    ? formatHour(intervals[demandPeakIndex].peakDemandAtHour ?? startHour + (demandPeakIndex / Math.max(1, intervals.length)) * durationHours)
+    : undefined;
+  const demandPeakFraction = demandPeakIndex >= 0 && maxDemandKw > 0
+    ? typeof intervals[demandPeakIndex].peakDemandAtHour === 'number'
+      ? (((intervals[demandPeakIndex].peakDemandAtHour! - startHour) % 24) + 24) % 24 / 24
+      : demandPeakIndex / Math.max(1, intervals.length)
+    : 0;
   const nominalKw = Math.max(0, ratedW) / 1000;
+  const surgeLimitKw = Math.max(0, surgeW) / 1000;
+  const designPeakKw = Math.max(0, designPeakW) / 1000;
+  const designPeakHour = typeof designPeakAtHour === 'number' && designPeakKw > 0
+    ? formatHour(designPeakAtHour)
+    : undefined;
+  const designPeakFraction = designPeakHour
+    ? (((designPeakAtHour! - startHour) % 24) + 24) % 24 / 24
+    : 0;
 
-  // Usa divisiones legibles en kW y deja espacio por encima de ambas líneas.
-  const targetStep = (Math.max(peakKw, nominalKw, 1) * 1.08) / 4;
+  // La escala incluye la demanda y ambos límites del fabricante.
+  const targetStep = (Math.max(peakKw, maxDemandKw, designPeakKw, nominalKw, surgeLimitKw, 1) * 1.08) / 4;
   const magnitude = 10 ** Math.floor(Math.log10(targetStep));
   const tickStep = ([1, 2, 2.5, 5, 10].find((step) => step * magnitude >= targetStep) ?? 10) * magnitude;
   const tickCount = Math.ceil((targetStep * 4) / tickStep);
   const maxKw = tickCount * tickStep;
   const y = (kw: number) => CHART_H - (kw / maxKw) * (CHART_H - top);
 
-  // El último valor ocupa su intervalo completo, sin interpolar ni unirlo al del día siguiente.
-  const steps = powerKw.flatMap((kw, i) => [
-    [x(i / powerKw.length), y(kw)],
-    [x((i + 1) / powerKw.length), y(kw)],
+  const toSteps = (values: number[]) => values.flatMap((kw, i) => [
+    [x(i / Math.max(1, values.length)), y(kw)],
+    [x((i + 1) / Math.max(1, values.length)), y(kw)],
   ] as const);
-  const peakHour = peakKw > 0 ? formatHour(startHour + (peakIndex / powerKw.length) * durationHours) : undefined;
+  const steps = toSteps(powerKw);
+  const demandSteps = hasInstantaneousDemand ? toSteps(demandKw) : [];
+  const peakHour = peakKw > 0 ? formatHour(startHour + (peakIndex / Math.max(1, powerKw.length)) * durationHours) : undefined;
 
   return (
     <div className="chart">
       <svg
         viewBox={`0 0 ${CHART_W} ${CHART_H + 22}`}
         role="img"
-        aria-label={`Potencia CA suministrada a los consumos por FV y batería desde ${formatHour(startHour)} hasta ${formatHour(startHour + durationHours)} del día siguiente`}
+        aria-label={`Aporte medio, demanda instantánea y pico de diseño desde ${formatHour(startHour)} hasta ${formatHour(startHour + durationHours)} del día siguiente`}
         aria-describedby={`${id}-summary`}
       >
         <defs>
@@ -162,8 +200,12 @@ export function InverterPowerChart({ intervals, ratedW, startHour = 8 }: Inverte
         })}
         {steps.length > 0 && <path d={areaPath(steps)} fill={`url(#${id}-fill)`} />}
         <line x1={left} x2={CHART_W} y1={y(nominalKw)} y2={y(nominalKw)} className="chart__limit" />
+        {surgeLimitKw > 0 && <line x1={left} x2={CHART_W} y1={y(surgeLimitKw)} y2={y(surgeLimitKw)} className="chart__limit chart__limit--surge" />}
         {steps.length > 0 && <path d={toPath(steps)} className="chart__line chart__line--pv" />}
-        {peakHour && <circle cx={x(peakIndex / powerKw.length)} cy={y(peakKw)} r="3.5" fill="var(--solar-line)" />}
+        {demandSteps.length > 0 && <path d={toPath(demandSteps)} className="chart__line chart__line--demand" />}
+        {peakHour && <circle cx={x(peakIndex / Math.max(1, powerKw.length))} cy={y(peakKw)} r="3.5" fill="var(--solar-line)" />}
+        {demandPeakHour && <circle cx={x(demandPeakFraction)} cy={y(maxDemandKw)} r="4" fill="var(--demand)" />}
+        {designPeakHour && <circle cx={x(designPeakFraction)} cy={y(designPeakKw)} r="5" fill="var(--alert-ink)" stroke="var(--surface)" strokeWidth="1.5" />}
         {[0, 6, 12, 18, durationHours].map((hour) => (
           <text key={hour} x={x(hour / durationHours)} y={CHART_H + 16} className="chart__axis" textAnchor={hour === 0 ? 'start' : hour === durationHours ? 'end' : 'middle'}>
             {formatHour(startHour + hour)}
@@ -171,9 +213,13 @@ export function InverterPowerChart({ intervals, ratedW, startHour = 8 }: Inverte
         ))}
       </svg>
       <div className="chart__legend" id={`${id}-summary`}>
-        <span><i className="dot dot--solar" aria-hidden="true" /> FV + batería a consumos</span>
-        <span><i className="dot dot--limit" aria-hidden="true" /> Límite nominal: {formatKw(nominalKw)}</span>
-        <span>{powerKw.length ? `Pico: ${formatKw(peakKw)}${peakHour ? ` a las ${peakHour}` : ''}` : 'Sin datos de potencia'}</span>
+        <span><i className="dot dot--solar" aria-hidden="true" /> FV + batería (media por intervalo)</span>
+        {hasInstantaneousDemand && <span><i className="dot dot--demand" aria-hidden="true" /> Demanda simultánea (pico de funcionamiento)</span>}
+        <span><i className="dot dot--limit" aria-hidden="true" /> Potencia continua: {formatKw(nominalKw)}</span>
+        {surgeLimitKw > 0 && <span><i className="dot dot--surge" aria-hidden="true" /> Sobrecarga ficha: {formatKw(surgeLimitKw)}{surgeSeconds ? ` durante ${surgeSeconds} s` : ''}</span>}
+        <span>{powerKw.length ? `Pico medio FV + batería: ${formatKw(peakKw)}${peakHour ? ` a las ${peakHour}` : ''}` : 'Sin datos de potencia aportada'}</span>
+        {hasInstantaneousDemand && <span>{demandPeakHour ? `Pico de funcionamiento: ${formatKw(maxDemandKw)} a las ${demandPeakHour}` : 'Sin demanda instantánea'}</span>}
+        {designPeakHour && <span>Pico de diseño con arranques: {formatKw(designPeakKw)} a las {designPeakHour}</span>}
       </div>
     </div>
   );

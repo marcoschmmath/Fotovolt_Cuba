@@ -41,6 +41,63 @@ describe('compatibilidad del inversor', () => {
     expect(check.diagnostics.some((d) => d.code === 'INV_SURGE')).toBe(true);
   });
 
+  it('comprueba la duración del pico cuando la carga supera la potencia continua', () => {
+    const surgeProfiles = [{ runningW: 1500, surges: [
+      { id: 'pump', extraW: 3000, durationSeconds: 2 },
+      { id: 'blender', extraW: 1200, durationSeconds: 0.5 },
+    ] }];
+    const tooShort = checkInverterCompatibility({ ...base, continuousW: 1500, peakW: 5700, surgeProfiles, inverter: inverter({ ratedW: 3000, surgeW: 6000, surgeSeconds: 1.5 }) });
+    const enoughTime = checkInverterCompatibility({ ...base, continuousW: 1500, peakW: 5700, surgeProfiles, inverter: inverter({ ratedW: 3000, surgeW: 6000, surgeSeconds: 2.5 }) });
+    expect(tooShort.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION' && item.level === 'error')).toBe(true);
+    expect(enoughTime.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION')).toBe(false);
+
+    // Si la bomba sola no supera ratedW, la sobrecarga dura sólo mientras
+    // coincide con la licuadora (0,5 s), no los 2 s de la bomba.
+    const overlapOnly = checkInverterCompatibility({
+      ...base,
+      continuousW: 1500,
+      peakW: 5700,
+      surgeProfiles,
+      inverter: inverter({ ratedW: 5000, surgeW: 6000, surgeSeconds: 0.75 }),
+    });
+    const overlapTooShort = checkInverterCompatibility({
+      ...base,
+      continuousW: 1500,
+      peakW: 5700,
+      surgeProfiles,
+      inverter: inverter({ ratedW: 5000, surgeW: 6000, surgeSeconds: 0.25 }),
+    });
+    expect(overlapOnly.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION')).toBe(false);
+    expect(overlapTooShort.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION' && item.level === 'error')).toBe(true);
+  });
+
+  it('separa la reserva heurística del límite físico de potencia continua', () => {
+    const atBoundary = checkInverterCompatibility({
+      ...base,
+      continuousW: 2000,
+      inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
+    });
+    const aboveReserve = checkInverterCompatibility({
+      ...base,
+      continuousW: 2001,
+      inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
+    });
+    const physicalOverload = checkInverterCompatibility({
+      ...base,
+      continuousW: 2501,
+      inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
+    });
+
+    expect(atBoundary.diagnostics.some((item) => item.code === 'INV_CONTINUOUS_RESERVE')).toBe(false);
+    expect(aboveReserve.compatible).toBe(true);
+    // El aviso es una heurística de recomendación; la ficha sigue verificada.
+    expect(aboveReserve.status).toBe('verified');
+    expect(aboveReserve.diagnostics.some((item) => item.code === 'INV_CONTINUOUS_RESERVE' && item.level === 'warning')).toBe(true);
+    expect(aboveReserve.diagnostics.some((item) => item.code === 'INV_RATED')).toBe(false);
+    expect(physicalOverload.compatible).toBe(false);
+    expect(physicalOverload.diagnostics.some((item) => item.code === 'INV_RATED' && item.level === 'error')).toBe(true);
+  });
+
   it('acepta un banco LiFePO₄ de 51,2 V en un inversor de 48 V', () => {
     const check = checkInverterCompatibility({ ...base, battery: inverterBattery51() });
     expect(check.diagnostics.some((d) => d.code === 'BATT_VOLTAGE')).toBe(false);

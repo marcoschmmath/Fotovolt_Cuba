@@ -85,7 +85,7 @@ export function assessBlackout(
  *
  * Para aceptar un kit se deben superar TODOS los 24 horarios de retorno de
  * red (3 h disponibles, con inicio cada hora), no una mediana ni una muestra.
- * En el nivel blackout se añade además el día completo sin red.
+ * El día completo sin red se añade sólo cuando la opción de autonomía lo exige.
  */
 export function createRequirement(household: HouseholdProfile, params: DesignParams, requireBlackout: boolean) {
   const returnScenarios = gridReturnScenarios(params);

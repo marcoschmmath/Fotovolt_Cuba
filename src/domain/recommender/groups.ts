@@ -4,7 +4,7 @@
  */
 import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../household/tiers';
 import type { Kit } from './meets';
-import type { Recommendation } from './recommend';
+import { recommendationKits, type Recommendation } from './recommend';
 
 export interface RecommendationGroup {
   /** Niveles que comparten este resultado, del más pequeño al más grande. */
@@ -16,9 +16,17 @@ export interface RecommendationGroup {
 export const kitKey = (kit: Kit): string =>
   [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
 
+export const kitModelKey = (kit: Kit): string =>
+  [kit.panel.id, kit.battery.id, kit.inverter.id].join('|');
+
 function sameOutcome(a: Recommendation, b: Recommendation): boolean {
-  if (a.kit && b.kit) return kitKey(a.kit) === kitKey(b.kit);
-  if (!a.kit && !b.kit) return a.reason === b.reason;
+  const aKits = recommendationKits(a);
+  const bKits = recommendationKits(b);
+  if (aKits.length && bKits.length) {
+    return aKits.length === bKits.length &&
+      aKits.every((kit, index) => kitKey(kit) === kitKey(bKits[index]));
+  }
+  if (!aKits.length && !bKits.length) return a.reason === b.reason;
   return false;
 }
 

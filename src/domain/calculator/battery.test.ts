@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autonomyHours, batteryCountFor, batteryPack, requiredBatteryNominalKwh } from './battery';
+import { autonomyHours, batteryCountFor, batteryPack, maxBatteryCountForDailyConsumption, requiredBatteryNominalKwh } from './battery';
 import { analyzeEnergy } from './energy';
 import { appliance, battery, params } from '../../test/fixtures';
 
@@ -38,5 +38,17 @@ describe('dimensionamiento de baterías', () => {
     const big = batteryPack(battery({ nominalKwh: 5 }), 3, p);
     expect(autonomyHours(big, 500, p)).toBeCloseTo(autonomyHours(small, 500, p) * 3, 6);
     expect(autonomyHours(small, 1000, p)).toBeLessThan(autonomyHours(small, 500, p));
+  });
+
+  it('limita el banco estándar a una jornada de consumo en energía AC útil', () => {
+    const p = params({ dod: 0.8, minSoc: 0.2 });
+    const module = battery({ nominalKwh: 10, dod: 0.8, dischargeEff: 0.9 });
+    const inverterEfficiency = 0.9;
+    const usableAcPerModule = 10 * 0.8 * 0.9 * 0.9;
+
+    expect(maxBatteryCountForDailyConsumption(usableAcPerModule * 2, module, inverterEfficiency, p)).toBe(2);
+    expect(maxBatteryCountForDailyConsumption(usableAcPerModule * 1.999, module, inverterEfficiency, p)).toBe(1);
+    expect(maxBatteryCountForDailyConsumption(usableAcPerModule * 0.999, module, inverterEfficiency, p)).toBe(0);
+    expect(maxBatteryCountForDailyConsumption(0, module, inverterEfficiency, p)).toBe(0);
   });
 });

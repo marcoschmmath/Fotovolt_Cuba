@@ -50,8 +50,29 @@ export const DEFAULT_PARAMS: DesignParams = {
   gridMaxPowerW: DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W,
 };
 
-export function solarFromParams(params: DesignParams): SolarInputs {
+/** Aplica los coeficientes térmicos específicos de un módulo a un perfil solar. */
+export function solarForPanel(
+  solar: SolarInputs,
+  panel?: Pick<PanelSpec, 'noct' | 'tempCoeffPmpp'> | null,
+): SolarInputs {
   return {
+    ...solar,
+    noct: panel && panel.noct > 0 ? panel.noct : solar.noct,
+    tempCoeffPmpp: panel && panel.tempCoeffPmpp !== 0
+      ? panel.tempCoeffPmpp
+      : solar.tempCoeffPmpp,
+  };
+}
+
+/**
+ * Combina hipótesis ambientales editables con datos térmicos de la ficha del
+ * panel; así la simulación usa los mismos coeficientes que la comprobación FV.
+ */
+export function solarFromParams(
+  params: DesignParams,
+  panel?: Pick<PanelSpec, 'noct' | 'tempCoeffPmpp'> | null,
+): SolarInputs {
+  return solarForPanel({
     hsp: params.hsp,
     sunrise: 6,
     sunset: 18,
@@ -60,7 +81,7 @@ export function solarFromParams(params: DesignParams): SolarInputs {
     tempCoeffPmpp: params.tempCoeffPmpp,
     tiltFactor: params.tiltFactor,
     shading: params.shading,
-  };
+  }, panel);
 }
 
 /**

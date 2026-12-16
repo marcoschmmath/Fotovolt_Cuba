@@ -41,6 +41,8 @@ export interface Appliance {
   priority: Priority;
   /** Factor de arranque: 1 = sin pico, 3-6 típico en motores y compresores. */
   surgeFactor: number;
+  /** Duración de arranque orientativa asignada por tipo de equipo; nunca se pide al usuario. */
+  surgeDurationSeconds?: number;
   /** Fracción del tiempo activo en la que el equipo consume su potencia nominal. */
   dutyCycle: number;
   profile: LoadProfileKind;
@@ -108,6 +110,8 @@ export interface PanelSpec {
   currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
+  /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
+  isDemo?: boolean;
   isReference?: boolean;
   note?: string;
 }
@@ -148,6 +152,8 @@ export interface InverterSpec {
   currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
+  /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
+  isDemo?: boolean;
   isReference?: boolean;
   note?: string;
 }
@@ -171,6 +177,8 @@ export interface BatterySpec {
   currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
+  /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
+  isDemo?: boolean;
   isReference?: boolean;
   note?: string;
 }
@@ -186,6 +194,7 @@ export interface DesignParams {
   dayStart: number;
   dayEnd: number;
   hsp: number;
+  /** @deprecated Conservado para leer instalaciones antiguas; el dimensionamiento FV usa pérdidas explícitas del simulador. */
   systemEfficiency: number;
   inverterEfficiency: number;
   safetyFactor: number;
@@ -246,6 +255,17 @@ export interface IntervalResult {
   hour: number;
   /** Cargas que el perfil considera activas/programadas durante este intervalo. */
   activeLoads: Array<{
+    id: string;
+    name: string;
+    powerW: number;
+    kind: 'appliance' | 'cooking';
+  }>;
+  /** Máxima potencia solicitada por cargas que coinciden dentro de este intervalo (W, no promedio). */
+  peakDemandW?: number;
+  /** Hora civil exacta del pico instantáneo, en [0, 24). */
+  peakDemandAtHour?: number;
+  /** Equipos y potencias que componen el máximo simultáneo del intervalo. */
+  peakDemandLoads?: Array<{
     id: string;
     name: string;
     powerW: number;
@@ -326,7 +346,19 @@ export interface SimulationTotals {
   maxDemandW: number;
   finalSoc: number;
   minSoc: number;
+  /** Envolvente máxima de funcionamiento + márgenes de arranque coincidentes (W). */
   peakSurgeW: number;
+  /** Hora civil en que se alcanza la envolvente de diseño, si hay cargas. */
+  peakSurgeAtHour?: number;
+  /** Equipos y contribución al pico de diseño; no equivale a una medición de arranque real. */
+  peakSurgeLoads?: Array<{
+    id: string;
+    name: string;
+    kind: 'appliance' | 'cooking';
+    runningW: number;
+    surgeExtraW: number;
+    surgeW: number;
+  }>;
 }
 
 export interface Diagnostic {

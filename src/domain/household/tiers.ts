@@ -1,12 +1,13 @@
 import { effectivePriority, isNightEssential, type HouseholdProfile } from './types';
 
-/** Niveles de recomendación: qué parte de la casa debe sostener el kit. */
+/** Niveles de cobertura: qué parte de la casa debe sostener el kit.
+ * El nivel `blackout` también exige cubrir una jornada completa de 24 h sin red. */
 export type RecommendationTierId = 'essential' | 'normal' | 'blackout';
 
 export const TIER_INFO: Record<RecommendationTierId, { label: string; description: string }> = {
   essential: { label: 'Lo imprescindible', description: 'Equipos críticos, lo que marcaste para la noche y las comidas imprescindibles.' },
-  normal: { label: 'Casa normal', description: 'Equipos críticos e importantes y todas tus comidas. Deja fuera lo opcional.' },
-  blackout: { label: 'Todo, aun sin corriente', description: 'Todos tus equipos y comidas, incluso un día entero sin corriente.' },
+  normal: { label: 'Rutina diaria', description: 'Equipos críticos e importantes y las comidas que necesitas mantener.' },
+  blackout: { label: '24 horas sin red', description: 'Todos los equipos y comidas seleccionados, con una prueba adicional de funcionamiento durante 24 h continuas sin conexión a la red.' },
 };
 
 export const TIER_IDS: RecommendationTierId[] = ['essential', 'normal', 'blackout'];

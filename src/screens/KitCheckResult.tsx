@@ -1,0 +1,296 @@
+import { EquipmentBoundary } from '../app/EquipmentBoundary';
+import { useApp } from '../app/AppContext';
+import type { Recommendation } from '../domain/recommender/recommend';
+import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
+import { uid } from '../domain/persistence/storage';
+import type { Kit } from '../domain/recommender/meets';
+import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
+import { Icon } from '../ui/icons';
+import { ScreenHeading } from '../ui/ScreenHeading';
+import { KitCard } from './recommendations/KitCard';
+import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
+import './kit-check.css';
+import './recommendations/kits.css';
+
+function SelectedKit({ kit }: { kit: Kit }) {
+  return (
+    <section className="kit-check-selected" aria-label="Equipos de tu kit">
+      <div className="kit-check-selected__head">
+        <span className="eyebrow">Equipos de tu kit</span>
+        <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
+      </div>
+      <div className="kit-check-selected__items">
+        <article className="kit-check-equipment kit-check-equipment--inverter">
+          <div className="kit-check-equipment__top">
+            <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
+            <span className="kit-check-equipment__category">Inversor</span>
+            <span className="kit-check-equipment__quantity">1 unidad</span>
+          </div>
+          <div className="kit-check-equipment__details">
+            <strong>{kit.inverter.brand} {kit.inverter.model}</strong>
+            <span className="kit-check-equipment__value">{fmtW(kit.inverter.ratedW)}</span>
+            <span className="kit-check-equipment__caption">Potencia nominal</span>
+          </div>
+        </article>
+        <article className="kit-check-equipment kit-check-equipment--battery">
+          <div className="kit-check-equipment__top">
+            <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
+            <span className="kit-check-equipment__category">Batería</span>
+            <span className="kit-check-equipment__quantity">{kit.batteryCount} {kit.batteryCount === 1 ? 'unidad' : 'unidades'}</span>
+          </div>
+          <div className="kit-check-equipment__details">
+            <strong>{kit.battery.brand} {kit.battery.model}</strong>
+            <span className="kit-check-equipment__value">{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh</span>
+            <span className="kit-check-equipment__caption">Almacenamiento total</span>
+          </div>
+        </article>
+        <article className="kit-check-equipment kit-check-equipment--solar">
+          <div className="kit-check-equipment__top">
+            <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
+            <span className="kit-check-equipment__category">Paneles solares</span>
+            <span className="kit-check-equipment__quantity">{kit.panelCount} {kit.panelCount === 1 ? 'panel' : 'paneles'}</span>
+          </div>
+          <div className="kit-check-equipment__details">
+            <strong>{kit.panel.brand} {kit.panel.model}</strong>
+            <span className="kit-check-equipment__value">{fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp</span>
+            <span className="kit-check-equipment__caption">{fmtW(kit.panel.powerW)} por panel</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  );
+}
+function KitCheckResultView({
+  navigate,
+  installationId,
+  fromPath,
+}: {
+  navigate: (path: string) => void;
+  installationId?: string;
+  fromPath: string;
+}) {
+  const { state, kitCheckResult, patch, setKitCheckResult } = useApp();
+  const system = state.installations.find((item) => item.id === installationId) ?? null;
+  const household = system
+    ? state.households.find((item) => item.id === system.householdProfileId) ?? null
+    : null;
+  const panel = system ? state.panels.find((item) => item.id === system.panelId) ?? null : null;
+  const battery = system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null;
+  const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
+
+  if (!kitCheckResult || !system || !household || !panel || !battery || !inverter) {
+    return (
+      <div className="stack kit-check-result-screen">
+        <Note level="warning" title="No encontramos una comprobación reciente">
+          Abre de nuevo el kit y ejecuta la comprobación. El resultado se mantiene durante esta sesión.
+        </Note>
+        <Button full onClick={() => navigate(system ? `/comprobar?id=${system.id}` : '/necesidades')}>
+          Volver a comprobar
+        </Button>
+      </div>
+    );
+  }
+
+  const kit: Kit = {
+    panel,
+    panelCount: system.panelCount,
+    battery,
+    batteryCount: system.batteryCount,
+    inverter,
+  };
+  const alternativeGroups = kitCheckResult.kind === 'failed'
+    ? groupRecommendations(kitCheckResult.recommendations)
+      .filter(({ result }) => result.kit && kitKey(result.kit) !== kitKey(kit))
+    : [];
+  const [featuredAlternative, ...otherAlternatives] = alternativeGroups;
+  const contact = PUBLIC_INSTALLER_CONTACT;
+
+  function checkPath() {
+    return `/comprobar?id=${system!.id}&desde=${encodeURIComponent(fromPath)}`;
+  }
+
+  function chooseAlternative(recommendation: Recommendation) {
+    if (!recommendation.kit) return;
+    const alternative = recommendation.kit;
+    const id = uid('inst');
+    const now = new Date().toISOString();
+    patch((current) => ({
+      installations: [
+        ...current.installations,
+        {
+          id,
+          householdProfileId: household!.id,
+          name: 'Kit ajustado a mi casa',
+          panelId: alternative.panel.id,
+          panelCount: alternative.panelCount,
+          batteryId: alternative.battery.id,
+          batteryCount: alternative.batteryCount,
+          inverterId: alternative.inverter.id,
+          installationType: 'hybrid' as const,
+          params: system!.params,
+          origin: 'user' as const,
+          recommendationTier: recommendation.tier,
+          requireBlackout: system!.requireBlackout ?? system!.recommendationTier === 'blackout',
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      activeHouseholdId: household!.id,
+      activeInstallationId: id,
+    }));
+    setKitCheckResult(null);
+    navigate(`/comprobar?id=${id}&desde=${encodeURIComponent(fromPath)}`);
+  }
+
+  const contactActions = phoneConfigured(contact.phone) ? (
+    <div className="kit-check-contact__actions">
+      <a className="btn btn--primary" href={whatsappHref(contact.phone)} target="_blank" rel="noreferrer">
+        <Icon name="whatsapp" size={18} /> Contactar por WhatsApp
+      </a>
+      <a className="btn btn--outline" href={telHref(contact.phone)}>
+        <Icon name="phone" size={18} /> Llamar al instalador
+      </a>
+    </div>
+  ) : (
+    <Button full onClick={() => navigate('/contacto')}>Contactar al instalador</Button>
+  );
+
+  const title = kitCheckResult.kind === 'passed'
+    ? '¡Tu kit es compatible con los equipos seleccionados!'
+    : kitCheckResult.kind === 'failed'
+      ? 'Este kit necesita una configuración diferente'
+      : 'No pudimos comprobar el kit';
+  const description = kitCheckResult.kind === 'passed'
+    ? 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
+    : kitCheckResult.kind === 'failed'
+      ? 'La configuración seleccionada no cubre todas las necesidades del nivel elegido.'
+      : 'Se produjo un problema durante el cálculo.';
+
+  return (
+    <div className="stack kit-check-result-screen">
+      <ScreenHeading
+        label={kitCheckResult.kind === 'passed' ? 'TU KIT SOLAR' : kitCheckResult.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
+        icon={kitCheckResult.kind === 'passed' ? 'check-circle' : 'warning'}
+        title={title}
+      >
+        {description}
+      </ScreenHeading>
+
+      <SelectedKit kit={kit} />
+
+      {kitCheckResult.kind === 'passed' && (
+        <section className="kit-check-result kit-check-result--passed" aria-live="polite">
+          <div className="kit-check-result__summary">
+            <span className="kit-check-result__icon" aria-hidden="true">✓</span>
+            <div>
+              <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
+                ? '¡Tu hogar puede contar con 24 horas de respaldo!'
+                : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
+              <div className="kit-check-result__metrics">
+                <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
+                <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.continuousW)}</strong></div>
+                <div><span>Pico de diseño con arranques</span><strong>{fmtW(kitCheckResult.peakW)}</strong></div>
+              </div>
+            </div>
+          </div>
+          {!kitCheckResult.blackoutPassed && (
+            <p className="kit-check-result__autonomy-note">
+              Si deseas más autonomía durante apagones prolongados, podemos valorar una batería de mayor capacidad.
+            </p>
+          )}
+          <Note level="info">
+            Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.
+          </Note>
+          <section className="kit-check-contact" aria-label="Contacto del instalador">
+            <div className="kit-check-contact__intro">
+              <span className="kit-check-contact__eyebrow">¿Listo para dar el siguiente paso?</span>
+              <h2>Instalemos tu sistema solar</h2>
+              <p>Te ayudamos a revisar los equipos y preparar la instalación para tu vivienda.</p>
+            </div>
+            <div className="kit-check-contact__identity">
+              <img src={import.meta.env.BASE_URL + 'images/chavez-mark.webp'} width={256} height={112} alt={`Logo de ${contact.businessName}`} />
+              <div className="kit-check-contact__brand-copy">
+                <strong>{contact.businessName}</strong>
+                <span>Instalación y asesoramiento fotovoltaico</span>
+                <small>{contact.installerName} · {contact.zones}</small>
+              </div>
+            </div>
+            {contactActions}
+          </section>
+        </section>
+      )}
+
+      {kitCheckResult.kind === 'failed' && (
+        <>
+          <section className="kit-check-result kit-check-result--failed" aria-live="polite">
+            <strong>Necesita una configuración diferente</strong>
+            <p>{kitCheckResult.reason}</p>
+          </section>
+
+          {featuredAlternative && featuredAlternative.result.kit && (
+            <section className="kit-check-result-alternative" aria-labelledby="kit-check-alternative-title">
+              <h2 id="kit-check-alternative-title">Una alternativa que puede ajustarse mejor</h2>
+              <KitCard
+                feature
+                kit={featuredAlternative.result.kit}
+                title={groupTitle(featuredAlternative.tiers)}
+                onSelect={() => chooseAlternative(featuredAlternative.result)}
+              />
+            </section>
+          )}
+
+          {otherAlternatives.length > 0 && (
+            <details className="kit-check-result__more">
+              <summary>Ver otras alternativas ({otherAlternatives.length})</summary>
+              <ul className="rec-kit-list">
+                {otherAlternatives.map(({ tiers, result }) => result.kit && (
+                  <li key={kitKey(result.kit)}>
+                    <KitCard
+                      kit={result.kit}
+                      title={groupTitle(tiers)}
+                      onSelect={() => chooseAlternative(result)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {!featuredAlternative && (
+            <Note level="warning">
+              {kitCheckResult.recommendations.find((item) => item.reason)?.reason ??
+                'No encontramos en el catálogo una configuración que supere las comprobaciones actuales.'}
+            </Note>
+          )}
+        </>
+      )}
+
+      {kitCheckResult.kind === 'error' && (
+        <section className="kit-check-result" aria-live="assertive">
+          <p>{kitCheckResult.message}</p>
+          <Button full onClick={() => navigate(checkPath())}>Volver a comprobar</Button>
+        </section>
+      )}
+
+      <section className="kit-check-result-navigation" aria-label="Qué quieres hacer ahora">
+        <div className="kit-check-result-navigation__heading">
+          <strong>Tu siguiente paso</strong>
+          <span>Continúa explorando o ajusta tu selección.</span>
+        </div>
+        <Button full icon="grid" onClick={() => navigate(`/resultado?id=${system.id}`)}>
+          Ver gráficas y detalles del sistema
+        </Button>
+        {kitCheckResult.kind !== 'error' && (
+          <div className="kit-check-result-navigation__secondary">
+            <Button full variant="outline" onClick={() => navigate(checkPath())}>Modificar equipos</Button>
+            <Button full variant="quiet" onClick={() => navigate(fromPath)}>Volver a los kits</Button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function KitCheckResultScreen(props: Parameters<typeof KitCheckResultView>[0]) {
+  return <EquipmentBoundary><KitCheckResultView {...props} /></EquipmentBoundary>;
+}

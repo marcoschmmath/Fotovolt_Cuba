@@ -3,7 +3,7 @@ import { electricalDemand } from '../calculator/loads';
 import type { DesignParams } from '../core/types';
 import { householdForTier } from '../household/tiers';
 import type { HouseholdProfile } from '../household/types';
-import { kitKey } from './groups';
+import { kitKey, kitModelKey } from './groups';
 import { kitPrice } from './kitPrice';
 import { assessBlackout, createRequirement, type Kit } from './meets';
 import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, type CatalogInput, type Recommendation, type RecommendedKit } from './recommend';
@@ -11,9 +11,9 @@ import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, t
 export type KitChoice = Pick<Recommendation, 'tier'> & { kit: RecommendedKit };
 
 // Define qué tamaños merece la pena comparar, no qué kits son técnicamente válidos.
-const MAX_SIZE_CHANGE = 0.25;
+/** LÍMITE DE PRESENTACIÓN: máximo de tarjetas adicionales, no límite físico. */
 const MAX_OPTIONS = 6;
-const models = ({ inverter, battery, panel }: Kit) => JSON.stringify([inverter.id, battery.id, panel.id]);
+const models = (kit: Kit) => kitModelKey(kit);
 const relativeDifference = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
 
 /** Candidatos del mismo nivel, más cercanos primero. Cede el turno cada pocas comprobaciones. */
@@ -23,34 +23,37 @@ export function* alternativeSearch(
   params: DesignParams,
   reference: KitChoice,
   omitted: ReadonlySet<string> = new Set(),
+  omittedModels: ReadonlySet<string> = new Set(),
 ): Generator<void, KitChoice[]> {
   const { tier, kit: main } = reference;
   const profile = householdForTier(household, tier);
   const size = kitSize(main);
   const eligible = eligibleCatalog(catalog);
-  const candidates = electricalCandidates(profile, {
-    ...eligible,
-    inverters: eligible.inverters.filter(({ ratedW }) => relativeDifference(ratedW, size.inverterW) <= MAX_SIZE_CHANGE),
-  }, params, () => 0);
+  // La alternativa no debe limitarse a equipos ±25 % del kit fallido:
+  // precisamente puede ser necesario saltar de 1 kW a 3 kW o usar una
+  // batería de mayor capacidad para evitar paralelizar muchos módulos.
+  // No existe un límite de kW por nivel de cobertura. La generación aplica
+  // las mismas restricciones físicas y heurísticas estándar que la búsqueda principal.
+  const candidates = electricalCandidates(profile, eligible, params, () => 0);
 
+  // HEURÍSTICA DE ALTERNATIVAS: ordenar por balance diario orientativo y cercanía
+  // (en potencias nominales) al kit principal; no calcula ni sustituye la frontera Pareto.
   const ranked = candidates.flatMap(({ base, panelCounts }) => {
     const inverter = relativeDifference(base.inverter.ratedW, size.inverterW);
     const battery = relativeDifference(base.battery.nominalKwh * base.batteryCount, size.batteryKwh);
-    if (battery > MAX_SIZE_CHANGE) return [];
     return panelCounts.flatMap((panelCount) => {
       const pv = relativeDifference(base.panel.powerW * panelCount, size.pvW);
-      if (pv > MAX_SIZE_CHANGE) return [];
       const kit = { ...base, panelCount };
       const balance = assessBatteryBalance(profile, params, kit);
       return [{ kit, balance, distance: inverter + battery + pv }];
     });
-  }).sort((a, b) => Number(b.balance.preferred) - Number(a.balance.preferred) || a.distance - b.distance);
+  }).sort((a, b) => Number(b.balance.preferred) - Number(a.balance.preferred) || a.kit.batteryCount - b.kit.batteryCount || a.distance - b.distance || a.kit.inverter.ratedW - b.kit.inverter.ratedW);
 
   const { check } = createRequirement(profile, params, tier === 'blackout');
   const demand = electricalDemand(profile, params);
   const voltage = applianceVoltageRequirements(profile.appliances);
   const seen = new Set(omitted);
-  const chosenModels = new Set([models(main)]);
+  const chosenModels = new Set([models(main), ...omittedModels]);
   const alternatives: KitChoice[] = [];
   let checks = 0;
   for (const { kit, balance } of ranked) {

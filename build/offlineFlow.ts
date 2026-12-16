@@ -10,7 +10,6 @@ const offlineEntries = [
   'src/screens/Simulation.tsx',
   'src/screens/Result.tsx',
   'src/screens/home/HomeEnergy.tsx',
-  'src/screens/home/HomeVerdict.tsx',
 ];
 
 export function offlineFlow(): Plugin {

@@ -137,10 +137,10 @@ describe('pantalla Aprender', () => {
     expect(section('calc-inversor')).toBeTruthy();
   });
 
-  it('mantiene «Inicio» marcado en la barra inferior', async () => {
+  it('mantiene «Aprender» marcado en la navegación principal', async () => {
     await start(withHome(), '#/aprender');
     const current = host.querySelector('.bottom-nav [aria-current="page"]');
-    expect(current?.textContent).toContain('Inicio');
+    expect(current?.textContent).toContain('Aprender');
   });
 
   it('el botón «Volver» regresa al inicio', async () => {

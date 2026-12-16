@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { electricalDemand, householdEnergySummary, ordinaryAppliances } from './loads';
+import { electricalDemand, estimatedStartDurationSeconds, householdEnergySummary, ordinaryAppliances } from './loads';
 import { analyzeEnergy } from './energy';
 import { appliance, params } from '../../test/fixtures';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../household/types';
@@ -19,6 +19,12 @@ function household(overrides: Partial<HouseholdProfile> = {}): HouseholdProfile 
 }
 
 describe('resumen unificado del hogar', () => {
+  it('estima la duración del arranque por tipo sin solicitar datos técnicos al usuario', () => {
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Bomba de agua', category: 'Otros', surgeFactor: 4 }))).toBe(2);
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Nevera', category: 'Refrigeración', surgeFactor: 3 }))).toBe(2);
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Ventilador', category: 'Otros', surgeFactor: 1.2 }))).toBe(0.5);
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Hornilla eléctrica', category: 'Cocina', surgeFactor: 1 }))).toBe(0);
+  });
   it('una asociación histórica sin actividad vigente no elimina la carga del cálculo', () => {
     const stale = appliance({
       id: 'stale',
@@ -59,17 +65,50 @@ describe('resumen unificado del hogar', () => {
     expect(summary.dailyKwh).toBeCloseTo(0.75 * 1.15, 6);
   });
 
-  it('dimensiona con la envolvente superior de todas las comidas eléctricas, aunque sus ventanas no coincidan', () => {
+  it('no suma comidas con ventanas de preparación separadas como si ocurrieran a la vez', () => {
     const activities = defaultCookingActivities()
       .filter((activity) => activity.id === 'lunch' || activity.id === 'dinner')
       .map((activity) => ({ ...activity, applianceIds: [], powerW: 1800, durationMinutes: 30 }));
     // Activa la cocina sin añadir potencia de una carga ordinaria.
     const stove = appliance({ id: 'stove', category: 'Cocina', mealPrep: true, powerW: 0 });
     const design = electricalDemand(household({ appliances: [stove], activities }), params());
-    // Dos comidas genéricas: 1.800 W × 1,25 cada una. Se suman para no
-    // dimensionar por debajo si el horario flexible las hace coincidir.
-    expect(design.continuousW).toBe(4500);
-    expect(design.peakW).toBeGreaterThanOrEqual(design.continuousW);
+    // Cada comida genérica pide 2.250 W de diseño, pero se prepara en ventanas
+    // diferentes: el inversor sólo debe cubrir la que está activa en ese momento.
+    expect(design.continuousW).toBe(2250);
+    expect(design.peakW).toBe(2250);
+  });
+
+  it('suma arranques sólo de motores cuyas cargas coinciden en el tiempo', () => {
+    const pump = appliance({
+      id: 'pump',
+      name: 'Bomba',
+      powerW: 750,
+      hoursPerDay: 1,
+      schedule: 'custom',
+      startHour: 8,
+      surgeFactor: 4,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 8, endHour: 9 },
+    });
+    const washer = appliance({
+      id: 'washer',
+      name: 'Lavadora',
+      powerW: 1200,
+      hoursPerDay: 1,
+      schedule: 'custom',
+      startHour: 10,
+      surgeFactor: 3,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 10, endHour: 11 },
+    });
+    const design = electricalDemand(household({ appliances: [pump, washer], activities: [] }), params());
+    expect(design.continuousW).toBe(1200);
+    // 1.200 W de funcionamiento + (3 - 1) × 1.200 W de arranque.
+    // No se añade también el arranque de la bomba de otra franja horaria.
+    expect(design.peakW).toBe(3600);
+    const startDurations = design.surgeProfiles.flatMap((profile) => profile.surges.map((surge) => surge.durationSeconds));
+    expect(startDurations).toContain(2);
+    expect(startDurations).toContain(1.5);
   });
 
   it('una comida sin equipo conserva la estimación genérica una vez', () => {

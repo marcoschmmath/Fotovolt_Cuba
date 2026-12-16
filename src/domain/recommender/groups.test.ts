@@ -32,6 +32,18 @@ describe('groupRecommendations', () => {
     expect(groups[0].tiers).toEqual(['essential', 'normal', 'blackout']);
   });
 
+  it('sólo agrupa niveles cuando coincide todo el conjunto de configuraciones compatibles', () => {
+    const first = found('essential', small());
+    first.compatibleKits = [small(), medium()];
+    const same = found('normal', small());
+    same.compatibleKits = [small(), medium()];
+    const different = found('blackout', small());
+    different.compatibleKits = [small()];
+
+    const groups = groupRecommendations([first, same, different]);
+    expect(groups.map((group) => group.tiers)).toEqual([['essential', 'normal'], ['blackout']]);
+  });
+
   it('del grupo se queda el resultado del nivel más grande, que cubre a todos', () => {
     const results = [found('essential', small()), found('normal', small()), found('blackout', small())];
     expect(groupRecommendations(results)[0].result).toBe(results[2]);
@@ -84,7 +96,7 @@ describe('groupRecommendations', () => {
 
 describe('textos de cada grupo', () => {
   it('un nivel usa su nombre y su descripción', () => {
-    expect(groupTitle(['normal'])).toBe('Casa normal');
+    expect(groupTitle(['normal'])).toBe('Rutina diaria');
     expect(groupDescription(['normal'])).toBe(TIER_INFO.normal.description);
   });
 
@@ -96,9 +108,9 @@ describe('textos de cada grupo', () => {
   });
 
   it('dos niveles juntos nombran a los dos', () => {
-    expect(groupTitle(['essential', 'normal'])).toBe('Lo imprescindible y casa normal');
-    expect(groupTitle(['normal', 'blackout'])).toBe('Casa normal y todo, aun sin corriente');
-    expect(groupDescription(['normal', 'blackout'])).toContain('casa normal y todo, aun sin corriente');
+    expect(groupTitle(['essential', 'normal'])).toBe('Lo imprescindible y rutina diaria');
+    expect(groupTitle(['normal', 'blackout'])).toBe('Rutina diaria y 24 horas sin red');
+    expect(groupDescription(['normal', 'blackout'])).toContain('rutina diaria y 24 horas sin red');
     expect(groupDescription(['normal', 'blackout'])).toContain(TIER_INFO.blackout.description);
   });
 });

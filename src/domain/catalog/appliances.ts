@@ -1,4 +1,5 @@
 import type { Appliance, ApplianceUsage } from '../core/types';
+import { estimatedApplianceVoltage } from '../core/applianceVoltage';
 
 export interface ApplianceTemplate {
   name: string;
@@ -9,6 +10,8 @@ export interface ApplianceTemplate {
   schedule: Appliance['schedule'];
   priority: Appliance['priority'];
   surgeFactor: number;
+  /** Estimación interna de duración del arranque, en segundos. */
+  surgeDurationSeconds?: number;
   dutyCycle: number;
   profile: Appliance['profile'];
   quantity?: number;
@@ -37,11 +40,11 @@ export const CATEGORIES = [
  * valores iniciales editables: la potencia real es la de la placa del equipo.
  */
 export const APPLIANCE_TEMPLATES: ApplianceTemplate[] = [
-  { name: 'Nevera', icon: 'fridge', category: 'Refrigeración', powerW: 150, hoursPerDay: 24, schedule: 'both', priority: 'critical', surgeFactor: 3, dutyCycle: 0.3333, profile: 'cyclic', usage: { kind: 'continuous', dailyKwh: 1.2 } },
-  { name: 'Aire acondicionado convencional', icon: 'ac', category: 'Climatización', powerW: 1200, hoursPerDay: 6, schedule: 'custom', priority: 'important', surgeFactor: 4.5, dutyCycle: 0.85, profile: 'modulated', startHour: 21, endHour: 3, usage: { kind: 'time-window', startHour: 21, endHour: 3 }, btuPerHour: 12000, note: 'Potencia estimada desde BTU/h. Corrígela con la placa si la conoces.' },
+  { name: 'Nevera', icon: 'fridge', category: 'Refrigeración', powerW: 150, hoursPerDay: 24, schedule: 'both', priority: 'critical', surgeFactor: 3, surgeDurationSeconds: 2, dutyCycle: 0.3333, profile: 'cyclic', usage: { kind: 'continuous', dailyKwh: 1.2 } },
+  { name: 'Aire acondicionado convencional', icon: 'ac', category: 'Climatización', powerW: 1200, hoursPerDay: 6, schedule: 'custom', priority: 'important', surgeFactor: 4.5, surgeDurationSeconds: 3, dutyCycle: 0.85, profile: 'modulated', startHour: 21, endHour: 3, usage: { kind: 'time-window', startHour: 21, endHour: 3 }, btuPerHour: 12000, note: 'Potencia estimada desde BTU/h. Corrígela con la placa si la conoces.' },
   // El EER declarado (16) y la potencia mostrada (12000/16 = 750 W) coinciden
   // con lo que simula el motor: la tarjeta y el cálculo no pueden discrepar.
-  { name: 'Split inverter', icon: 'ac', category: 'Climatización', powerW: 750, hoursPerDay: 6, schedule: 'custom', priority: 'important', surgeFactor: 2.5, dutyCycle: 0.7, profile: 'modulated', startHour: 21, endHour: 3, usage: { kind: 'time-window', startHour: 21, endHour: 3 }, btuPerHour: 12000, eer: 16, note: 'Potencia estimada desde BTU/h con EER 16. Corrígela con la placa si la conoces.' },
+  { name: 'Split inverter', icon: 'ac', category: 'Climatización', powerW: 750, hoursPerDay: 6, schedule: 'custom', priority: 'important', surgeFactor: 2.5, surgeDurationSeconds: 0.5, dutyCycle: 0.7, profile: 'modulated', startHour: 21, endHour: 3, usage: { kind: 'time-window', startHour: 21, endHour: 3 }, btuPerHour: 12000, eer: 16, note: 'Potencia estimada desde BTU/h con EER 16. Corrígela con la placa si la conoces.' },
   { name: 'Televisión', icon: 'tv', category: 'Entretenimiento', powerW: 100, hoursPerDay: 4, schedule: 'custom', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant', startHour: 19, endHour: 23, usage: { kind: 'time-window', startHour: 19, endHour: 23 } },
   { name: 'Ordenador de escritorio', icon: 'catalog', category: 'Entretenimiento', powerW: 150, hoursPerDay: 4, schedule: 'custom', priority: 'important', surgeFactor: 1, dutyCycle: 1, profile: 'constant', startHour: 8, endHour: 12, usage: { kind: 'time-window', startHour: 8, endHour: 12 } },
   { name: 'Portátil', icon: 'catalog', category: 'Entretenimiento', powerW: 40, hoursPerDay: 4, schedule: 'custom', priority: 'important', surgeFactor: 1, dutyCycle: 1, profile: 'constant', startHour: 8, endHour: 12, usage: { kind: 'time-window', startHour: 8, endHour: 12 } },
@@ -65,13 +68,13 @@ export const APPLIANCE_TEMPLATES: ApplianceTemplate[] = [
   { name: 'Freidora de aire', icon: 'microwave', category: 'Cocina', powerW: 1500, hoursPerDay: 0.25, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant', usage: { kind: 'weekly-cycle', cyclesPerWeek: 3, energyPerCycleKwh: 0.20, durationMinutes: 15, powerW: 1500 } , mealPrep: true },
   { name: 'Hervidor de agua', icon: 'stove', category: 'Otros', powerW: 1500, hoursPerDay: 0.1, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant', usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.06, durationMinutes: 2.4, powerW: 1500 } },
   { name: 'Cafetera', icon: 'stove', category: 'Otros', powerW: 900, hoursPerDay: 0.2, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant', usage: { kind: 'per-use', usesPerDay: 1, energyPerUseKwh: 0.10, durationMinutes: 6.7, powerW: 900 } },
-  { name: 'Licuadora', icon: 'fan', category: 'Otros', powerW: 400, hoursPerDay: 0.0667, schedule: 'day', priority: 'discretionary', surgeFactor: 2, dutyCycle: 1, profile: 'constant', usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.0133, durationMinutes: 2, powerW: 400 } },
+  { name: 'Licuadora', icon: 'fan', category: 'Otros', powerW: 400, hoursPerDay: 0.0667, schedule: 'day', priority: 'discretionary', surgeFactor: 2, surgeDurationSeconds: 0.3, dutyCycle: 1, profile: 'constant', usage: { kind: 'per-use', usesPerDay: 2, energyPerUseKwh: 0.0133, durationMinutes: 2, powerW: 400 } },
   { name: 'Calentador de agua eléctrico', icon: 'plug', category: 'Otros', powerW: 3500, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant', usage: { kind: 'per-use', usesPerDay: 1, energyPerUseKwh: 0.583, durationMinutes: 10, powerW: 3500 }, note: 'Ducha o termo. Es uno de los equipos que más potencia exige al inversor.' },
   { name: 'Plancha de ropa', icon: 'plug', category: 'Otros', powerW: 1200, hoursPerDay: 0.5, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 0.7, profile: 'constant', usage: { kind: 'weekly-cycle', cyclesPerWeek: 2, energyPerCycleKwh: 0.28, durationMinutes: 20, powerW: 1200 } },
   { name: 'Secador de pelo', icon: 'fan', category: 'Otros', powerW: 1200, hoursPerDay: 0.15, schedule: 'day', priority: 'discretionary', surgeFactor: 1, dutyCycle: 1, profile: 'constant', usage: { kind: 'weekly-cycle', cyclesPerWeek: 3, energyPerCycleKwh: 0.20, durationMinutes: 10, powerW: 1200 } },
-  { name: 'Bomba de agua', icon: 'pump', category: 'Otros', powerW: 750, hoursPerDay: 0.5, schedule: 'day', priority: 'important', surgeFactor: 4, dutyCycle: 0.5, profile: 'cyclic', usage: { kind: 'per-use', usesPerDay: 3, energyPerUseKwh: 0.125, durationMinutes: 10, powerW: 750 } },
-  { name: 'Ventilador', icon: 'fan', category: 'Otros', powerW: 60, hoursPerDay: 8, schedule: 'custom', priority: 'important', surgeFactor: 1.2, dutyCycle: 1, profile: 'constant', startHour: 22, endHour: 6, usage: { kind: 'time-window', startHour: 22, endHour: 6 } },
-  { name: 'Lavadora', icon: 'washer', category: 'Otros', powerW: 2100, hoursPerDay: 1, schedule: 'custom', priority: 'discretionary', surgeFactor: 3, dutyCycle: 0.6, profile: 'cyclic', startHour: 10, endHour: 11, usage: { kind: 'weekly-cycle', cyclesPerWeek: 3, energyPerCycleKwh: 0.6, durationMinutes: 60, powerW: 2100 } },
+  { name: 'Bomba de agua', icon: 'pump', category: 'Otros', powerW: 750, hoursPerDay: 0.5, schedule: 'day', priority: 'important', surgeFactor: 4, surgeDurationSeconds: 2, dutyCycle: 0.5, profile: 'cyclic', usage: { kind: 'per-use', usesPerDay: 3, energyPerUseKwh: 0.125, durationMinutes: 10, powerW: 750 } },
+  { name: 'Ventilador', icon: 'fan', category: 'Otros', powerW: 60, hoursPerDay: 8, schedule: 'custom', priority: 'important', surgeFactor: 1.2, surgeDurationSeconds: 0.5, dutyCycle: 1, profile: 'constant', startHour: 22, endHour: 6, usage: { kind: 'time-window', startHour: 22, endHour: 6 } },
+  { name: 'Lavadora', icon: 'washer', category: 'Otros', powerW: 2100, hoursPerDay: 1, schedule: 'custom', priority: 'discretionary', surgeFactor: 3, surgeDurationSeconds: 1.5, dutyCycle: 0.6, profile: 'cyclic', startHour: 10, endHour: 11, usage: { kind: 'weekly-cycle', cyclesPerWeek: 3, energyPerCycleKwh: 0.6, durationMinutes: 60, powerW: 2100 } },
 ];
 
 export function templateToAppliance(template: ApplianceTemplate, uid: string): Appliance {
@@ -81,13 +84,18 @@ export function templateToAppliance(template: ApplianceTemplate, uid: string): A
     category: template.category,
     icon: template.icon,
     quantity: template.quantity ?? 1,
-    voltage: null,
+    voltage: estimatedApplianceVoltage({
+      name: template.name,
+      category: template.category,
+      btuPerHour: template.btuPerHour,
+    }),
     powerW: template.powerW,
     hoursPerDay: template.hoursPerDay,
     schedule: template.schedule,
     startHour: template.startHour ?? 8,
     priority: template.priority,
     surgeFactor: template.surgeFactor,
+    surgeDurationSeconds: template.surgeDurationSeconds,
     dutyCycle: template.dutyCycle,
     profile: template.profile,
     ...(template.usage ? { usage: template.usage } : {}),

@@ -87,7 +87,7 @@ export function buildEnergySystemConfig(input: BridgeInput): EnergySystemConfig 
     inverter: input.inverter,
     appliances: householdAppliances(input.household),
     grid,
-    solar: solarFromParams(input.system.params),
+    solar: solarFromParams(input.system.params, input.panel),
     params: input.system.params,
   };
 }

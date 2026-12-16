@@ -77,7 +77,7 @@ describe('recursos y administración en Inicio', () => {
 
   it('deja la administración al final y permite duplicar una casa', async () => {
     await start(withHome());
-    const summary = [...host.querySelectorAll('summary')].find((node) => node.textContent === 'Administrar casas')!;
+    const summary = [...host.querySelectorAll('summary')].find((node) => node.textContent?.startsWith('Administrar viviendas guardadas'))!;
     const details = summary.closest('details')!;
     expect(details.previousElementSibling?.getAttribute('aria-labelledby')).toBe('home-commercial-title');
     expect(details.nextElementSibling).toBeNull();
@@ -86,14 +86,6 @@ describe('recursos y administración en Inicio', () => {
     expect(details.open).toBe(true);
     await click(button('Duplicar'));
     expect(details.textContent).toContain('Casa de prueba (copia)');
-  });
-});
-
-describe('navegación inferior', () => {
-  it('«Mi casa» abre la casa guardada en lugar de crear otra', async () => {
-    await start(withHome());
-    await click(button('Mi casa'));
-    expect(window.location.hash).toBe('#/hogar?id=h1');
   });
 });
 
@@ -136,7 +128,8 @@ describe('guardar ofertas', () => {
     await click(button('Comprobar esta oferta'));
     await click(button('Guardar'));
     await click(button('Inicio'));
-    await click(button('Ya tengo una oferta'));
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    await click([...host.querySelectorAll<HTMLButtonElement>('.mobile-drawer__item')].find((item) => item.textContent?.includes('Revisar una oferta'))!);
 
     const power = [...host.querySelectorAll<HTMLLabelElement>('label')].find((l) => l.textContent === 'Potencia por panel')!;
     const input = host.querySelector<HTMLInputElement>(`[id="${power.htmlFor}"]`)!;
@@ -156,48 +149,41 @@ describe('guardar ofertas', () => {
 });
 
 describe('kits recomendados', () => {
-  it('no ofrece kits si la vivienda todavía no tiene equipos', async () => {
-    await start({ ...withHome(), households: [{ ...home, appliances: [] }] });
-    expect(host.textContent).not.toContain('Recomiéndame un kit');
-  });
-
-  it('ofrece un kit justo después de los pasos y abre la recomendación de esa casa', async () => {
+  it('Inicio tiene una sola acción principal y reutiliza la vivienda guardada', async () => {
     await start(withHome());
-    const workflow = host.querySelector('[aria-label="Tu simulación, paso a paso"]')!;
-    const kit = button('Recomiéndame un kit');
-    expect(workflow.nextElementSibling?.contains(kit)).toBe(true);
-    await click(kit);
+    expect(host.querySelectorAll('.home-hero__cta')).toHaveLength(1);
+    expect(button('Ver kits para esta vivienda')).toBeTruthy();
+    await click(button('Ver kits para esta vivienda'));
     expect(window.location.hash).toBe('#/recomendar?hogar=h1');
   });
 
   it('propone un kit desde la casa guardada y lo evalúa con los consumos de su nivel', async () => {
-    await start(withHome(), '#/recomendar?hogar=h1');
+    const state = withHome();
+    state.households[0] = {
+      ...home,
+      appliances: [
+        ...home.appliances,
+        appliance({ id: 'a2', name: 'Bomba', voltage: 110, powerW: 250, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
+      ],
+      night: { essentialIds: ['a1'] },
+    };
+    await start(state, '#/recomendar?hogar=h1');
     await wait(1500);
     const main = host.querySelector('.rec-kit--featured')!;
-    expect(main.textContent).toContain('Lo imprescindible');
+    expect(main.textContent).toContain('Lo esencial');
     await click(main.querySelector<HTMLElement>('button')!);
     await wait(450);
 
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBe('essential');
-    expect(window.location.hash).toBe(`#/resultado?id=${installation.id}`);
-    expect(host.textContent).toContain('Alcance evaluado: Lo imprescindible');
-    expect(host.textContent).toContain('Electrodomésticos incluidos: Nevera.');
-    expect(host.querySelector('.day-grid')).toBeNull();
-    const hours = host.querySelector('select')!;
-    expect(hours.value).toBe('3');
-    await act(async () => {
-      hours.value = '5';
-      hours.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    expect(host.textContent).toContain('Evaluación con 5 h de corriente al día.');
-    const trace = () => host.querySelector('[aria-labelledby="result-trace-heading"]')!;
-    expect(trace().querySelectorAll('svg[role="img"]')).toHaveLength(2);
-    expect(trace().textContent).toContain('Hay corriente:');
-    await click(button('Apagón de 24 h'));
-    expect(trace().textContent).toContain('Sin red durante toda la simulación.');
-    expect(trace().querySelectorAll('svg[role="img"]')).toHaveLength(2);
-    await click(button('Abrir simulación animada'));
-    expect(window.location.hash).toContain('escenario=blackout&red=5');
+    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
+    expect(host.textContent).toContain('Ajusta los equipos de tu casa');
+    expect(host.textContent).toContain('Ajusta los equipos de tu casa');
+    expect(host.textContent).toContain('consumos medios');
+    expect(host.textContent).toContain('110 V');
+    expect(host.textContent).toContain('220 V');
+    expect(host.textContent).toContain('Nevera');
+    expect(button('Comprobar este kit')).toBeDefined();
+    expect(stored().households[0].appliances).toHaveLength(2);
   }, 30_000);
 });

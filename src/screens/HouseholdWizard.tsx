@@ -59,7 +59,6 @@ export function HouseholdWizard({
   const params = useMemo(() => state.installations[0]?.params ?? { ...DEFAULT_PARAMS }, [state.installations]);
   const energy = useMemo(() => householdEnergySummary(draft, params), [draft, params]);
   const nightKwh = useMemo(() => nightEssentialKwh(draft, params), [draft, params]);
-  const missingApplianceVoltage = draft.appliances.some((appliance) => appliance.voltage !== 110 && appliance.voltage !== 220);
 
   function persist(source: HouseholdProfile) {
     const now = new Date().toISOString();
@@ -100,11 +99,6 @@ export function HouseholdWizard({
   const hasSystem = state.installations.some((i) => i.householdProfileId === draft.id);
 
   function finish() {
-    if (missingApplianceVoltage) {
-      setStep(1);
-      setSaved('Indica 110 V o 220 V en cada equipo antes de terminar.');
-      return;
-    }
     const record = persist(draft);
     setSaved(hasSystem ? 'Casa actualizada.' : 'Casa guardada. Ahora elige tu sistema.');
     window.setTimeout(() => navigate(hasSystem ? '/' : `/instalacion?hogar=${record.id}`), 700);
@@ -119,6 +113,7 @@ export function HouseholdWizard({
           household={draft}
           appliances={draft.appliances}
           params={params}
+          onActivitiesChange={(activities) => setDraft((current) => ({ ...current, activities }))}
           onChange={(appliances) =>
             setDraft((current) => {
               // Resolver una actualización funcional una sola vez evita aplicar
@@ -185,7 +180,7 @@ export function HouseholdWizard({
             <ul className="plain-list">
               {draft.appliances.map((appliance) => (
                 <li key={appliance.id}>
-                  <span><strong>{appliance.name}</strong><small>{appliance.quantity} × {loadText(appliance, params)} · {appliance.voltage ? `${appliance.voltage} V` : 'Voltaje pendiente'}</small></span>
+                  <span><strong>{appliance.name}</strong><small>{appliance.quantity} × {loadText(appliance, params)}</small></span>
                   {draft.night.essentialIds.includes(appliance.id) && <span className="tag">De noche</span>}
                 </li>
               ))}
@@ -212,14 +207,14 @@ export function HouseholdWizard({
             </section>
           )}
 
-          <KitPromo disabled={draft.appliances.length === 0 || missingApplianceVoltage} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)} />
+          <KitPromo disabled={draft.appliances.length === 0} onClick={() => navigate(`/recomendar?hogar=${draft.id}`)} />
 
           <LearnLink topic="basico" onOpen={learn} />
 
           <div className="action-bar">
             <div className="action-bar__buttons">
               <Button variant="quiet" onClick={() => goTo(2)}>Atrás</Button>
-              <Button icon="check" onClick={finish} disabled={draft.appliances.length === 0 || missingApplianceVoltage}>
+              <Button icon="check" onClick={finish} disabled={draft.appliances.length === 0}>
                 {hasSystem ? 'Listo' : 'Elegir mi sistema'}
               </Button>
             </div>

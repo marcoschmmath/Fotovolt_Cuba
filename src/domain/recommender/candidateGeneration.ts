@@ -1,11 +1,14 @@
-import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower } from '../calculator/inverter';
-import { electricalDemand } from '../calculator/loads';
-import { checkBalancedArrayConfiguration } from '../calculator/pv';
+import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower, meetsRecommendedContinuousReserve } from '../calculator/inverter';
+import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyConsumption } from '../calculator/battery';
+import { electricalDemand, householdEnergySummary } from '../calculator/loads';
+import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator, type PvDailyYieldEstimator } from '../calculator/pv';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { Kit } from './meets';
+import { pvEnergySizing } from './pvSizing';
 
-export const RECOMMENDER_LIMITS = { maxPanels: 30, maxBatteries: 8 };
+/** LÍMITE DE BÚSQUEDA/PRODUCTO: no equivale a máximos eléctricos universales. */
+export const RECOMMENDER_LIMITS = { maxPanels: 30, maxBatteries: 5 };
 
 export interface CatalogInput {
   panels: PanelSpec[];
@@ -25,6 +28,23 @@ export interface Candidate {
 export function createCandidateGenerator(designParams: DesignParams) {
   const params = { ...designParams };
   const arrays = new WeakMap<InverterSpec, WeakMap<PanelSpec, readonly number[]>>();
+  const pvYields = new WeakMap<InverterSpec, WeakMap<PanelSpec, PvDailyYieldEstimator>>();
+
+  // Una única precalculación solar por modelo panel/inversor para todos los
+  // bancos que se exploren en esta búsqueda.
+  function yieldFor(inverter: InverterSpec, panel: PanelSpec): PvDailyYieldEstimator {
+    let byPanel = pvYields.get(inverter);
+    if (!byPanel) {
+      byPanel = new WeakMap();
+      pvYields.set(inverter, byPanel);
+    }
+    let estimator = byPanel.get(panel);
+    if (!estimator) {
+      estimator = createPvDailyYieldEstimator(panel, inverter, params);
+      byPanel.set(panel, estimator);
+    }
+    return estimator;
+  }
 
   function validPanelCounts(inverter: InverterSpec, panel: PanelSpec): readonly number[] {
     let inverterArrays = arrays.get(inverter);
@@ -34,11 +54,19 @@ export function createCandidateGenerator(designParams: DesignParams) {
     }
     const cached = inverterArrays.get(panel);
     if (cached) return cached;
+    // RESTRICCIÓN FÍSICA DE CATÁLOGO: el campo no puede exceder maxPvInputW.
+    // El límite superior por potencia se obtiene directamente; no se recorre
+    // una cantidad de paneles que ya sabemos que excede la entrada FV.
+    const maxByInputPower = Math.floor(inverter.maxPvInputW / panel.powerW + 1e-9);
+    const maxCount = Math.min(RECOMMENDER_LIMITS.maxPanels, maxByInputPower);
     const counts: number[] = [];
-    for (let count = 1; count <= RECOMMENDER_LIMITS.maxPanels; count += 1) {
+    // La validez de strings puede tener huecos (divisibilidad serie/paralelo),
+    // por eso sí comprobamos las cantidades posibles, empezando por la mayor.
+    for (let count = maxCount; count >= 1; count -= 1) {
       if (exceedsPvInputPower(inverter, panel.powerW * count)) continue;
       if (checkBalancedArrayConfiguration(panel, inverter, count, params).status === 'verified') counts.push(count);
     }
+    counts.reverse(); // el buscador binario recibe cantidades válidas ascendentes
     inverterArrays.set(panel, counts);
     return counts;
   }
@@ -46,21 +74,67 @@ export function createCandidateGenerator(designParams: DesignParams) {
   return (household: HouseholdProfile, catalog: CatalogInput, priority: (kit: Kit) => number): Candidate[] => {
     if (!catalog.panels.length || !catalog.batteries.length || !catalog.inverters.length) return [];
     const demand = electricalDemand(household, params);
+    const energy = householdEnergySummary(household, params);
     const voltageRequirements = applianceVoltageRequirements(household.appliances);
     const byPanel: Candidate[][] = catalog.panels.map(() => []);
     for (const inverter of catalog.inverters) {
       const banks: { battery: BatterySpec; batteryCount: number }[] = [];
       for (const battery of catalog.batteries) {
-        for (let batteryCount = 1; batteryCount <= RECOMMENDER_LIMITS.maxBatteries; batteryCount += 1) {
-          const diagnostics = checkInverterBank({ inverter, battery, batteryCount, ...demand, ...voltageRequirements, params });
-          if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount });
+        // El mínimo energético usa la noche de diseño, cuando no existe
+        // aporte solar directo. Por separado, el límite superior compara la
+        // capacidad útil AC con el CONSUMO TOTAL diario (no sólo el nocturno).
+        const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
+        const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
+        const usableFraction = Math.max(0, 1 - effectiveMinSoc(params, battery));
+        if (!(battery.nominalKwh > 0 && usableFraction > 0 && inverterEfficiency > 0 && dischargeEfficiency > 0)) continue;
+        // HEURÍSTICA DE DIMENSIONAMIENTO: traduce la autonomía nocturna solicitada
+        // en capacidad de batería. No es un límite físico del módulo.
+        const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
+        const energyCount = requiredNightKwh > 0
+          ? Math.ceil(requiredNightKwh / (usableFraction * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
+          : 1;
+
+        // RESTRICCIÓN FÍSICA: la suma de los límites continuos del BMS debe
+        // soportar la descarga DC exigida; checkInverterBank verifica además el inversor.
+        // En fichas antiguas sin corriente continua explícita se conserva un proxy conservador.
+        const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
+        const requiredDcW = requiredAcW > 0
+          ? requiredAcW / (dischargeEfficiency * inverterEfficiency)
+          : 0;
+        const moduleDischargeW = batteryModuleDischargeW(battery);
+        const powerCount = requiredDcW > 0 && moduleDischargeW > 0
+          ? Math.ceil(requiredDcW / moduleDischargeW - 1e-10)
+          : 1;
+        const batteryCount = Math.max(1, energyCount, powerCount);
+        // HEURÍSTICA COMERCIAL: el banco estándar no almacena más energía AC útil
+        // que el consumo de una jornada; no es una incompatibilidad física.
+        const maximumUsefulCount = Math.min(
+          RECOMMENDER_LIMITS.maxBatteries,
+          maxBatteryCountForDailyConsumption(energy.dailyKwh, battery, inverterEfficiency, params),
+        );
+        if (batteryCount > maximumUsefulCount) continue;
+
+        // Explorar sólo bancos cuya energía AC útil no supere un día completo
+        // de consumo. El límite no depende de autonomyDays y no es eléctrico:
+        // las ampliaciones se consideran fuera de la recomendación estándar.
+        for (let count = batteryCount; count <= maximumUsefulCount; count += 1) {
+          const diagnostics = checkInverterBank({ inverter, battery, batteryCount: count, ...demand, ...voltageRequirements, params });
+          if (
+            !diagnostics.some(({ level }) => level === 'error') &&
+            meetsRecommendedContinuousReserve(inverter, demand.continuousW)
+          ) banks.push({ battery, batteryCount: count });
         }
       }
       if (!banks.length) continue;
       catalog.panels.forEach((panel, index) => {
-        const panelCounts = validPanelCounts(inverter, panel);
-        if (!panelCounts.length) return;
+        const electricallyValidCounts = validPanelCounts(inverter, panel);
+        if (!electricallyValidCounts.length) return;
         for (const bank of banks) {
+          // HEURÍSTICA DE DIMENSIONAMIENTO: el suelo DC se obtiene integrando la misma
+          // potencia FV conservadora del simulador; no añade simulaciones de cargas.
+          const energyFloor = pvEnergySizing(energy, panel, bank.battery, inverter, params, yieldFor(inverter, panel)).minimumPanelCount;
+          const panelCounts = electricallyValidCounts.filter((count) => count >= energyFloor);
+          if (!panelCounts.length) continue;
           const base = { panel, inverter, ...bank };
           byPanel[index].push({ base, panelCounts, lowerBound: priority({ ...base, panelCount: panelCounts[0] }) });
         }
