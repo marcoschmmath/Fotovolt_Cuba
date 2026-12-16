@@ -254,7 +254,7 @@ describe('recommend', () => {
         }),
         // Consumo adicional diurno: permite comprobar el límite de batería
         // sin imponer un tope artificial a la potencia del inversor.
-        appliance({ id: 'day-load', voltage: 220, powerW: 300, hoursPerDay: 16, schedule: 'day', priority: 'critical' }),
+        appliance({ id: 'day-load', voltage: 220, powerW: 400, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
       ],
       activities: [],
       night: { essentialIds: ['nevera'] },
@@ -317,7 +317,7 @@ describe('recommend', () => {
       ...household,
       appliances: [
         ...household.appliances.map((a) => ({ ...a, priority: 'critical' as const })),
-        appliance({ id: 'daily-load', voltage: 220, powerW: 200, hoursPerDay: 24, schedule: 'both', priority: 'critical' }),
+        appliance({ id: 'daily-load', voltage: 220, powerW: 350, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
       ],
     };
     const weight = createKitSelectionPriority(small, params);

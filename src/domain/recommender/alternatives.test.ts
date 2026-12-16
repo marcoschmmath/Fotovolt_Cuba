@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recommenderCatalog, recommenderHouse } from '../../test/recommenderFixtures';
+import { appliance } from '../../test/fixtures';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { householdForTier } from '../household/tiers';
 import { systemParams } from '../system/types';
@@ -85,7 +86,7 @@ describe('alternativas de un kit', () => {
       ...recommenderHouse,
       appliances: [
         ...recommenderHouse.appliances,
-        appliance({ id: 'day-load', voltage: 220, powerW: 250, hoursPerDay: 24, schedule: 'both', priority: 'critical' }),
+        appliance({ id: 'day-load', voltage: 220, powerW: 350, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
       ],
     };
     const iterator = alternativeSearch(higherDemandHouse, {
