@@ -307,7 +307,7 @@ describe('recommend', () => {
   it.each(variants)('encuentra la misma frontera de configuraciones que la fuerza bruta (%s)', (_name, household, gridChargerW) => {
     const small = {
       panels: VERIFIED_PANELS.filter((panel) => panel.imppA < 18),
-      batteries: VERIFIED_BATTERIES.filter((battery) => battery.id === 'ver-batt-must-10'),
+      batteries: VERIFIED_BATTERIES.filter((battery) => battery.id === 'ver-batt-must-5'),
       inverters: VERIFIED_INVERTERS.filter((i) => i.id === 'ver-inv-growatt-5').map((i) => ({ ...i, gridChargerW })),
     };
     // El nivel «normal» recibe la casa completa de este test. La fuerza bruta
@@ -357,7 +357,7 @@ describe('recommend', () => {
 
   it('informa la carga posible desde red sin rebajar el mínimo energético solar', () => {
     const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
-    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
+    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-5')!;
     const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
     const kit: Kit = { panel, panelCount: 6, battery, batteryCount: 1, inverter };
     const balance = assessBatteryBalance(house(), params, kit);
@@ -373,7 +373,7 @@ describe('recommend', () => {
 
   it('marca fuera del límite estándar de una jornada un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
     const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
-    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
+    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-5')!;
     const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
     const balance = assessBatteryBalance(house(), params, {
       panel, panelCount: 5, battery, batteryCount: 5, inverter,
