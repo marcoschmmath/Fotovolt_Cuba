@@ -87,7 +87,7 @@ export function createCandidateGenerator(designParams: DesignParams) {
         const batteryCount = Math.max(1, energyCount, powerCount);
         const maximumUsefulCount = Math.min(
           RECOMMENDER_LIMITS.maxBatteries,
-          maxBatteryCountForDailyUse(energy.dailyKwh, battery, inverterEfficiency, params),
+          maxBatteryCountForDailyUse(energy.dailyKwh * Math.max(0, params.autonomyDays), battery, inverterEfficiency, params),
         );
         if (batteryCount > maximumUsefulCount) continue;
 
