@@ -50,27 +50,38 @@ export const DEFAULT_PARAMS: DesignParams = {
   gridMaxPowerW: DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W,
 };
 
+/** Aplica los coeficientes térmicos específicos de un módulo a un perfil solar. */
+export function solarForPanel(
+  solar: SolarInputs,
+  panel?: Pick<PanelSpec, 'noct' | 'tempCoeffPmpp'> | null,
+): SolarInputs {
+  return {
+    ...solar,
+    noct: panel && panel.noct > 0 ? panel.noct : solar.noct,
+    tempCoeffPmpp: panel && panel.tempCoeffPmpp !== 0
+      ? panel.tempCoeffPmpp
+      : solar.tempCoeffPmpp,
+  };
+}
+
 /**
- * Combina las hipótesis ambientales editables con los datos térmicos del panel.
- * El NOCT y el coeficiente de potencia específicos del módulo prevalecen sobre
- * los valores globales de respaldo, igual que en la comprobación de strings.
+ * Combina hipótesis ambientales editables con datos térmicos de la ficha del
+ * panel; así la simulación usa los mismos coeficientes que la comprobación FV.
  */
 export function solarFromParams(
   params: DesignParams,
   panel?: Pick<PanelSpec, 'noct' | 'tempCoeffPmpp'> | null,
 ): SolarInputs {
-  return {
+  return solarForPanel({
     hsp: params.hsp,
     sunrise: 6,
     sunset: 18,
     ambientC: params.ambientC,
-    noct: panel && panel.noct > 0 ? panel.noct : params.noct,
-    tempCoeffPmpp: panel && panel.tempCoeffPmpp !== 0
-      ? panel.tempCoeffPmpp
-      : params.tempCoeffPmpp,
+    noct: params.noct,
+    tempCoeffPmpp: params.tempCoeffPmpp,
     tiltFactor: params.tiltFactor,
     shading: params.shading,
-  };
+  }, panel);
 }
 
 /**

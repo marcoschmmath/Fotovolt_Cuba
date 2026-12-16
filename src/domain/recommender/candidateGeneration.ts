@@ -130,8 +130,8 @@ export function createCandidateGenerator(designParams: DesignParams) {
         const electricallyValidCounts = validPanelCounts(inverter, panel);
         if (!electricallyValidCounts.length) return;
         for (const bank of banks) {
-          // HEURÍSTICA DE DIMENSIONAMIENTO: HSP y rendimiento global dan un suelo
-          // energético aproximado. La simulación temporal sigue siendo el veredicto.
+          // HEURÍSTICA DE DIMENSIONAMIENTO: el suelo DC se obtiene integrando la misma
+          // potencia FV conservadora del simulador; no añade simulaciones de cargas.
           const energyFloor = pvEnergySizing(energy, panel, bank.battery, inverter, params, yieldFor(inverter, panel)).minimumPanelCount;
           const panelCounts = electricallyValidCounts.filter((count) => count >= energyFloor);
           if (!panelCounts.length) continue;

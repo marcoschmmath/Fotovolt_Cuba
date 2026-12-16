@@ -19,7 +19,7 @@ import {
 } from './battery';
 import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator, estimateConservativePvDailyDcKwhPerWp, usablePvLimitW } from './pv';
 import { applianceVoltageRequirements, checkInverterCompatibility } from './inverter';
-import { solarFromParams } from '../core/defaults';
+import { solarForPanel, solarFromParams } from '../core/defaults';
 
 export interface SizingInput {
   appliances: Appliance[];
@@ -100,11 +100,12 @@ export function chooseInverterAndPanels(input: {
   targetPvW: number;
   batteryCount?: number;
   preferredInverterId?: string;
+  solar?: SolarInputs;
   diagnostics: Diagnostic[];
 }): { inverter: InverterSpec | null; panelCount: number } {
-  const { inverters, panel, battery, params, requiredVoltages, unassignedVoltageCount, continuousW, peakW, targetPvW, preferredInverterId, diagnostics } = input;
+  const { inverters, panel, battery, params, requiredVoltages, unassignedVoltageCount, continuousW, peakW, targetPvW, preferredInverterId, solar, diagnostics } = input;
   const batteryCount = Math.max(1, Math.floor(input.batteryCount ?? 1));
-  const dailyDcKwhPerWp = estimateConservativePvDailyDcKwhPerWp(params, panel);
+  const dailyDcKwhPerWp = estimateConservativePvDailyDcKwhPerWp(params, panel, solar);
   const requiredDcKwh = targetPvW * dailyDcKwhPerWp;
 
   const candidates = [...inverters].sort((a, b) => {
@@ -116,7 +117,7 @@ export function chooseInverterAndPanels(input: {
   for (const inverter of candidates) {
     const maxPvW = usablePvLimitW(inverter, panel, params);
     const maxPanelCount = Math.floor(maxPvW / Math.max(1, panel.powerW));
-    const yieldEstimator = createPvDailyYieldEstimator(panel, inverter, params);
+    const yieldEstimator = createPvDailyYieldEstimator(panel, inverter, params, solar);
     const panelCount = yieldEstimator.minimumPanelCount(requiredDcKwh, maxPanelCount);
     if (!Number.isFinite(panelCount) || panelCount < 1) continue;
     const check = checkInverterCompatibility({
@@ -140,7 +141,7 @@ export function chooseInverterAndPanels(input: {
     'NO_INVERTER',
     'Ningún inversor del catálogo cumple simultáneamente potencia, arranque, batería y entrada PV. Revisa el catálogo o añade un modelo compatible.',
   );
-  return { inverter: null, panelCount: desiredPanels };
+  return { inverter: null, panelCount: Math.ceil(targetPvW / Math.max(1, panel.powerW)) };
 }
 
 const REJECTION_EXPLANATIONS: Record<string, string> = {
@@ -296,7 +297,7 @@ export function computeSizing(input: SizingInput): SizingResult {
         inverter,
         appliances: input.appliances,
         grid: input.grid,
-        solar: solarFromParams(input.params, input.panel),
+        solar: solarForPanel(input.solar, input.panel),
         params: input.params,
       }
     : null;

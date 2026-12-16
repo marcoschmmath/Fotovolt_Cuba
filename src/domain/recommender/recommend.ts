@@ -61,15 +61,15 @@ export interface BatteryBalanceAssessment {
   estimatedPvDailyDcKwh: number;
   /** Aporte AC→DC máximo estimado durante la ventana diaria de red (kWh). */
   estimatedGridChargeDailyKwh: number;
-  /** Requisito FV para cubrir la energía diaria por la ruta directa (kWh de panel). */
+  /** Requisito DC para cubrir la energía diaria por la ruta directa (kWh en entrada FV). */
   dailyLoadPvRequirementKwh: number;
-  /** Requisito FV para cargas diurnas y reposición solar de la descarga nocturna (kWh de panel). */
+  /** Requisito DC para cargas diurnas y reposición nocturna (kWh en entrada FV). */
   batteryRecoveryPvRequirementKwh: number;
-  /** Máximo de los dos requisitos; no descuenta aporte de red (kWh de panel). */
+  /** Máximo de los dos requisitos DC; no descuenta aporte de red. */
   requiredPvDailyKwh: number;
   /** Mínimo energético de paneles antes de comprobar strings. */
   minimumPvPanelCount: number;
-  /** `estimatedPvDailyKwh / requiredPvDailyKwh`; null si no hay demanda. */
+  /** `estimatedPvDailyDcKwh / requiredPvDailyKwh`; null si no hay demanda. */
   dailyPvRatio: number | null;
   withinStorageReference: boolean;
   enoughEstimatedDailyPv: boolean;

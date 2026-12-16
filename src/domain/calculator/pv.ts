@@ -1,5 +1,5 @@
 import type { DesignParams, InverterSpec, PanelSpec, SolarInputs } from '../core/types';
-import { solarFromParams } from '../core/defaults';
+import { solarForPanel, solarFromParams } from '../core/defaults';
 
 /** Irradiancia instantánea (W/m²) con forma senoidal y área igual a HSP. */
 export function irradianceAt(hour: number, solar: SolarInputs): number {
@@ -72,15 +72,7 @@ function conservativePvIntervalFactors(
   }
   const count = Math.round((24 * 60) / params.stepMinutes);
   const dtHours = params.stepMinutes / 60;
-  const solar = solarOverride
-    ? {
-        ...solarOverride,
-        noct: panel && panel.noct > 0 ? panel.noct : solarOverride.noct,
-        tempCoeffPmpp: panel && panel.tempCoeffPmpp !== 0
-          ? panel.tempCoeffPmpp
-          : solarOverride.tempCoeffPmpp,
-      }
-    : solarFromParams(params, panel);
+  const solar = solarOverride ? solarForPanel(solarOverride, panel) : solarFromParams(params, panel);
   const factors = Array.from({ length: count }, (_, index) =>
     conservativePvDcPowerBetween(index * dtHours, (index + 1) * dtHours, 1000, solar) / 1000,
   );

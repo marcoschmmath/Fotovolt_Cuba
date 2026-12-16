@@ -12,6 +12,7 @@ import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
 import { assessBatteryBalance, createKitSelectionPriority, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend } from './recommend';
+import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
 
 const params = systemParams();
@@ -453,7 +454,7 @@ describe('recommend', () => {
     expect(balance.nightStorageRatio).toBeGreaterThan(2);
     expect(balance.dailyStorageRatio).toBeGreaterThan(1);
     expect(balance.withinStorageReference).toBe(false);
-    expect(balance.estimatedPvDailyKwh).toBeCloseTo(2.1 * params.hsp * params.systemEfficiency, 6);
+    expect(balance.estimatedPvDailyDcKwh).toBeCloseTo(createPvDailyYieldEstimator(panel, inverter, params).dailyDcKwh(5), 12);
     expect(balance.preferred).toBe(false);
   });
 });

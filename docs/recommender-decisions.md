@@ -101,35 +101,42 @@ La bisección sólo es correcta si se mantiene la misma combinación de equipos 
 
 ### Mínimo energético del campo FV y recuperación del banco
 
-El límite inferior de paneles no debe ser únicamente el primer número de módulos que admite una conexión eléctrica. Debe calcularse a partir de dos necesidades energéticas independientes y tomar el máximo:
+El mínimo de paneles se calcula con dos necesidades independientes y se toma el máximo:
 
 ```text
-N_PV,min = max(N_PV,compatibilidad_energetica,
-               N_PV,recuperacion_banco)
+E_PV,diurna_DC = (E_diaria_AC / eta_inversor) · F_seguridad
+
+E_PV,recuperación_DC =
+  (E_día_AC / eta_inversor
+   + E_noche_AC / (eta_descarga · eta_inversor · eta_carga))
+  · F_seguridad
+
+N_PV,min = max(N_PV,diurna_DC, N_PV,recuperación_DC)
 ```
 
-Se usan dos requerimientos energéticos:
+- La primera cota estima cuánta energía DC debe poder entregar el campo para alimentar el consumo diario por la ruta FV → inversor → cargas AC.
+- La segunda exige atender las cargas diurnas y reponer en el banco la energía AC consumida durante la noche, convertida al lado DC con las eficiencias de descarga, inversor y carga.
+- No se recarga diariamente toda la capacidad nominal del banco: se repone la energía nocturna de diseño realmente retirada. Tampoco se descuenta la energía que pudiera aportar la red.
+
+**Producción por Wp instalada:** ya no se utiliza una multiplicación independiente HSP × eficiencia global. El rendimiento diario se integra con la misma función conservadora que usa el motor de simulación:
 
 ```text
-E_PV,cobertura = E_diaria · F_seguridad
-E_PV,recuperación = (E_día
-                     + E_noche / (eta_descarga · eta_inversor · eta_carga))
-                    · F_seguridad
+P_DC(t, N) = min(
+  P_PV_conservadora(t, N · P_panel, HSP, NOCT_panel,
+                    coef_temperatura_panel, inclinación, sombras),
+  P_FV,max_inversor
+)
 
-kWh_por_panel = (P_panel / 1000) · HSP · eta_sistema
-
-N_PV,cobertura = ceil(E_PV,cobertura / kWh_por_panel)
-N_PV,recuperación = ceil(E_PV,recuperación / kWh_por_panel)
+E_PV_DC(N) = suma_t P_DC(t, N) · duración_intervalo
 ```
 
-- `N_PV,compatibilidad_energetica` es `N_PV,cobertura`: mínimo para cubrir la energía total diaria por la ruta FV→inversor→cargas.
-- `N_PV,recuperacion_banco` es `N_PV,recuperación`: mínimo para alimentar las cargas diurnas y reponer la energía nocturna retirada del banco.
+La envolvente conservadora toma las mismas cinco muestras por intervalo que `conservativePvDcPowerBetween()`. El perfil usa HSP, temperatura ambiente, NOCT y coeficiente térmico del panel seleccionado, inclinación y sombras. El resultado se limita por la potencia FV máxima de entrada del inversor, igual que en el motor. La eficiencia del inversor se aplica al convertir las necesidades AC al lado DC; no se vuelve a multiplicar por una eficiencia global adicional.
 
-La recuperación no se calcula a partir de la capacidad nominal ni de toda la capacidad útil del banco. Se repone la energía nocturna de diseño realmente consumida; las cargas diurnas se cuentan una sola vez. eta_sistema conserva la convención del dimensionamiento FV ya existente en requiredPvWatts(): no se vuelve a dividir la carga diurna por eta_inversor, lo que duplicaría pérdidas si ya están incluidas en el rendimiento global. La eficiencia del inversor sí aparece explícitamente en la ruta batería→carga AC→recarga. No se descuenta la carga que podría aportar la red: el límite energético requiere que el campo FV pueda sostener el ciclo diario por sí mismo. La simulación temporal continúa siendo el veredicto final sobre la coincidencia real entre producción y consumo.
+Para cada combinación panel–inversor, el rendimiento por intervalo se precalcula una sola vez y se reutiliza al evaluar distintos bancos. La cantidad mínima se obtiene mediante búsqueda binaria sobre la energía DC diaria, hasta el máximo admitido por entrada FV. Esto sólo realiza aritmética sobre el perfil solar ya utilizado por el simulador: **no ejecuta simulaciones de cargas, estados de batería ni escenarios horarios adicionales**. El filtro de strings sigue comprobando por separado tensión, corriente, potencia por MPPT y reparto.
 
-El límite inferior definitivo es el máximo de ambos mínimos, pero sólo se puede usar si existe al menos una configuración de strings eléctricamente válida para esa cantidad o para una cantidad superior. La compatibilidad eléctrica no se deduce de la potencia total: deben verificarse las tensiones, corrientes, potencia por MPPT y distribución real de strings. Como las cantidades válidas pueden ser discontinuas, el recomendador debe elegir la primera cantidad eléctricamente válida igual o superior al mínimo energético, no asumir que todos los enteros intermedios son conectables.
+La integración utiliza deliberadamente la envolvente inferior del modelo despejado, no una producción meteorológica medida. La simulación temporal sigue siendo el veredicto final porque comprueba la coincidencia entre generación y demanda, los límites de potencia, la carga de batería y la disponibilidad de red.
 
-No se debe dimensionar el campo para recargar diariamente el **100 % de la capacidad nominal** de un banco sobredimensionado. Primero se descartan los bancos cuyo aprovechamiento resulte insuficiente según el criterio del apartado 3; después se calcula el campo FV para el banco y el perfil que sí tienen sentido.
+El parámetro histórico `systemEfficiency` se conserva para compatibilidad con instalaciones guardadas, pero queda obsoleto para dimensionamiento FV: sus pérdidas ya se representan explícitamente en el modelo de temperatura, NOCT, inclinación, sombras y eficiencia del inversor. No debe combinarse de nuevo con esos factores.
 
 ### Días nublados y comunicación al cliente
 
@@ -330,7 +337,7 @@ El buscador de alternativas usa los mismos filtros eléctricos y de dimensionami
 
 - **Duración de sobrecarga:** registrar o estimar la duración de arranque de cada carga y compararla con la curva/tiempo de sobrecarga del inversor.
 - **Derating térmico específico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles.
-- **Consistencia entre filtro FV y simulador:** auditar las hipótesis HSP, temperatura, orientación, sombras y pérdidas frente a la producción del simulador. La primera vía debe ser compartir o contrastar fórmulas y factores, no añadir otra simulación por candidato. No incrementar el número de simulaciones temporales salvo que una prueba demuestre que es imprescindible.
+- **Validación FV después de armonizar:** el filtro energético ahora integra el mismo perfil conservador por intervalo que el simulador y reutiliza el resultado por pareja panel–inversor. Queda medir con catálogos reales si el nuevo mínimo descarta candidatos válidos o aumenta de forma apreciable el tiempo de búsqueda; no añadir simulaciones temporales para esa validación.
 - **Escenario de apagón:** unificar requireBlackout entre recomendación principal, alternativas y sistema guardado; la discrepancia actual está descrita en el apartado 2 y debe resolverse explícitamente.
 - **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones.
 - **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria limitada a seis kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto.
