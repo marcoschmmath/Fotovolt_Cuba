@@ -11,6 +11,13 @@ import { checkBalancedArrayConfiguration } from './pv';
 
 export type TechnicalVerificationStatus = 'verified' | 'partial' | 'incompatible';
 
+/**
+ * Fracción máxima de la potencia continua nominal usada como objetivo de
+ * diseño. El 20 % restante es reserva frente a variaciones y temperatura;
+ * no representa un límite universal del fabricante ni garantiza vida útil.
+ */
+export const INVERTER_CONTINUOUS_LOAD_FACTOR = 0.8;
+
 export interface InverterCheck {
   /** Puede simularse energéticamente si no hay incompatibilidades conocidas. */
   compatible: boolean;
@@ -61,7 +68,7 @@ export function checkInverterBank(options: InverterBankOptions): Diagnostic[] {
   const { inverter, battery, continuousW, peakW, requiredVoltages = [], params } = options;
   const batteryCount = Math.max(1, Math.floor(options.batteryCount ?? 1));
   const diagnostics: Diagnostic[] = [];
-  const requiredContinuous = continuousW * 1.1;
+  const requiredContinuous = continuousW / INVERTER_CONTINUOUS_LOAD_FACTOR;
 
   if ((options.unassignedVoltageCount ?? 0) > 0) {
     add(diagnostics, 'info', 'APPLIANCE_VOLTAGE_UNKNOWN', `Falta seleccionar 110 V o 220 V en ${options.unassignedVoltageCount} equipo(s).`);
@@ -87,7 +94,7 @@ export function checkInverterBank(options: InverterBankOptions): Diagnostic[] {
       diagnostics,
       'error',
       'INV_RATED',
-      `Potencia continua insuficiente: se requieren ${Math.round(requiredContinuous)} W y el inversor declara ${inverter.ratedW} W.`,
+      `Reserva continua insuficiente: para mantener la demanda sostenida por debajo del ${Math.round(INVERTER_CONTINUOUS_LOAD_FACTOR * 100)} % de la potencia nominal se requieren ${Math.round(requiredContinuous)} W; el inversor declara ${inverter.ratedW} W.`,
     );
   }
 
