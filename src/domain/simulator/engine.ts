@@ -745,7 +745,7 @@ function peakDesignFromConfig(
   const activityById = new Map<string, CookingActivity>(cookingActivities.map((activity) => [activity.id, activity]));
   const dt = stepHours(config.params);
   const count = intervalCount(config.params);
-  let peak: ReturnType<typeof maxSimultaneousWithStartSurgesDetails> = { peakW: 0, loads: [] };
+  let peak: ReturnType<typeof maxSimultaneousWithStartSurgesDetails> = { peakW: 0, loads: [], profiles: [] };
   for (let index = 0; index < count; index += 1) {
     const from = index * dt;
     const to = (index + 1) * dt;
