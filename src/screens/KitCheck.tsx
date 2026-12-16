@@ -99,9 +99,11 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   }
 
   const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter };
+  const blackoutTier = system.recommendationTier === 'blackout';
+  const blackoutRequired = blackoutTier || requireBlackout;
 
   function saveHouseholdAndSystem(fullHousehold: HouseholdProfile) {
-    const fullSystem = { ...system!, requireBlackout, updatedAt: new Date().toISOString() };
+    const fullSystem = { ...system!, requireBlackout: blackoutRequired, updatedAt: new Date().toISOString() };
     patch((current) => ({
       households: current.households.map((item) => item.id === fullHousehold.id ? fullHousehold : item),
       installations: current.installations.map((item) => item.id === fullSystem.id ? fullSystem : item),
@@ -209,16 +211,18 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
 
       <section className="kit-check-autonomy">
         <label>
-          <input type="checkbox" checked={requireBlackout}
-            disabled={check.kind === 'checking' || check.kind === 'searching'}
+          <input type="checkbox" checked={blackoutRequired}
+            disabled={blackoutTier || check.kind === 'checking' || check.kind === 'searching'}
             onChange={(event) => {
               setRequireBlackout(event.currentTarget.checked);
               setKitCheckResult(null);
               setCheck({ kind: 'idle' });
             }} />
           <span>
-            <strong>Exigir 24 horas continuas sin red</strong>
-            <small>Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.</small>
+            <strong>{blackoutTier ? 'Este nivel exige 24 horas sin red' : 'Exigir 24 horas continuas sin red'}</strong>
+            <small>{blackoutTier
+              ? 'La recomendación de este nivel sólo es válida si mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
+              : 'Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.'}</small>
           </span>
         </label>
       </section>

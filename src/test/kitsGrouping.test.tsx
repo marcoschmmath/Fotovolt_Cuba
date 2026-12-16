@@ -317,6 +317,21 @@ describe('tarjetas de kits recomendados', () => {
     expect(essential.textContent).toContain('Inversores · 1');
   }, 30_000);
 
+  it('el nivel «24 horas sin red» mantiene obligatoria la comprobación al abrir el kit', async () => {
+    mock.sameKit = true;
+    await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
+    await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
+
+    act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
+    await wait(450);
+
+    const checkbox = host.querySelector<HTMLInputElement>('.kit-check-autonomy input');
+    expect(checkbox?.checked).toBe(true);
+    expect(checkbox?.disabled).toBe(true);
+    expect(host.textContent).toContain('Este nivel exige 24 horas sin red');
+    expect(stored().installations[0].requireBlackout).toBe(true);
+  }, 30_000);
+
   it('al volver desde Aprender conserva el perfil rápido', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
     await act(() => host.querySelector<HTMLButtonElement>('.rec-kit-learn-link')!.click());
