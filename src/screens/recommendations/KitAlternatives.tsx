@@ -43,6 +43,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
         <header className="rec-kit-section__header">
           <div>
             <h2 id="rec-kit-alternatives-title">Otros modelos</h2>
+            <p className="field__hint">Búsqueda complementaria: prioriza modelos cercanos al kit principal y un balance energético orientativo.</p>
           </div>
           {alternatives && <span className="rec-kit-section__count">{alternatives.length} opciones</span>}
         </header>

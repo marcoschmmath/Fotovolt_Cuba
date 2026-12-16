@@ -11,6 +11,7 @@ import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, t
 export type KitChoice = Pick<Recommendation, 'tier'> & { kit: RecommendedKit };
 
 // Define qué tamaños merece la pena comparar, no qué kits son técnicamente válidos.
+/** LÍMITE DE PRESENTACIÓN: máximo de tarjetas adicionales, no límite físico. */
 const MAX_OPTIONS = 6;
 const models = (kit: Kit) => kitModelKey(kit);
 const relativeDifference = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
@@ -31,12 +32,12 @@ export function* alternativeSearch(
   // La alternativa no debe limitarse a equipos ±25 % del kit fallido:
   // precisamente puede ser necesario saltar de 1 kW a 3 kW o usar una
   // batería de mayor capacidad para evitar paralelizar muchos módulos.
-  const candidates = electricalCandidates(profile, {
-    ...eligible,
-    inverters: eligible.inverters.filter(({ ratedW }) =>
-      tier !== 'essential' || ratedW <= 1000),
-  }, params, () => 0);
+  // No existe un límite de kW por nivel de cobertura. La generación aplica
+  // las mismas restricciones físicas y heurísticas estándar que la búsqueda principal.
+  const candidates = electricalCandidates(profile, eligible, params, () => 0);
 
+  // HEURÍSTICA DE ALTERNATIVAS: ordenar por balance diario orientativo y cercanía
+  // (en potencias nominales) al kit principal; no calcula ni sustituye la frontera Pareto.
   const ranked = candidates.flatMap(({ base, panelCounts }) => {
     const inverter = relativeDifference(base.inverter.ratedW, size.inverterW);
     const battery = relativeDifference(base.battery.nominalKwh * base.batteryCount, size.batteryKwh);

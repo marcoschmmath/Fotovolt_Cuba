@@ -99,6 +99,17 @@ describe('alternativas de un kit', () => {
     )).toBe(true);
     expect(relativeDifferenceForTest(3000, failedReference.inverter.ratedW)).toBeGreaterThan(0.25);
     expect(relativeDifferenceForTest(largerBattery.nominalKwh, failedReference.battery.nominalKwh * failedReference.batteryCount)).toBeGreaterThan(0.25);
+
+    const essentialIterator = alternativeSearch(recommenderHouse, {
+      panels: [main.panel],
+      batteries: [largerBattery],
+      inverters: [largerInverter],
+    }, params, { tier: 'essential', kit: failedReference });
+    let essentialStep = essentialIterator.next();
+    while (!essentialStep.done) essentialStep = essentialIterator.next();
+    expect(essentialStep.value.some(({ kit }) =>
+      kit.inverter.ratedW === 3000 && kit.battery.id === largerBattery.id,
+    )).toBe(true);
   });
 
   it('calcula el total del kit, no el del catálogo, y omite importes en monedas distintas', () => {

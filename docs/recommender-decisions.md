@@ -322,6 +322,10 @@ Son reglas prudentes para orientar kits estándar; no describen límites univers
 
 La pantalla de kits incluye una explicación desplegable y discreta, «Cómo seleccionamos estos kits». Debe explicar primero las comprobaciones físicas, después la simulación, las magnitudes comparadas y, finalmente, las heurísticas y los límites de búsqueda. Se usa un icono informativo neutro, no una señal de alarma: la intención es dar transparencia a quien quiera profundizar sin convertir cada tarjeta en una lista de advertencias ni abrumar al resto de usuarios.
 
+### Búsqueda complementaria «Otros modelos»
+
+El buscador de alternativas usa los mismos filtros eléctricos y de dimensionamiento estándar, y cada opción que conserva debe superar la simulación temporal. Su orden es deliberadamente heurístico: favorece un balance energético diario estimado y la cercanía de las potencias nominales (FV, batería e inversor) al kit principal. No calcula otra frontera Pareto y se detiene al encontrar seis alternativas distintas. Este límite restringe el número de tarjetas, no la compatibilidad física ni el catálogo. La interfaz lo identifica como búsqueda complementaria para no confundirlo con las opciones no dominadas de la frontera principal.
+
 ## 13. Por implementar
 
 - **Duración de sobrecarga:** registrar o estimar la duración de arranque de cada carga y compararla con la curva/tiempo de sobrecarga del inversor.
@@ -329,7 +333,7 @@ La pantalla de kits incluye una explicación desplegable y discreta, «Cómo sel
 - **Consistencia entre filtro FV y simulador:** auditar las hipótesis HSP, temperatura, orientación, sombras y pérdidas frente a la producción del simulador. La primera vía debe ser compartir o contrastar fórmulas y factores, no añadir otra simulación por candidato. No incrementar el número de simulaciones temporales salvo que una prueba demuestre que es imprescindible.
 - **Escenario de apagón:** unificar requireBlackout entre recomendación principal, alternativas y sistema guardado; la discrepancia actual está descrita en el apartado 2 y debe resolverse explícitamente.
 - **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones.
-- **Alternativas de nivel esencial:** revisar el filtro independiente de 1 kW en alternatives.ts, que contradice la regla general de no imponer un tope de potencia por nivel.
+- **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria limitada a seis kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto.
 - **Límites de búsqueda configurables:** evaluar si maxPanels y maxBatteries deben depender del tipo de instalación y catálogo.
 
 ### Invariantes para las siguientes iteraciones
