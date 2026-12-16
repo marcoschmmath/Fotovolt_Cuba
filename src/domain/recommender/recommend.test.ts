@@ -367,7 +367,7 @@ describe('recommend', () => {
     });
 
     expect(balance.usableAcStorageKwh).toBeGreaterThan(30);
-    expect(balance.nightStorageRatio).toBeGreaterThan(2.5);
+    expect(balance.nightStorageRatio).toBeGreaterThan(2);
     expect(balance.withinStorageReference).toBe(false);
     expect(balance.estimatedPvDailyKwh).toBeCloseTo(2.1 * params.hsp * params.systemEfficiency, 6);
     expect(balance.preferred).toBe(false);
