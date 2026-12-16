@@ -96,7 +96,7 @@ async function waitFor(predicate: () => boolean, timeout = 20_000) {
   }
   throw new Error('La recomendación no terminó dentro del tiempo esperado.');
 }
-const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string }> };
+const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string; requireBlackout?: boolean }> };
 const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
