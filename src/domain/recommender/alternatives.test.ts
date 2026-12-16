@@ -73,25 +73,21 @@ describe('alternativas de un kit', () => {
     };
     // La alternativa candidata sigue dentro del máximo estándar de una
     // jornada; el kit fallido de referencia parte de una batería menor.
+    const alternativeNominalKwh = Math.min(5.12, main.battery.nominalKwh);
     const largerBattery = {
       ...main.battery,
       id: 'test-alternative-large-battery',
       model: 'Batería alternativa compatible',
+      nominalKwh: alternativeNominalKwh,
+      capacityAh: main.battery.capacityAh * alternativeNominalKwh / main.battery.nominalKwh,
     };
     const smallerReferenceBattery = {
-      ...main.battery,
-      nominalKwh: main.battery.nominalKwh / 2,
-      capacityAh: main.battery.capacityAh / 2,
+      ...largerBattery,
+      nominalKwh: alternativeNominalKwh / 2,
+      capacityAh: largerBattery.capacityAh / 2,
     };
     const failedReference = { ...main, battery: smallerReferenceBattery, batteryCount: 1, inverter: referenceInverter };
-    const higherDemandHouse = {
-      ...recommenderHouse,
-      appliances: [
-        ...recommenderHouse.appliances,
-        appliance({ id: 'day-load', voltage: 220, powerW: 1500, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
-      ],
-    };
-    const iterator = alternativeSearch(higherDemandHouse, {
+    const iterator = alternativeSearch(recommenderHouse, {
       panels: [main.panel],
       batteries: [largerBattery],
       inverters: [largerInverter],
