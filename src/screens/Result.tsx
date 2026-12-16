@@ -231,7 +231,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           section={resultStep === 2 ? 'power' : resultStep === 3 ? 'battery' : 'loads'} />
       )}
 
-      {resultStep === 1 && technicalCheck.status !== 'verified' && (
+      {resultStep === 1 && (technicalCheck.status !== 'verified' || technicalReserveWarning) && (
         <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'}`}>
           <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : technicalReserveWarning ? 'Reserva de diseño' : 'Datos por confirmar'}</h2>
           <ul>

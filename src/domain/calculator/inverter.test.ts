@@ -60,7 +60,8 @@ describe('compatibilidad del inversor', () => {
 
     expect(atBoundary.diagnostics.some((item) => item.code === 'INV_CONTINUOUS_RESERVE')).toBe(false);
     expect(aboveReserve.compatible).toBe(true);
-    expect(aboveReserve.status).toBe('partial');
+    // El aviso es una heurística de recomendación; la ficha sigue verificada.
+    expect(aboveReserve.status).toBe('verified');
     expect(aboveReserve.diagnostics.some((item) => item.code === 'INV_CONTINUOUS_RESERVE' && item.level === 'warning')).toBe(true);
     expect(aboveReserve.diagnostics.some((item) => item.code === 'INV_RATED')).toBe(false);
     expect(physicalOverload.compatible).toBe(false);
