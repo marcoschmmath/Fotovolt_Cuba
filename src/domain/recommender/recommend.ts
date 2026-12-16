@@ -91,6 +91,12 @@ export interface Recommendation {
 // Las plantillas genéricas y los equipos copiados de una oferta no se recomiendan.
 const usable = (item: { id: string; isReference?: boolean }) => !item.isReference && !item.id.startsWith('oferta-');
 
+/**
+ * FILTRO DE CALIDAD DE DATOS DEL CATÁLOGO: sólo permite dimensionar modelos con
+ * especificaciones mínimas conocidas. Que un modelo quede fuera por esta función
+ * no demuestra incompatibilidad física; significa que la app no tiene datos
+ * suficientes para verificarlo bajo la política actual.
+ */
 export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
   const positive = (value: number | undefined): boolean =>
     typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -216,9 +222,10 @@ export function assessBatteryBalance(
 }
 
 /**
- * HEURÍSTICA DE ORDENACIÓN: prioriza menos almacenamiento útil, menos potencia FV,
- * menor cantidad de módulos y menor potencia nominal. Sólo ordena y deshace empates;
- * la frontera física/económica independiente decide qué alternativas se conservan.
+ * HEURÍSTICA DE ORDENACIÓN: prioriza en este orden menos almacenamiento AC útil,
+ * menos potencia FV, menos paneles, menor potencia nominal de inversor y, al final,
+ * menos baterías. Sólo ordena y deshace empates; la frontera independiente conserva
+ * las opciones no dominadas. No representa un óptimo económico.
  */
 export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
   const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;

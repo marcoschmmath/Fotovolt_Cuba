@@ -70,14 +70,16 @@ export function createCandidateGenerator(designParams: DesignParams) {
         const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
         const usableFraction = Math.max(0, 1 - effectiveMinSoc(params, battery));
         if (!(battery.nominalKwh > 0 && usableFraction > 0 && inverterEfficiency > 0 && dischargeEfficiency > 0)) continue;
+        // HEURÍSTICA DE DIMENSIONAMIENTO: traduce la autonomía nocturna solicitada
+        // en capacidad de batería. No es un límite físico del módulo.
         const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
         const energyCount = requiredNightKwh > 0
           ? Math.ceil(requiredNightKwh / (usableFraction * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
           : 1;
 
-        // La cantidad también debe soportar la descarga continua (o el pico
-        // conservador en fichas sin corriente continua explícita). Si el límite
-        // del inversor es insuficiente, checkInverterBank lo descarta después.
+        // RESTRICCIÓN FÍSICA: la suma de los límites continuos del BMS debe
+        // soportar la descarga DC exigida; checkInverterBank verifica además el inversor.
+        // En fichas antiguas sin corriente continua explícita se conserva un proxy conservador.
         const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
         const requiredDcW = requiredAcW > 0
           ? requiredAcW / (dischargeEfficiency * inverterEfficiency)

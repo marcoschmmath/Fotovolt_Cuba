@@ -19,14 +19,15 @@ export interface PvEnergySizing {
 }
 
 /**
- * Calcula el suelo energético del campo FV para una combinación fija de
- * panel, batería e inversor. La búsqueda de strings aplica después los límites
- * de tensión, corriente, potencia por MPPT y reparto entre entradas.
+ * HEURÍSTICA DE DIMENSIONAMIENTO FV (aritmética O(1), no simulación temporal):
+ * estima el mínimo energético usando HSP y systemEfficiency para una
+ * combinación fija de equipos. La búsqueda de strings comprueba después las
+ * restricciones eléctricas por MPPT y el simulador temporal conserva el veredicto.
  *
  * No se usa la capacidad nominal del banco como energía a recargar: sólo se
  * repone la energía nocturna de diseño realmente retirada cada día. Tampoco
  * se resta la aportación de red, porque este suelo exige que el campo FV tenga
- * capacidad energética para mantener el ciclo diario por sí mismo.
+ * capacidad energética estimada para mantener el ciclo diario por sí mismo.
  */
 export function pvEnergySizing(
   energy: HouseholdEnergySummary,

@@ -12,11 +12,10 @@ import { checkBalancedArrayConfiguration } from './pv';
 export type TechnicalVerificationStatus = 'verified' | 'partial' | 'incompatible';
 
 /**
- * Fracción máxima de la potencia continua nominal usada como objetivo de
- * diseño. El 20 % restante es reserva frente a variaciones y temperatura;
- * no representa un límite universal del fabricante ni garantiza vida útil.
+ * HEURÍSTICA DE DISEÑO (no límite del fabricante): demanda sostenida ≤ 80 % de ratedW.
+ * El 20 % restante es reserva frente a variaciones y temperatura; no representa
+ * un límite universal ni garantiza una vida útil concreta.
  */
-/** HEURÍSTICA DE DISEÑO (no límite del fabricante): demanda sostenida ≤ 80 % de ratedW. */
 export const INVERTER_CONTINUOUS_LOAD_FACTOR = 0.8;
 
 /** HEURÍSTICA: reserva estándar; no determina la compatibilidad física del inversor. */
