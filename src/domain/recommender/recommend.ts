@@ -159,7 +159,7 @@ export function assessBatteryBalance(
   const usableAcStorageKwh = pack.usableKwh * pack.dischargeEff * inverterEfficiency;
   const targetNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
   const nightStorageRatio = targetNightKwh > 0 ? usableAcStorageKwh / targetNightKwh : null;
-  const targetDailyKwh = energy.dailyKwh * Math.max(0, params.autonomyDays);
+  const targetDailyKwh = energy.dailyKwh;
   const dailyStorageRatio = targetDailyKwh > 0 ? usableAcStorageKwh / targetDailyKwh : null;
   const withinStorageReference = dailyStorageRatio === null ||
     dailyStorageRatio <= BATTERY_STORAGE_REFERENCE.maximum + 1e-9;
