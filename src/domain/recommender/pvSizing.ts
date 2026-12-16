@@ -46,11 +46,14 @@ export function pvEnergySizing(
     : params.batteryChargeEff;
   const safetyFactor = Math.max(0, params.safetyFactor);
 
-  const validConversion = inverterEfficiency > 0 &&
-    dischargeEfficiency > 0 &&
-    chargeEfficiency > 0;
+  const validConversion = inverterEfficiency > 0 && inverterEfficiency <= 1 &&
+    dischargeEfficiency > 0 && dischargeEfficiency <= 1 &&
+    chargeEfficiency > 0 && chargeEfficiency <= 1;
+  // systemEfficiency ya representa el rendimiento global usado por el
+  // dimensionamiento PV legado. No volvemos a dividir las cargas diurnas por
+  // eta_inversor, porque supondría contar de nuevo parte de esas pérdidas.
   const dailyLoadPvRequirementKwh = validConversion
-    ? Math.max(0, energy.dailyKwh) / inverterEfficiency * safetyFactor
+    ? Math.max(0, energy.dailyKwh) * safetyFactor
     : Number.POSITIVE_INFINITY;
   const nightRechargePvKwh = energy.nightKwh > 0 && validConversion
     ? energy.nightKwh / (dischargeEfficiency * inverterEfficiency * chargeEfficiency)
@@ -58,7 +61,7 @@ export function pvEnergySizing(
       ? Number.POSITIVE_INFINITY
       : 0;
   const batteryRecoveryPvRequirementKwh = validConversion
-    ? (Math.max(0, energy.dayKwh) / inverterEfficiency + nightRechargePvKwh) * safetyFactor
+    ? (Math.max(0, energy.dayKwh) + nightRechargePvKwh) * safetyFactor
     : Number.POSITIVE_INFINITY;
   const requiredPvDailyKwh = Math.max(
     dailyLoadPvRequirementKwh,
