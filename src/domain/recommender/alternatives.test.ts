@@ -71,17 +71,19 @@ describe('alternativas de un kit', () => {
       maxDischargeA: Math.max(main.inverter.maxDischargeA, 150),
       maxChargeA: Math.max(main.inverter.maxChargeA, 100),
     };
+    // La alternativa candidata sigue dentro del máximo estándar de una
+    // jornada; el kit fallido de referencia parte de una batería menor.
     const largerBattery = {
       ...main.battery,
       id: 'test-alternative-large-battery',
       model: 'Batería de mayor capacidad',
-      nominalKwh: main.battery.nominalKwh * 2,
-      capacityAh: main.battery.capacityAh * 2,
-      maxDischargeW: Math.max(main.battery.maxDischargeW * 2, 5000),
-      maxDischargeA: Math.max((main.battery.maxDischargeA ?? 0) * 2, 300),
-      maxChargeW: Math.max(main.battery.maxChargeW * 2, 5000),
     };
-    const failedReference = { ...main, inverter: referenceInverter };
+    const smallerReferenceBattery = {
+      ...main.battery,
+      nominalKwh: main.battery.nominalKwh / 2,
+      capacityAh: main.battery.capacityAh / 2,
+    };
+    const failedReference = { ...main, battery: smallerReferenceBattery, inverter: referenceInverter };
     const higherDemandHouse = {
       ...recommenderHouse,
       appliances: [
