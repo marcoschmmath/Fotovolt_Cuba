@@ -81,7 +81,14 @@ describe('alternativas de un kit', () => {
       maxChargeW: Math.max(main.battery.maxChargeW * 2, 5000),
     };
     const failedReference = { ...main, inverter: referenceInverter };
-    const iterator = alternativeSearch(recommenderHouse, {
+    const higherDemandHouse = {
+      ...recommenderHouse,
+      appliances: [
+        ...recommenderHouse.appliances,
+        appliance({ id: 'day-load', voltage: 220, powerW: 250, hoursPerDay: 24, schedule: 'both', priority: 'critical' }),
+      ],
+    };
+    const iterator = alternativeSearch(higherDemandHouse, {
       panels: [main.panel],
       batteries: [largerBattery],
       inverters: [largerInverter],

@@ -158,7 +158,16 @@ describe('kits recomendados', () => {
   });
 
   it('propone un kit desde la casa guardada y lo evalúa con los consumos de su nivel', async () => {
-    await start(withHome(), '#/recomendar?hogar=h1');
+    const state = withHome();
+    state.households[0] = {
+      ...home,
+      appliances: [
+        ...home.appliances,
+        appliance({ id: 'a2', name: 'Bomba', voltage: 110, powerW: 250, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
+      ],
+      night: { essentialIds: ['a1'] },
+    };
+    await start(state, '#/recomendar?hogar=h1');
     await wait(1500);
     const main = host.querySelector('.rec-kit--featured')!;
     expect(main.textContent).toContain('Lo esencial');
@@ -175,6 +184,6 @@ describe('kits recomendados', () => {
     expect(host.textContent).toContain('220 V');
     expect(host.textContent).toContain('Nevera');
     expect(button('Comprobar este kit')).toBeDefined();
-    expect(stored().households[0].appliances).toHaveLength(1);
+    expect(stored().households[0].appliances).toHaveLength(2);
   }, 30_000);
 });

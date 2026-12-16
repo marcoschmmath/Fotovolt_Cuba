@@ -111,18 +111,25 @@ describe('generación eléctrica por restricciones', () => {
 
   it('reutiliza los strings al cambiar la demanda sin conservar los veredictos del banco', () => {
     const { panel, battery, inverter } = sampleKits(42, 1)[0];
+    const household = {
+      ...recommenderHouse,
+      appliances: [
+        ...recommenderHouse.appliances,
+        appliance({ id: 'daytime-load', powerW: 250, hoursPerDay: 24, schedule: 'both', priority: 'critical', voltage: 220 }),
+      ],
+    };
     const catalog = { panels: [panel], batteries: [battery], inverters: [inverter] };
     const generate = createCandidateGenerator(params);
     const cost = () => 0;
     const check = vi.mocked(checkBalancedArrayConfiguration);
     check.mockClear();
-    const first = generate(recommenderHouse, catalog, cost);
+    const first = generate(household, catalog, cost);
     expect(first.length).toBeGreaterThan(0);
     expect(check.mock.calls.length).toBeGreaterThan(0);
     check.mockClear();
     const overload = { ...recommenderHouse, appliances: [appliance({ powerW: inverter.ratedW, hoursPerDay: 24 })] };
     expect(generate(overload, catalog, cost)).toEqual([]);
-    expect(generate(recommenderHouse, catalog, cost)).toEqual(first);
+    expect(generate(household, catalog, cost)).toEqual(first);
     expect(check).not.toHaveBeenCalled();
   });
 
@@ -155,9 +162,7 @@ describe('generación eléctrica por restricciones', () => {
       expect(batteryCount).toBeLessThanOrEqual(RECOMMENDER_LIMITS.maxBatteries);
       if (targetDailyKwh > 0) {
         const usableAcStorageKwh = battery.nominalKwh * usable * dischargeEfficiency * inverterEfficiency * batteryCount;
-        const oneModuleAlreadyExceedsDailyUse =
-          batteryCount === 1 && battery.nominalKwh * usable * dischargeEfficiency * inverterEfficiency > targetDailyKwh;
-        expect(oneModuleAlreadyExceedsDailyUse || usableAcStorageKwh <= targetDailyKwh + 1e-9).toBe(true);
+        expect(usableAcStorageKwh).toBeLessThanOrEqual(targetDailyKwh + 1e-9);
       }
     }
   });

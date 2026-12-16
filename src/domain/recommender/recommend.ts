@@ -453,7 +453,9 @@ function recommendTier(
   const batteries = [...groups.values()].map((group) => group[0]);
   const candidates = generate(profile, { ...tierCatalog, batteries }, priority);
   if (!candidates.length) {
-    return none('Ningún inversor del catálogo admite a la vez la potencia de tus equipos, la batería y los paneles.');
+    return none(
+      'El catálogo no ofrece una combinación estándar que cumpla los requisitos eléctricos y energéticos. El banco recomendado no puede superar una jornada de consumo en energía AC útil; prueba una batería de menor capacidad o configura manualmente una reserva mayor si necesitas más autonomía.',
+    );
   }
 
   const { check, stats } = createRequirement(profile, params, options.requireBlackout ?? false);

@@ -241,16 +241,21 @@ describe('recommend', () => {
 
   it('no impone un tope de potencia al inversor del nivel esencial', () => {
     const essentialHouse = house({
-      appliances: [appliance({
-        id: 'nevera',
-        voltage: 220,
-        powerW: 150,
-        hoursPerDay: 24,
-        schedule: 'both',
-        priority: 'critical',
-        surgeFactor: 3,
-        usage: { kind: 'continuous', dailyKwh: 1.2 },
-      })],
+      appliances: [
+        appliance({
+          id: 'nevera',
+          voltage: 220,
+          powerW: 150,
+          hoursPerDay: 24,
+          schedule: 'both',
+          priority: 'critical',
+          surgeFactor: 3,
+          usage: { kind: 'continuous', dailyKwh: 1.2 },
+        }),
+        // Consumo adicional diurno: permite comprobar el límite de batería
+        // sin imponer un tope artificial a la potencia del inversor.
+        appliance({ id: 'day-load', voltage: 220, powerW: 300, hoursPerDay: 16, schedule: 'day', priority: 'critical' }),
+      ],
       activities: [],
       night: { essentialIds: ['nevera'] },
     });
@@ -308,7 +313,13 @@ describe('recommend', () => {
     // El nivel «normal» recibe la casa completa de este test. La fuerza bruta
     // evalúa todos los candidatos válidos; el recomendador debe devolver la
     // misma frontera no dominada, no sólo el mínimo de una puntuación escalar.
-    const complete = { ...household, appliances: household.appliances.map((a) => ({ ...a, priority: 'critical' as const })) };
+    const complete = {
+      ...household,
+      appliances: [
+        ...household.appliances.map((a) => ({ ...a, priority: 'critical' as const })),
+        appliance({ id: 'daily-load', voltage: 220, powerW: 200, hoursPerDay: 24, schedule: 'both', priority: 'critical' }),
+      ],
+    };
     const weight = createKitSelectionPriority(small, params);
     const { meets } = createRequirement(complete, params, false);
     const bruteValid: Kit[] = [];
