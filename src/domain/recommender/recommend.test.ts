@@ -11,7 +11,7 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, dominatesModuleCounts, electricalCandidates, kitModuleCounts, paretoKitFrontier, recommend } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend } from './recommend';
 import { createRequirement, type Kit } from './meets';
 
 const params = systemParams();
@@ -99,79 +99,129 @@ describe('prioridad de dimensionamiento de baterías', () => {
   });
 });
 
-describe('comparación de configuraciones por cantidad de módulos', () => {
-  it('elimina una configuración sólo cuando otra usa igual o menos de cada módulo y menos de alguno', () => {
-    const base = recommend(house(), catalog, params, 'normal').kit!;
-    const fewerPanelsMoreBatteries = { ...base, panelCount: 3, batteryCount: 2 };
-    const morePanelsFewerBatteries = { ...base, panelCount: 4, batteryCount: 1 };
-    const dominated = { ...base, panelCount: 4, batteryCount: 2 };
-
-    expect(dominatesModuleCounts(
-      kitModuleCounts(fewerPanelsMoreBatteries),
-      kitModuleCounts(dominated),
-    )).toBe(true);
-    expect(dominatesModuleCounts(
-      kitModuleCounts(morePanelsFewerBatteries),
-      kitModuleCounts(dominated),
-    )).toBe(true);
-
-    // Una opción ahorra paneles y la otra baterías: ninguna domina a la otra.
-    expect(dominatesModuleCounts(
-      kitModuleCounts(fewerPanelsMoreBatteries),
-      kitModuleCounts(morePanelsFewerBatteries),
-    )).toBe(false);
-    expect(dominatesModuleCounts(
-      kitModuleCounts(morePanelsFewerBatteries),
-      kitModuleCounts(fewerPanelsMoreBatteries),
-    )).toBe(false);
-    expect(kitModuleCounts(base).inverters).toBe(1);
-  });
-
-  it('conserva ambas configuraciones no comparables y elimina las dominadas', () => {
-    const base = recommend(house(), catalog, params, 'normal').kit!;
-    const fewerPanelsMoreBatteries = { ...base, panelCount: 3, batteryCount: 2 };
-    const morePanelsFewerBatteries = { ...base, panelCount: 4, batteryCount: 1 };
-    const dominated = { ...base, panelCount: 4, batteryCount: 2 };
-    const frontier = paretoKitFrontier([
-      dominated,
-      fewerPanelsMoreBatteries,
-      morePanelsFewerBatteries,
-    ]);
-
-    expect(frontier).toHaveLength(2);
-    expect(frontier).toContain(fewerPanelsMoreBatteries);
-    expect(frontier).toContain(morePanelsFewerBatteries);
-    expect(frontier).not.toContain(dominated);
-  });
-
-  it('no duplica alternativas que usan exactamente la misma cantidad de módulos', () => {
-    const base = recommend(house(), catalog, params, 'normal').kit!;
-    const sameCountsDifferentModels = {
+describe('frontera de Pareto física y económica', () => {
+  function pricedKit(base: Kit, options: {
+    panelW: number; panelCount: number; panelPrice: number;
+    batteryKwh: number; batteryCount: number; batteryPrice: number;
+    inverterW: number; inverterPrice: number;
+  }): Kit {
+    return {
       ...base,
-      panel: { ...base.panel, id: 'same-count-panel-model' },
-      battery: { ...base.battery, id: 'same-count-battery-model' },
-      inverter: { ...base.inverter, id: 'same-count-inverter-model' },
+      panel: { ...base.panel, powerW: options.panelW, price: options.panelPrice, currency: 'USD' },
+      panelCount: options.panelCount,
+      battery: { ...base.battery, nominalKwh: options.batteryKwh, price: options.batteryPrice, currency: 'USD' },
+      batteryCount: options.batteryCount,
+      inverter: { ...base.inverter, ratedW: options.inverterW, price: options.inverterPrice, currency: 'USD' },
     };
-    expect(paretoKitFrontier([base, sameCountsDifferentModels])).toHaveLength(1);
+  }
+
+  it('elimina un kit cuando otro usa menos capacidad física y no cuesta más', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const compact = pricedKit(base, {
+      panelW: 400, panelCount: 3, panelPrice: 100,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 400,
+      inverterW: 3000, inverterPrice: 500,
+    });
+    const oversized = pricedKit(base, {
+      panelW: 500, panelCount: 4, panelPrice: 130,
+      batteryKwh: 10.24, batteryCount: 1, batteryPrice: 600,
+      inverterW: 5000, inverterPrice: 700,
+    });
+    const compactMetrics = kitParetoMetrics(compact, params);
+    const oversizedMetrics = kitParetoMetrics(oversized, params);
+
+    expect(dominatesKitParetoMetrics(compactMetrics, oversizedMetrics)).toBe(true);
+    expect(paretoKitFrontier([oversized, compact], params)).toEqual([compact]);
+  });
+
+  it('conserva el intercambio entre menor tamaño físico y menor precio', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const smallerMoreExpensive = pricedKit(base, {
+      panelW: 400, panelCount: 3, panelPrice: 300,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 900,
+      inverterW: 3000, inverterPrice: 900,
+    });
+    const largerCheaper = pricedKit(base, {
+      panelW: 500, panelCount: 4, panelPrice: 150,
+      batteryKwh: 8.0, batteryCount: 1, batteryPrice: 500,
+      inverterW: 5000, inverterPrice: 400,
+    });
+    const a = kitParetoMetrics(smallerMoreExpensive, params);
+    const b = kitParetoMetrics(largerCheaper, params);
+
+    expect(a.price!.amount).toBeGreaterThan(b.price!.amount);
+    expect(dominatesKitParetoMetrics(a, b)).toBe(false);
+    expect(dominatesKitParetoMetrics(b, a)).toBe(false);
+    expect(paretoKitFrontier([smallerMoreExpensive, largerCheaper], params)).toHaveLength(2);
+  });
+
+  it('usa el precio para resolver kits de igual tamaño físico', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const cheap = pricedKit(base, {
+      panelW: 450, panelCount: 4, panelPrice: 100,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 400,
+      inverterW: 5000, inverterPrice: 500,
+    });
+    const expensive = {
+      ...cheap,
+      panel: { ...cheap.panel, price: 150 },
+      battery: { ...cheap.battery, price: 500 },
+      inverter: { ...cheap.inverter, price: 650 },
+    };
+    expect(dominatesKitParetoMetrics(
+      kitParetoMetrics(cheap, params),
+      kitParetoMetrics(expensive, params),
+    )).toBe(true);
+    expect(paretoKitFrontier([expensive, cheap], params)).toEqual([cheap]);
+  });
+
+  it('no compara costes entre monedas distintas ni cuando sólo uno de los kits tiene precio', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const usd = pricedKit(base, {
+      panelW: 450, panelCount: 4, panelPrice: 100,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 400,
+      inverterW: 5000, inverterPrice: 500,
+    });
+    const cup = {
+      ...usd,
+      panel: { ...usd.panel, currency: 'CUP' as const },
+      battery: { ...usd.battery, currency: 'CUP' as const },
+      inverter: { ...usd.inverter, currency: 'CUP' as const },
+    };
+    const unpriced = {
+      ...usd,
+      panel: { ...usd.panel, price: undefined },
+      battery: { ...usd.battery, price: undefined },
+      inverter: { ...usd.inverter, price: undefined },
+    };
+    expect(dominatesKitParetoMetrics(
+      kitParetoMetrics(usd, params), kitParetoMetrics(cup, params),
+    )).toBe(false);
+    expect(dominatesKitParetoMetrics(
+      kitParetoMetrics(usd, params), kitParetoMetrics(unpriced, params),
+    )).toBe(false);
   });
 });
-
 describe('recommend', () => {
-  it('devuelve sólo configuraciones no dominadas por la cantidad de módulos', () => {
+  it('devuelve sólo configuraciones no dominadas por capacidad física y precio comparable', () => {
     const result = recommend(house(), catalog, params, 'normal');
     const kits = result.compatibleKits ?? (result.kit ? [result.kit] : []);
     expect(kits.length).toBeGreaterThan(0);
     expect(kits[0]).toEqual(result.kit);
 
-    const countKeys = kits.map((kit) => {
-      const counts = kitModuleCounts(kit);
-      return [counts.panels, counts.batteries, counts.inverters].join('|');
-    });
-    expect(new Set(countKeys).size).toBe(countKeys.length);
-    for (let i = 0; i < kits.length; i += 1) {
-      for (let j = 0; j < kits.length; j += 1) {
+    const metrics = kits.map((kit) => kitParetoMetrics(kit, params));
+    const metricKeys = metrics.map((item) => [
+      item.pvWp.toFixed(6),
+      item.usableBatteryAcKwh.toFixed(6),
+      item.inverterContinuousW,
+      item.price?.currency ?? 'unknown',
+      item.price?.amount.toFixed(6) ?? 'unknown',
+    ].join('|'));
+    expect(new Set(metricKeys).size).toBe(metricKeys.length);
+    for (let i = 0; i < metrics.length; i += 1) {
+      for (let j = 0; j < metrics.length; j += 1) {
         if (i === j) continue;
-        expect(dominatesModuleCounts(kitModuleCounts(kits[i]), kitModuleCounts(kits[j]))).toBe(false);
+        expect(dominatesKitParetoMetrics(metrics[i], metrics[j])).toBe(false);
       }
     }
   });
@@ -343,18 +393,24 @@ describe('recommend', () => {
         if (meets(candidate)) bruteValid.push(candidate);
       }
     }
-    const expected = paretoKitFrontier(bruteValid);
+    const expected = paretoKitFrontier(bruteValid, params);
     const result = recommend(complete, small, params, 'normal');
     const found = result.compatibleKits ?? (result.kit ? [result.kit] : []);
-    const countKeys = (kits: Kit[]) => kits
+    const metricKeys = (kits: Kit[]) => kits
       .map((kit) => {
-        const counts = kitModuleCounts(kit);
-        return [counts.panels, counts.batteries, counts.inverters].join('|');
+        const metrics = kitParetoMetrics(kit, params);
+        return [
+          metrics.pvWp.toFixed(6),
+          metrics.usableBatteryAcKwh.toFixed(6),
+          metrics.inverterContinuousW,
+          metrics.price?.currency ?? 'unknown',
+          metrics.price?.amount.toFixed(6) ?? 'unknown',
+        ].join('|');
       })
       .sort();
 
     expect(expected.length).toBeGreaterThan(0);
-    expect(countKeys(found)).toEqual(countKeys(expected));
+    expect(metricKeys(found)).toEqual(metricKeys(expected));
   }, 60_000);
 
   it('prioriza el menor almacenamiento utilizable aunque el banco grande sea mucho más barato', () => {

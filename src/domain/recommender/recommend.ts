@@ -79,7 +79,7 @@ export interface Recommendation {
   tier: RecommendationTierId;
   /** Primera opción compatible, conservada por compatibilidad con consumidores existentes. */
   kit: RecommendedKit | null;
-  /** Frontera de configuraciones no dominadas por cantidad de módulos. */
+  /** Frontera no dominada por capacidad FV, batería útil, inversor y precio comparable. */
   compatibleKits?: RecommendedKit[];
   /** Motivo cuando no hay kit. */
   reason: string | null;
@@ -136,13 +136,6 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
   };
 }
 
-function commonPriceCurrency(catalog: CatalogInput): 'USD' | 'CUP' | undefined {
-  const all = [...catalog.panels, ...catalog.batteries, ...catalog.inverters];
-  const currency = all[0]?.currency;
-  return currency && all.every((item) => (item.price ?? 0) > 0 && item.currency === currency)
-    ? currency
-    : undefined;
-}
 
 /**
  * Evalúa el equilibrio del banco y del campo FV. Son referencias de
@@ -248,7 +241,7 @@ export function createKitSelectionPriority(catalog: CatalogInput, params: Design
   };
 }
 
-/** Cantidades físicas comparadas por separado; el kit actual contiene un inversor. */
+/** Cantidades de módulos para información logística; no definen la dominancia. */
 export interface KitModuleCounts {
   panels: number;
   batteries: number;
@@ -259,30 +252,90 @@ export function kitModuleCounts(kit: Kit): KitModuleCounts {
   return { panels: kit.panelCount, batteries: kit.batteryCount, inverters: 1 };
 }
 
-/** Una opción domina a otra sólo si no usa más módulos de ninguna clase y usa menos de al menos una. */
-export function dominatesModuleCounts(a: KitModuleCounts, b: KitModuleCounts): boolean {
-  return a.panels <= b.panels &&
-    a.batteries <= b.batteries &&
-    a.inverters <= b.inverters &&
-    (a.panels < b.panels || a.batteries < b.batteries || a.inverters < b.inverters);
+/** Magnitudes comparables de la frontera, todas con sentido de minimización. */
+export interface KitParetoMetrics {
+  /** Potencia pico total instalada de los módulos FV (Wp). */
+  pvWp: number;
+  /** Energía AC útil entregable por el banco tras SOC mínimo y eficiencias (kWh). */
+  usableBatteryAcKwh: number;
+  /** Potencia AC continua nominal del inversor (W). */
+  inverterContinuousW: number;
+  /** Coste completo de paneles, baterías e inversor; ausente si no es comparable. */
+  price?: { amount: number; currency: 'USD' | 'CUP' };
 }
 
-/** Elimina kits dominados; conserva todas las alternativas no comparables y los empates de cantidades. */
-export function paretoKitFrontier<T extends Kit>(kits: T[]): T[] {
-  // Configuraciones con las mismas cantidades son equivalentes bajo este
-  // criterio: se conserva un representante, no se multiplican tarjetas por SKU.
-  const byCounts = new Map<string, T>();
+export function kitParetoMetrics(kit: Kit, params: DesignParams): KitParetoMetrics {
+  const pack = batteryPack(kit.battery, kit.batteryCount, params);
+  return {
+    pvWp: kit.panelCount * kit.panel.powerW,
+    usableBatteryAcKwh: pack.usableKwh * pack.dischargeEff *
+      effectiveInverterEfficiency(kit.inverter, params),
+    inverterContinuousW: kit.inverter.ratedW,
+    price: kitPrice(kit),
+  };
+}
+
+const PARETO_EPSILON = 1e-8;
+function metricTolerance(a: number, b: number): number {
+  return PARETO_EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
+}
+function noGreater(a: number, b: number): boolean {
+  return a <= b + metricTolerance(a, b);
+}
+function strictlyLess(a: number, b: number): boolean {
+  return a < b - metricTolerance(a, b);
+}
+function sameMetric(a: number, b: number): boolean {
+  return Math.abs(a - b) <= metricTolerance(a, b);
+}
+
+function samePriceBasis(a: KitParetoMetrics, b: KitParetoMetrics): boolean {
+  if (!a.price && !b.price) return true;
+  return Boolean(a.price && b.price && a.price.currency === b.price.currency);
+}
+
+/**
+ * A domina B si no necesita más capacidad FV, batería útil ni potencia nominal,
+ * y tampoco cuesta más cuando ambos precios son comparables. Precio ausente o
+ * moneda distinta impiden afirmar dominancia económica entre esos dos kits.
+ */
+export function dominatesKitParetoMetrics(a: KitParetoMetrics, b: KitParetoMetrics): boolean {
+  if (!samePriceBasis(a, b)) return false;
+  const dimensions: Array<[number, number]> = [
+    [a.pvWp, b.pvWp],
+    [a.usableBatteryAcKwh, b.usableBatteryAcKwh],
+    [a.inverterContinuousW, b.inverterContinuousW],
+  ];
+  if (a.price && b.price) dimensions.push([a.price.amount, b.price.amount]);
+  return dimensions.every(([left, right]) => noGreater(left, right)) &&
+    dimensions.some(([left, right]) => strictlyLess(left, right));
+}
+
+function sameParetoPoint(a: KitParetoMetrics, b: KitParetoMetrics): boolean {
+  if (!samePriceBasis(a, b)) return false;
+  return sameMetric(a.pvWp, b.pvWp) &&
+    sameMetric(a.usableBatteryAcKwh, b.usableBatteryAcKwh) &&
+    sameMetric(a.inverterContinuousW, b.inverterContinuousW) &&
+    (!a.price || !b.price || sameMetric(a.price.amount, b.price.amount));
+}
+
+export function dominatesKit(a: Kit, b: Kit, params: DesignParams): boolean {
+  return dominatesKitParetoMetrics(kitParetoMetrics(a, params), kitParetoMetrics(b, params));
+}
+
+/** Conserva opciones no dominadas en dimensiones físicas y en coste comparable. */
+export function paretoKitFrontier<T extends Kit>(kits: T[], params: DesignParams): T[] {
+  const values: Array<{ kit: T; metrics: KitParetoMetrics }> = [];
   for (const kit of kits) {
-    const counts = kitModuleCounts(kit);
-    const key = [counts.panels, counts.batteries, counts.inverters].join('|');
-    if (!byCounts.has(key)) byCounts.set(key, kit);
+    const metrics = kitParetoMetrics(kit, params);
+    if (values.some((entry) => sameParetoPoint(entry.metrics, metrics))) continue;
+    values.push({ kit, metrics });
   }
-  const values = [...byCounts.values()];
-  return values.filter((candidate, index) =>
-    !values.some((other, otherIndex) =>
-      otherIndex !== index && dominatesModuleCounts(kitModuleCounts(other), kitModuleCounts(candidate)),
-    ),
-  );
+  return values
+    .filter((candidate, index) => !values.some((other, otherIndex) =>
+      otherIndex !== index && dominatesKitParetoMetrics(other.metrics, candidate.metrics),
+    ))
+    .map(({ kit }) => kit);
 }
 
 export function recommendationKits(recommendation: Recommendation): RecommendedKit[] {
@@ -292,8 +345,9 @@ export function recommendationKits(recommendation: Recommendation): RecommendedK
     : [recommendation.kit];
 }
 
-const batterySignature = (b: BatterySpec, priced: boolean) =>
-  [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW, b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, priced ? b.price : ''].join('|');
+const batterySignature = (b: BatterySpec) =>
+  [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW,
+    b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, b.currency ?? '', b.price ?? ''].join('|');
 
 /**
  * Helpers de compatibilidad para comparar tamaños físicos fuera del recomendador.
@@ -336,8 +390,9 @@ function bestByCapacity(
   candidates: Candidate[],
   priority: (kit: Kit) => number,
   check: ReturnType<typeof createRequirement>['check'],
+  params: DesignParams,
 ): Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> {
-  const frontier: Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> = [];
+  const frontier: Array<{ kit: Kit; powerStatus: 'verified' | 'partial'; metrics: KitParetoMetrics }> = [];
   const ordered = [...candidates].sort((a, b) =>
     a.panelCounts[0] - b.panelCounts[0] ||
     a.base.batteryCount - b.base.batteryCount ||
@@ -347,13 +402,14 @@ function bestByCapacity(
   for (const candidate of ordered) {
     const { base, panelCounts } = candidate;
     const counts = panelCounts;
-
-    // Si una opción ya encontrada domina incluso el límite inferior de este
-    // candidato, ningún número de paneles de esta combinación podrá entrar
-    // en la frontera.
     const lowerBoundKit = { ...base, panelCount: counts[0] };
-    if (frontier.some(({ kit }) =>
-      dominatesModuleCounts(kitModuleCounts(kit), kitModuleCounts(lowerBoundKit)),
+    const lowerBoundMetrics = kitParetoMetrics(lowerBoundKit, params);
+
+    // Poda segura: en esta familia sólo crecen Wp y coste FV al añadir paneles;
+    // batería e inversor permanecen iguales. Si ya está dominado el menor panel
+    // posible, ningún panel-count mayor puede volver a la frontera.
+    if (frontier.some(({ metrics }) =>
+      dominatesKitParetoMetrics(metrics, lowerBoundMetrics),
     )) continue;
 
     const high = counts.length - 1;
@@ -368,37 +424,39 @@ function bestByCapacity(
     const kit = { ...base, panelCount: counts[low] };
     const powerStatus = check(kit);
     if (powerStatus === 'fails') continue;
+    const metrics = kitParetoMetrics(kit, params);
 
-    const equivalentIndex = frontier.findIndex(({ kit: existing }) => {
-      const a = kitModuleCounts(existing);
-      const b = kitModuleCounts(kit);
-      return a.panels === b.panels && a.batteries === b.batteries && a.inverters === b.inverters;
-    });
+    // Un punto idéntico en capacidad y precio no aporta una alternativa nueva.
+    const equivalentIndex = frontier.findIndex(({ metrics: existing }) =>
+      sameParetoPoint(existing, metrics),
+    );
     if (equivalentIndex >= 0) {
-      // Empate en cantidades: se conserva la opción más ajustada al tamaño
-      // eléctrico necesario, sin presentarla como superior por accesorios
-      // cuyo costo todavía no está en el catálogo.
+      // Desempate heurístico sólo entre kits físicamente/económicamente iguales:
+      // se prefiere la configuración con menos módulos según la prioridad estable.
       if (priority(kit) >= priority(frontier[equivalentIndex].kit)) continue;
       frontier.splice(equivalentIndex, 1);
     }
 
-    if (frontier.some(({ kit: existing }) =>
-      dominatesModuleCounts(kitModuleCounts(existing), kitModuleCounts(kit)),
+    if (frontier.some(({ metrics: existing }) =>
+      dominatesKitParetoMetrics(existing, metrics),
     )) continue;
 
     for (let index = frontier.length - 1; index >= 0; index -= 1) {
-      if (dominatesModuleCounts(kitModuleCounts(kit), kitModuleCounts(frontier[index].kit))) {
+      if (dominatesKitParetoMetrics(metrics, frontier[index].metrics)) {
         frontier.splice(index, 1);
       }
     }
-    frontier.push({ kit, powerStatus });
+    frontier.push({ kit, powerStatus, metrics });
   }
 
-  return frontier.sort((a, b) =>
-    a.kit.panelCount - b.kit.panelCount ||
-    a.kit.batteryCount - b.kit.batteryCount ||
-    a.kit.inverter.ratedW - b.kit.inverter.ratedW,
-  );
+  // La prioridad sólo ordena la presentación; nunca elimina opciones no dominadas.
+  return frontier
+    .sort((a, b) =>
+      priority(a.kit) - priority(b.kit) ||
+      a.kit.panelCount - b.kit.panelCount ||
+      a.kit.batteryCount - b.kit.batteryCount,
+    )
+    .map(({ kit, powerStatus }) => ({ kit, powerStatus }));
 }
 
 export interface RecommendOptions {
@@ -443,11 +501,10 @@ function recommendTier(
   if (!tierCatalog.panels.length || !tierCatalog.batteries.length || !tierCatalog.inverters.length) {
     return none('Faltan equipos con datos completos en el catálogo.');
   }
-  const currency = commonPriceCurrency(tierCatalog);
   const priority = createKitSelectionPriority(tierCatalog, params);
   const groups = new Map<string, BatterySpec[]>();
   for (const battery of eligible.batteries) {
-    const key = batterySignature(battery, Boolean(currency));
+    const key = batterySignature(battery);
     groups.set(key, [...(groups.get(key) ?? []), battery]);
   }
   const batteries = [...groups.values()].map((group) => group[0]);
@@ -471,7 +528,7 @@ function recommendTier(
   // El banco y el suelo energético FV ya se filtran antes de simular.
   // Este balance aporta trazabilidad; la simulación temporal decide la
   // factibilidad final de cada escenario.
-  const best = bestByCapacity(candidates, priority, check);
+  const best = bestByCapacity(candidates, priority, check, params);
 
   if (!best.length) {
     return none(
@@ -500,7 +557,7 @@ function recommendTier(
       ...kit,
       status,
       price: kitPrice(kit),
-      equivalentBatteries: (groups.get(batterySignature(kit.battery, Boolean(currency))) ?? []).slice(1),
+      equivalentBatteries: (groups.get(batterySignature(kit.battery)) ?? []).slice(1),
       batteryBalance,
       blackoutAssessment,
     };

@@ -252,39 +252,88 @@ Por tanto, el 80 % se adopta aquí como **criterio conservador de dimensionamien
 
 La regla de selección es preferir el inversor compatible de menor potencia nominal. Un modelo mayor sólo debe mantenerse como alternativa cuando aporte una ventaja verificable que el menor no pueda ofrecer (por ejemplo, una configuración FV/MPPT necesaria o una capacidad de carga/descarga relevante). No se establece un máximo arbitrario en kW ni se limita el inversor por el nombre del nivel de cobertura.
 
-## 11. Por implementar
+## 11. Frontera de Pareto física y económica
 
-Estos puntos son decisiones de diseño pendientes; no deben confundirse con reglas ya aplicadas.
+La frontera implementada compara las configuraciones que ya superaron el filtro eléctrico y la simulación temporal. No vuelve a simular la producción FV.
 
-### Frontera de Pareto por magnitudes físicas y económicas
+Cada kit se representa mediante cuatro magnitudes que se desean minimizar:
 
-La frontera actual compara principalmente cantidades de módulos (paneles y baterías); el número de inversores es siempre uno. Esto es insuficiente para comparar módulos de capacidades diferentes: dos kits con una batería cada uno pueden almacenar cantidades muy distintas, y dos paneles de diferente potencia no representan el mismo campo FV.
+| Magnitud | Cálculo | Interpretación |
+|---|---|---|
+| Potencia FV instalada | panelCount × panel.powerW (Wp) | Tamaño nominal del campo solar. |
+| Energía AC útil de batería | capacidad utilizable tras SOC mínimo × eficiencia de descarga × eficiencia del inversor (kWh) | Energía aproximada que el banco puede entregar a las cargas AC. |
+| Potencia continua nominal del inversor | inverter.ratedW (W) | Capacidad continua instalada, no potencia de pico. |
+| Coste total | paneles + baterías + inversor | Sólo si los tres precios están disponibles y usan la misma moneda. |
 
-La siguiente versión de la frontera debe comparar, como mínimo:
+Un kit A domina a B cuando no necesita más capacidad FV, energía útil de batería ni potencia continua nominal y, si ambos costes son comparables, tampoco cuesta más; además debe ser estrictamente mejor en al menos una magnitud. Cuando existe un intercambio real —por ejemplo, menos batería a cambio de un precio mayor— se conservan ambas opciones.
 
-- potencia FV instalada total (W o kWp);
-- energía AC útil entregable por el banco (kWh), calculada con SOC utilizable y eficiencias;
-- potencia continua nominal del inversor (W);
-- precio total, sólo cuando todos los componentes tengan precio conocido y estén expresados en la misma moneda.
+**Reglas para los precios:**
 
-Un kit A dominará a B si no es peor en ninguna magnitud comparada y es estrictamente mejor en al menos una. Las opciones con compensaciones reales (por ejemplo, menos paneles pero más batería, o menor precio pero mayor inversor) deben conservarse como alternativas no comparables. La cantidad de módulos puede seguir mostrándose como dato logístico, pero no debe sustituir a las magnitudes físicas. No comparar precios incompletos ni monedas distintas.
+- El precio se calcula por kit, no por catálogo completo: todos los componentes de ese kit deben tener un precio positivo conocido y compartir moneda.
+- Sólo se comparan costes entre kits en la misma moneda (USD con USD, CUP con CUP).
+- Si falta un precio o las monedas difieren, no se declara dominancia económica entre esos dos kits. Se conserva la comparación física dentro de ese grupo no comparable y se comunica la falta de precio.
+- Las baterías con idénticas especificaciones pero precios distintos ya no se agrupan como equivalentes: el precio forma parte de su identidad comercial para la búsqueda.
 
-La selección entre opciones con magnitudes equivalentes puede usar precio y, como desempate, menor capacidad sobredimensionada. El orden heurístico de búsqueda no debe eliminar alternativas de la frontera por sí solo.
+**Poda antes de simular:** para una combinación fija de panel, batería e inversor, el candidato comienza por su menor cantidad de paneles que puede cumplir. Si ese límite inferior ya está dominado, añadir paneles sólo puede aumentar la potencia FV instalada y, cuando hay precio conocido, el coste; la batería y el inversor no cambian. Por tanto, la familia completa puede descartarse sin ejecutar simulaciones adicionales. Esta poda usa la misma dominancia física/económica de la frontera final.
 
-### Otras tareas pendientes
+La prioridad escalar de búsqueda no elimina alternativas: sólo ordena los candidatos y deshace empates exactos entre kits con las mismas magnitudes físicas y económicas. La primera tarjeta se ordena como una opción ajustada al tamaño previsto —primero menor almacenamiento útil, después menor potencia FV, y luego otros desempates de capacidad y módulos—; no se presenta como el único óptimo ni necesariamente como el kit más barato. Una opción más económica pero físicamente mayor puede aparecer en la misma frontera.
 
-- **Dominancia y poda antes de simular:** adaptar la poda temprana a las mismas magnitudes físicas que use la frontera final; demostrar que una opción descartada no puede volver a la frontera.
-- **Duración de sobrecarga:** registrar o estimar la duración de arranque de cada carga y compararla con la curva/tiempo de sobrecarga del inversor. No considerar suficiente una coincidencia de vatios si el fabricante sólo admite esa potencia durante menos tiempo.
-- **Derating térmico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles. El margen fijo del 20 % es sólo la regla estándar inicial.
-- **Consistencia FV/simulador:** auditar que el filtro energético de paneles y las pérdidas de la simulación utilicen hipótesis compatibles, sin descartar configuraciones que podrían funcionar por consumo directo diurno.
+## 12. Restricciones físicas, límites de búsqueda y heurísticas
+
+El código y la interfaz deben identificar explícitamente a qué categoría pertenece cada regla. No llamar «restricción física» a una preferencia comercial o a una hipótesis de dimensionamiento.
+
+### Restricciones eléctricas respaldadas por ficha técnica
+
+Son condiciones de compatibilidad con el equipo concreto, y deben tratarse como restricciones obligatorias cuando los datos están disponibles:
+
+- tensión de salida AC del inversor frente a las cargas;
+- tensión del banco frente al rango admitido por el inversor;
+- corriente y potencia continuas de descarga del inversor y del BMS;
+- potencia FV máxima y límites de tensión, corriente y potencia de cada MPPT;
+- tensión de circuito abierto en frío, tensión de operación en caliente y distribución de strings;
+- capacidad de sobrecarga del inversor frente a la amplitud del pico de arranque declarado.
+
+Un dato ausente no se convierte en un valor inventado: se marca como no verificado o parcial. La comprobación de amplitud del pico no acredita todavía que la duración de ese arranque esté dentro de los segundos de sobrecarga del fabricante.
+
+### Heurísticas de dimensionamiento y recomendación
+
+Son reglas prudentes para orientar kits estándar; no describen límites universales del hardware:
+
+- **Reserva continua del inversor (80 %):** se exige que la demanda simultánea sostenida prevista no supere el 80 % de ratedW. Es un margen conservador de diseño, no una ley física ni una garantía de vida útil. La potencia disponible a la temperatura real y la curva de derating del fabricante prevalecen.
+- **Banco estándar de hasta una jornada:** el máximo de batería útil AC no supera el consumo energético total diario. Su fin es evitar recomendar reservas residenciales desproporcionadas sin que el usuario las haya pedido. No es una incompatibilidad física ni impide una ampliación manual.
+- **Mínimo energético de batería:** se estima a partir de la energía nocturna y autonomyDays; el resultado depende de los horarios y parámetros configurados y debe ser confirmado por la simulación temporal.
+- **Mínimo energético FV:** HSP, factor de seguridad y rendimiento global estiman la energía diaria disponible y la reposición nocturna. Este cálculo es un filtro de dimensionamiento, no una medición meteorológica ni una garantía de producción.
+- **Orden de presentación:** la prioridad que ordena kits es heurística. No puede descartar un kit de la frontera salvo que una comparación Pareto independiente demuestre que está dominado.
+
+### Límites del producto y del buscador
+
+- maxPanels = 30 y maxBatteries = 5 limitan el espacio de búsqueda estándar. No son límites eléctricos universales del inversor o de la batería.
+- La búsqueda actual considera un inversor por kit. No afirma que los sistemas en paralelo sean físicamente imposibles.
+- La frontera presentada contiene los kits no dominados dentro del catálogo y de esos límites; no garantiza que no exista una solución mejor fuera del catálogo.
+
+### Hipótesis algorítmicas
+
+- La bisección supone que añadir paneles no empeora el cumplimiento dentro de una combinación fija de equipos y una secuencia ordenada de strings válidos. Se contrasta con fuerza bruta en catálogos pequeños.
+- La poda de candidatos sólo se aplica si la dominancia del límite inferior implica la dominancia de cualquier cantidad mayor de paneles de esa misma familia.
+- La simulación es el veredicto temporal del modelo; no elimina la necesidad de validar la instalación real, las fichas técnicas y las condiciones de montaje.
+
+### Transparencia en la interfaz
+
+La pantalla de kits incluye una explicación desplegable y discreta, «Cómo seleccionamos estos kits». Debe explicar primero las comprobaciones físicas, después la simulación, las magnitudes comparadas y, finalmente, las heurísticas y los límites de búsqueda. Se usa un icono informativo neutro, no una señal de alarma: la intención es dar transparencia a quien quiera profundizar sin convertir cada tarjeta en una lista de advertencias ni abrumar al resto de usuarios.
+
+## 13. Por implementar
+
+- **Duración de sobrecarga:** registrar o estimar la duración de arranque de cada carga y compararla con la curva/tiempo de sobrecarga del inversor.
+- **Derating térmico específico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles.
+- **Consistencia entre filtro FV y simulador:** auditar las hipótesis HSP, temperatura, orientación, sombras y pérdidas frente a la producción del simulador. La primera vía debe ser compartir o contrastar fórmulas y factores, no añadir otra simulación por candidato. No incrementar el número de simulaciones temporales salvo que una prueba demuestre que es imprescindible.
 - **Escenario de apagón:** unificar requireBlackout entre recomendación principal, alternativas y sistema guardado; la discrepancia actual está descrita en el apartado 2 y debe resolverse explícitamente.
-- **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones sin inventar valores.
+- **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones.
 - **Alternativas de nivel esencial:** revisar el filtro independiente de 1 kW en alternatives.ts, que contradice la regla general de no imponer un tope de potencia por nivel.
-- **Límites de búsqueda:** maxPanels y maxBatteries son límites del producto/búsqueda, no límites eléctricos universales; evaluar si deben configurarse según el tipo de instalación y catálogo.
+- **Límites de búsqueda configurables:** evaluar si maxPanels y maxBatteries deben depender del tipo de instalación y catálogo.
 
 ### Invariantes para las siguientes iteraciones
 
-- No introducir topes de kW, porcentajes de crecimiento entre niveles o factores de sobredimensionamiento sin una justificación física, una ficha técnica o una decisión de producto explícita.
-- Mantener el margen de diseño del 20 % para potencia continua mientras no se implemente el derating térmico específico por modelo; no interpretarlo como garantía de vida útil.
-- Separar siempre potencia continua y sobrecarga transitoria.
-- Mantener los filtros baratos antes de la simulación, la salida temprana ante incompatibilidades y las pruebas de búsqueda optimizada frente a fuerza bruta.
+- Etiquetar en comentarios las reglas como RESTRICCIÓN FÍSICA, HEURÍSTICA, LÍMITE DE BÚSQUEDA o HIPÓTESIS ALGORÍTMICA.
+- Nunca usar una heurística como si fuera una especificación del fabricante.
+- No incrementar las simulaciones de producción FV ni repetir simulaciones temporales para calcular la frontera.
+- Mantener las pruebas de búsqueda optimizada frente a fuerza bruta y probar específicamente los casos de precio incompleto o monedas distintas.

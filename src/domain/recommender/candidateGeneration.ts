@@ -7,6 +7,7 @@ import type { HouseholdProfile } from '../household/types';
 import type { Kit } from './meets';
 import { pvEnergySizing } from './pvSizing';
 
+/** LÍMITE DE BÚSQUEDA/PRODUCTO: no equivale a máximos eléctricos universales. */
 export const RECOMMENDER_LIMITS = { maxPanels: 30, maxBatteries: 5 };
 
 export interface CatalogInput {
@@ -36,6 +37,7 @@ export function createCandidateGenerator(designParams: DesignParams) {
     }
     const cached = inverterArrays.get(panel);
     if (cached) return cached;
+    // RESTRICCIÓN FÍSICA DE CATÁLOGO: el campo no puede exceder maxPvInputW.
     // El límite superior por potencia se obtiene directamente; no se recorre
     // una cantidad de paneles que ya sabemos que excede la entrada FV.
     const maxByInputPower = Math.floor(inverter.maxPvInputW / panel.powerW + 1e-9);
@@ -85,6 +87,8 @@ export function createCandidateGenerator(designParams: DesignParams) {
           ? Math.ceil(requiredDcW / moduleDischargeW - 1e-10)
           : 1;
         const batteryCount = Math.max(1, energyCount, powerCount);
+        // HEURÍSTICA COMERCIAL: el banco estándar no almacena más energía AC útil
+        // que el consumo de una jornada; no es una incompatibilidad física.
         const maximumUsefulCount = Math.min(
           RECOMMENDER_LIMITS.maxBatteries,
           maxBatteryCountForDailyConsumption(energy.dailyKwh, battery, inverterEfficiency, params),
@@ -104,6 +108,8 @@ export function createCandidateGenerator(designParams: DesignParams) {
         const electricallyValidCounts = validPanelCounts(inverter, panel);
         if (!electricallyValidCounts.length) return;
         for (const bank of banks) {
+          // HEURÍSTICA DE DIMENSIONAMIENTO: HSP y rendimiento global dan un suelo
+          // energético aproximado. La simulación temporal sigue siendo el veredicto.
           const energyFloor = pvEnergySizing(energy, panel, bank.battery, inverter, params).minimumPanelCount;
           const panelCounts = electricallyValidCounts.filter((count) => count >= energyFloor);
           if (!panelCounts.length) continue;

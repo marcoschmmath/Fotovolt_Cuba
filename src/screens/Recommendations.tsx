@@ -279,6 +279,17 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         Aprender: conoce tu kit solar
       </Button>
 
+      <details className="rec-kit-method">
+        <summary><Icon name="info" size={16} /> Cómo seleccionamos estos kits</summary>
+        <div className="rec-kit-method__content">
+          <p><strong>Primero, compatibilidad eléctrica.</strong> Descartamos combinaciones que incumplen las tensiones, los límites de corriente y potencia, o las restricciones de entrada y conexión de paneles indicadas en las fichas técnicas.</p>
+          <p><strong>Después, funcionamiento.</strong> Simulamos las cargas a lo largo del día y los escenarios de disponibilidad de red. La estimación diaria de energía solar sirve para filtrar y dimensionar; no sustituye esa comprobación temporal.</p>
+          <p><strong>Cómo comparamos los kits.</strong> Conservamos alternativas no dominadas en cuatro aspectos: potencia FV instalada, energía AC útil de batería, potencia continua nominal del inversor y coste total cuando los tres precios están disponibles en la misma moneda. Una opción que ahorra dinero a cambio de instalar más capacidad puede seguir siendo válida.</p>
+          <p><strong>Reglas orientativas, no límites físicos.</strong> Dejamos reserva para que la demanda continua prevista no supere el 80 % de la potencia nominal del inversor; limitamos el banco estándar a una jornada de consumo; y usamos HSP y rendimiento global para estimar la energía FV. Son criterios prudentes de recomendación, no garantías ni sustitutos de las condiciones del fabricante.</p>
+          <p><strong>Alcance de la búsqueda.</strong> El recomendador explora hasta 30 paneles y 5 baterías por combinación. Son límites prácticos de búsqueda residencial, no máximos eléctricos universales. Los precios sin datos completos o en monedas distintas no se comparan entre sí.</p>
+        </div>
+      </details>
+
       {!complete && !calculationError && (
         <div className="rec-loading" role="status" aria-live="polite">
           <div className="rec-loading__icon" aria-hidden="true"><Icon name="solar-panel" size={23} /></div>

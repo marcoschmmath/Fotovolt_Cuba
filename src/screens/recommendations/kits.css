@@ -180,6 +180,45 @@
 }
 .rec-kit-learn-link svg { width: 15px; height: 15px; }
 
+/* Explicación progresiva: transparencia sin sobrecargar las tarjetas de kits. */
+.rec-kit-method {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+.rec-kit-method > summary {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.45rem;
+  padding: .45rem .7rem;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: .76rem;
+  font-weight: 650;
+  list-style: none;
+}
+.rec-kit-method > summary::-webkit-details-marker { display: none; }
+.rec-kit-method > summary::marker { content: ""; }
+.rec-kit-method > summary svg { flex: none; color: var(--primary); }
+.rec-kit-method[open] > summary {
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.rec-kit-method__content {
+  display: grid;
+  gap: .55rem;
+  padding: .7rem .8rem .8rem;
+}
+.rec-kit-method__content p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .74rem;
+  line-height: 1.45;
+}
+.rec-kit-method__content strong { color: var(--text); }
+
+
 .kits-screen__catalog-note {
   margin: .05rem 0 0;
   color: var(--muted);
