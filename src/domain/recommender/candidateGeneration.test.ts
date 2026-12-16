@@ -233,7 +233,7 @@ describe('generación eléctrica por restricciones', () => {
       const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
       const maximumBatteryCount = Math.min(
         RECOMMENDER_LIMITS.maxBatteries,
-        maxBatteryCountForDailyUse(energy.dailyKwh, kit.battery, inverterEfficiency, params),
+        maxBatteryCountForDailyUse(energy.dailyKwh * Math.max(0, params.autonomyDays), kit.battery, inverterEfficiency, params),
       );
       const minimumPanelCount = pvEnergySizing(energy, kit.panel, kit.battery, kit.inverter, params).minimumPanelCount;
       const accepted = verifiedArray &&
