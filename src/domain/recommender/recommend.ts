@@ -216,9 +216,9 @@ export function assessBatteryBalance(
 }
 
 /**
- * Orden heurístico para recorrer candidatos con rapidez. No decide por sí
- * solo qué configuraciones se recomiendan: la selección final conserva toda
- * la frontera de Pareto por cantidad de paneles, baterías e inversores.
+ * HEURÍSTICA DE ORDENACIÓN: prioriza menos almacenamiento útil, menos potencia FV,
+ * menor cantidad de módulos y menor potencia nominal. Sólo ordena y deshace empates;
+ * la frontera física/económica independiente decide qué alternativas se conservan.
  */
 export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
   const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;

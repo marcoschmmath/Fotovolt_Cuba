@@ -318,8 +318,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
             <div>
               <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
               <p className="field__hint">
-                Estas opciones también cumplen los requisitos. No hay una que use menos paneles,
-                baterías e inversores a la vez: cada una ahorra módulos de un tipo a cambio de otro.
+                Todas cumplen los requisitos. Cada una representa un equilibrio distinto entre
+                potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.
               </p>
             </div>
           </header>

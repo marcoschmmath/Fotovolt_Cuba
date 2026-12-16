@@ -146,7 +146,7 @@ Para cada perfil:
 3. Comprobar compatibilidad del inversor y banco. Ante el primer diagnóstico de incompatibilidad, descartar inmediatamente esa combinación.
 4. Calcular el máximo FV por potencia y el mínimo FV energético como máximo de los mínimos de cobertura diaria y recuperación del banco.
 5. Comprobar strings desde la cantidad máxima eléctricamente admisible hacia abajo y conservar sólo las cantidades válidas que alcancen el mínimo energético. Verificar tensión, corriente, potencia por MPPT y reparto de strings.
-6. Eliminar candidatos dominados antes de simularlos cuando la dominancia esté demostrada por las cantidades de módulos.
+6. Eliminar candidatos dominados antes de simularlos cuando la dominancia en potencia FV, energía AC útil de batería, potencia nominal del inversor y coste comparable esté demostrada.
 7. Simular primero la mayor cantidad FV válida de cada combinación superviviente. Si falla, no probar cantidades menores de esa misma combinación.
 8. Si cumple, localizar por bisección la menor cantidad válida que cumple.
 9. En cada kit, recorrer los escenarios obligatorios y detenerse en el primer fallo. No ejecutar el resto de escenarios de un kit ya rechazado.
@@ -207,7 +207,7 @@ No sustituir esta simulación por una comparación de kWh diarios: la coincidenc
 - **Días nublados:** contemplar producción reducida mediante irradiación conservadora/escenarios adecuados; no modelar automáticamente la generación FV como cero. Explicar al cliente que la producción disminuye y puede no cubrir toda la demanda o recuperar completamente la batería.
 - **Sin subestimación:** el filtro rápido sólo descarta por condiciones necesarias. No puede usar una estimación diaria de FV para descartar un kit que podría cubrir cargas directamente durante el día.
 - **Límite residencial explícito:** explorar entre la cantidad mínima calculada y 5 baterías. El máximo de 5 es una decisión de producto por espacio y escala residencial, no un límite eléctrico del fabricante.
-- **Sin reglas arbitrarias:** no introducir límites de potencia, porcentajes de crecimiento o bandas de capacidad que no procedan de especificaciones, decisiones de producto confirmadas o pruebas.
+- **Separar física y heurística:** no presentar reservas, cotas comerciales o límites de búsqueda como restricciones físicas del fabricante. Toda heurística debe estar justificada, documentada y explicada en la interfaz cuando afecte a la recomendación.
 - **Sin repetir simulaciones:** cachear resultados por identidad completa del kit y del requisito/escenario; compartirlos cuando los parámetros sean idénticos.
 - **Worker:** mantener la búsqueda intensiva fuera del hilo principal de la interfaz.
 - **Pruebas:** contrastar la búsqueda optimizada con fuerza bruta en catálogos pequeños y probar específicamente las fronteras eléctricas y los primeros fallos.
