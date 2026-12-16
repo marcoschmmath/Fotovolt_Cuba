@@ -1,5 +1,8 @@
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
 import type { HouseholdEnergySummary } from '../calculator/loads';
+import { batteryPack } from '../calculator/battery';
+import { createPvDailyYieldEstimator, type PvDailyYieldEstimator } from '../calculator/pv';
+import { effectiveInverterEfficiency } from '../simulator/bridge';
 
 export interface PvEnergySizing {
   /** Requisito FV para cubrir la energía diaria por la ruta directa (kWh de panel). */
@@ -8,8 +11,8 @@ export interface PvEnergySizing {
   batteryRecoveryPvRequirementKwh: number;
   /** Máximo de ambos requisitos; no descuenta carga que pueda aportar la red. */
   requiredPvDailyKwh: number;
-  /** Rendimiento diario estimado de un panel, después de systemEfficiency. */
-  pvDailyKwhPerPanel: number;
+  /** Producción DC conservadora de un panel, con el mismo perfil del simulador (kWh/día). */
+  pvDailyDcKwhPerPanel: number;
   /** Mínimo de paneles por cobertura de energía diaria. */
   minimumPanelsForDailyLoad: number;
   /** Mínimo de paneles para cargas diurnas y reposición del banco. */
@@ -19,15 +22,17 @@ export interface PvEnergySizing {
 }
 
 /**
- * HEURÍSTICA DE DIMENSIONAMIENTO FV (aritmética O(1), no simulación temporal):
- * estima el mínimo energético usando HSP y systemEfficiency para una
- * combinación fija de equipos. La búsqueda de strings comprueba después las
- * restricciones eléctricas por MPPT y el simulador temporal conserva el veredicto.
+ * HEURÍSTICA DE DIMENSIONAMIENTO FV, evaluada sobre el mismo modelo temporal
+ * de potencia solar que engine.ts. El rendimiento por intervalo se precalcula
+ * y reutiliza: no se simulan cargas ni escenarios adicionales.
  *
- * No se usa la capacidad nominal del banco como energía a recargar: sólo se
- * repone la energía nocturna de diseño realmente retirada cada día. Tampoco
- * se resta la aportación de red, porque este suelo exige que el campo FV tenga
- * capacidad energética estimada para mantener el ciclo diario por sí mismo.
+ * Todas las necesidades se convierten al lado DC de entrada del inversor:
+ * - carga AC directa: E_AC / eta_inversor;
+ * - reposición de batería: E_noche / (eta_descarga · eta_inversor · eta_carga).
+ *
+ * systemEfficiency se conserva sólo para compatibilidad con instalaciones
+ * antiguas; no vuelve a multiplicar un modelo que ya incluye temperatura,
+ * NOCT, inclinación, sombras y eficiencia del inversor.
  */
 export function pvEnergySizing(
   energy: HouseholdEnergySummary,
@@ -35,26 +40,19 @@ export function pvEnergySizing(
   battery: BatterySpec,
   inverter: InverterSpec,
   params: DesignParams,
+  yieldEstimator: PvDailyYieldEstimator = createPvDailyYieldEstimator(panel, inverter, params),
 ): PvEnergySizing {
-  const inverterEfficiency = inverter.efficiency > 0
-    ? inverter.efficiency
-    : params.inverterEfficiency;
-  const dischargeEfficiency = battery.dischargeEff > 0
-    ? battery.dischargeEff
-    : params.batteryDischargeEff;
-  const chargeEfficiency = battery.chargeEff > 0
-    ? battery.chargeEff
-    : params.batteryChargeEff;
+  const inverterEfficiency = effectiveInverterEfficiency(inverter, params);
+  const pack = batteryPack(battery, 1, params);
+  const dischargeEfficiency = pack.dischargeEff;
+  const chargeEfficiency = pack.chargeEff;
   const safetyFactor = Math.max(0, params.safetyFactor);
 
   const validConversion = inverterEfficiency > 0 && inverterEfficiency <= 1 &&
     dischargeEfficiency > 0 && dischargeEfficiency <= 1 &&
     chargeEfficiency > 0 && chargeEfficiency <= 1;
-  // systemEfficiency ya representa el rendimiento global usado por el
-  // dimensionamiento PV legado. No volvemos a dividir las cargas diurnas por
-  // eta_inversor, porque supondría contar de nuevo parte de esas pérdidas.
   const dailyLoadPvRequirementKwh = validConversion
-    ? Math.max(0, energy.dailyKwh) * safetyFactor
+    ? Math.max(0, energy.dailyKwh) / inverterEfficiency * safetyFactor
     : Number.POSITIVE_INFINITY;
   const nightRechargePvKwh = energy.nightKwh > 0 && validConversion
     ? energy.nightKwh / (dischargeEfficiency * inverterEfficiency * chargeEfficiency)
@@ -62,20 +60,21 @@ export function pvEnergySizing(
       ? Number.POSITIVE_INFINITY
       : 0;
   const batteryRecoveryPvRequirementKwh = validConversion
-    ? (Math.max(0, energy.dayKwh) + nightRechargePvKwh) * safetyFactor
+    ? (
+        Math.max(0, energy.dayKwh) / inverterEfficiency +
+        nightRechargePvKwh
+      ) * safetyFactor
     : Number.POSITIVE_INFINITY;
   const requiredPvDailyKwh = Math.max(
     dailyLoadPvRequirementKwh,
     batteryRecoveryPvRequirementKwh,
   );
-  const pvDailyKwhPerPanel = panel.powerW > 0
-    ? panel.powerW / 1000 * Math.max(0, params.hsp) * Math.max(0, params.systemEfficiency)
+  const pvDailyDcKwhPerPanel = yieldEstimator.dailyDcKwh(1);
+  const maximumPanelCount = panel.powerW > 0 && inverter.maxPvInputW > 0
+    ? Math.floor(inverter.maxPvInputW / panel.powerW + 1e-9)
     : 0;
-  const panelsFor = (requiredKwh: number) => {
-    if (requiredKwh <= 0) return 1;
-    if (!(pvDailyKwhPerPanel > 0) || !Number.isFinite(requiredKwh)) return Number.POSITIVE_INFINITY;
-    return Math.max(1, Math.ceil(requiredKwh / pvDailyKwhPerPanel - 1e-10));
-  };
+  const panelsFor = (requiredKwh: number) =>
+    yieldEstimator.minimumPanelCount(requiredKwh, maximumPanelCount);
   const minimumPanelsForDailyLoad = panelsFor(dailyLoadPvRequirementKwh);
   const minimumPanelsForBatteryRecovery = panelsFor(batteryRecoveryPvRequirementKwh);
 
@@ -83,7 +82,7 @@ export function pvEnergySizing(
     dailyLoadPvRequirementKwh,
     batteryRecoveryPvRequirementKwh,
     requiredPvDailyKwh,
-    pvDailyKwhPerPanel,
+    pvDailyDcKwhPerPanel,
     minimumPanelsForDailyLoad,
     minimumPanelsForBatteryRecovery,
     minimumPanelCount: Math.max(minimumPanelsForDailyLoad, minimumPanelsForBatteryRecovery),

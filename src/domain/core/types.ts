@@ -192,6 +192,7 @@ export interface DesignParams {
   dayStart: number;
   dayEnd: number;
   hsp: number;
+  /** @deprecated Conservado para leer instalaciones antiguas; el dimensionamiento FV usa pérdidas explícitas del simulador. */
   systemEfficiency: number;
   inverterEfficiency: number;
   safetyFactor: number;

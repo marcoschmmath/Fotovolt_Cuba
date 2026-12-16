@@ -50,14 +50,24 @@ export const DEFAULT_PARAMS: DesignParams = {
   gridMaxPowerW: DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W,
 };
 
-export function solarFromParams(params: DesignParams): SolarInputs {
+/**
+ * Combina las hipótesis ambientales editables con los datos térmicos del panel.
+ * El NOCT y el coeficiente de potencia específicos del módulo prevalecen sobre
+ * los valores globales de respaldo, igual que en la comprobación de strings.
+ */
+export function solarFromParams(
+  params: DesignParams,
+  panel?: Pick<PanelSpec, 'noct' | 'tempCoeffPmpp'> | null,
+): SolarInputs {
   return {
     hsp: params.hsp,
     sunrise: 6,
     sunset: 18,
     ambientC: params.ambientC,
-    noct: params.noct,
-    tempCoeffPmpp: params.tempCoeffPmpp,
+    noct: panel && panel.noct > 0 ? panel.noct : params.noct,
+    tempCoeffPmpp: panel && panel.tempCoeffPmpp !== 0
+      ? panel.tempCoeffPmpp
+      : params.tempCoeffPmpp,
     tiltFactor: params.tiltFactor,
     shading: params.shading,
   };

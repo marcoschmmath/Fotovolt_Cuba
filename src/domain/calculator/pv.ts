@@ -1,4 +1,5 @@
 import type { DesignParams, InverterSpec, PanelSpec, SolarInputs } from '../core/types';
+import { solarFromParams } from '../core/defaults';
 
 /** Irradiancia instantánea (W/m²) con forma senoidal y área igual a HSP. */
 export function irradianceAt(hour: number, solar: SolarInputs): number {
@@ -54,6 +55,98 @@ export function conservativePvDcPowerBetween(
     lowerBound = Math.min(lowerBound, pvDcPowerAt(hour, installedW, solar));
   }
   return Number.isFinite(lowerBound) ? Math.max(0, lowerBound) : 0;
+}
+
+/**
+ * Integra el mismo límite inferior de potencia por intervalo que consume
+ * engine.ts. Cada factor representa W DC disponibles por Wp instalado para
+ * ese intervalo, con HSP, NOCT, temperatura, inclinación y sombras idénticos.
+ */
+function conservativePvIntervalFactors(
+  params: DesignParams,
+  panel?: Pick<PanelSpec, 'noct' | 'tempCoeffPmpp'> | null,
+  solarOverride?: SolarInputs,
+): { factors: number[]; dtHours: number } {
+  if (!(params.stepMinutes > 0) || !Number.isFinite(params.stepMinutes)) {
+    return { factors: [], dtHours: 0 };
+  }
+  const count = Math.round((24 * 60) / params.stepMinutes);
+  const dtHours = params.stepMinutes / 60;
+  const solar = solarOverride
+    ? {
+        ...solarOverride,
+        noct: panel && panel.noct > 0 ? panel.noct : solarOverride.noct,
+        tempCoeffPmpp: panel && panel.tempCoeffPmpp !== 0
+          ? panel.tempCoeffPmpp
+          : solarOverride.tempCoeffPmpp,
+      }
+    : solarFromParams(params, panel);
+  const factors = Array.from({ length: count }, (_, index) =>
+    conservativePvDcPowerBetween(index * dtHours, (index + 1) * dtHours, 1000, solar) / 1000,
+  );
+  return { factors, dtHours };
+}
+
+/**
+ * Rendimiento diario DC por Wp instalado (kWh/Wp·día), sin aplicar una
+ * eficiencia global adicional. Se usa cuando aún no se ha elegido inversor.
+ */
+export function estimateConservativePvDailyDcKwhPerWp(
+  params: DesignParams,
+  panel?: Pick<PanelSpec, 'noct' | 'tempCoeffPmpp'> | null,
+  solarOverride?: SolarInputs,
+): number {
+  const { factors, dtHours } = conservativePvIntervalFactors(params, panel, solarOverride);
+  if (!factors.length || !(dtHours > 0)) return 0;
+  return factors.reduce((sum, factor) => sum + factor * dtHours, 0) / 1000;
+}
+
+export interface PvDailyYieldEstimator {
+  /** Energía DC del campo en 24 h, con el recorte maxPvInputW del simulador. */
+  dailyDcKwh(panelCount: number): number;
+  /** Menor cantidad entera que alcanza un requisito DC, o Infinity si no existe. */
+  minimumPanelCount(requiredDcKwh: number, maximumPanelCount: number): number;
+}
+
+/**
+ * Precalcula una sola vez las 96 (o las que defina stepMinutes) envolventes
+ * FV. Luego cada cantidad de paneles sólo necesita escalar y aplicar el límite
+ * de entrada del inversor: no ejecuta simulaciones de cargas ni escenarios.
+ */
+export function createPvDailyYieldEstimator(
+  panel: PanelSpec,
+  inverter: Pick<InverterSpec, 'maxPvInputW'>,
+  params: DesignParams,
+  solarOverride?: SolarInputs,
+): PvDailyYieldEstimator {
+  const { factors, dtHours } = conservativePvIntervalFactors(params, panel, solarOverride);
+  const maxInputW = Math.max(0, inverter.maxPvInputW);
+  const dailyDcKwh = (panelCount: number): number => {
+    if (!(panelCount > 0) || !(panel.powerW > 0) || !(dtHours > 0)) return 0;
+    const installedW = panelCount * panel.powerW;
+    return factors.reduce(
+      (sum, factor) => sum + Math.min(factor * installedW, maxInputW) * dtHours / 1000,
+      0,
+    );
+  };
+  return {
+    dailyDcKwh,
+    minimumPanelCount(requiredDcKwh, maximumPanelCount) {
+      if (!(requiredDcKwh > 0)) return 1;
+      const maximum = Math.max(0, Math.floor(maximumPanelCount));
+      if (!Number.isFinite(requiredDcKwh) || maximum < 1 || dailyDcKwh(maximum) < requiredDcKwh - 1e-9) {
+        return Number.POSITIVE_INFINITY;
+      }
+      let lower = 1;
+      let upper = maximum;
+      while (lower < upper) {
+        const middle = Math.floor((lower + upper) / 2);
+        if (dailyDcKwh(middle) >= requiredDcKwh - 1e-9) upper = middle;
+        else lower = middle + 1;
+      }
+      return lower;
+    },
+  };
 }
 
 /**

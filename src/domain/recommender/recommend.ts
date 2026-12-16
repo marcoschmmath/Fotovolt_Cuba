@@ -21,6 +21,7 @@ import { TIER_IDS, householdForTier, type RecommendationTierId } from '../househ
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
+import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
@@ -56,8 +57,8 @@ export interface BatteryBalanceAssessment {
   targetDailyKwh: number;
   /** `usableAcStorageKwh / targetDailyKwh`; número de jornadas de consumo que almacena el banco. */
   dailyStorageRatio: number | null;
-  /** Energía diaria aproximada del campo PV, después de la eficiencia del sistema. */
-  estimatedPvDailyKwh: number;
+  /** Producción diaria DC estimada con el mismo modelo conservador que el simulador. */
+  estimatedPvDailyDcKwh: number;
   /** Aporte AC→DC máximo estimado durante la ventana diaria de red (kWh). */
   estimatedGridChargeDailyKwh: number;
   /** Requisito FV para cubrir la energía diaria por la ruta directa (kWh de panel). */
@@ -191,15 +192,16 @@ export function assessBatteryBalance(
       * GRID_RETURN_WINDOW_HOURS / 1000 * pack.chargeEff
     : 0;
 
-  const pvSizing = pvEnergySizing(energy, kit.panel, kit.battery, kit.inverter, params);
+  const pvYield = createPvDailyYieldEstimator(kit.panel, kit.inverter, params);
+  const pvSizing = pvEnergySizing(energy, kit.panel, kit.battery, kit.inverter, params, pvYield);
   const {
     dailyLoadPvRequirementKwh,
     batteryRecoveryPvRequirementKwh,
     requiredPvDailyKwh,
     minimumPanelCount: minimumPvPanelCount,
   } = pvSizing;
-  const estimatedPvDailyKwh = kit.panelCount * pvSizing.pvDailyKwhPerPanel;
-  const dailyPvRatio = requiredPvDailyKwh > 0 ? estimatedPvDailyKwh / requiredPvDailyKwh : null;
+  const estimatedPvDailyDcKwh = pvYield.dailyDcKwh(kit.panelCount);
+  const dailyPvRatio = requiredPvDailyKwh > 0 ? estimatedPvDailyDcKwh / requiredPvDailyKwh : null;
   const enoughEstimatedDailyPv = dailyPvRatio === null || dailyPvRatio >= 1 - 1e-9;
 
   return {
@@ -208,7 +210,7 @@ export function assessBatteryBalance(
     nightStorageRatio,
     targetDailyKwh,
     dailyStorageRatio,
-    estimatedPvDailyKwh,
+    estimatedPvDailyDcKwh,
     estimatedGridChargeDailyKwh,
     dailyLoadPvRequirementKwh,
     batteryRecoveryPvRequirementKwh,

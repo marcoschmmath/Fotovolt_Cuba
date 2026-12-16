@@ -1,7 +1,7 @@
 import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower, meetsRecommendedContinuousReserve } from '../calculator/inverter';
 import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyConsumption } from '../calculator/battery';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
-import { checkBalancedArrayConfiguration } from '../calculator/pv';
+import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator, type PvDailyYieldEstimator } from '../calculator/pv';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { Kit } from './meets';
@@ -28,6 +28,23 @@ export interface Candidate {
 export function createCandidateGenerator(designParams: DesignParams) {
   const params = { ...designParams };
   const arrays = new WeakMap<InverterSpec, WeakMap<PanelSpec, readonly number[]>>();
+  const pvYields = new WeakMap<InverterSpec, WeakMap<PanelSpec, PvDailyYieldEstimator>>();
+
+  // Una única precalculación solar por modelo panel/inversor para todos los
+  // bancos que se exploren en esta búsqueda.
+  function yieldFor(inverter: InverterSpec, panel: PanelSpec): PvDailyYieldEstimator {
+    let byPanel = pvYields.get(inverter);
+    if (!byPanel) {
+      byPanel = new WeakMap();
+      pvYields.set(inverter, byPanel);
+    }
+    let estimator = byPanel.get(panel);
+    if (!estimator) {
+      estimator = createPvDailyYieldEstimator(panel, inverter, params);
+      byPanel.set(panel, estimator);
+    }
+    return estimator;
+  }
 
   function validPanelCounts(inverter: InverterSpec, panel: PanelSpec): readonly number[] {
     let inverterArrays = arrays.get(inverter);
@@ -115,7 +132,7 @@ export function createCandidateGenerator(designParams: DesignParams) {
         for (const bank of banks) {
           // HEURÍSTICA DE DIMENSIONAMIENTO: HSP y rendimiento global dan un suelo
           // energético aproximado. La simulación temporal sigue siendo el veredicto.
-          const energyFloor = pvEnergySizing(energy, panel, bank.battery, inverter, params).minimumPanelCount;
+          const energyFloor = pvEnergySizing(energy, panel, bank.battery, inverter, params, yieldFor(inverter, panel)).minimumPanelCount;
           const panelCounts = electricallyValidCounts.filter((count) => count >= energyFloor);
           if (!panelCounts.length) continue;
           const base = { panel, inverter, ...bank };

@@ -17,8 +17,9 @@ import {
   dailyRechargeKwh,
   requiredBatteryNominalKwh,
 } from './battery';
-import { checkBalancedArrayConfiguration, usablePvLimitW } from './pv';
+import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator, estimateConservativePvDailyDcKwhPerWp, usablePvLimitW } from './pv';
 import { applianceVoltageRequirements, checkInverterCompatibility } from './inverter';
+import { solarFromParams } from '../core/defaults';
 
 export interface SizingInput {
   appliances: Appliance[];
@@ -55,15 +56,32 @@ function note(list: Diagnostic[], level: Diagnostic['level'], code: string, mess
   list.push({ level, code, message });
 }
 
-/** P_FV = E_d · F / (HSP · η_sistema). E_d incluye la recarga diaria prevista. */
+/**
+ * Potencia pico FV requerida a partir de energía DC diaria / rendimiento DC
+ * por Wp. La carga diurna se convierte por eta_inversor; la energía nocturna
+ * usa la misma cadena de descarga/carga que dailyRechargeKwh().
+ */
 export function requiredPvWatts(
   energy: EnergyBreakdown,
   params: DesignParams,
   battery?: Pick<BatterySpec, 'dod' | 'dischargeEff' | 'chargeEff'>,
+  panel?: PanelSpec,
+  solar?: SolarInputs,
 ): number {
-  const energyToGenerateKwh = energy.dayKwh + dailyRechargeKwh(energy, params, battery);
-  const denominator = Math.max(0.1, params.hsp * params.systemEfficiency);
-  return (energyToGenerateKwh * params.safetyFactor * 1000) / denominator;
+  if (energy.dailyKwh <= 0) return 0;
+  const inverterEfficiency = Number.isFinite(params.inverterEfficiency) &&
+    params.inverterEfficiency > 0 && params.inverterEfficiency <= 1
+    ? params.inverterEfficiency
+    : 0.92;
+  const energyToGenerateKwh = energy.dayKwh / inverterEfficiency +
+    dailyRechargeKwh(energy, params, battery);
+  const dailyDcKwhPerWp = estimateConservativePvDailyDcKwhPerWp(
+    params,
+    panel,
+    solar ?? solarFromParams(params, panel),
+  );
+  if (!(dailyDcKwhPerWp > 0)) return Number.POSITIVE_INFINITY;
+  return energyToGenerateKwh * Math.max(0, params.safetyFactor) / dailyDcKwhPerWp;
 }
 
 /**
@@ -86,7 +104,9 @@ export function chooseInverterAndPanels(input: {
 }): { inverter: InverterSpec | null; panelCount: number } {
   const { inverters, panel, battery, params, requiredVoltages, unassignedVoltageCount, continuousW, peakW, targetPvW, preferredInverterId, diagnostics } = input;
   const batteryCount = Math.max(1, Math.floor(input.batteryCount ?? 1));
-  const desiredPanels = Math.ceil(targetPvW / Math.max(1, panel.powerW));
+  const dailyDcKwhPerWp = estimateConservativePvDailyDcKwhPerWp(params, panel);
+  const requiredDcKwh = targetPvW * dailyDcKwhPerWp;
+
   const candidates = [...inverters].sort((a, b) => {
     if (a.id === preferredInverterId) return -1;
     if (b.id === preferredInverterId) return 1;
@@ -95,8 +115,10 @@ export function chooseInverterAndPanels(input: {
 
   for (const inverter of candidates) {
     const maxPvW = usablePvLimitW(inverter, panel, params);
-    const panelCount = Math.min(desiredPanels, Math.floor(maxPvW / Math.max(1, panel.powerW)));
-    if (panelCount < 1) continue;
+    const maxPanelCount = Math.floor(maxPvW / Math.max(1, panel.powerW));
+    const yieldEstimator = createPvDailyYieldEstimator(panel, inverter, params);
+    const panelCount = yieldEstimator.minimumPanelCount(requiredDcKwh, maxPanelCount);
+    if (!Number.isFinite(panelCount) || panelCount < 1) continue;
     const check = checkInverterCompatibility({
       inverter,
       battery,
@@ -171,7 +193,7 @@ export function computeSizing(input: SizingInput): SizingResult {
 
   const targetBatteryKwh = requiredBatteryNominalKwh(energy, input.params, input.battery);
   const batteryCount = batteryCountFor(targetBatteryKwh, input.battery);
-  const targetPvW = requiredPvWatts(energy, input.params, input.battery);
+  const targetPvW = requiredPvWatts(energy, input.params, input.battery, input.panel, input.solar);
 
   const unknownInstantCount = input.appliances.filter((a) =>
     a.quantity > 0 && a.consumption && a.consumption.kwh > 0 &&
@@ -274,7 +296,7 @@ export function computeSizing(input: SizingInput): SizingResult {
         inverter,
         appliances: input.appliances,
         grid: input.grid,
-        solar: input.solar,
+        solar: solarFromParams(input.params, input.panel),
         params: input.params,
       }
     : null;
