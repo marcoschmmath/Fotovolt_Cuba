@@ -77,6 +77,11 @@ describe('alternativas de un kit', () => {
       ...main.battery,
       id: 'test-alternative-large-battery',
       model: 'Batería de mayor capacidad',
+      nominalKwh: main.battery.nominalKwh * 2,
+      capacityAh: main.battery.capacityAh * 2,
+      maxDischargeW: Math.max(main.battery.maxDischargeW * 2, 5000),
+      maxDischargeA: Math.max((main.battery.maxDischargeA ?? 0) * 2, 300),
+      maxChargeW: Math.max(main.battery.maxChargeW * 2, 5000),
     };
     const smallerReferenceBattery = {
       ...main.battery,
@@ -88,7 +93,7 @@ describe('alternativas de un kit', () => {
       ...recommenderHouse,
       appliances: [
         ...recommenderHouse.appliances,
-        appliance({ id: 'day-load', voltage: 220, powerW: 350, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
+        appliance({ id: 'day-load', voltage: 220, powerW: 1500, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
       ],
     };
     const iterator = alternativeSearch(higherDemandHouse, {
