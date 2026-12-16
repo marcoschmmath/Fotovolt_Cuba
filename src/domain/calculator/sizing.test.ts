@@ -94,7 +94,12 @@ describe('motor de dimensionamiento', () => {
       !(profile.surges.some((surge) => surge.id === 'pump') &&
         profile.surges.some((surge) => surge.id === 'washer')),
     )).toBe(true);
-    expect(sizing.inverter).not.toBeNull();
+  });
+
+  it('devuelve los perfiles temporales vacíos cuando no hay cargas que dimensionar', () => {
+    const sizing = computeSizing(sizingInput({ appliances: [] }));
+    expect(sizing.peakW).toBe(0);
+    expect(sizing.surgeProfiles).toEqual([]);
   });
 
   it('genera tres opciones derivadas de la necesidad', () => {

@@ -25,6 +25,7 @@ function solarCapacity(watts: number): string {
 
 function shortTierName(title: string): string {
   const normalized = title.toLocaleLowerCase('es');
+  if (normalized.includes('24 horas sin red')) return '24 horas sin red';
   if (normalized.includes('casi toda la casa')) return 'Casi toda la casa';
   if (normalized.includes('cobertura completa') || normalized.includes('todo') || normalized.includes('corriente')) return 'Cobertura completa';
   // Cuando un kit cubre varios niveles, conserva primero la etiqueta del
