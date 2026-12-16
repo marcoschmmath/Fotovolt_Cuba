@@ -233,7 +233,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
       {resultStep === 1 && (technicalCheck.status !== 'verified' || technicalReserveWarning) && (
         <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'}`}>
-          <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : technicalReserveWarning ? 'Reserva de diseño' : 'Datos por confirmar'}</h2>
+          <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : technicalCheck.status === 'verified' && technicalReserveWarning ? 'Reserva de diseño' : 'Datos por confirmar'}</h2>
           <ul>
             {technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(diagnostic.code)).map((diagnostic) => (
               <li key={diagnostic.code}>{diagnostic.message}</li>
