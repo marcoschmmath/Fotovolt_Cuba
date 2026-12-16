@@ -342,7 +342,7 @@ describe('recommend', () => {
     expect(priority(smallKit)).toBeLessThan(priority(largeKit));
   });
 
-  it('reconoce la corriente del cargador AC del SRNE y la descuenta de la energía PV exigida', () => {
+  it('informa la carga posible desde red sin rebajar el mínimo energético solar', () => {
     const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
     const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
     const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
@@ -354,7 +354,8 @@ describe('recommend', () => {
     });
 
     expect(balance.estimatedGridChargeDailyKwh).toBeGreaterThan(0);
-    expect(balance.requiredPvDailyKwh).toBeLessThan(withoutGridCharge.requiredPvDailyKwh);
+    expect(balance.requiredPvDailyKwh).toBeCloseTo(withoutGridCharge.requiredPvDailyKwh, 9);
+    expect(balance.minimumPvPanelCount).toBe(withoutGridCharge.minimumPvPanelCount);
   });
 
   it('marca como desequilibrado un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
@@ -366,7 +367,7 @@ describe('recommend', () => {
     });
 
     expect(balance.usableAcStorageKwh).toBeGreaterThan(30);
-    expect(balance.nightStorageRatio).toBeGreaterThan(2);
+    expect(balance.nightStorageRatio).toBeGreaterThan(2.5);
     expect(balance.withinStorageReference).toBe(false);
     expect(balance.estimatedPvDailyKwh).toBeCloseTo(2.1 * params.hsp * params.systemEfficiency, 6);
     expect(balance.preferred).toBe(false);
