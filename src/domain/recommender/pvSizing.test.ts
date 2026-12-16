@@ -25,8 +25,8 @@ describe('suelo energético del campo fotovoltaico', () => {
     };
 
     const result = pvEnergySizing(energy, panelSpec, module, inverterSpec, p);
-    const dailyLoad = 5 / 0.9;
-    const recovery = 2 / 0.9 + 3 / (0.9 * 0.9 * 0.8);
+    const dailyLoad = 5;
+    const recovery = 2 + 3 / (0.9 * 0.9 * 0.8);
 
     expect(result.dailyLoadPvRequirementKwh).toBeCloseTo(dailyLoad, 9);
     expect(result.batteryRecoveryPvRequirementKwh).toBeCloseTo(recovery, 9);
