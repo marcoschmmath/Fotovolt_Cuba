@@ -19,6 +19,14 @@ export type TechnicalVerificationStatus = 'verified' | 'partial' | 'incompatible
 /** HEURÍSTICA DE DISEÑO (no límite del fabricante): demanda sostenida ≤ 80 % de ratedW. */
 export const INVERTER_CONTINUOUS_LOAD_FACTOR = 0.8;
 
+/** HEURÍSTICA: reserva estándar; no determina la compatibilidad física del inversor. */
+export function meetsRecommendedContinuousReserve(
+  inverter: Pick<InverterSpec, 'ratedW'>,
+  continuousW: number,
+): boolean {
+  return continuousW <= inverter.ratedW * INVERTER_CONTINUOUS_LOAD_FACTOR + 1e-9;
+}
+
 export interface InverterCheck {
   /** Puede simularse energéticamente si no hay incompatibilidades conocidas. */
   compatible: boolean;
@@ -90,12 +98,21 @@ export function checkInverterBank(options: InverterBankOptions): Diagnostic[] {
     }
   }
 
-  if (inverter.ratedW < requiredContinuous) {
+  // RESTRICCIÓN FÍSICA: la demanda continua nunca puede superar la potencia
+  // nominal AC declarada. El 80 % se evalúa aparte como heurística de recomendación.
+  if (continuousW > inverter.ratedW) {
     add(
       diagnostics,
       'error',
       'INV_RATED',
-      `Reserva continua insuficiente: para mantener la demanda sostenida por debajo del ${Math.round(INVERTER_CONTINUOUS_LOAD_FACTOR * 100)} % de la potencia nominal se requieren ${Math.round(requiredContinuous)} W; el inversor declara ${inverter.ratedW} W.`,
+      `Potencia continua insuficiente: se estiman ${Math.round(continuousW)} W y el inversor declara ${inverter.ratedW} W.`,
+    );
+  } else if (!meetsRecommendedContinuousReserve(inverter, continuousW)) {
+    add(
+      diagnostics,
+      'warning',
+      'INV_CONTINUOUS_RESERVE',
+      `La demanda sostenida estimada (${Math.round(continuousW)} W) utiliza ${Math.round(continuousW / inverter.ratedW * 100)} % de la potencia nominal. No supera el límite continuo declarado, pero excede la reserva orientativa del ${Math.round(INVERTER_CONTINUOUS_LOAD_FACTOR * 100)} % usada para kits estándar; para cumplirla harían falta al menos ${Math.round(requiredContinuous)} W nominales.`,
     );
   }
 
@@ -206,7 +223,7 @@ export function checkInverterCompatibility(options: InverterBankOptions & {
     'AC_VOLTAGE_UNKNOWN', 'APPLIANCE_VOLTAGE_UNKNOWN', 'BATT_VOLTAGE_UNKNOWN', 'INV_SURGE_UNKNOWN',
     'INV_DISCHARGE_UNKNOWN', 'INV_DISCHARGE_UNVERIFIED', 'INV_CHARGE_UNKNOWN', 'BATT_DISCHARGE_UNKNOWN',
     'BATT_DISCHARGE_PEAK_UNVERIFIED', 'PV_INPUT_UNKNOWN', 'PV_STRINGS_UNVERIFIED', 'PV_THERMAL_ESTIMATE',
-    'INV_EFFICIENCY_ESTIMATED', 'BATTERY_PARAMETERS_ESTIMATED',
+    'INV_EFFICIENCY_ESTIMATED', 'BATTERY_PARAMETERS_ESTIMATED', 'INV_CONTINUOUS_RESERVE',
   ]);
   const partial = diagnostics.some((diagnostic) => partialCodes.has(diagnostic.code));
   return {

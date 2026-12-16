@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
+import { applianceVoltageRequirements, checkInverterCompatibility, checkInverterBank } from '../calculator/inverter';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyConsumption } from '../calculator/battery';
@@ -165,6 +165,35 @@ describe('generación eléctrica por restricciones', () => {
         expect(usableAcStorageKwh).toBeLessThanOrEqual(targetDailyKwh + 1e-9);
       }
     }
+  });
+
+  it('excluye del kit estándar la carga >80 % aunque siga bajo la potencia continua nominal', () => {
+    const baseline = electricalCandidates(recommenderHouse, recommenderCatalog, params, () => 0)[0];
+    expect(baseline).toBeDefined();
+    const demand = electricalDemand(recommenderHouse, params);
+    const inverter = {
+      ...baseline.base.inverter,
+      ratedW: Math.ceil(demand.continuousW * 1.1),
+    };
+    expect(inverter.ratedW).toBeGreaterThan(demand.continuousW);
+    expect(inverter.ratedW).toBeLessThan(demand.continuousW / 0.8);
+
+    const diagnostics = checkInverterBank({
+      ...baseline.base,
+      inverter,
+      ...demand,
+      ...applianceVoltageRequirements(recommenderHouse.appliances),
+      params,
+    });
+    expect(diagnostics.some((item) => item.code === 'INV_RATED' && item.level === 'error')).toBe(false);
+    expect(diagnostics.some((item) => item.code === 'INV_CONTINUOUS_RESERVE' && item.level === 'warning')).toBe(true);
+
+    const candidates = electricalCandidates(recommenderHouse, {
+      panels: [baseline.base.panel],
+      batteries: [baseline.base.battery],
+      inverters: [inverter],
+    }, params, () => 0);
+    expect(candidates).toEqual([]);
   });
 
   it('descarta un banco desproporcionado antes de simularlo', () => {

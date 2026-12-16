@@ -291,6 +291,7 @@ Son condiciones de compatibilidad con el equipo concreto, y deben tratarse como 
 - corriente y potencia continuas de descarga del inversor y del BMS;
 - potencia FV máxima y límites de tensión, corriente y potencia de cada MPPT;
 - tensión de circuito abierto en frío, tensión de operación en caliente y distribución de strings;
+- demanda continua frente a potencia continua nominal: superar el 100 % es una incompatibilidad física;
 - capacidad de sobrecarga del inversor frente a la amplitud del pico de arranque declarado.
 
 Un dato ausente no se convierte en un valor inventado: se marca como no verificado o parcial. La comprobación de amplitud del pico no acredita todavía que la duración de ese arranque esté dentro de los segundos de sobrecarga del fabricante.
@@ -299,7 +300,7 @@ Un dato ausente no se convierte en un valor inventado: se marca como no verifica
 
 Son reglas prudentes para orientar kits estándar; no describen límites universales del hardware:
 
-- **Reserva continua del inversor (80 %):** se exige que la demanda simultánea sostenida prevista no supere el 80 % de ratedW. Es un margen conservador de diseño, no una ley física ni una garantía de vida útil. La potencia disponible a la temperatura real y la curva de derating del fabricante prevalecen.
+- **Reserva continua del inversor (80 %):** para kits estándar se prefiere que la demanda sostenida no supere el 80 % de ratedW. Entre el 80 % y el 100 % el equipo puede seguir dentro de su potencia continua declarada: el recomendador lo marca como advertencia y no lo selecciona como kit estándar, pero no lo etiqueta como físicamente incompatible. Superar el 100 % sí es una incompatibilidad física. El 80 % es un margen de diseño, no una ley física ni una garantía de vida útil. La potencia disponible a la temperatura real y la curva de derating del fabricante prevalecen.
 - **Banco estándar de hasta una jornada:** el máximo de batería útil AC no supera el consumo energético total diario. Su fin es evitar recomendar reservas residenciales desproporcionadas sin que el usuario las haya pedido. No es una incompatibilidad física ni impide una ampliación manual.
 - **Mínimo energético de batería:** se estima a partir de la energía nocturna y autonomyDays; el resultado depende de los horarios y parámetros configurados y debe ser confirmado por la simulación temporal.
 - **Mínimo energético FV:** HSP, factor de seguridad y rendimiento global estiman la energía diaria disponible y la reposición nocturna. Este cálculo es un filtro de dimensionamiento, no una medición meteorológica ni una garantía de producción.

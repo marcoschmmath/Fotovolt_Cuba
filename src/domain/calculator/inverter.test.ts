@@ -41,20 +41,30 @@ describe('compatibilidad del inversor', () => {
     expect(check.diagnostics.some((d) => d.code === 'INV_SURGE')).toBe(true);
   });
 
-  it('mantiene la demanda sostenida como máximo al 80 % de la potencia continua nominal', () => {
+  it('separa la reserva heurística del límite físico de potencia continua', () => {
     const atBoundary = checkInverterCompatibility({
       ...base,
       continuousW: 2000,
       inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
     });
-    const aboveBoundary = checkInverterCompatibility({
+    const aboveReserve = checkInverterCompatibility({
       ...base,
       continuousW: 2001,
       inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
     });
+    const physicalOverload = checkInverterCompatibility({
+      ...base,
+      continuousW: 2501,
+      inverter: inverter({ ratedW: 2500, surgeW: 4000 }),
+    });
 
-    expect(atBoundary.diagnostics.some((item) => item.code === 'INV_RATED')).toBe(false);
-    expect(aboveBoundary.diagnostics.some((item) => item.code === 'INV_RATED')).toBe(true);
+    expect(atBoundary.diagnostics.some((item) => item.code === 'INV_CONTINUOUS_RESERVE')).toBe(false);
+    expect(aboveReserve.compatible).toBe(true);
+    expect(aboveReserve.status).toBe('partial');
+    expect(aboveReserve.diagnostics.some((item) => item.code === 'INV_CONTINUOUS_RESERVE' && item.level === 'warning')).toBe(true);
+    expect(aboveReserve.diagnostics.some((item) => item.code === 'INV_RATED')).toBe(false);
+    expect(physicalOverload.compatible).toBe(false);
+    expect(physicalOverload.diagnostics.some((item) => item.code === 'INV_RATED' && item.level === 'error')).toBe(true);
   });
 
   it('acepta un banco LiFePO₄ de 51,2 V en un inversor de 48 V', () => {

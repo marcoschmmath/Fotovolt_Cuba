@@ -1,4 +1,4 @@
-import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower } from '../calculator/inverter';
+import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower, meetsRecommendedContinuousReserve } from '../calculator/inverter';
 import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyConsumption } from '../calculator/battery';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
@@ -100,7 +100,10 @@ export function createCandidateGenerator(designParams: DesignParams) {
         // las ampliaciones se consideran fuera de la recomendación estándar.
         for (let count = batteryCount; count <= maximumUsefulCount; count += 1) {
           const diagnostics = checkInverterBank({ inverter, battery, batteryCount: count, ...demand, ...voltageRequirements, params });
-          if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount: count });
+          if (
+            !diagnostics.some(({ level }) => level === 'error') &&
+            meetsRecommendedContinuousReserve(inverter, demand.continuousW)
+          ) banks.push({ battery, batteryCount: count });
         }
       }
       if (!banks.length) continue;
