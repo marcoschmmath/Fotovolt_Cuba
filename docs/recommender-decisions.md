@@ -111,9 +111,9 @@ N_PV,min = max(N_PV,compatibilidad_energetica,
 Se usan dos requerimientos energéticos:
 
 ```text
-E_PV,cobertura = (E_diaria / eta_i) · F_seguridad
-E_PV,recuperación = (E_día / eta_i
-                     + E_noche / (eta_descarga · eta_i · eta_carga))
+E_PV,cobertura = E_diaria · F_seguridad
+E_PV,recuperación = (E_día
+                     + E_noche / (eta_descarga · eta_inversor · eta_carga))
                     · F_seguridad
 
 kWh_por_panel = (P_panel / 1000) · HSP · eta_sistema
@@ -125,7 +125,7 @@ N_PV,recuperación = ceil(E_PV,recuperación / kWh_por_panel)
 - `N_PV,compatibilidad_energetica` es `N_PV,cobertura`: mínimo para cubrir la energía total diaria por la ruta FV→inversor→cargas.
 - `N_PV,recuperacion_banco` es `N_PV,recuperación`: mínimo para alimentar las cargas diurnas y reponer la energía nocturna retirada del banco.
 
-La recuperación no se calcula a partir de la capacidad nominal ni de toda la capacidad útil del banco. Se repone la energía nocturna de diseño realmente consumida; las cargas diurnas se cuentan una sola vez. No se descuenta la carga que podría aportar la red: el límite energético requiere que el campo FV pueda sostener el ciclo diario por sí mismo. La simulación temporal continúa siendo el veredicto final sobre la coincidencia real entre producción y consumo.
+La recuperación no se calcula a partir de la capacidad nominal ni de toda la capacidad útil del banco. Se repone la energía nocturna de diseño realmente consumida; las cargas diurnas se cuentan una sola vez. eta_sistema conserva la convención del dimensionamiento FV ya existente en requiredPvWatts(): no se vuelve a dividir la carga diurna por eta_inversor, lo que duplicaría pérdidas si ya están incluidas en el rendimiento global. La eficiencia del inversor sí aparece explícitamente en la ruta batería→carga AC→recarga. No se descuenta la carga que podría aportar la red: el límite energético requiere que el campo FV pueda sostener el ciclo diario por sí mismo. La simulación temporal continúa siendo el veredicto final sobre la coincidencia real entre producción y consumo.
 
 El límite inferior definitivo es el máximo de ambos mínimos, pero sólo se puede usar si existe al menos una configuración de strings eléctricamente válida para esa cantidad o para una cantidad superior. La compatibilidad eléctrica no se deduce de la potencia total: deben verificarse las tensiones, corrientes, potencia por MPPT y distribución real de strings. Como las cantidades válidas pueden ser discontinuas, el recomendador debe elegir la primera cantidad eléctricamente válida igual o superior al mínimo energético, no asumir que todos los enteros intermedios son conectables.
 
