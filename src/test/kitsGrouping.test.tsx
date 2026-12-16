@@ -101,14 +101,14 @@ const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
 describe('tarjetas de kits recomendados', () => {
-  it('agrupa los niveles cuando un mismo kit cubre toda la vivienda', async () => {
+  it('muestra el nivel de 24 horas sin red para la cobertura más amplia', async () => {
     await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     expect(titles().length).toBeGreaterThanOrEqual(1);
     expect(titles().every((title) => title.startsWith('Kit '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
-    expect(statuses.some((status) => status?.includes('Casi toda la casa') || status?.includes('Cobertura completa'))).toBe(true);
+    expect(statuses.some((status) => status?.includes('24 horas sin red'))).toBe(true);
     const feature = host.querySelector('.rec-kit--featured')!;
     expect(feature.textContent).toContain(
       host.querySelector('#rec-kit-compatible-title') ? 'Opción' : 'Recomendado',

@@ -109,8 +109,8 @@ describe('textos de cada grupo', () => {
 
   it('dos niveles juntos nombran a los dos', () => {
     expect(groupTitle(['essential', 'normal'])).toBe('Lo imprescindible y rutina diaria');
-    expect(groupTitle(['normal', 'blackout'])).toBe('Rutina diaria y cobertura completa');
-    expect(groupDescription(['normal', 'blackout'])).toContain('rutina diaria y cobertura completa');
+    expect(groupTitle(['normal', 'blackout'])).toBe('Rutina diaria y 24 horas sin red');
+    expect(groupDescription(['normal', 'blackout'])).toContain('rutina diaria y 24 horas sin red');
     expect(groupDescription(['normal', 'blackout'])).toContain(TIER_INFO.blackout.description);
   });
 });

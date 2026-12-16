@@ -9,7 +9,8 @@ import type {
   PanelSpec,
   SolarInputs,
 } from '../core/types';
-import { analyzeEnergy, buildDailyDemand, peakDesignW, peakPriorityW, type EnergyBreakdown } from './energy';
+import { analyzeEnergy, buildDailyDemand, peakPriorityW, type EnergyBreakdown } from './energy';
+import { estimatedStartDurationSeconds, maxSimultaneousWithStartSurgesDetails, type StartSurgeProfile } from './loads';
 import {
   autonomyHours,
   batteryCountFor,
@@ -41,6 +42,9 @@ export interface InverterRejection {
 
 export interface SizingResult {
   energy: EnergyBreakdown;
+  /** Envolvente temporal de arranques usada para validar amplitud y duración. */
+  peakW: number;
+  surgeProfiles: StartSurgeProfile[];
   targetBatteryKwh: number;
   batteryCount: number;
   targetPvW: number;
@@ -97,6 +101,7 @@ export function chooseInverterAndPanels(input: {
   unassignedVoltageCount?: number;
   continuousW: number;
   peakW: number;
+  surgeProfiles?: readonly StartSurgeProfile[];
   targetPvW: number;
   batteryCount?: number;
   preferredInverterId?: string;
@@ -128,6 +133,7 @@ export function chooseInverterAndPanels(input: {
       batteryCount,
       continuousW,
       peakW,
+      surgeProfiles: input.surgeProfiles,
       requiredVoltages,
       unassignedVoltageCount,
       params,
@@ -166,6 +172,7 @@ export function explainInverterRejections(input: {
   unassignedVoltageCount?: number;
   continuousW: number;
   peakW: number;
+  surgeProfiles?: readonly StartSurgeProfile[];
   panelCount: number;
   batteryCount?: number;
 }): InverterRejection[] {
@@ -191,7 +198,28 @@ export function computeSizing(input: SizingInput): SizingResult {
   // sólo es una referencia estimada. La advertencia UNKNOWN_INSTANT_POWER
   // conserva explícita la falta de verificación de placa.
   const continuousW = energy.peakSimultaneousW;
-  const peakW = peakDesignW(energy);
+  const surgeExtraById = new Map(energy.peaks.map((peak) => [peak.applianceId, peak.extraW]));
+  const surgeDurationById = new Map(input.appliances.map((item) => [
+    item.id,
+    estimatedStartDurationSeconds(item),
+  ]));
+  const profilesByKey = new Map<string, StartSurgeProfile>();
+  let peakW = continuousW;
+  for (const interval of demand) {
+    const details = maxSimultaneousWithStartSurgesDetails(
+      interval.spans ?? [],
+      surgeExtraById,
+      surgeDurationById,
+    );
+    peakW = Math.max(peakW, details.peakW);
+    for (const profile of details.profiles) {
+      const key = `${profile.runningW.toFixed(4)}|${profile.surges
+        .map((item) => `${item.id}:${item.extraW.toFixed(4)}:${item.durationSeconds}`)
+        .sort().join('|')}`;
+      profilesByKey.set(key, profile);
+    }
+  }
+  const surgeProfiles = [...profilesByKey.values()];
 
   const targetBatteryKwh = requiredBatteryNominalKwh(energy, input.params, input.battery);
   const batteryCount = batteryCountFor(targetBatteryKwh, input.battery);
@@ -237,6 +265,7 @@ export function computeSizing(input: SizingInput): SizingResult {
     ...voltageRequirements,
     continuousW,
     peakW,
+    surgeProfiles,
     targetPvW,
     batteryCount,
     diagnostics,
@@ -251,6 +280,7 @@ export function computeSizing(input: SizingInput): SizingResult {
       batteryCount,
       continuousW,
       peakW,
+      surgeProfiles,
       ...voltageRequirements,
       params: input.params,
     });
@@ -285,6 +315,7 @@ export function computeSizing(input: SizingInput): SizingResult {
     ...voltageRequirements,
     continuousW,
     peakW,
+    surgeProfiles,
     panelCount,
     batteryCount,
   });
@@ -305,6 +336,8 @@ export function computeSizing(input: SizingInput): SizingResult {
 
   return {
     energy,
+    peakW,
+    surgeProfiles,
     targetBatteryKwh,
     batteryCount,
     targetPvW,
@@ -387,7 +420,8 @@ export function buildComparison(input: SizingInput, base: SizingResult): Compare
       ...applianceVoltageRequirements(input.appliances),
       battery: batteryForOption,
       continuousW: base.energy.peakSimultaneousW,
-      peakW: peakDesignW(base.energy),
+      peakW: base.peakW,
+      surgeProfiles: base.surgeProfiles,
       targetPvW: targetPv,
       batteryCount: 1,
       diagnostics: [],

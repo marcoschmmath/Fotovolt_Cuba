@@ -241,9 +241,14 @@ La sobrecarga de arranque se comprueba por separado:
 
 ~~~text
 P_inversor,surge >= P_pico
+t_sobrecarga_estimado <= surgeSeconds
 ~~~
 
-No se exige que la potencia continua nominal supere el pico transitorio: para eso existe la capacidad de sobrecarga declarada por el fabricante. La duración del arranque debe contrastarse con la duración de sobrecarga admitida; el modelo actual compara amplitudes y aún no dispone de duración de arranque por carga.
+No se exige que la potencia continua nominal supere el pico transitorio: para eso existe la capacidad de sobrecarga declarada por el fabricante. Además de comparar la amplitud, el modelo estima cuánto dura la parte de cada combinación de arranques que supera la potencia continua y la contrasta con los segundos de sobrecarga declarados.
+
+**Estimación temporal sin pedir datos al usuario:** las plantillas incluyen duraciones orientativas por tipo de equipo: nevera/compresor y bomba 2 s; aire acondicionado convencional 3 s; split inverter 0,5 s; lavadora 1,5 s; ventilador 0,5 s; licuadora 0,3 s. Para un equipo añadido manualmente se usa el nombre, la categoría y el factor de arranque como aproximación (0,25–1 s para casos genéricos). La aplicación considera conservadoramente simultáneos los arranques de los equipos activos en una misma franja y calcula cuánto dura la sobrecarga a medida que terminan los pulsos más cortos.
+
+Es una hipótesis de diseño, no una curva real de corriente ni una medición del aparato: antes de instalar hay que contrastar la corriente y duración reales con la placa o ficha técnica del equipo y con la curva de sobrecarga del inversor.
 
 ### Justificación y límites de la reserva del 20 %
 
@@ -293,9 +298,9 @@ Son condiciones de compatibilidad con el equipo concreto, y deben tratarse como 
 - potencia FV máxima y límites de tensión, corriente y potencia de cada MPPT;
 - tensión de circuito abierto en frío, tensión de operación en caliente y distribución de strings;
 - demanda continua frente a potencia continua nominal: superar el 100 % es una incompatibilidad física;
-- capacidad de sobrecarga del inversor frente a la amplitud del pico de arranque declarado.
+- capacidad de sobrecarga del inversor frente a la amplitud del pico y la duración estimada del arranque.
 
-Un dato ausente no se convierte en un valor inventado: se marca como no verificado o parcial. La comprobación de amplitud del pico no acredita todavía que la duración de ese arranque esté dentro de los segundos de sobrecarga del fabricante.
+Un dato ausente no se convierte en un valor inventado: se marca como no verificado o parcial. La duración de arranque se estima con hipótesis internas por tipo de aparato; el resultado no equivale a una curva de fabricante ni acredita la instalación real.
 
 ### Heurísticas de dimensionamiento y recomendación
 
@@ -329,10 +334,8 @@ El buscador de alternativas usa los mismos filtros eléctricos y de dimensionami
 
 ## 13. Por implementar
 
-- **Duración de sobrecarga:** se incluye una aproximación interna por tipo de equipo: nevera/compresor y bomba 2 s; aire convencional 3 s; split inverter 0,5 s; lavadora 1,5 s; ventilador 0,5 s; licuadora 0,3 s. Los aparatos manuales sin valor de plantilla se estiman por nombre, categoría y factor de arranque (aproximadamente 0,25–1 s para motores genéricos). En combinaciones simultáneas se calcula cuánto tiempo continúa la sobrecarga a medida que terminan los distintos arranques, y se compara con los segundos declarados por el inversor. Son hipótesis orientativas, no mediciones de fabricante; no se solicitan datos técnicos adicionales al usuario.
 - **Derating térmico específico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles.
 - **Validación FV después de armonizar:** el filtro energético ahora integra el mismo perfil conservador por intervalo que el simulador y reutiliza el resultado por pareja panel–inversor. Queda medir con catálogos reales si el nuevo mínimo descarta candidatos válidos o aumenta de forma apreciable el tiempo de búsqueda; no añadir simulaciones temporales para esa validación.
-- **Escenario de apagón:** unificado: el nivel `blackout` exige 24 h sin red también en la recomendación principal, las alternativas y la instalación guardada. El rótulo visible es «24 horas sin red»; se conserva el ID `blackout` por compatibilidad.
 - **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones.
 - **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria limitada a seis kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto.
 - **Límites de búsqueda configurables:** evaluar si maxPanels y maxBatteries deben depender del tipo de instalación y catálogo.

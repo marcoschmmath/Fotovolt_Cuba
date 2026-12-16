@@ -50,6 +50,25 @@ describe('compatibilidad del inversor', () => {
     const enoughTime = checkInverterCompatibility({ ...base, continuousW: 1500, peakW: 5700, surgeProfiles, inverter: inverter({ ratedW: 3000, surgeW: 6000, surgeSeconds: 2.5 }) });
     expect(tooShort.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION' && item.level === 'error')).toBe(true);
     expect(enoughTime.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION')).toBe(false);
+
+    // Si la bomba sola no supera ratedW, la sobrecarga dura sólo mientras
+    // coincide con la licuadora (0,5 s), no los 2 s de la bomba.
+    const overlapOnly = checkInverterCompatibility({
+      ...base,
+      continuousW: 1500,
+      peakW: 5700,
+      surgeProfiles,
+      inverter: inverter({ ratedW: 5000, surgeW: 6000, surgeSeconds: 0.75 }),
+    });
+    const overlapTooShort = checkInverterCompatibility({
+      ...base,
+      continuousW: 1500,
+      peakW: 5700,
+      surgeProfiles,
+      inverter: inverter({ ratedW: 5000, surgeW: 6000, surgeSeconds: 0.25 }),
+    });
+    expect(overlapOnly.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION')).toBe(false);
+    expect(overlapTooShort.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION' && item.level === 'error')).toBe(true);
   });
 
   it('separa la reserva heurística del límite físico de potencia continua', () => {

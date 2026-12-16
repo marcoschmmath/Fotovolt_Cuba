@@ -59,6 +59,44 @@ describe('motor de dimensionamiento', () => {
     }
   });
 
+  it('no suma los arranques de motores que trabajan en horarios separados', () => {
+    const pump = appliance({
+      id: 'pump',
+      name: 'Bomba de agua',
+      category: 'Otros',
+      powerW: 750,
+      hoursPerDay: 1,
+      schedule: 'custom',
+      startHour: 8,
+      surgeFactor: 4,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 8, endHour: 9 },
+    });
+    const washer = appliance({
+      id: 'washer',
+      name: 'Lavadora',
+      category: 'Otros',
+      powerW: 1200,
+      hoursPerDay: 1,
+      schedule: 'custom',
+      startHour: 10,
+      surgeFactor: 3,
+      instantaneousPowerSource: 'known',
+      usage: { kind: 'time-window', startHour: 10, endHour: 11 },
+    });
+    const sizing = computeSizing(sizingInput({
+      appliances: [pump, washer],
+      inverters: [inverter({ ratedW: 5000, surgeW: 5000, surgeSeconds: 0.25 })],
+    }));
+
+    expect(sizing.peakW).toBeCloseTo(3600, 6);
+    expect(sizing.surgeProfiles.every((profile) =>
+      !(profile.surges.some((surge) => surge.id === 'pump') &&
+        profile.surges.some((surge) => surge.id === 'washer')),
+    )).toBe(true);
+    expect(sizing.inverter).not.toBeNull();
+  });
+
   it('genera tres opciones derivadas de la necesidad', () => {
     const input = sizingInput();
     const base = computeSizing(input);
