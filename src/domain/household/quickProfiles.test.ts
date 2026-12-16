@@ -7,6 +7,7 @@ import { systemParams } from '../system/types';
 describe('perfiles rápidos para la primera recomendación', () => {
   it('ofrece tres niveles comprensibles sin pedir equipos uno por uno', () => {
     expect(QUICK_PROFILES.map((profile) => profile.id)).toEqual(['essential', 'comfort', 'whole']);
+    expect(QUICK_PROFILES[2].title).toBe('24 horas sin red');
   });
 
   it('cada perfil incluye más cargas que el anterior y usa las plantillas reales', () => {

@@ -214,12 +214,39 @@ export interface SimultaneousSurgePeakLoad {
   runningW: number;
   surgeExtraW: number;
   surgeW: number;
+  startDurationSeconds: number;
+}
+
+export interface StartSurgeProfile {
+  /** Potencia normal de las cargas que coinciden (W). */
+  runningW: number;
+  /** Arranques considerados simultáneos, con duración orientativa por equipo. */
+  surges: Array<{ id: string; extraW: number; durationSeconds: number }>;
 }
 
 export interface SimultaneousSurgePeak {
   peakW: number;
   atHour?: number;
   loads: SimultaneousSurgePeakLoad[];
+  profiles: StartSurgeProfile[];
+}
+
+/** Estimación interna de duración del arranque; no se pide al usuario. */
+export function estimatedStartDurationSeconds(
+  appliance: Pick<Appliance, 'name' | 'category' | 'surgeFactor' | 'surgeDurationSeconds'>,
+): number {
+  const supplied = appliance.surgeDurationSeconds;
+  if (typeof supplied === 'number' && Number.isFinite(supplied) && supplied > 0) return supplied;
+  if (!(appliance.surgeFactor > 1.01)) return 0;
+  const name = appliance.name.toLowerCase();
+  const category = appliance.category.toLowerCase();
+  if (name.includes('aire acondicionado') && !name.includes('inverter')) return 3;
+  if (name.includes('split') || category.includes('climatiz')) return 0.75;
+  if (name.includes('bomba') || category.includes('refriger')) return 2;
+  if (name.includes('lavadora')) return 1.5;
+  if (name.includes('ventilador') || name.includes('fan')) return 0.5;
+  if (name.includes('licuadora') || name.includes('blender')) return 0.3;
+  return appliance.surgeFactor >= 3 ? 1 : appliance.surgeFactor >= 2 ? 0.5 : 0.25;
 }
 
 /**
@@ -230,15 +257,17 @@ export interface SimultaneousSurgePeak {
 export function maxSimultaneousWithStartSurgesDetails(
   spans: ReadonlyArray<{ id: string; name?: string; powerW: number; from: number; to: number; kind?: 'appliance' | 'cooking' }>,
   surgeExtraById: ReadonlyMap<string, number>,
+  surgeDurationById: ReadonlyMap<string, number> = new Map(),
 ): SimultaneousSurgePeak {
-  if (spans.length === 0) return { peakW: 0, loads: [] };
+  if (spans.length === 0) return { peakW: 0, loads: [], profiles: [] };
   const edges = spans.flatMap((span) => [
     { time: span.from, starts: true, id: span.id, name: span.name ?? span.id, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
     { time: span.to, starts: false, id: span.id, name: span.name ?? span.id, kind: span.kind ?? 'appliance' as const, powerW: span.powerW },
   ]).sort((a, b) => a.time - b.time || Number(a.starts) - Number(b.starts));
 
   const active = new Map<string, { count: number; name: string; kind: 'appliance' | 'cooking'; runningW: number }>();
-  let peak: SimultaneousSurgePeak = { peakW: 0, loads: [] };
+  let peak: SimultaneousSurgePeak = { peakW: 0, loads: [], profiles: [] };
+  const profiles = new Map<string, StartSurgeProfile>();
   let index = 0;
   while (index < edges.length) {
     const time = edges[index].time;
@@ -280,14 +309,22 @@ export function maxSimultaneousWithStartSurgesDetails(
         runningW: Math.max(0, item.runningW),
         surgeExtraW,
         surgeW: Math.max(0, item.runningW) + surgeExtraW,
+        startDurationSeconds: Math.max(0, surgeDurationById.get(id) ?? 0),
       };
     }).filter((item) => item.runningW > 1e-9);
+    const runningW = loads.reduce((sum, load) => sum + load.runningW, 0);
     const peakW = loads.reduce((sum, load) => sum + load.runningW + load.surgeExtraW, 0);
+    const surges = loads.filter((load) => load.surgeExtraW > 1e-9 && load.startDurationSeconds > 0)
+      .map((load) => ({ id: load.id, extraW: load.surgeExtraW, durationSeconds: load.startDurationSeconds }));
+    if (surges.length) {
+      const key = `${runningW.toFixed(4)}|${surges.map((item) => `${item.id}:${item.extraW.toFixed(4)}:${item.durationSeconds}`).sort().join('|')}`;
+      profiles.set(key, { runningW, surges });
+    }
     if (peakW > peak.peakW + 1e-6) {
-      peak = { peakW, atHour: time, loads };
+      peak = { peakW, atHour: time, loads, profiles: [] };
     }
   }
-  return peak;
+  return { ...peak, profiles: [...profiles.values()] };
 }
 
 export function maxSimultaneousWithStartSurges(
@@ -300,7 +337,7 @@ export function maxSimultaneousWithStartSurges(
 export function electricalDemand(
   household: Pick<HouseholdProfile, 'appliances' | 'activities' | 'cooking'>,
   params: DesignParams,
-): { continuousW: number; peakW: number } {
+): { continuousW: number; peakW: number; surgeProfiles: StartSurgeProfile[] } {
   const summary = householdEnergySummary(household, params);
   const allActivities = cookingActivities(household);
   const activities = electricalCookingActivities(household, allActivities);
@@ -311,15 +348,20 @@ export function electricalDemand(
   // su carga coincide temporalmente con las demás.
   const energy = analyzeEnergy(household.appliances, params, demand);
   const surgeExtraById = new Map(energy.peaks.map((item) => [item.applianceId, item.extraW]));
+  const surgeDurationById = new Map(household.appliances.map((item) => [item.id, estimatedStartDurationSeconds(item)]));
   const events = mealEvents(household, activities);
   const dt = stepHours(params);
   for (const event of events) {
-    const linkedSurgeW = [...new Set(event.applianceIds)]
-      .reduce((sum, id) => sum + (surgeExtraById.get(id) ?? 0), 0);
-    if (linkedSurgeW > 0) surgeExtraById.set('meal-' + event.id, linkedSurgeW);
+    const linkedIds = [...new Set(event.applianceIds)];
+    const linkedSurgeW = linkedIds.reduce((sum, id) => sum + (surgeExtraById.get(id) ?? 0), 0);
+    if (linkedSurgeW > 0) {
+      surgeExtraById.set('meal-' + event.id, linkedSurgeW);
+      surgeDurationById.set('meal-' + event.id, Math.max(0, ...linkedIds.map((id) => surgeDurationById.get(id) ?? 0)));
+    }
   }
 
   let peakW = summary.peakSimultaneousW;
+  const surgeProfiles = new Map<string, StartSurgeProfile>();
   for (const interval of demand) {
     const from = interval.index * dt;
     const to = from + dt;
@@ -331,14 +373,17 @@ export function electricalDemand(
         to: hi,
       })),
     );
-    peakW = Math.max(
-      peakW,
-      maxSimultaneousWithStartSurges([...(interval.spans ?? []), ...mealSpans], surgeExtraById),
+    const details = maxSimultaneousWithStartSurgesDetails(
+      [...(interval.spans ?? []), ...mealSpans], surgeExtraById, surgeDurationById,
     );
+    peakW = Math.max(peakW, details.peakW);
+    for (const profile of details.profiles) {
+      const key = `${profile.runningW.toFixed(4)}|${profile.surges.map((item) => `${item.id}:${item.extraW.toFixed(4)}:${item.durationSeconds}`).sort().join('|')}`;
+      surgeProfiles.set(key, profile);
+    }
   }
 
-  // continuousW es el máximo de cargas que coinciden en el horario normal;
-  // peakW añade sólo los arranques de las cargas activas en ese instante.
-  // La simulación horaria continúa verificando escenarios y cocina flexible.
-  return { continuousW: summary.peakSimultaneousW, peakW };
+  // Envolvente conservadora: las cargas activas en una franja se prueban como
+  // arranques coincidentes, sin suponer ni solicitar desfases reales.
+  return { continuousW: summary.peakSimultaneousW, peakW, surgeProfiles: [...surgeProfiles.values()] };
 }

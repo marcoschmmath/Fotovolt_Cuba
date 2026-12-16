@@ -10,7 +10,7 @@ Los niveles indican **qué cargas de la vivienda se pretende cubrir**. No son ba
 |---|---|---|
 | `essential` | Lo esencial / Lo imprescindible | Equipos críticos y equipos marcados como imprescindibles durante la noche. Incluye las comidas eléctricas imprescindibles cuando no hay combustible alternativo o la familia no permite sustituirlas. |
 | `normal` | Más comodidad / Rutina diaria | Equipos críticos e importantes y las comidas necesarias. Excluye equipos discrecionales/opcionales. |
-| `blackout` | Casi toda la casa / Cobertura completa | Todos los equipos y comidas seleccionados, incluidos los opcionales. |
+| `blackout` | 24 horas sin red | Todos los equipos y comidas seleccionados, incluidos los opcionales; además, deben superar una simulación continua de 24 h sin conexión a la red. |
 
 La implementación de estos conjuntos está centralizada en `src/domain/household/tiers.ts`, en `householdForTier()`. Las etiquetas de interfaz pueden variar; los identificadores internos no deben cambiar sin migración y pruebas.
 
@@ -18,18 +18,13 @@ La implementación de estos conjuntos está centralizada en `src/domain/househol
 
 ## 2. Autonomía de 24 horas y escenarios de red
 
-La autonomía sin red es una condición adicional a la cobertura de cargas:
+La autonomía sin red es una condición obligatoria del nivel `blackout`, cuyo nombre visible es «24 horas sin red»:
 
 - Los niveles `essential` y `normal` se validan frente a los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio.
-- El nivel `blackout` representa cobertura completa de cargas. **Por sí solo, su nombre no debe interpretarse como autonomía de 24 horas**.
-- La decisión funcional descrita en el PR #7 fue que la prueba de 24 horas continuas sin red fuera obligatoria sólo para «Todo, aun sin corriente», no para los dos niveles inferiores.
-- Esa decisión está separada de la cobertura: el requisito se expresa mediante `requireBlackout`, no mediante el nombre del perfil.
-
-En `src/domain/recommender/meets.ts`, `createRequirement()` evalúa todos los escenarios aplicables y rechaza un kit en el primer escenario que falla. Para los escenarios con red, además de cobertura y comidas, comprueba la recuperación del SOC inicial. En el escenario de apagón no exige recuperar el SOC inicial, porque no existe una fuente externa durante ese día.
-
-**Discrepancia que no debe ocultarse:** en la cabeza remota actual del PR, `recommendAll()` y `createRecommendationSequence()` dejan `requireBlackout` en `false` por defecto; además, `Recommendations.tsx` guarda explícitamente `requireBlackout: false` al crear la instalación rápida. Por tanto, el flujo rápido actual **no impone** las 24 h ni siquiera al perfil completo. El worker de comprobación sí usa `system.requireBlackout ?? system.recommendationTier === 'blackout'`, pero el valor `false` guardado prevalece sobre ese valor alternativo.
-
-La definición funcional acordada en el PR y el comportamiento efectivo del flujo rápido no coinciden. Antes de cambiarlo, hay que confirmar si «Todo, aun sin corriente» debe volver a guardar `true` y si las pantallas de recomendación deben simular ese escenario obligatorio para el último nivel. No marcar como implementada una regla que sólo aparece en la descripción del PR.
+- El nivel `blackout` incluye todos los equipos y comidas seleccionados y, además, exige superar una simulación continua de 24 h sin conexión a la red.
+- La regla se deriva del identificador interno del nivel: una bandera `requireBlackout: false` no puede desactivarla.
+- La misma condición se aplica en la búsqueda principal, las alternativas, la instalación guardada y la comprobación de instalaciones antiguas.
+- Se mantiene el ID interno `blackout` y el perfil rápido histórico `whole` para no romper enlaces ni instalaciones existentes.
 
 ## 3. Filtro rápido de capacidad de batería
 
@@ -222,7 +217,6 @@ No sustituir esta simulación por una comparación de kWh diarios: la coincidenc
 ## 9. Puntos que requieren confirmación antes de cambiar reglas
 
 - El valor funcional definitivo de `params.autonomyDays` para el consumo nocturno y si debe exponerse como preferencia o permanecer como parámetro técnico.
-- Si el flujo comercial debe activar siempre `requireBlackout` en «Todo, aun sin corriente» o si debe permitir que el usuario lo desactive explícitamente.
 - Si los límites máximos de módulos de búsqueda deben ser configurables por catálogo/tipo de equipo, en lugar de constantes globales.
 
 Cuando una decisión esté pendiente, mantener el comportamiento existente y marcarla como pendiente; no convertir una interpretación provisional en una regla silenciosa.
@@ -335,10 +329,10 @@ El buscador de alternativas usa los mismos filtros eléctricos y de dimensionami
 
 ## 13. Por implementar
 
-- **Duración de sobrecarga:** registrar o estimar la duración de arranque de cada carga y compararla con la curva/tiempo de sobrecarga del inversor.
+- **Duración de sobrecarga:** se incluye una aproximación interna por tipo de equipo: nevera/compresor y bomba 2 s; aire convencional 3 s; split inverter 0,5 s; lavadora 1,5 s; ventilador 0,5 s; licuadora 0,3 s. Los aparatos manuales sin valor de plantilla se estiman por nombre, categoría y factor de arranque (aproximadamente 0,25–1 s para motores genéricos). En combinaciones simultáneas se calcula cuánto tiempo continúa la sobrecarga a medida que terminan los distintos arranques, y se compara con los segundos declarados por el inversor. Son hipótesis orientativas, no mediciones de fabricante; no se solicitan datos técnicos adicionales al usuario.
 - **Derating térmico específico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles.
 - **Validación FV después de armonizar:** el filtro energético ahora integra el mismo perfil conservador por intervalo que el simulador y reutiliza el resultado por pareja panel–inversor. Queda medir con catálogos reales si el nuevo mínimo descarta candidatos válidos o aumenta de forma apreciable el tiempo de búsqueda; no añadir simulaciones temporales para esa validación.
-- **Escenario de apagón:** unificar requireBlackout entre recomendación principal, alternativas y sistema guardado; la discrepancia actual está descrita en el apartado 2 y debe resolverse explícitamente.
+- **Escenario de apagón:** unificado: el nivel `blackout` exige 24 h sin red también en la recomendación principal, las alternativas y la instalación guardada. El rótulo visible es «24 horas sin red»; se conserva el ID `blackout` por compatibilidad.
 - **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones.
 - **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria limitada a seis kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto.
 - **Límites de búsqueda configurables:** evaluar si maxPanels y maxBatteries deben depender del tipo de instalación y catálogo.

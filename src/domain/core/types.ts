@@ -41,6 +41,8 @@ export interface Appliance {
   priority: Priority;
   /** Factor de arranque: 1 = sin pico, 3-6 típico en motores y compresores. */
   surgeFactor: number;
+  /** Duración de arranque orientativa asignada por tipo de equipo; nunca se pide al usuario. */
+  surgeDurationSeconds?: number;
   /** Fracción del tiempo activo en la que el equipo consume su potencia nominal. */
   dutyCycle: number;
   profile: LoadProfileKind;

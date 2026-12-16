@@ -41,6 +41,17 @@ describe('compatibilidad del inversor', () => {
     expect(check.diagnostics.some((d) => d.code === 'INV_SURGE')).toBe(true);
   });
 
+  it('comprueba la duración del pico cuando la carga supera la potencia continua', () => {
+    const surgeProfiles = [{ runningW: 1500, surges: [
+      { id: 'pump', extraW: 3000, durationSeconds: 2 },
+      { id: 'blender', extraW: 1200, durationSeconds: 0.5 },
+    ] }];
+    const tooShort = checkInverterCompatibility({ ...base, continuousW: 1500, peakW: 5700, surgeProfiles, inverter: inverter({ ratedW: 3000, surgeW: 6000, surgeSeconds: 1.5 }) });
+    const enoughTime = checkInverterCompatibility({ ...base, continuousW: 1500, peakW: 5700, surgeProfiles, inverter: inverter({ ratedW: 3000, surgeW: 6000, surgeSeconds: 2.5 }) });
+    expect(tooShort.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION' && item.level === 'error')).toBe(true);
+    expect(enoughTime.diagnostics.some((item) => item.code === 'INV_SURGE_DURATION')).toBe(false);
+  });
+
   it('separa la reserva heurística del límite físico de potencia continua', () => {
     const atBoundary = checkInverterCompatibility({
       ...base,

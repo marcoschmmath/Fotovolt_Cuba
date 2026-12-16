@@ -77,7 +77,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
   const [activities, setActivities] = useState(() => household?.activities ?? []);
   const [requireBlackout, setRequireBlackout] = useState(() =>
-    system?.requireBlackout ?? system?.recommendationTier === 'blackout',
+    system?.recommendationTier === 'blackout' || system?.requireBlackout === true,
   );
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
   const workerRef = useRef<Worker | null>(null);

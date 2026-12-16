@@ -24,8 +24,8 @@ export const QUICK_PROFILES: Array<{
   },
   {
     id: 'whole',
-    title: 'Casi toda la casa',
-    description: 'Una estimación inicial para una vivienda con más equipos.',
+    title: '24 horas sin red',
+    description: 'Incluye más equipos y comprueba que la vivienda pueda funcionar 24 horas continuas sin conexión a la red.',
     examples: 'Lo anterior y cargas exigentes como aire acondicionado o bomba de agua.',
   },
 ];

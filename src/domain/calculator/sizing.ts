@@ -149,6 +149,7 @@ const REJECTION_EXPLANATIONS: Record<string, string> = {
   AC_OUTPUT_220_MISSING: 'No ofrece salida de 220 V para los equipos que la necesitan.',
   INV_RATED: 'Su potencia continua es menor de la que piden tus equipos a la vez.',
   INV_SURGE: 'No admite el pico de arranque de tus motores o compresores.',
+  INV_SURGE_DURATION: 'El pico supera durante demasiado tiempo la sobrecarga temporal admitida por el inversor.',
   BATT_VOLTAGE: 'La tensión del banco de baterías no coincide con la que admite.',
   INV_DISCHARGE_A: 'No puede entregar la corriente que exigiría ese arranque.',
   BATT_DISCHARGE_W: 'La batería no puede entregar esa potencia.',

@@ -469,8 +469,13 @@ function bestByCapacity(
 }
 
 export interface RecommendOptions {
-  /** Exige además superar una simulación continua de 24 h sin red. */
+  /** Añade la prueba de 24 h a niveles distintos de `blackout`. */
   requireBlackout?: boolean;
+}
+
+/** El nivel `blackout` siempre exige 24 h sin red; la opción sólo puede añadirla. */
+export function recommendationRequiresBlackout(tier: RecommendationTierId, requested = false): boolean {
+  return tier === 'blackout' || requested;
 }
 
 export function recommend(
@@ -524,7 +529,7 @@ function recommendTier(
     );
   }
 
-  const { check, stats } = createRequirement(profile, params, options.requireBlackout ?? false);
+  const { check, stats } = createRequirement(profile, params, recommendationRequiresBlackout(tier, options.requireBlackout));
   const balanceCache = new Map<string, BatteryBalanceAssessment>();
   const balanceOf = (kit: Kit) => {
     const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
@@ -546,14 +551,14 @@ function recommendTier(
     );
   }
 
-  const { continuousW, peakW } = electricalDemand(profile, params);
+  const demand = electricalDemand(profile, params);
   const compatibleKits: RecommendedKit[] = best.map(({ kit, powerStatus }) => {
     const batteryBalance = balanceOf(kit);
     // La prueba de 24 h sin red se calcula para cada opción que llega a la interfaz.
     // Sólo el nivel blackout la usa como condición obligatoria de selección.
     const blackoutAssessment = assessBlackout(profile, params, kit);
     const { status: technicalStatus } = checkInverterCompatibility({
-      ...kit, continuousW, peakW, ...voltageRequirements, params,
+      ...kit, ...demand, ...voltageRequirements, params,
     });
     // Cualquier ficha sintética se presenta como parcial aunque todos sus campos
     // estén completos: valores inventados para prueba nunca equivalen a una

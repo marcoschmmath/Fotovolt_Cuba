@@ -55,7 +55,7 @@ const QUICK_PROFILE_TIERS: Record<QuickProfileId, readonly RecommendationTierId[
 const QUICK_PROFILE_TITLE: Record<QuickProfileId, string> = {
   essential: 'Lo esencial',
   comfort: 'Más comodidad',
-  whole: 'Casi toda la casa',
+  whole: '24 horas sin red',
 };
 
 function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navigate: (path: string) => void; householdId?: string; quickProfileId?: string }) {
@@ -220,7 +220,16 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       ? '/recomendar?hogar=' + household.id + '&perfil=' + validQuickProfile
       : '/recomendar?hogar=' + household.id;
     if (existing) {
-      patch({ activeHouseholdId: household.id, activeInstallationId: existing.id });
+      patch((current) => ({
+        ...current,
+        installations: tier === 'blackout'
+          ? current.installations.map((item) => item.id === existing.id
+            ? { ...item, requireBlackout: true, updatedAt: new Date().toISOString() }
+            : item)
+          : current.installations,
+        activeHouseholdId: household.id,
+        activeInstallationId: existing.id,
+      }));
       navigate('/comprobar?id=' + existing.id + '&desde=' + encodeURIComponent(returnPath));
       return;
     }
@@ -245,7 +254,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           params: systemParams(),
           origin: 'user' as const,
           recommendationTier: tier,
-          requireBlackout: false,
+          requireBlackout: tier === 'blackout',
           createdAt: now,
           updatedAt: now,
         },
@@ -401,7 +410,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
               ? '/necesidades?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort')
               : '/necesidades',
           )}>
-            {validQuickProfile === 'essential' ? 'Cambiar a Más comodidad' : validQuickProfile === 'comfort' ? 'Cambiar a Casi toda la casa' : validQuickProfile === 'whole' ? 'Cambiar a Más comodidad' : 'Cambiar nivel de consumo'}
+            {validQuickProfile === 'essential' ? 'Cambiar a Más comodidad' : validQuickProfile === 'comfort' ? 'Cambiar a 24 horas sin red' : validQuickProfile === 'whole' ? 'Cambiar a Más comodidad' : 'Cambiar nivel de consumo'}
           </Button>
         </section>
       )}

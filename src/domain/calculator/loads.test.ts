@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { electricalDemand, householdEnergySummary, ordinaryAppliances } from './loads';
+import { electricalDemand, estimatedStartDurationSeconds, householdEnergySummary, ordinaryAppliances } from './loads';
 import { analyzeEnergy } from './energy';
 import { appliance, params } from '../../test/fixtures';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../household/types';
@@ -19,6 +19,12 @@ function household(overrides: Partial<HouseholdProfile> = {}): HouseholdProfile 
 }
 
 describe('resumen unificado del hogar', () => {
+  it('estima la duración del arranque por tipo sin solicitar datos técnicos al usuario', () => {
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Bomba de agua', category: 'Otros', surgeFactor: 4 }))).toBe(2);
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Nevera', category: 'Refrigeración', surgeFactor: 3 }))).toBe(2);
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Ventilador', category: 'Otros', surgeFactor: 1.2 }))).toBe(0.5);
+    expect(estimatedStartDurationSeconds(appliance({ name: 'Hornilla eléctrica', category: 'Cocina', surgeFactor: 1 }))).toBe(0);
+  });
   it('una asociación histórica sin actividad vigente no elimina la carga del cálculo', () => {
     const stale = appliance({
       id: 'stale',
@@ -100,6 +106,9 @@ describe('resumen unificado del hogar', () => {
     // 1.200 W de funcionamiento + (3 - 1) × 1.200 W de arranque.
     // No se añade también el arranque de la bomba de otra franja horaria.
     expect(design.peakW).toBe(3600);
+    const startDurations = design.surgeProfiles.flatMap((profile) => profile.surges.map((surge) => surge.durationSeconds));
+    expect(startDurations).toContain(2);
+    expect(startDurations).toContain(1.5);
   });
 
   it('una comida sin equipo conserva la estimación genérica una vez', () => {

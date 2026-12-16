@@ -11,7 +11,7 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
 
@@ -41,6 +41,11 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
 }
 
 describe('electricalDemand', () => {
+  it('hace obligatoria la prueba de 24 h en el nivel blackout aunque la opción explícita sea false', () => {
+    expect(recommendationRequiresBlackout('blackout', false)).toBe(true);
+    expect(recommendationRequiresBlackout('normal', false)).toBe(false);
+    expect(recommendationRequiresBlackout('essential', true)).toBe(true);
+  });
   it('suma la cocina a la demanda de su misma ventana', () => {
     const { continuousW } = electricalDemand(house(), params);
     expect(continuousW).toBeGreaterThanOrEqual(900 + 150);
