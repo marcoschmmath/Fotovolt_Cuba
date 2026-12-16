@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { recommenderCatalog, recommenderHouse } from '../../test/recommenderFixtures';
-import { appliance } from '../../test/fixtures';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { householdForTier } from '../household/tiers';
 import { systemParams } from '../system/types';
