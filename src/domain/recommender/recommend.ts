@@ -20,7 +20,7 @@ import type { HouseholdProfile } from '../household/types';
 import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
-import { batteryPack, MAX_UNUSED_USABLE_BATTERY_FRACTION } from '../calculator/battery';
+import { batteryPack } from '../calculator/battery';
 import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
@@ -42,10 +42,7 @@ export interface RecommendedKit extends Kit {
   blackoutAssessment?: BlackoutAssessment;
 }
 
-export const BATTERY_STORAGE_REFERENCE = {
-  minimum: 1 / 3,
-  maximum: 1 / (1 - MAX_UNUSED_USABLE_BATTERY_FRACTION),
-} as const;
+export const BATTERY_STORAGE_REFERENCE = { minimum: 1 / 3, maximum: 2 } as const;
 
 export interface BatteryBalanceAssessment {
   /** Energía AC aproximada entregable dentro del SOC utilizable (kWh). */
