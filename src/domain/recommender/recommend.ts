@@ -20,10 +20,11 @@ import type { HouseholdProfile } from '../household/types';
 import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
-import { batteryPack } from '../calculator/battery';
+import { batteryPack, MAX_UNUSED_USABLE_BATTERY_FRACTION } from '../calculator/battery';
 import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
+import { pvEnergySizing } from './pvSizing';
 import { assessBlackout, createRequirement, type BlackoutAssessment, type Kit } from './meets';
 import { kitPrice } from './kitPrice';
 
@@ -41,7 +42,10 @@ export interface RecommendedKit extends Kit {
   blackoutAssessment?: BlackoutAssessment;
 }
 
-export const BATTERY_STORAGE_REFERENCE = { minimum: 1 / 3, maximum: 2 } as const;
+export const BATTERY_STORAGE_REFERENCE = {
+  minimum: 1 / 3,
+  maximum: 1 / (1 - MAX_UNUSED_USABLE_BATTERY_FRACTION),
+} as const;
 
 export interface BatteryBalanceAssessment {
   /** Energía AC aproximada entregable dentro del SOC utilizable (kWh). */
@@ -54,8 +58,14 @@ export interface BatteryBalanceAssessment {
   estimatedPvDailyKwh: number;
   /** Aporte AC→DC máximo estimado durante la ventana diaria de red (kWh). */
   estimatedGridChargeDailyKwh: number;
-  /** Energía que aún debe aportar PV tras descontar el cargador AC (kWh). */
+  /** Requisito FV para cubrir la energía diaria por la ruta directa (kWh de panel). */
+  dailyLoadPvRequirementKwh: number;
+  /** Requisito FV para cargas diurnas y reposición solar de la descarga nocturna (kWh de panel). */
+  batteryRecoveryPvRequirementKwh: number;
+  /** Máximo de los dos requisitos; no descuenta aporte de red (kWh de panel). */
   requiredPvDailyKwh: number;
+  /** Mínimo energético de paneles antes de comprobar strings. */
+  minimumPvPanelCount: number;
   /** `estimatedPvDailyKwh / requiredPvDailyKwh`; null si no hay demanda. */
   dailyPvRatio: number | null;
   withinStorageReference: boolean;
@@ -153,16 +163,8 @@ export function assessBatteryBalance(
     nightStorageRatio <= BATTERY_STORAGE_REFERENCE.maximum + 1e-9
   );
 
-  // Para entregar de nuevo la energía nocturna en AC, el banco debe reponer
-  // E_n/(η_descarga·η_inversor·η_carga). Los paneles y el cargador AC pueden
-  // aportar simultáneamente; se descuenta una estimación conservadora del
-  // aporte AC disponible durante la ventana diaria de red (3 h). La
-  // simulación horaria, no esta aproximación, decide la factibilidad real.
-  const rechargeEfficiency = pack.dischargeEff * inverterEfficiency * pack.chargeEff;
-  const rechargeKwh = energy.nightKwh > 0
-    ? energy.nightKwh / Math.max(0.1, rechargeEfficiency)
-    : 0;
-  const safetyFactor = Math.max(0, params.safetyFactor);
+  // La aportación del cargador de red se mantiene como dato informativo,
+  // pero no rebaja el suelo energético que debe poder aportar el campo FV.
   const combinedChargeLimitW = Math.min(
     pack.maxChargeW,
     Math.max(0, kit.inverter.maxChargeA) * Math.max(0, kit.battery.nominalV),
@@ -187,9 +189,15 @@ export function assessBatteryBalance(
     ? Math.min(combinedChargeLimitW, pack.maxChargeW, gridDcCurrentLimitW, gridAcInputLimitW * chargerEfficiency)
       * GRID_RETURN_WINDOW_HOURS / 1000 * pack.chargeEff
     : 0;
-  const requiredPvDailyKwh = Math.max(0, (energy.dayKwh + rechargeKwh) * safetyFactor - estimatedGridChargeDailyKwh);
-  const estimatedPvDailyKwh =
-    (kit.panelCount * kit.panel.powerW / 1000) * Math.max(0, params.hsp) * Math.max(0, params.systemEfficiency);
+
+  const pvSizing = pvEnergySizing(energy, kit.panel, kit.battery, kit.inverter, params);
+  const {
+    dailyLoadPvRequirementKwh,
+    batteryRecoveryPvRequirementKwh,
+    requiredPvDailyKwh,
+    minimumPanelCount: minimumPvPanelCount,
+  } = pvSizing;
+  const estimatedPvDailyKwh = kit.panelCount * pvSizing.pvDailyKwhPerPanel;
   const dailyPvRatio = requiredPvDailyKwh > 0 ? estimatedPvDailyKwh / requiredPvDailyKwh : null;
   const enoughEstimatedDailyPv = dailyPvRatio === null || dailyPvRatio >= 1 - 1e-9;
 
@@ -199,7 +207,10 @@ export function assessBatteryBalance(
     nightStorageRatio,
     estimatedPvDailyKwh,
     estimatedGridChargeDailyKwh,
+    dailyLoadPvRequirementKwh,
+    batteryRecoveryPvRequirementKwh,
     requiredPvDailyKwh,
+    minimumPvPanelCount,
     dailyPvRatio,
     withinStorageReference,
     enoughEstimatedDailyPv,
@@ -451,8 +462,9 @@ function recommendTier(
     balanceCache.set(key, assessment);
     return assessment;
   };
-  // El equilibrio batería/FV es un diagnóstico orientativo, no un filtro.
-  // La simulación de todos los escenarios aplicables decide si el kit cumple.
+  // El banco y el suelo energético FV ya se filtran antes de simular.
+  // Este balance aporta trazabilidad; la simulación temporal decide la
+  // factibilidad final de cada escenario.
   const best = bestByCapacity(candidates, priority, check);
 
   if (!best.length) {
