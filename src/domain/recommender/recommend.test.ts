@@ -373,13 +373,13 @@ describe('recommend', () => {
 
   it('marca fuera del límite estándar de una jornada un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
     const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
-    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-5')!;
+    const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
     const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
     const balance = assessBatteryBalance(house(), params, {
       panel, panelCount: 5, battery, batteryCount: 5, inverter,
     });
 
-    expect(balance.usableAcStorageKwh).toBeGreaterThan(30);
+    expect(balance.usableAcStorageKwh).toBeGreaterThan(balance.targetDailyKwh);
     expect(balance.nightStorageRatio).toBeGreaterThan(2);
     expect(balance.dailyStorageRatio).toBeGreaterThan(1);
     expect(balance.withinStorageReference).toBe(false);
