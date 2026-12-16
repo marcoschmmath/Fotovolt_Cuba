@@ -360,7 +360,7 @@ describe('recommend', () => {
     expect(balance.minimumPvPanelCount).toBe(withoutGridCharge.minimumPvPanelCount);
   });
 
-  it('marca como desequilibrado un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
+  it('marca fuera del límite estándar de una jornada un banco de cinco MUST de 10,24 kWh con sólo 2,1 kWp', () => {
     const panel = VERIFIED_PANELS.find((item) => item.powerW === 420)!;
     const battery = VERIFIED_BATTERIES.find((item) => item.id === 'ver-batt-must-10')!;
     const inverter = VERIFIED_INVERTERS.find((item) => item.id === 'ver-inv-srne-10')!;
@@ -370,7 +370,7 @@ describe('recommend', () => {
 
     expect(balance.usableAcStorageKwh).toBeGreaterThan(30);
     expect(balance.nightStorageRatio).toBeGreaterThan(2);
-    expect(balance.dailyStorageRatio).toBeGreaterThan(2.5);
+    expect(balance.dailyStorageRatio).toBeGreaterThan(1);
     expect(balance.withinStorageReference).toBe(false);
     expect(balance.estimatedPvDailyKwh).toBeCloseTo(2.1 * params.hsp * params.systemEfficiency, 6);
     expect(balance.preferred).toBe(false);

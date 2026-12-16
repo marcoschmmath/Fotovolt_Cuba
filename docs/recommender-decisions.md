@@ -65,12 +65,12 @@ N_b = max(1, N_E, N_P)
 El mínimo no autoriza a conservar automáticamente cualquier banco mayor. Para cada modelo se calcula también un máximo de módulos a partir del **consumo energético diario total**:
 
 ```text
-N_b,max = floor(E_diaria / (0.40 · C_b · f_u · eta_b · eta_i))
+N_b,max = floor(E_diaria / (C_b · f_u · eta_b · eta_i))
 ```
 
-donde `E_diaria = energy.dailyKwh` es el consumo total de 24 horas. Este límite garantiza que el consumo diario de diseño represente al menos el 40 % de la energía AC útil entregable por el banco; equivalentemente, no deja más del 60 % de la capacidad útil sin utilizar frente a ese consumo. El rango que se explora es `N_b, ..., min(5, N_b,max)`. Si `N_b > min(5, N_b,max)`, se descarta esa combinación de batería. El umbral del 60 % es un criterio de adecuación del producto residencial, no un límite electroquímico ni una regla universal. Una reserva mayor debe corresponder a una autonomía ampliada o contingencia solicitada explícitamente, no aparecer como opción residencial ordinaria. En todos los casos se comprueban los límites eléctricos del banco y del inversor.
+donde `E_diaria = energy.dailyKwh` es el consumo total de 24 horas. El límite compara magnitudes en el lado AC: la energía útil que el banco puede entregar, después de considerar SOC mínimo, eficiencia de descarga y eficiencia del inversor, no debe superar el consumo de una jornada. Es un criterio de adecuación de la recomendación estándar, no un límite electroquímico ni una incompatibilidad física. El rango que se explora es `N_b, ..., min(5, N_b,max)`. Si `N_b > min(5, N_b,max)`, no existe una recomendación estándar para esa combinación: el requisito energético mínimo excede el límite de una jornada o el límite de búsqueda. El máximo de cinco módulos sigue siendo un límite de búsqueda del producto, no una restricción física del fabricante. Una capacidad superior puede tener sentido como ampliación de autonomía, pero no se presenta como dimensionamiento estándar. En todos los casos se comprueban los límites eléctricos conocidos del banco y del inversor.
 
-Los dos límites del banco cumplen funciones distintas. El **mínimo** se calcula con la energía nocturna multiplicada por la autonomía, porque durante la noche no hay aporte FV directo. El **máximo** se calcula con el consumo energético total de 24 horas (día + noche), sin multiplicarlo por la autonomía, para evitar una reserva desproporcionada. Este máximo es un criterio de tamaño residencial; no afirma que toda la demanda diaria deba salir físicamente de la batería en un sistema híbrido, porque durante las horas solares los paneles alimentan directamente parte de las cargas.
+Los dos límites del banco cumplen funciones distintas. El **mínimo** se calcula con la energía nocturna multiplicada por la autonomía, porque durante la noche no hay aporte FV directo. El **máximo estándar** compara la energía AC útil entregable por el banco con el consumo total de una jornada, sin multiplicar este último por la autonomía. No afirma que toda la demanda diaria deba salir físicamente de la batería en un sistema híbrido: durante las horas solares los paneles alimentan directamente parte de las cargas. La condición sirve para evitar que la recomendación ordinaria inmovilice en baterías una capacidad superior a una jornada de consumo sin que el usuario haya solicitado esa reserva.
 
 La producción FV no se resta del consumo diario para reducir artificialmente la demanda del hogar. El campo se dimensiona por separado para cubrir la energía diaria y, además, atender las cargas diurnas y reponer la energía retirada del banco durante la noche. La simulación temporal conserva el veredicto final sobre coincidencia horaria, límites de potencia y disponibilidad real de red.
 
@@ -142,7 +142,7 @@ La implementación actual usa un único valor de `params.hsp` y un factor de seg
 Para cada perfil:
 
 1. Construir el conjunto de cargas del nivel y calcular demanda eléctrica y energía.
-2. Por cada inversor y modelo de batería, calcular `N_b` y `N_b,max` con fórmulas cerradas. Generar sólo `N_b, ..., min(5, N_b,max)`; si el mínimo supera el máximo, descartar esa combinación.
+2. Por cada inversor y modelo de batería, calcular `N_b` y `N_b,max` con fórmulas cerradas. Generar sólo `N_b, ..., min(5, N_b,max)`; si el mínimo supera el máximo estándar, descartar esa combinación de la recomendación ordinaria.
 3. Comprobar compatibilidad del inversor y banco. Ante el primer diagnóstico de incompatibilidad, descartar inmediatamente esa combinación.
 4. Calcular el máximo FV por potencia y el mínimo FV energético como máximo de los mínimos de cobertura diaria y recuperación del banco.
 5. Comprobar strings desde la cantidad máxima eléctricamente admisible hacia abajo y conservar sólo las cantidades válidas que alcancen el mínimo energético. Verificar tensión, corriente, potencia por MPPT y reparto de strings.
@@ -203,7 +203,7 @@ No sustituir esta simulación por una comparación de kWh diarios: la coincidenc
 - **Máximo FV primero:** el máximo por potencia es fórmula cerrada; la compatibilidad de strings se verifica separadamente.
 - **Monotonía acotada:** sólo usar búsqueda binaria dentro de una familia fija de equipos y configuraciones FV válidas.
 - **Mínimo FV energético:** el límite inferior de paneles es el máximo entre el mínimo para cubrir la energía requerida y el mínimo para atender cargas diurnas y reponer la energía realmente extraída del banco; después se ajusta a una cantidad con strings verificados.
-- **Banco aprovechado:** el mínimo de batería se calcula con el consumo nocturno; el máximo compara la energía AC útil con el consumo total de un día y descarta bancos que dejarían más del 60 % sin utilizar frente a ese consumo.
+- **Banco estándar acotado:** el mínimo se calcula con el consumo nocturno y la autonomía; el máximo limita la energía AC útil del banco al consumo total de una jornada, sin un porcentaje adicional de capacidad sin utilizar.
 - **Días nublados:** contemplar producción reducida mediante irradiación conservadora/escenarios adecuados; no modelar automáticamente la generación FV como cero. Explicar al cliente que la producción disminuye y puede no cubrir toda la demanda o recuperar completamente la batería.
 - **Sin subestimación:** el filtro rápido sólo descarta por condiciones necesarias. No puede usar una estimación diaria de FV para descartar un kit que podría cubrir cargas directamente durante el día.
 - **Límite residencial explícito:** explorar entre la cantidad mínima calculada y 5 baterías. El máximo de 5 es una decisión de producto por espacio y escala residencial, no un límite eléctrico del fabricante.

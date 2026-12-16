@@ -1,5 +1,5 @@
 import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower } from '../calculator/inverter';
-import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyUse } from '../calculator/battery';
+import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyConsumption } from '../calculator/battery';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
@@ -87,13 +87,13 @@ export function createCandidateGenerator(designParams: DesignParams) {
         const batteryCount = Math.max(1, energyCount, powerCount);
         const maximumUsefulCount = Math.min(
           RECOMMENDER_LIMITS.maxBatteries,
-          maxBatteryCountForDailyUse(energy.dailyKwh, battery, inverterEfficiency, params),
+          maxBatteryCountForDailyConsumption(energy.dailyKwh, battery, inverterEfficiency, params),
         );
         if (batteryCount > maximumUsefulCount) continue;
 
-        // Explorar desde el mínimo nocturno/de potencia hasta el máximo
-        // que deja como máximo un 60 % de capacidad útil sin usar tras cubrir
-        // el consumo energético total de un día.
+        // Explorar sólo bancos cuya energía AC útil no supere un día completo
+        // de consumo. El límite no depende de autonomyDays y no es eléctrico:
+        // las ampliaciones se consideran fuera de la recomendación estándar.
         for (let count = batteryCount; count <= maximumUsefulCount; count += 1) {
           const diagnostics = checkInverterBank({ inverter, battery, batteryCount: count, ...demand, ...voltageRequirements, params });
           if (!diagnostics.some(({ level }) => level === 'error')) banks.push({ battery, batteryCount: count });

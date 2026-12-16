@@ -42,7 +42,8 @@ export interface RecommendedKit extends Kit {
   blackoutAssessment?: BlackoutAssessment;
 }
 
-export const BATTERY_STORAGE_REFERENCE = { minimum: 0, maximum: 1 / (1 - 0.6) } as const;
+/** Capacidad AC útil estándar máxima: equivalente a un día de consumo. */
+export const BATTERY_STORAGE_REFERENCE = { minimum: 0, maximum: 1 } as const;
 
 export interface BatteryBalanceAssessment {
   /** Energía AC aproximada entregable dentro del SOC utilizable (kWh). */
@@ -51,9 +52,9 @@ export interface BatteryBalanceAssessment {
   targetNightKwh: number;
   /** `usableAcStorageKwh / targetNightKwh`; diagnóstico específico de autonomía nocturna. */
   nightStorageRatio: number | null;
-  /** Consumo energético diario total multiplicado por la autonomía solicitada (kWh). */
+  /** Consumo energético total de una jornada, sin multiplicarlo por la autonomía (kWh). */
   targetDailyKwh: number;
-  /** `usableAcStorageKwh / targetDailyKwh`; relación usada para detectar bancos sobredimensionados. */
+  /** `usableAcStorageKwh / targetDailyKwh`; número de jornadas de consumo que almacena el banco. */
   dailyStorageRatio: number | null;
   /** Energía diaria aproximada del campo PV, después de la eficiencia del sistema. */
   estimatedPvDailyKwh: number;
