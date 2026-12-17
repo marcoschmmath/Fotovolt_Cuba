@@ -243,7 +243,7 @@ describe('tarjetas de kits recomendados', () => {
       act(() => loadsSection!.click());
       expect(loadsSection!.getAttribute('aria-expanded')).toBe('true');
       expect(host.textContent).toContain('Picos que debe soportar el inversor');
-      expect(host.textContent).toContain('Pico de diseño con arranques coincidentes:');
+      expect(host.textContent).toContain('Con márgenes de arranque');
       expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
       expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
 
