@@ -3,7 +3,7 @@ import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { coveragePercent } from '../ui/coverageText';
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
-import { useEvaluation, useHouseholdComparison } from '../app/useCalculation';
+import { resolveInstallation, useEvaluation, useHouseholdComparison } from '../app/useCalculation';
 import { systemVerdict } from '../app/verdict';
 import { hasUnservedEnergy, worstReturnScenario, type CookingMode, type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
 import { GRID_RETURN_WINDOW_HOURS } from '../domain/simulator/gridScenarios';
@@ -13,6 +13,7 @@ import { electricalDemand } from '../domain/calculator/loads';
 import { TIER_INFO } from '../domain/household/tiers';
 import { cookingActivities } from '../domain/household/types';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
+import { compatibilityParameter, findElectricalAlternatives } from '../domain/calculator/compatibilityAlternatives';
 import { ResultScenario } from './ResultScenario';
 import { Icon } from '../ui/icons';
 import { Button, Panel, SectionTitle, Segmented, Toast, fmtKwh, fmtW } from '../ui/components';
@@ -56,7 +57,7 @@ const ANALYSIS_OPTIONS = [
 ] as const;
 
 function ResultScreen({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
-  const { state, saveSnapshot } = useApp();
+  const { state, saveSnapshot, patch } = useApp();
   const [gridHours, setGridHours] = useState(GRID_RETURN_WINDOW_HOURS);
   const [view, setView] = useState<View>('worst');
   const [scenarioId, setScenarioId] = useState('rt-14');
@@ -65,17 +66,28 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const [toast, setToast] = useState('');
   const [analysisSection, setAnalysisSection] = useState<ResultAnalysisSection | null>(null);
 
+  // Check known electrical limits BEFORE running the 24 scenarios. A hard
+  // incompatibility blocks both energy simulation and household comparisons.
+  const active = resolveInstallation(state, installationId);
   const household = active.household;
   const system = active.system;
   const panel = active.panel;
   const battery = active.battery;
   const inverter = active.inverter;
+  const technicalCheck = household && system && panel && battery && inverter && !active.needsDesign
+    ? checkInverterCompatibility({
+      inverter, battery, panel, panelCount: system.panelCount, batteryCount: system.batteryCount,
+      ...electricalDemand(household, system.params),
+      ...applianceVoltageRequirements(household.appliances), params: system.params,
+    })
+    : null;
+  const technicalIncompatibility = technicalCheck?.status === 'incompatible';
+  const { evaluation } = useEvaluation(state, installationId, gridHours, !technicalIncompatibility);
+  const comparison = useHouseholdComparison(state, household?.id ?? '', gridHours, !technicalIncompatibility);
+  const outcome: BehaviorOutcome | null = evaluation ? evaluation.behaviors[behavior] : null;
   const fullHousehold = system
     ? state.households.find((candidate) => candidate.id === system.householdProfileId) ?? household
     : household;
-  const comparison = useHouseholdComparison(state, household?.id ?? '', gridHours);
-
-  const outcome: BehaviorOutcome | null = evaluation ? evaluation.behaviors[behavior] : null;
 
   if (active.requestedInstallationMissing) {
     return (
@@ -87,6 +99,94 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
             <Button onClick={() => navigate('/instalacion')}>Crear una instalación</Button>
           </div>
         </Panel>
+      </div>
+    );
+  }
+
+  // A hard electrical incompatibility is a stop state: do not show or run
+  // energy scenarios until the user chooses a compatible hardware combination.
+  if (household && system && panel && battery && inverter && technicalCheck?.status === 'incompatible') {
+    const errors = technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level === 'error');
+    const alternatives = findElectricalAlternatives({
+      household, system, panel, battery, inverter,
+      panels: state.panels,
+      batteries: state.batteries,
+      inverters: state.inverters,
+      params: system.params,
+    });
+    const applyAlternative = (alternative: typeof alternatives[number]) => {
+      patch((current) => ({
+        installations: current.installations.map((installation) => installation.id === system.id
+          ? { ...installation, ...alternative.changes, updatedAt: new Date().toISOString() }
+          : installation),
+      }));
+      setAnalysisSection(null);
+      navigate(`/resultado?id=${encodeURIComponent(system.id)}`);
+    };
+    return (
+      <div className="stack wizard-page result-screen result-blocked">
+        <section className="result-blocked__hero" aria-labelledby="result-blocked-title">
+          <span className="eyebrow">COMPATIBILIDAD ELÉCTRICA</span>
+          <h1 id="result-blocked-title">Esta combinación de equipos no es compatible</h1>
+          <p>Detuvimos la simulación porque hay límites eléctricos que no se cumplen. Corrige los equipos indicados antes de evaluar el rendimiento energético.</p>
+          <div className="result-blocked__kit">
+            <strong>{system.panelCount} × {panel.brand} {panel.model}</strong>
+            <span>{system.batteryCount} × {battery.brand} {battery.model}</span>
+            <span>{inverter.brand} {inverter.model}</span>
+          </div>
+        </section>
+
+        <section className="result-blocked__issues" aria-labelledby="result-blocked-issues">
+          <div className="result-section-heading">
+            <span className="eyebrow">QUÉ NO CUMPLE</span>
+            <h2 id="result-blocked-issues">{errors.length} {errors.length === 1 ? 'incompatibilidad' : 'incompatibilidades'} detectadas</h2>
+          </div>
+          {errors.map((diagnostic, index) => {
+            const detail = compatibilityParameter(diagnostic.code);
+            return (
+              <article className="result-blocked__issue" key={`${diagnostic.code}-${index}`}>
+                <div className="result-blocked__issue-tags">
+                  <span>{detail.equipment}</span>
+                  <span>Parámetro: {detail.parameter}</span>
+                </div>
+                <p>{diagnostic.message}</p>
+              </article>
+            );
+          })}
+        </section>
+
+        <section className="result-blocked__alternatives" aria-labelledby="result-blocked-alternatives">
+          <div className="result-section-heading">
+            <span className="eyebrow">CÓMO CORREGIRLO</span>
+            <h2 id="result-blocked-alternatives">Opciones que pasan la comprobación eléctrica</h2>
+            <p>Son cambios de un equipo o de la cantidad de paneles, manteniendo los demás componentes. No se ha simulado todavía su cobertura energética.</p>
+          </div>
+          {alternatives.length > 0 ? (
+            <div className="result-blocked__options">
+              {alternatives.map((alternative) => (
+                <article className="result-blocked__option" key={alternative.key}>
+                  <div className="result-blocked__option-heading">
+                    <strong>{alternative.title}</strong>
+                    {alternative.provisional && <span className="result-blocked__provisional">Incluye ficha provisional</span>}
+                  </div>
+                  <p>{alternative.detail}</p>
+                  {alternative.provisional && <small>Esta opción pasa con los valores guardados, pero al menos una ficha está marcada como provisional. Confirma sus datos antes de instalar.</small>}
+                  <Button full variant="outline" onClick={() => applyAlternative(alternative)}>Aplicar cambio y volver a comprobar</Button>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="result-blocked__empty">
+              <p>No encontramos en el catálogo una sustitución con datos suficientes que resuelva automáticamente esta combinación.</p>
+              <p>Prueba otro panel, inversor o batería desde la configuración. No mostramos modelos ni especificaciones que no hayan superado la comprobación.</p>
+            </div>
+          )}
+        </section>
+
+        <div className="result-blocked__actions">
+          <Button full icon="settings" onClick={() => navigate(`/instalacion?id=${encodeURIComponent(system.id)}`)}>Cambiar equipos manualmente</Button>
+          <Button full variant="quiet" icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
+        </div>
       </div>
     );
   }
@@ -158,18 +258,12 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
     kwh: (state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh ?? 0) * row.system.batteryCount,
   }));
 
-  const technicalCheck = checkInverterCompatibility({
-    inverter, battery, panel, panelCount: system.panelCount, batteryCount: system.batteryCount,
-    ...electricalDemand(household, system.params),
-    ...applianceVoltageRequirements(household.appliances), params: system.params,
-  });
-  const technicalIncompatibility = technicalCheck.status === 'incompatible';
-  const technicalReserveWarning = technicalCheck.diagnostics.some(({ level }) => level === 'warning');
+  const technicalReserveWarning = technicalCheck!.diagnostics.some(({ level }) => level === 'warning');
   const reviewDiagnostics = [
     ...outcome.diagnostics.filter(({ level }) => level !== 'info'),
-    ...technicalCheck.diagnostics.filter(({ level, code }) => level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(code)),
+    ...technicalCheck!.diagnostics.filter(({ level, code }) => level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(code)),
   ].filter((diagnostic, index, all) => all.findIndex((item) => item.code === diagnostic.code) === index);
-  const needsTechnicalReview = technicalCheck.status !== 'verified' || technicalReserveWarning || reviewDiagnostics.length > 0;
+  const needsTechnicalReview = technicalCheck!.status !== 'verified' || technicalReserveWarning || reviewDiagnostics.length > 0;
   const reviewHasErrors = technicalIncompatibility || reviewDiagnostics.some(({ level }) => level === 'error');
   const hasEstimatedPower = outcome.diagnostics.some(({ code }) => code === 'POWER_ESTIMATE_UNVERIFIED');
   const reviewTitle = reviewHasErrors
@@ -189,7 +283,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         ? 'La simulación energética no confirma por sí sola la compatibilidad de todos los equipos.'
         : 'La demanda cabe en el límite declarado, pero deja menos reserva que la recomendada.';
 
-  const verdict = systemVerdict(outcome, technicalCheck.status);
+  const verdict = systemVerdict(outcome, technicalCheck!.status);
 
   const isBlackout = view === 'blackout';
   const selected = isBlackout

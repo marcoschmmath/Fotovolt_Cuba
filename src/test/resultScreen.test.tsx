@@ -48,8 +48,58 @@ afterEach(() => {
   host.remove();
 });
 
-async function mountResult() {
+async function mountResult(options: { incompatibleMppt?: boolean } = {}) {
   const state: AppState = { ...createInitialState(), households: [home], activeHouseholdId: home.id };
+  if (options.incompatibleMppt) {
+    state.panels[0] = {
+      ...state.panels[0],
+      id: 'test-panel-550',
+      brand: 'Panel de prueba',
+      model: '550 W',
+      powerW: 550,
+      vmppV: 41,
+      vocV: 50,
+      imppA: 13,
+      iscA: 14,
+      tempCoeffVoc: -0.0028,
+      tempCoeffPmpp: -0.0035,
+      noct: 45,
+      isDemo: false,
+      isReference: false,
+    };
+    state.inverters[0] = {
+      ...state.inverters[0],
+      id: 'test-inverter-mppt-5k',
+      brand: 'Inversor de prueba',
+      model: '5 kW · MPPT 180 V',
+      ratedW: 5000,
+      surgeW: 10000,
+      surgeSeconds: 5,
+      maxPvInputW: 6500,
+      maxPvVoltageV: 500,
+      mppt: [{ minVoltageV: 180, maxVoltageV: 425, maxCurrentA: 25, maxPowerW: 6500 }],
+      batteryVoltageV: 48,
+      maxChargeA: 120,
+      maxPvChargeA: 120,
+      maxDischargeA: 150,
+      gridChargerW: 2500,
+      gridChargerA: 50,
+      acVoltages: [110, 220],
+      efficiency: 0.96,
+      isDemo: false,
+      isReference: false,
+    };
+    state.batteries[0] = {
+      ...state.batteries[0],
+      id: 'test-battery-48v',
+      nominalV: 48,
+      maxDischargeA: 150,
+      maxDischargeW: 5000,
+      maxChargeW: 5000,
+      isDemo: false,
+      isReference: false,
+    };
+  }
   const panel = state.panels[0];
   const battery = state.batteries[0];
   const inverter = state.inverters[0];
@@ -83,6 +133,27 @@ async function click(element: HTMLElement) {
 }
 
 describe('resultado del sistema: análisis progresivo', () => {
+  it('bloquea todos los análisis ante una incompatibilidad MPPT y ofrece un cambio comprobado', async () => {
+    await mountResult({ incompatibleMppt: true });
+
+    expect(host.textContent).toContain('COMPATIBILIDAD ELÉCTRICA');
+    expect(host.textContent).toContain('Esta combinación de equipos no es compatible');
+    expect(host.textContent).toContain('Distribución de strings y ventana de tensión/corriente de las entradas MPPT');
+    expect(host.textContent).toContain('Ajustar a 5 paneles');
+    expect(host.textContent).not.toContain('Condiciones de la simulación');
+    expect(host.textContent).not.toContain('¿Qué quieres entender?');
+    expect(host.querySelector('.result-analysis__panel')).toBeNull();
+    expect(host.querySelector('.chart svg')).toBeNull();
+
+    const apply = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Aplicar cambio y volver a comprobar'));
+    expect(apply).toBeDefined();
+    await click(apply!);
+
+    expect(host.textContent).not.toContain('Esta combinación de equipos no es compatible');
+    expect(host.textContent).toContain('Condiciones de la simulación');
+  });
+
   it('mantiene el resumen visible y abre un solo análisis bajo demanda', async () => {
     await mountResult();
 
