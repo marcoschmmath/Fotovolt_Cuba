@@ -11,7 +11,7 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
 
@@ -329,6 +329,19 @@ describe('recommend', () => {
 
     expect(regularTier.excluded).toEqual(['Aire acondicionado 1', 'Aire acondicionado 2', 'Aire acondicionado 3']);
     expect(exactCheck.excluded).toEqual([]);
+
+    const sequence = createRecommendationSequence(
+      selectedHousehold,
+      emptyCatalog,
+      params,
+      ['blackout'],
+      true,
+      { includeAllSelectedAppliances: true },
+    );
+    const alternative = sequence.next();
+    expect(alternative?.tier).toBe('blackout');
+    expect(alternative?.excluded).toEqual([]);
+    expect(sequence.next()).toBeUndefined();
   });
 
   it('no impone un tope de potencia al inversor del nivel esencial', () => {
