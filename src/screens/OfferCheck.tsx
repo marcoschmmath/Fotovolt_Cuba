@@ -143,7 +143,12 @@ function OfferCatalogPicker({
               <Badge tone={selected.isDemo ? 'warning' : 'solar'}>
                 {selected.isDemo ? 'Ficha sintética de prueba' : 'Seleccionado'}
               </Badge>
-              {selected.note && <p>{selected.note}</p>}
+              {selected.note && (
+                <details className="offer-catalog-picker__note">
+                  <summary>Notas de la ficha</summary>
+                  <p>{selected.note}</p>
+                </details>
+              )}
               {selected.sourceUrl && <a href={selected.sourceUrl} target="_blank" rel="noreferrer">Consultar ficha técnica</a>}
             </div>
           )}
@@ -170,7 +175,7 @@ function OfferCatalogPicker({
               <p className="field__hint">Escribe una marca o modelo para filtrar los {matches.length} equipos.</p>
             )}
           </div>
-          <Button variant="quiet" icon="edit" onClick={onManual}>
+          <Button variant="quiet" icon="plus" onClick={onManual}>
             No aparece: introducir {labels[kind].singular} manualmente
           </Button>
         </>
@@ -380,6 +385,17 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   function useManual(kind: OfferCatalogKind) {
     setCatalogSelection((current) => ({ ...current, [kind]: '' }));
     setManualModes((current) => ({ ...current, [kind]: true }));
+    setForm((current) => {
+      if (kind === 'panels') return {
+        ...current, panelBrand: '', panelModel: '', panelIsDemo: false, panelNote: undefined, panelSourceUrl: undefined,
+      };
+      if (kind === 'batteries') return {
+        ...current, batteryBrand: '', batteryModel: '', batteryChemistry: '', batteryIsDemo: false, batteryNote: undefined, batterySourceUrl: undefined,
+      };
+      return {
+        ...current, inverterBrand: '', inverterModel: '', inverterIsDemo: false, inverterNote: undefined, inverterSourceUrl: undefined,
+      };
+    });
     setRun(false);
     setSavedId(null);
   }

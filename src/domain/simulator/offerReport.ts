@@ -146,7 +146,7 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       surgeSeconds: Math.max(0, form.inverterSurgeSeconds ?? 0),
       efficiency: Math.min(1, Math.max(0.5, form.inverterEfficiency)),
       maxPvInputW: Math.max(0, form.inverterMaxPvInputW),
-      maxPvVoltageV: declared(form.inverterMaxPvVoltageV ?? form.mpptMaxV),
+      maxPvVoltageV: declared(form.inverterMaxPvVoltageV === undefined ? form.mpptMaxV : form.inverterMaxPvVoltageV),
       mppt: form.inverterMppt?.length
         ? form.inverterMppt.map((row) => ({
             maxVoltageV: declared(row.maxVoltageV),
@@ -211,7 +211,7 @@ export function checkOfferCompatibility(input: {
   if (!(form.panelVocV > 0)) missing.push('Tensión Voc del panel');
   if (!(form.panelVmppV > 0)) missing.push('Tensión Vmp del panel');
   if (!(form.panelIscA > 0)) missing.push('Corriente Isc del panel');
-  if (!(form.mpptMaxV > 0) || !(form.mpptMinV > 0)) missing.push('Límites de tensión del MPPT');
+  if (!inverter.mppt.some((mppt) => mppt.maxVoltageV > 0 && mppt.minVoltageV > 0)) missing.push('Límites de tensión del MPPT');
   if (!(batteryModuleDischargeW(battery) > 0)) missing.push('Límite continuo de descarga de la batería (W o A con tensión nominal)');
   if (!(form.batteryMaxChargeW > 0)) missing.push('Potencia máxima de carga de la batería');
   if (!(form.panelNoct > 0)) missing.push('NOCT del panel');
