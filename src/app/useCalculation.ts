@@ -90,12 +90,13 @@ export function useOfferEvaluation(
   panel: PanelSpec | null,
   battery: BatterySpec | null,
   inverter: InverterSpec | null,
+  enabled = true,
 ): SystemEvaluation | null {
   return useMemo(() => {
-    if (!household || !system || !panel || !battery || !inverter) return null;
+    if (!enabled || !household || !system || !panel || !battery || !inverter) return null;
     if (system.panelCount < 1 && system.batteryCount < 1) return null;
     return evaluateSystem({ household, system, panel, battery, inverter });
-  }, [household, system, panel, battery, inverter]);
+  }, [household, system, panel, battery, inverter, enabled]);
 }
 
 /**
