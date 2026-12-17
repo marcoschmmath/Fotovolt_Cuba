@@ -32,6 +32,29 @@ const cents = (value: number) => coveragePercent(value);
 const level = (coverage: number) => (coverage >= 0.95 ? 'good' : coverage >= 0.7 ? 'mid' : 'bad');
 const GRID_HOURS = Array.from({ length: 24 }, (_, index) => index + 1);
 
+type ResultAnalysisSection = 'power' | 'battery' | 'loads';
+
+const ANALYSIS_OPTIONS = [
+  {
+    id: 'power',
+    title: 'Potencia y demanda',
+    description: 'Cuándo coinciden los equipos y cuánto exige la casa al inversor.',
+    icon: 'inverter',
+  },
+  {
+    id: 'battery',
+    title: 'Carga de la batería',
+    description: 'Cómo sube y baja la reserva durante el día.',
+    icon: 'battery',
+  },
+  {
+    id: 'loads',
+    title: 'Picos y arranques',
+    description: 'Qué equipos forman los picos de funcionamiento y de arranque.',
+    icon: 'bolt',
+  },
+] as const;
+
 function ResultScreen({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
   const { state, saveSnapshot } = useApp();
   const [gridHours, setGridHours] = useState(GRID_RETURN_WINDOW_HOURS);
@@ -40,7 +63,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const [behavior, setBehavior] = useState<CookingMode>('usual');
   const { evaluation, active } = useEvaluation(state, installationId, gridHours);
   const [toast, setToast] = useState('');
-  const [resultStep, setResultStep] = useState<1 | 2 | 3 | 4>(1);
+  const [analysisSection, setAnalysisSection] = useState<ResultAnalysisSection | null>(null);
 
   const household = active.household;
   const system = active.system;
@@ -156,30 +179,33 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
   return (
     <div className="stack wizard-page result-screen result-flow">
-      <header className="result-flow__tabs">
-        <span className="eyebrow">DETALLE DEL RESULTADO</span>
-        <nav className="result-flow__steps" aria-label="Secciones del resultado">
-          {(['Resumen', 'Potencia', 'Batería', 'Consumos'] as const).map((label, index) => (
-            <button type="button" key={label} className={resultStep === index + 1 ? 'is-active' : ''} aria-current={resultStep === index + 1 ? 'step' : undefined} onClick={() => setResultStep((index + 1) as 1 | 2 | 3 | 4)}>
-              <span>{index + 1}</span>{label}
-            </button>
-          ))}
-        </nav>
-      </header>
-      {resultStep === 1 && <>
-      <section className={`verdict verdict--${verdict.tone}`}>
-        <span className="eyebrow verdict__label">03 / Evaluación del sistema</span>
-        <p className="verdict__context">{household.name}, {system.name.toLowerCase()}</p>
-        <h1>{verdict.title}</h1>
-        <p><strong>Evaluación con {gridHours} h de corriente al día.</strong> {verdict.text}</p>
-        <p className="verdict__kit">
-          {system.panelCount} × {panel.powerW} W de paneles, {system.batteryCount} × {battery.nominalKwh} kWh de batería e inversor de {fmtW(inverter.ratedW)}.
-        </p>
-        <BatteryDischargeSummary battery={battery} count={system.batteryCount} inverter={inverter} />
+      <section className={`verdict verdict--${verdict.tone} result-overview`} aria-labelledby="result-verdict-title">
+        <div className="result-overview__heading">
+          <span className="eyebrow verdict__label">RESULTADO DEL SISTEMA</span>
+          <p className="verdict__context">{household.name} · {system.name}</p>
+          <h1 id="result-verdict-title">{verdict.title}</h1>
+          <p><strong>Evaluación con {gridHours} h de corriente al día.</strong> {verdict.text}</p>
+        </div>
+
+        <div className="result-overview__kit">
+          <span className="result-overview__kit-label">Sistema evaluado</span>
+          <strong>{system.panelCount} × {panel.powerW} W de paneles</strong>
+          <span>{system.batteryCount} × {battery.nominalKwh} kWh de batería · inversor de {fmtW(inverter.ratedW)}</span>
+        </div>
+
         <dl className="figures result-flow__summary-metrics">
-          <div><dt>Cobertura en el peor caso</dt><dd>{coveragePercent(outcome.coverageWorst)}</dd></div>
-          <div><dt>Energía no suministrada</dt><dd>{fmtKwh(outcome.unservedKwhWorst)}</dd></div>
-          <div><dt>Uso medio de la red</dt><dd>{fmtKwh(outcome.gridKwhMedian)}</dd></div>
+          <div>
+            <dt>Cobertura en el peor caso</dt>
+            <dd>{coveragePercent(outcome.coverageWorst)}</dd>
+          </div>
+          <div>
+            <dt>Energía no suministrada</dt>
+            <dd>{fmtKwh(outcome.unservedKwhWorst)}</dd>
+          </div>
+          <div>
+            <dt>Uso medio de la red</dt>
+            <dd>{fmtKwh(outcome.gridKwhMedian)}</dd>
+          </div>
         </dl>
       </section>
 
@@ -194,45 +220,8 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         </Note>
       )}
 
-      <section className="block" aria-labelledby="simulated-conditions">
-        <h2 id="simulated-conditions">Condiciones de la simulación</h2>
-        <Segmented value={view} options={VIEW_OPTIONS} label="Escenario a mostrar" onChange={setView} />
-        {!isBlackout && (
-          <label className="field">
-            <span>Horas de corriente al día</span>
-            <select value={gridHours} onChange={(event) => {
-              setGridHours(Number(event.target.value));
-              setScenarioId('rt-14');
-            }}>
-              {GRID_HOURS.map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hora' : 'horas'}</option>)}
-            </select>
-            <small className="field__hint">Una sola ventana continua de corriente al día.</small>
-          </label>
-        )}
-        {view === 'schedule' && (
-          <label className="field">
-            <span>¿En qué horario vuelve la corriente?</span>
-            <select value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>
-              {evaluation.scenarios.map((option) => (
-                <option key={option.id} value={option.id}>{option.label}</option>
-              ))}
-            </select>
-            <small className="field__hint">Puedes inspeccionar la carga de la batería y la potencia del inversor para cada uno de los 24 horarios posibles.</small>
-          </label>
-        )}
-        <Segmented value={behavior} options={BEHAVIOR_LABELS} label="Comportamiento de cocina" onChange={setBehavior} />
-      </section>
-
-      </>}
-
-      {resultStep > 1 && selected && scenario && (
-        <ResultScenario input={{ household, system, panel, battery, inverter }} outcome={selected}
-          scenario={scenario} behavior={behavior} blackout={isBlackout} initialSoc={outcome.initialSoc} nightKwh={nightKwh}
-          section={resultStep === 2 ? 'power' : resultStep === 3 ? 'battery' : 'loads'} />
-      )}
-
-      {resultStep === 1 && (technicalCheck.status !== 'verified' || technicalReserveWarning) && (
-        <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'}`}>
+      {(technicalCheck.status !== 'verified' || technicalReserveWarning) && (
+        <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'} result-technical-warning`} aria-live="polite">
           <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : technicalCheck.status === 'verified' && technicalReserveWarning ? 'Reserva de diseño' : 'Datos por confirmar'}</h2>
           <ul>
             {technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(diagnostic.code)).map((diagnostic) => (
@@ -243,17 +232,112 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         </section>
       )}
 
-      {resultStep === 4 && <>
-      <section className="block" aria-labelledby="siguiente">
-        <h2 id="siguiente">¿Qué quieres hacer?</h2>
-        <div className="menu-list">
-          <button type="button" onClick={() => navigate(`/instalacion?hogar=${household.id}`)}><Icon name="plus" size={20} />Probar otro sistema y compararlo</button>
-          <button type="button" onClick={() => navigate(`/instalacion?id=${system.id}`)}><Icon name="settings" size={20} />Cambiar los equipos de este sistema</button>
-          <button type="button" onClick={() => navigate(`/hogar?id=${household.id}`)}><Icon name="house" size={20} />Cambiar mi casa</button>
-          <button type="button" onClick={() => navigate(`/simulacion?id=${system.id}&escenario=${scenario?.id ?? ''}&red=${gridHours}&cocina=${behavior}`)}><Icon name="play" size={20} />Abrir simulación animada</button>
-          <button type="button" onClick={save}><Icon name="doc" size={20} />Guardar este resultado</button>
+      <section className="block result-scenario-controls" aria-labelledby="simulated-conditions">
+        <div className="result-section-heading">
+          <span className="eyebrow">EXPLORA EL COMPORTAMIENTO</span>
+          <h2 id="simulated-conditions">Condiciones de la simulación</h2>
+          <p>El resumen compara los horarios de retorno de la red. Aquí puedes revisar un horario concreto o el apagón de 24 horas.</p>
+        </div>
+
+        <div className="result-scenario-controls__group">
+          <span className="field__label">Escenario a mostrar</span>
+          <Segmented value={view} options={VIEW_OPTIONS} label="Escenario a mostrar" onChange={(next) => {
+            setView(next);
+            setAnalysisSection(null);
+          }} />
+        </div>
+
+        {!isBlackout && (
+          <label className="field">
+            <span>Horas de corriente al día</span>
+            <select value={gridHours} onChange={(event) => {
+              setGridHours(Number(event.target.value));
+              setScenarioId('rt-14');
+              setAnalysisSection(null);
+            }}>
+              {GRID_HOURS.map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hora' : 'horas'}</option>)}
+            </select>
+            <small className="field__hint">Se supone una sola ventana continua de corriente al día.</small>
+          </label>
+        )}
+
+        {view === 'schedule' && (
+          <label className="field">
+            <span>¿En qué horario vuelve la corriente?</span>
+            <select value={scenarioId} onChange={(event) => {
+              setScenarioId(event.target.value);
+              setAnalysisSection(null);
+            }}>
+              {evaluation.scenarios.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </select>
+            <small className="field__hint">Puedes inspeccionar cualquiera de los 24 horarios representativos.</small>
+          </label>
+        )}
+
+        <div className="result-scenario-controls__group">
+          <span className="field__label">Comportamiento de cocina</span>
+          <Segmented value={behavior} options={BEHAVIOR_LABELS} label="Comportamiento de cocina" onChange={(next) => {
+            setBehavior(next);
+            setAnalysisSection(null);
+          }} />
         </div>
       </section>
+
+      <section className="block result-analysis" aria-labelledby="result-analysis-title">
+        <div className="result-section-heading">
+          <span className="eyebrow">ANÁLISIS DETALLADO</span>
+          <h2 id="result-analysis-title">¿Qué quieres entender?</h2>
+          <p>Abre solo el apartado que te interese. No necesitas interpretar todas las gráficas a la vez.</p>
+        </div>
+
+        <div className="result-analysis__options">
+          {ANALYSIS_OPTIONS.map((option) => {
+            const expanded = analysisSection === option.id;
+            return (
+              <button
+                type="button"
+                key={option.id}
+                className={`result-analysis__option${expanded ? ' is-expanded' : ''}`}
+                aria-expanded={expanded}
+                aria-controls="result-analysis-panel"
+                onClick={() => setAnalysisSection((current) => current === option.id ? null : option.id)}
+              >
+                <span className="result-analysis__icon"><Icon name={option.icon} size={20} /></span>
+                <span className="result-analysis__copy">
+                  <strong>{option.title}</strong>
+                  <small>{option.description}</small>
+                </span>
+                <Icon name="chevron" size={18} className="result-analysis__chevron" />
+              </button>
+            );
+          })}
+        </div>
+
+        {analysisSection && selected && scenario && (
+          <div id="result-analysis-panel" className="result-analysis__panel">
+            <ResultScenario
+              input={{ household, system, panel, battery, inverter }}
+              outcome={selected}
+              scenario={scenario}
+              behavior={behavior}
+              blackout={isBlackout}
+              initialSoc={outcome.initialSoc}
+              nightKwh={nightKwh}
+              section={analysisSection}
+            />
+          </div>
+        )}
+      </section>
+
+      <details className="result-technical-details">
+        <summary>Datos técnicos y límites del sistema</summary>
+        <div className="result-technical-details__body">
+          <BatteryDischargeSummary battery={battery} count={system.batteryCount} inverter={inverter} />
+          <p>La verificación eléctrica revisa tensiones, potencia continua, límites de descarga del banco y datos de sobrecarga declarados. Una estimación energética favorable no sustituye la comprobación de placas, protecciones, cableado y conexiones antes de instalar.</p>
+        </div>
+      </details>
 
       {comparisons.length > 1 && (
         <section className="block" aria-labelledby="comparar">
@@ -276,20 +360,34 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         </section>
       )}
 
-      <details className="more-info">
-        <summary>Cómo se calculó</summary>
-        <p>Para una ventana de menos de 24 horas se ensayan 24 inicios, uno por hora. Se elige el de menor cobertura; si empatan, se priorizan el déficit de energía, las comidas sin cubrir y la menor carga de batería.</p>
-        <p>El diagnóstico del sistema comprueba también si la batería recupera la carga inicial en todos los horarios con red. El apagón de 24 horas es una prueba de estrés separada.</p>
+      <details className="more-info result-method">
+        <summary>Cómo se calculó este resultado</summary>
+        <p>Para una ventana de menos de 24 horas se ensayan 24 inicios, uno por hora. Se identifica el escenario con menor cobertura; si empatan, se priorizan el déficit de energía, las comidas sin cubrir y la menor carga de batería.</p>
+        <p>El diagnóstico también comprueba si la batería recupera la carga inicial en todos los horarios con red. El apagón de 24 horas se evalúa por separado.</p>
       </details>
 
-      </>}
+      <section className="block result-next-actions" aria-labelledby="result-next-title">
+        <div className="result-section-heading">
+          <span className="eyebrow">SIGUIENTE PASO</span>
+          <h2 id="result-next-title">¿Qué quieres hacer ahora?</h2>
+        </div>
+        <div className="result-next-actions__primary">
+          <Button full icon="play" onClick={() => navigate(`/simulacion?id=${system.id}&escenario=${scenario?.id ?? ''}&red=${gridHours}&cocina=${behavior}`)}>
+            Abrir simulación animada
+          </Button>
+          <Button full variant="outline" icon="phone" onClick={() => navigate('/contacto')}>Contactar al instalador</Button>
+        </div>
+        <details className="result-more-actions">
+          <summary>Modificar, comparar o guardar</summary>
+          <div className="menu-list">
+            <button type="button" onClick={() => navigate(`/instalacion?hogar=${household.id}`)}><Icon name="plus" size={20} />Probar otro sistema y compararlo</button>
+            <button type="button" onClick={() => navigate(`/instalacion?id=${system.id}`)}><Icon name="settings" size={20} />Cambiar los equipos de este sistema</button>
+            <button type="button" onClick={() => navigate(`/hogar?id=${household.id}`)}><Icon name="house" size={20} />Cambiar mi casa</button>
+            <button type="button" onClick={save}><Icon name="doc" size={20} />Guardar este resultado</button>
+          </div>
+        </details>
+      </section>
 
-      <div className="result-flow__footer">
-        <Button variant="outline" disabled={resultStep === 1} onClick={() => setResultStep((step) => (step - 1) as 1 | 2 | 3 | 4)}>Anterior</Button>
-        {resultStep < 4
-          ? <Button onClick={() => setResultStep((step) => (step + 1) as 1 | 2 | 3 | 4)}>Continuar <Icon name="chevron" size={16} /></Button>
-          : <Button onClick={() => navigate('/contacto')}>Contactar al instalador</Button>}
-      </div>
       <Toast message={toast} tone="info" />
     </div>
   );
