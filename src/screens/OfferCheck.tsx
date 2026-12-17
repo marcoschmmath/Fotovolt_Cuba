@@ -254,7 +254,6 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const [catalogSearch, setCatalogSearch] = useState<OfferCatalogSelection>({
     panels: '', batteries: '', inverters: '',
   });
-  const [technical, setTechnical] = useState(false);
   const [run, setRun] = useState(false);
   const [toast, setToast] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
