@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
@@ -74,6 +74,7 @@ async function mountResult() {
   await act(async () => {
     root!.render(createElement(AppProvider, null, createElement(App)));
   });
+  await act(async () => { await vi.dynamicImportSettled(); });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
 }
 
@@ -99,6 +100,7 @@ describe('resultado del sistema: análisis progresivo', () => {
     await click(power);
     expect(power.getAttribute('aria-expanded')).toBe('true');
     expect(host.querySelector('.result-analysis__panel')).not.toBeNull();
+    expect(host.querySelectorAll('.result-analysis__panel .chart svg').length).toBeGreaterThan(0);
 
     const battery = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
       .find((button) => button.textContent?.includes('Carga de la batería'))!;
