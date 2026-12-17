@@ -145,7 +145,7 @@ describe('guardar ofertas', () => {
     };
     await start(state, '#/oferta');
     expect(host.textContent).toContain('¿Qué inversor te ofrecen?');
-    expect(host.textContent).toContain('Paso 1 de 5');
+    expect(host.querySelector('.stepper')?.getAttribute('aria-label')).toBe('Paso 1 de 5');
     expect(host.querySelector('[aria-label="Buscar batería por marca o modelo"]')).toBeNull();
 
     await chooseOfferCatalogItem('inversor', 'DEMO', 'Híbrido de prueba 3 kW / 48 V');
@@ -196,7 +196,7 @@ describe('guardar ofertas', () => {
 
     expect(host.textContent).toContain('Tensión de batería incompatible');
     expect(host.textContent).toContain('Cambia la batería por un banco de la tensión admitida');
-    expect(button('Continuar a tu casa').disabled).toBe(true);
+    expect(button('Corrige la incompatibilidad').disabled).toBe(true);
     expect(button('Cambiar inversor').disabled).toBe(false);
   });
 
