@@ -977,11 +977,21 @@ img { max-width: 100%; }
 .result-flow { gap: 1rem; }
 .result-flow .verdict {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row;
+  align-items: start;
   gap: .85rem;
   margin: 0;
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+.result-overview__heading,
+.result-overview__kit,
+.result-flow__summary-metrics {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
 }
 .result-overview__heading { display: grid; gap: .35rem; }
 .result-overview__heading h1 { margin: 0; font-size: clamp(1.45rem, 6vw, 1.95rem); line-height: 1.12; }
@@ -1109,6 +1119,14 @@ img { max-width: 100%; }
   .result-overview { padding: 1.2rem; }
   .result-scenario-controls, .result-analysis, .result-next-actions { padding: 1.15rem; }
   .result-next-actions__primary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .result-flow .verdict.result-overview {
+    grid-template-columns: minmax(0, 1.2fr) minmax(18rem, .8fr);
+  }
+  .result-overview__heading { grid-column: 1; }
+  .result-overview__kit { grid-column: 2; align-self: center; }
+  .result-flow__summary-metrics { grid-column: 1 / -1; }
 }
 
 /* Entrada suave al cambiar de etapa del recorrido. */
