@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { useEvaluation, useHouseholdComparison } from '../app/useCalculation';
 import { systemVerdict } from '../app/verdict';
-import { worstReturnScenario, type CookingMode, type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
+import { hasUnservedEnergy, worstReturnScenario, type CookingMode, type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
 import { GRID_RETURN_WINDOW_HOURS } from '../domain/simulator/gridScenarios';
 import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { householdEnergySummary } from '../domain/calculator/loads';
