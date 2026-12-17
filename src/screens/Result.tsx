@@ -62,7 +62,6 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const [view, setView] = useState<View>('worst');
   const [scenarioId, setScenarioId] = useState('rt-14');
   const [behavior, setBehavior] = useState<CookingMode>('usual');
-  const { evaluation, active } = useEvaluation(state, installationId, gridHours);
   const [toast, setToast] = useState('');
   const [analysisSection, setAnalysisSection] = useState<ResultAnalysisSection | null>(null);
 

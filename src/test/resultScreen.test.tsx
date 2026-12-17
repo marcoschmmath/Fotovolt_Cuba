@@ -108,7 +108,7 @@ async function mountResult(options: { incompatibleMppt?: boolean } = {}) {
     householdProfileId: home.id,
     name: 'Sistema de prueba',
     panelId: panel.id,
-    panelCount: 4,
+    panelCount: options.incompatibleMppt ? 3 : 4,
     batteryId: battery.id,
     batteryCount: 1,
     inverterId: inverter.id,
