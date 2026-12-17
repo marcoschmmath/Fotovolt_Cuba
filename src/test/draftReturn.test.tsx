@@ -65,6 +65,28 @@ const wait = (ms: number) => act(async () => { await new Promise((resolve) => se
 const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
 const click = async (element: HTMLElement) => {
   act(() => element.click());
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 35)); });
+  await act(() => vi.dynamicImportSettled());
+};
+async function chooseOfferItem(kind: 'inversor' | 'batería' | 'panel', query: string, match: string) {
+  const input = host.querySelector<HTMLInputElement>(`[aria-label="Buscar ${kind} por marca o modelo"]`)!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, query);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const item = [...host.querySelectorAll<HTMLButtonElement>(`button[aria-label^="Seleccionar ${kind}:"]`)]
+    .find((candidate) => candidate.textContent?.includes(match))!;
+  await click(item);
+}
+async function reachOfferPanelStep() {
+  await chooseOfferItem('inversor', 'DEMO', 'Híbrido de prueba 3 kW / 48 V');
+  await click(button('Continuar a batería'));
+  await chooseOfferItem('batería', 'DEMO', 'Batería de prueba 4,8 kWh / 48 V');
+  await click(button('Continuar a paneles'));
+  await chooseOfferItem('panel', 'JA Solar', 'JAM72S30-550');
+}
+const click = async (element: HTMLElement) => {
+  act(() => element.click());
   await wait(40);
   await act(() => vi.dynamicImportSettled());
 };
@@ -124,19 +146,23 @@ describe('asistente de sistema y enlaces rápidos a Aprender', () => {
     expect(panelCount()).toBe('1');
   });
 
-  it('conserva el borrador de oferta sin guardarlo como instalación', async () => {
+  it('conserva el paso y el borrador de paneles al cerrar y reabrir una oferta', async () => {
     await start('#/oferta');
-    const panel = () => host.querySelector<HTMLInputElement>(`input[id="${[...host.querySelectorAll('label')].find((label) => label.textContent === 'Cantidad de paneles')!.htmlFor}"]`)!;
+    await reachOfferPanelStep();
+    const panel = () => {
+      const label = [...host.querySelectorAll('label')].find((item) => item.textContent === 'Cantidad de paneles')!;
+      return document.getElementById(label.htmlFor) as HTMLInputElement;
+    };
     const original = panel().value;
     act(() => {
-      const input = panel();
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '12');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.blur();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(panel(), '12');
+      panel().dispatchEvent(new Event('input', { bubbles: true }));
+      panel().blur();
     });
     expect(panel().value).not.toBe(original);
     stop();
     await start('#/oferta');
+    expect(host.textContent).toContain('¿Qué paneles incluye?');
     expect(panel().value).toBe('12');
     expect(JSON.parse(window.localStorage.getItem(KEY)!).installations).toEqual([]);
   });

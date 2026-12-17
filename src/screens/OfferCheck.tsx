@@ -214,6 +214,7 @@ type OfferCheckDraft = {
   form: OfferEquipmentForm;
   household?: HouseholdProfile;
   step?: number;
+  flowVersion?: 2;
   catalogSelection?: OfferCatalogSelection;
   manualModes?: OfferManualModes;
 };
@@ -239,7 +240,9 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   );
   const [form, setForm] = useState<OfferEquipmentForm>(() => ({ ...emptyForm, ...restored?.form }));
   // Los borradores de la versión anterior guardaban step=2 como «Tu casa».
-  const [step, setStep] = useState(() => restored?.step === 2 ? 5 : 1);
+  const [step, setStep] = useState(() => restored?.flowVersion === 2
+    ? Math.min(5, Math.max(1, restored.step ?? 1))
+    : restored?.step === 2 ? 5 : 1);
   const [catalogSelection, setCatalogSelection] = useState<OfferCatalogSelection>(() =>
     restored?.catalogSelection ?? { panels: '', batteries: '', inverters: '' },
   );
@@ -260,7 +263,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const params = useMemo(() => systemParams(), []);
 
   useEffect(() => {
-    stashDraft('/oferta', { householdId, form, household, step, catalogSelection, manualModes });
+    stashDraft('/oferta', { householdId, form, household, step, flowVersion: 2, catalogSelection, manualModes });
   }, [householdId, form, household, step, catalogSelection, manualModes]);
 
   function goToStep(next: number) {
