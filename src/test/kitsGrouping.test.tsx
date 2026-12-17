@@ -242,7 +242,7 @@ describe('tarjetas de kits recomendados', () => {
       expect(loadsSection).toBeDefined();
       act(() => loadsSection!.click());
       expect(loadsSection!.getAttribute('aria-expanded')).toBe('true');
-      expect(host.textContent).toContain('Picos de funcionamiento y arranque');
+      expect(host.textContent).toContain('Picos que debe soportar el inversor');
       expect(host.textContent).toContain('Pico de diseño con arranques coincidentes:');
       expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
       expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
@@ -253,7 +253,7 @@ describe('tarjetas de kits recomendados', () => {
       act(() => batterySection!.click());
       expect(batterySection!.getAttribute('aria-expanded')).toBe('true');
       expect(host.textContent).toContain('Carga de la batería');
-      expect(host.textContent).not.toContain('Picos de funcionamiento y arranque');
+      expect(host.textContent).not.toContain('Picos que debe soportar el inversor');
       expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
     } finally {
       vi.unstubAllGlobals();
