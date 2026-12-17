@@ -11,7 +11,7 @@ import { useApp } from '../app/AppContext';
 import { useOfferEvaluation } from '../app/useCalculation';
 import { systemVerdict } from '../app/verdict';
 import { hasUnservedEnergy, POWER_ESTIMATE_UNVERIFIED, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
-import { buildOfferSpecs, checkOfferCompatibility, offerToSystem, type OfferEquipmentForm } from '../domain/simulator/offerReport';
+import { buildOfferSpecs, checkOfferCompatibility, checkOfferEquipmentCompatibility, offerToSystem, type OfferEquipmentForm } from '../domain/simulator/offerReport';
 import { systemParams } from '../domain/system/types';
 import { householdForTier } from '../domain/household/tiers';
 import { createQuickHouseholdProfile } from '../domain/household/quickProfiles';
@@ -238,7 +238,8 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     ),
   );
   const [form, setForm] = useState<OfferEquipmentForm>(() => ({ ...emptyForm, ...restored?.form }));
-  const [step, setStep] = useState(() => restored?.step === 2 ? 2 : 1);
+  // Los borradores de la versión anterior guardaban step=2 como «Tu casa».
+  const [step, setStep] = useState(() => restored?.step === 2 ? 5 : 1);
   const [catalogSelection, setCatalogSelection] = useState<OfferCatalogSelection>(() =>
     restored?.catalogSelection ?? { panels: '', batteries: '', inverters: '' },
   );
@@ -285,22 +286,30 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const selectedPanel = panelCatalog.find((item) => item.id === catalogSelection.panels) ?? null;
   const selectedBattery = batteryCatalog.find((item) => item.id === catalogSelection.batteries) ?? null;
   const selectedInverter = inverterCatalog.find((item) => item.id === catalogSelection.inverters) ?? null;
+  const canContinueInverter = manualModes.inverters
+    ? form.inverterRatedW > 0 && form.inverterMaxPvInputW > 0 && form.inverterBatteryVoltageV > 0
+    : Boolean(selectedInverter);
+  const canContinueBattery = manualModes.batteries
+    ? form.batteryKwhEach > 0 && form.batteryV > 0
+    : Boolean(selectedBattery);
+  const canContinuePanel = manualModes.panels ? form.panelW > 0 : Boolean(selectedPanel);
   const canContinueOffer = form.panelCount >= 1 && form.batteryCount >= 1 &&
-    (manualModes.panels ? form.panelW > 0 : Boolean(selectedPanel)) &&
-    (manualModes.batteries ? form.batteryKwhEach > 0 && form.batteryV > 0 : Boolean(selectedBattery)) &&
-    (manualModes.inverters
-      ? form.inverterRatedW > 0 && form.inverterMaxPvInputW > 0 && form.inverterBatteryVoltageV > 0
-      : Boolean(selectedInverter));
+    canContinuePanel && canContinueBattery && canContinueInverter;
 
   const specs = useMemo(() => buildOfferSpecs(form), [form]);
+  const equipmentReport = useMemo(
+    () => canContinueOffer ? checkOfferEquipmentCompatibility({ form, ...specs }) : null,
+    [form, specs, canContinueOffer],
+  );
   const system = useMemo(
     () => offerToSystem(form, household.id, `Oferta: ${form.panelCount}×${form.panelW} W`, params),
     [form, household.id, params],
   );
-  const evaluation = useOfferEvaluation(state, household, system, specs.panel, specs.battery, specs.inverter, canContinueOffer);
+  // La simulación de la vivienda no se ejecuta mientras se seleccionan los equipos.
+  const evaluation = useOfferEvaluation(state, household, system, specs.panel, specs.battery, specs.inverter, step === 5 && run);
   const report = useMemo(
-    () => canContinueOffer ? checkOfferCompatibility({ household, form, ...specs, evaluation }) : null,
-    [household, form, specs, evaluation, canContinueOffer],
+    () => run && step === 5 ? checkOfferCompatibility({ household, form, ...specs, evaluation }) : null,
+    [household, form, specs, evaluation, run, step],
   );
 
   const set = <K extends keyof OfferEquipmentForm>(key: K, value: OfferEquipmentForm[K]) => {
@@ -471,167 +480,242 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
 
   return (
     <div className="stack offer-check">
-      <Stepper step={step} labels={['Oferta', 'Tu casa']} onStep={goToStep} canGoTo={(target) => target <= step} />
+      <Stepper
+        step={step}
+        labels={['Inversor', 'Batería', 'Paneles', 'Revisión', 'Tu casa']}
+        onStep={goToStep}
+        canGoTo={(target) => target <= step && (target !== 5 || equipmentReport?.status !== 'incompatible')}
+      />
 
-      {step === 1 ? (
+      {step === 1 && (
         <>
-          <ScreenHeading label="Comprobación de oferta · 1/2" icon="shield" title="¿Qué incluye la oferta?">
-            Busca cada modelo en tu biblioteca técnica. SolarAPP rellenará sus especificaciones; si no aparece, puedes introducirlo manualmente.
+          <ScreenHeading label="Comprobación de oferta · 1/5" icon="inverter" title="¿Qué inversor te ofrecen?">
+            Elige primero el inversor. Busca por marca o modelo para cargar su ficha técnica automáticamente.
           </ScreenHeading>
-
-      <section className="slot offer-equipment-section">
-        <div className="slot__head"><span className="icon-tile"><Icon name="sun" size={20} /></span><h2>Paneles</h2></div>
-        <OfferCatalogPicker
-          kind="panels"
-          items={panelCatalog}
-          selectedId={catalogSelection.panels}
-          query={catalogSearch.panels}
-          manual={manualModes.panels}
-          onQuery={(value) => setCatalogSearch((current) => ({ ...current, panels: value }))}
-          onSelect={(item) => choosePanel(item as PanelSpec)}
-          onManual={() => useManual('panels')}
-          onBack={() => useCatalog('panels')}
-        />
-        <NumberField label="Cantidad de paneles" value={form.panelCount} min={1} max={200} step={1} onChange={(v) => set('panelCount', Math.round(v))} />
-        {manualModes.panels && (
-          <div className="field-grid">
-            <TextField label="Marca del panel" value={form.panelBrand ?? ''} onChange={(v) => set('panelBrand', v)} placeholder="Ej.: Trina Solar" />
-            <TextField label="Modelo del panel" value={form.panelModel ?? ''} onChange={(v) => set('panelModel', v)} placeholder="Modelo o referencia" />
-            <NumberField label="Potencia por panel" value={form.panelW} min={0} max={2000} step={10} unit="W" onChange={(v) => set('panelW', v)} />
-          </div>
-        )}
-      </section>
-
-      <section className="slot offer-equipment-section">
-        <div className="slot__head"><span className="icon-tile"><Icon name="battery" size={20} /></span><h2>Batería</h2></div>
-        <OfferCatalogPicker
-          kind="batteries"
-          items={batteryCatalog}
-          selectedId={catalogSelection.batteries}
-          query={catalogSearch.batteries}
-          manual={manualModes.batteries}
-          onQuery={(value) => setCatalogSearch((current) => ({ ...current, batteries: value }))}
-          onSelect={(item) => chooseBattery(item as BatterySpec)}
-          onManual={() => useManual('batteries')}
-          onBack={() => useCatalog('batteries')}
-        />
-        <NumberField label="Cantidad de baterías" value={form.batteryCount} min={1} max={50} step={1} onChange={(v) => set('batteryCount', Math.round(v))} />
-        {manualModes.batteries && (
-          <div className="field-grid">
-            <TextField label="Marca de la batería" value={form.batteryBrand ?? ''} onChange={(v) => set('batteryBrand', v)} placeholder="Ej.: MUST" />
-            <TextField label="Modelo de la batería" value={form.batteryModel ?? ''} onChange={(v) => set('batteryModel', v)} placeholder="Modelo o referencia" />
-            <TextField label="Química (si la conoces)" value={form.batteryChemistry ?? ''} onChange={(v) => set('batteryChemistry', v)} placeholder="Ej.: LiFePO₄" />
-            <NumberField label="Capacidad por batería" value={form.batteryKwhEach} min={0} max={50} step={0.1} unit="kWh" onChange={(v) => set('batteryKwhEach', v)} />
-            <NumberField label="Tensión nominal por módulo" value={form.batteryV} min={0} max={1000} step={0.1} unit="V" onChange={(v) => set('batteryV', v)} />
-            <NumberField label="Profundidad de descarga" value={form.batteryDod} min={0.05} max={1} step={0.05} onChange={(v) => set('batteryDod', v)} />
-          </div>
-        )}
-      </section>
-
-      <section className="slot offer-equipment-section">
-        <div className="slot__head"><span className="icon-tile"><Icon name="inverter" size={20} /></span><h2>Inversor</h2></div>
-        <OfferCatalogPicker
-          kind="inverters"
-          items={inverterCatalog}
-          selectedId={catalogSelection.inverters}
-          query={catalogSearch.inverters}
-          manual={manualModes.inverters}
-          onQuery={(value) => setCatalogSearch((current) => ({ ...current, inverters: value }))}
-          onSelect={(item) => chooseInverter(item as InverterSpec)}
-          onManual={() => useManual('inverters')}
-          onBack={() => useCatalog('inverters')}
-        />
-        {manualModes.inverters && (
-          <div className="field-grid">
-            <TextField label="Marca del inversor" value={form.inverterBrand ?? ''} onChange={(v) => set('inverterBrand', v)} placeholder="Ej.: Deye" />
-            <TextField label="Modelo del inversor" value={form.inverterModel ?? ''} onChange={(v) => set('inverterModel', v)} placeholder="Modelo o referencia" />
-            <NumberField label="Potencia continua" value={form.inverterRatedW} min={0} max={30000} step={100} unit="W" onChange={(v) => set('inverterRatedW', v)} />
-            <NumberField label="Potencia fotovoltaica máxima admitida" value={form.inverterMaxPvInputW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('inverterMaxPvInputW', v)} />
-            <NumberField label="Tensión nominal del banco admitida" value={form.inverterBatteryVoltageV} min={0} max={1000} unit="V" onChange={(v) => set('inverterBatteryVoltageV', v)} />
-            <NumberField label="Potencia de arranque (si está declarada)" value={form.inverterSurgeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('inverterSurgeW', v)} />
-          </div>
-        )}
-      </section>
-
-      <Panel tone="paper">
-        <button
-          type="button"
-          className="row row--between"
-          style={{ width: '100%', border: 0, background: 'none', padding: 0, color: 'inherit' }}
-          onClick={() => setTechnical(!technical)}
-          aria-expanded={technical}
-        >
-          <span>
-            <strong>Datos técnicos adicionales (opcional)</strong>
-            <span className="field__hint" style={{ display: 'block' }}>Completa únicamente lo que no aparezca en la ficha o lo que hayas podido confirmar con el vendedor.</span>
-          </span>
-          <Icon name="settings" size={18} />
-        </button>
-        {technical && (
-          <div style={{ marginTop: '.8rem' }}>
-            <div className="field-grid">
-              <NumberField label="Voc del panel" value={form.panelVocV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVocV', v)} />
-              <NumberField label="Vmp del panel" value={form.panelVmppV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVmppV', v)} />
-              <NumberField label="Isc del panel" value={form.panelIscA} min={0} max={50} step={0.1} unit="A" onChange={(v) => set('panelIscA', v)} />
-              <NumberField label="Imp del panel" value={form.panelImppA} min={0} max={50} step={0.1} unit="A" onChange={(v) => set('panelImppA', v)} />
-              <NumberField label="NOCT" value={form.panelNoct} min={0} max={80} unit="°C" onChange={(v) => set('panelNoct', v)} />
-            </div>
-            <div className="field-grid" style={{ marginTop: '.5rem' }}>
-              <NumberField label="Coeficiente térmico Voc" value={form.panelTempCoeffVoc} min={-0.02} max={0} unit="1/°C" onChange={(v) => set('panelTempCoeffVoc', v)} />
-              <NumberField label="Coeficiente térmico de potencia" value={form.panelTempCoeffPmpp} min={-0.02} max={0} unit="1/°C" onChange={(v) => set('panelTempCoeffPmpp', v)} />
-              <NumberField label="Corriente de descarga de la batería" value={form.batteryMaxDischargeA ?? 0} min={0} max={10000} unit="A" onChange={(v) => set('batteryMaxDischargeA', v > 0 ? v : undefined)} />
-              <NumberField label="Potencia de descarga de la batería" value={form.batteryMaxDischargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxDischargeW', v)} />
-              <NumberField label="Potencia máxima de carga de la batería" value={form.batteryMaxChargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxChargeW', v)} />
-              <Field label="Salida AC del inversor" htmlFor="offer-ac-voltage">
-                <select id="offer-ac-voltage" value={form.inverterAcVoltage} onChange={(event) => {
-                  const value = event.target.value;
-                  set('inverterAcVoltage', value === 'both' ? 'both' : value === '110' ? 110 : value === '220' ? 220 : 0);
-                }}>
-                  <option value="0">Sin declarar</option>
-                  <option value="110">110 V</option>
-                  <option value="220">220 V</option>
-                  <option value="both">110 y 220 V</option>
-                </select>
-              </Field>
-              <NumberField label="Tensión de batería admitida por el inversor" value={form.inverterBatteryVoltageV} min={0} max={1000} unit="V" onChange={(v) => set('inverterBatteryVoltageV', v)} />
-              <NumberField label="Entrada fotovoltaica máxima del inversor" value={form.inverterMaxPvInputW} min={0} max={100000} unit="W" onChange={(v) => set('inverterMaxPvInputW', v)} />
-              <NumberField label="Tensión PV máxima absoluta del inversor" value={form.inverterMaxPvVoltageV ?? 0} min={0} max={2000} unit="V" onChange={(v) => set('inverterMaxPvVoltageV', v)} />
-              <NumberField label="Duración admisible del pico" value={form.inverterSurgeSeconds ?? 0} min={0} max={600} unit="s" onChange={(v) => set('inverterSurgeSeconds', v)} />
-              <NumberField label="Corriente máxima combinada (PV + red)" value={form.inverterMaxChargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxChargeA', v)} />
-              <NumberField label="Corriente máxima de carga desde PV" value={form.inverterMaxPvChargeA ?? 0} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxPvChargeA', v > 0 ? v : undefined)} />
-              <NumberField label="Corriente máxima del cargador AC" value={form.inverterGridChargerA ?? 0} min={0} max={500} unit="A" onChange={(v) => set('inverterGridChargerA', v > 0 ? v : undefined)} />
-              <NumberField label="Corriente máxima de descarga del inversor" value={form.inverterMaxDischargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxDischargeA', v)} />
-              <NumberField label="Potencia de entrada AC del cargador" value={form.inverterGridChargerW} min={0} max={20000} step={100} unit="W" onChange={(v) => set('inverterGridChargerW', v)} />
-            </div>
-            <div className="field-grid" style={{ marginTop: '.5rem' }}>
-              <NumberField label="MPPT tensión máxima" value={form.mpptMaxV} min={0} max={2000} unit="V" onChange={(v) => set('mpptMaxV', v)} />
-              <NumberField label="MPPT tensión mínima" value={form.mpptMinV} min={0} max={2000} unit="V" onChange={(v) => set('mpptMinV', v)} />
-              <NumberField label="MPPT corriente máxima" value={form.mpptMaxA} min={0} max={100} unit="A" onChange={(v) => set('mpptMaxA', v)} />
-              <NumberField label="MPPT potencia máxima" value={form.mpptMaxW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('mpptMaxW', v)} />
-            </div>
-          </div>
-        )}
-      </Panel>
-
-      {form.batteryKwhEach > 0 && (
-        <BatteryDischargeSummary battery={specs.battery} count={form.batteryCount} inverter={specs.inverter} />
-      )}
-      {!canContinueOffer && (
-        <p className="field__hint" role="status">Selecciona un modelo de panel, batería e inversor, o introduce manualmente los datos básicos de cada uno.</p>
-      )}
-      <div className="action-bar">
-        <div className="action-bar__buttons">
-          <Button variant="quiet" onClick={() => navigate('/')}>Cancelar</Button>
-          <Button icon="chevron" trailing disabled={!canContinueOffer} onClick={() => goToStep(2)}>Continuar</Button>
-        </div>
-      </div>
+          <section className="slot offer-equipment-section">
+            <OfferCatalogPicker
+              kind="inverters" items={inverterCatalog} selectedId={catalogSelection.inverters}
+              query={catalogSearch.inverters} manual={manualModes.inverters}
+              onQuery={(value) => setCatalogSearch((current) => ({ ...current, inverters: value }))}
+              onSelect={(item) => chooseInverter(item as InverterSpec)}
+              onManual={() => useManual('inverters')} onBack={() => useCatalog('inverters')}
+            />
+            {manualModes.inverters && (
+              <>
+                <div className="field-grid">
+                  <TextField label="Marca del inversor" value={form.inverterBrand ?? ''} onChange={(v) => set('inverterBrand', v)} placeholder="Ej.: Deye" />
+                  <TextField label="Modelo del inversor" value={form.inverterModel ?? ''} onChange={(v) => set('inverterModel', v)} placeholder="Modelo o referencia" />
+                  <NumberField label="Potencia continua" value={form.inverterRatedW} min={0} max={30000} step={100} unit="W" onChange={(v) => set('inverterRatedW', v)} />
+                  <NumberField label="Potencia fotovoltaica máxima admitida" value={form.inverterMaxPvInputW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('inverterMaxPvInputW', v)} />
+                  <NumberField label="Tensión nominal del banco admitida" value={form.inverterBatteryVoltageV} min={0} max={1000} unit="V" onChange={(v) => set('inverterBatteryVoltageV', v)} />
+                </div>
+                <details className="offer-technical-details">
+                  <summary>Completar otros datos técnicos (opcional)</summary>
+                  <div className="field-grid">
+                    <NumberField label="Potencia de arranque" value={form.inverterSurgeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('inverterSurgeW', v)} />
+                    <NumberField label="Duración admisible del pico" value={form.inverterSurgeSeconds ?? 0} min={0} max={600} unit="s" onChange={(v) => set('inverterSurgeSeconds', v)} />
+                    <NumberField label="Tensión PV máxima absoluta" value={form.inverterMaxPvVoltageV ?? 0} min={0} max={2000} unit="V" onChange={(v) => set('inverterMaxPvVoltageV', v)} />
+                    <NumberField label="Corriente máxima combinada de carga" value={form.inverterMaxChargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxChargeA', v)} />
+                    <NumberField label="Corriente máxima de carga desde PV" value={form.inverterMaxPvChargeA ?? 0} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxPvChargeA', v > 0 ? v : undefined)} />
+                    <NumberField label="Corriente máxima de carga desde red" value={form.inverterGridChargerA ?? 0} min={0} max={500} unit="A" onChange={(v) => set('inverterGridChargerA', v > 0 ? v : undefined)} />
+                    <NumberField label="Corriente máxima de descarga" value={form.inverterMaxDischargeA} min={0} max={500} unit="A" onChange={(v) => set('inverterMaxDischargeA', v)} />
+                    <NumberField label="Potencia del cargador AC" value={form.inverterGridChargerW} min={0} max={20000} step={100} unit="W" onChange={(v) => set('inverterGridChargerW', v)} />
+                    <NumberField label="MPPT tensión máxima" value={form.mpptMaxV} min={0} max={2000} unit="V" onChange={(v) => set('mpptMaxV', v)} />
+                    <NumberField label="MPPT tensión mínima" value={form.mpptMinV} min={0} max={2000} unit="V" onChange={(v) => set('mpptMinV', v)} />
+                    <NumberField label="MPPT corriente máxima" value={form.mpptMaxA} min={0} max={100} unit="A" onChange={(v) => set('mpptMaxA', v)} />
+                    <NumberField label="MPPT potencia máxima" value={form.mpptMaxW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('mpptMaxW', v)} />
+                    <Field label="Salida AC del inversor" htmlFor="offer-ac-voltage">
+                      <select id="offer-ac-voltage" value={form.inverterAcVoltage} onChange={(event) => {
+                        const value = event.target.value;
+                        set('inverterAcVoltage', value === 'both' ? 'both' : value === '110' ? 110 : value === '220' ? 220 : 0);
+                      }}>
+                        <option value="0">Sin declarar</option><option value="110">110 V</option>
+                        <option value="220">220 V</option><option value="both">110 y 220 V</option>
+                      </select>
+                    </Field>
+                  </div>
+                </details>
+              </>
+            )}
+          </section>
+          {!canContinueInverter && <p className="field__hint" role="status">Selecciona un inversor o introduce su potencia continua, entrada PV máxima y tensión de batería.</p>}
+          <div className="action-bar"><div className="action-bar__buttons">
+            <Button variant="quiet" onClick={() => navigate('/')}>Cancelar</Button>
+            <Button icon="chevron" trailing disabled={!canContinueInverter} onClick={() => goToStep(2)}>Continuar a batería</Button>
+          </div></div>
         </>
-      ) : (
+      )}
+
+      {step === 2 && (
         <>
-          <ScreenHeading label="Comprobación de oferta · 2/2" icon="house" title="¿Qué equipos tienes en casa?">
+          <ScreenHeading label="Comprobación de oferta · 2/5" icon="battery" title="¿Qué batería incluye?">
+            Selecciona el modelo y cuántas unidades forman el banco. La tensión debe ser compatible con el inversor elegido.
+          </ScreenHeading>
+          <section className="slot offer-equipment-section">
+            <OfferCatalogPicker
+              kind="batteries" items={batteryCatalog} selectedId={catalogSelection.batteries}
+              query={catalogSearch.batteries} manual={manualModes.batteries}
+              onQuery={(value) => setCatalogSearch((current) => ({ ...current, batteries: value }))}
+              onSelect={(item) => chooseBattery(item as BatterySpec)}
+              onManual={() => useManual('batteries')} onBack={() => useCatalog('batteries')}
+            />
+            <NumberField label="Cantidad de baterías" value={form.batteryCount} min={1} max={50} step={1} onChange={(v) => set('batteryCount', Math.round(v))} />
+            {manualModes.batteries && (
+              <>
+                <div className="field-grid">
+                  <TextField label="Marca de la batería" value={form.batteryBrand ?? ''} onChange={(v) => set('batteryBrand', v)} placeholder="Ej.: MUST" />
+                  <TextField label="Modelo de la batería" value={form.batteryModel ?? ''} onChange={(v) => set('batteryModel', v)} placeholder="Modelo o referencia" />
+                  <TextField label="Química (si la conoces)" value={form.batteryChemistry ?? ''} onChange={(v) => set('batteryChemistry', v)} placeholder="Ej.: LiFePO₄" />
+                  <NumberField label="Capacidad por batería" value={form.batteryKwhEach} min={0} max={50} step={0.1} unit="kWh" onChange={(v) => set('batteryKwhEach', v)} />
+                  <NumberField label="Tensión nominal por módulo" value={form.batteryV} min={0} max={1000} step={0.1} unit="V" onChange={(v) => set('batteryV', v)} />
+                </div>
+                <details className="offer-technical-details">
+                  <summary>Completar otros datos técnicos (opcional)</summary>
+                  <div className="field-grid">
+                    <NumberField label="Capacidad en Ah" value={form.batteryCapacityAh} min={0} max={10000} unit="Ah" onChange={(v) => set('batteryCapacityAh', v)} />
+                    <NumberField label="Corriente máxima de descarga continua" value={form.batteryMaxDischargeA ?? 0} min={0} max={10000} unit="A" onChange={(v) => set('batteryMaxDischargeA', v > 0 ? v : undefined)} />
+                    <NumberField label="Potencia máxima de descarga continua" value={form.batteryMaxDischargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxDischargeW', v)} />
+                    <NumberField label="Potencia máxima de carga" value={form.batteryMaxChargeW} min={0} max={100000} step={100} unit="W" onChange={(v) => set('batteryMaxChargeW', v)} />
+                    <NumberField label="Profundidad de descarga" value={form.batteryDod} min={0.05} max={1} step={0.05} onChange={(v) => set('batteryDod', v)} />
+                    <NumberField label="Eficiencia de carga" value={form.batteryChargeEff} min={0.5} max={1} step={0.01} onChange={(v) => set('batteryChargeEff', v)} />
+                    <NumberField label="Eficiencia de descarga" value={form.batteryDischargeEff} min={0.5} max={1} step={0.01} onChange={(v) => set('batteryDischargeEff', v)} />
+                  </div>
+                </details>
+              </>
+            )}
+          </section>
+          {!canContinueBattery && <p className="field__hint" role="status">Selecciona una batería o introduce su capacidad nominal y tensión.</p>}
+          <div className="action-bar"><div className="action-bar__buttons">
+            <Button variant="quiet" onClick={() => goToStep(1)}>Volver al inversor</Button>
+            <Button icon="chevron" trailing disabled={!canContinueBattery} onClick={() => goToStep(3)}>Continuar a paneles</Button>
+          </div></div>
+        </>
+      )}
+
+      {step === 3 && (
+        <>
+          <ScreenHeading label="Comprobación de oferta · 3/5" icon="solar-panel" title="¿Qué paneles incluye?">
+            Selecciona el modelo y la cantidad de módulos. Después revisaremos que el banco y el campo fotovoltaico puedan conectarse al inversor.
+          </ScreenHeading>
+          <section className="slot offer-equipment-section">
+            <OfferCatalogPicker
+              kind="panels" items={panelCatalog} selectedId={catalogSelection.panels}
+              query={catalogSearch.panels} manual={manualModes.panels}
+              onQuery={(value) => setCatalogSearch((current) => ({ ...current, panels: value }))}
+              onSelect={(item) => choosePanel(item as PanelSpec)}
+              onManual={() => useManual('panels')} onBack={() => useCatalog('panels')}
+            />
+            <NumberField label="Cantidad de paneles" value={form.panelCount} min={1} max={200} step={1} onChange={(v) => set('panelCount', Math.round(v))} />
+            {manualModes.panels && (
+              <>
+                <div className="field-grid">
+                  <TextField label="Marca del panel" value={form.panelBrand ?? ''} onChange={(v) => set('panelBrand', v)} placeholder="Ej.: Trina Solar" />
+                  <TextField label="Modelo del panel" value={form.panelModel ?? ''} onChange={(v) => set('panelModel', v)} placeholder="Modelo o referencia" />
+                  <NumberField label="Potencia por panel" value={form.panelW} min={0} max={2000} step={10} unit="W" onChange={(v) => set('panelW', v)} />
+                </div>
+                <details className="offer-technical-details">
+                  <summary>Completar otros datos técnicos (opcional)</summary>
+                  <div className="field-grid">
+                    <NumberField label="Voc del panel" value={form.panelVocV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVocV', v)} />
+                    <NumberField label="Vmp del panel" value={form.panelVmppV} min={0} max={200} step={0.1} unit="V" onChange={(v) => set('panelVmppV', v)} />
+                    <NumberField label="Isc del panel" value={form.panelIscA} min={0} max={50} step={0.1} unit="A" onChange={(v) => set('panelIscA', v)} />
+                    <NumberField label="Imp del panel" value={form.panelImppA} min={0} max={50} step={0.1} unit="A" onChange={(v) => set('panelImppA', v)} />
+                    <NumberField label="NOCT" value={form.panelNoct} min={0} max={80} unit="°C" onChange={(v) => set('panelNoct', v)} />
+                    <NumberField label="Coeficiente térmico Voc" value={form.panelTempCoeffVoc} min={-0.02} max={0} unit="1/°C" onChange={(v) => set('panelTempCoeffVoc', v)} />
+                    <NumberField label="Coeficiente térmico de potencia" value={form.panelTempCoeffPmpp} min={-0.02} max={0} unit="1/°C" onChange={(v) => set('panelTempCoeffPmpp', v)} />
+                  </div>
+                </details>
+              </>
+            )}
+          </section>
+          {!canContinuePanel && <p className="field__hint" role="status">Selecciona un panel o introduce su potencia nominal.</p>}
+          <div className="action-bar"><div className="action-bar__buttons">
+            <Button variant="quiet" onClick={() => goToStep(2)}>Volver a batería</Button>
+            <Button icon="chevron" trailing disabled={!canContinuePanel || !canContinueOffer} onClick={() => goToStep(4)}>Revisar compatibilidad</Button>
+          </div></div>
+        </>
+      )}
+
+      {step === 4 && (
+        <>
+          <ScreenHeading label="Comprobación de oferta · 4/5" icon="shield" title="Revisemos los equipos">
+            Antes de preguntarte qué tienes en casa, comprobamos las conexiones eléctricas entre el inversor, la batería y los paneles.
+          </ScreenHeading>
+          <div className="offer-equipment-review">
+            <Panel tone="paper">
+              <span className="field__hint">INVERSOR</span>
+              <strong>{form.inverterBrand || 'Inversor'} · {form.inverterModel || 'Modelo manual'}</strong>
+              <span>{fmtW(form.inverterRatedW)} · banco {form.inverterBatteryVoltageV || '—'} V · 1 unidad</span>
+              <Button variant="quiet" onClick={() => goToStep(1)}>Cambiar inversor</Button>
+            </Panel>
+            <Panel tone="paper">
+              <span className="field__hint">BATERÍA</span>
+              <strong>{form.batteryBrand || 'Batería'} · {form.batteryModel || 'Modelo manual'}</strong>
+              <span>{form.batteryCount} × {fmtKwh(form.batteryKwhEach)} · {form.batteryV || '—'} V por módulo</span>
+              <Button variant="quiet" onClick={() => goToStep(2)}>Cambiar batería</Button>
+            </Panel>
+            <Panel tone="paper">
+              <span className="field__hint">PANELES</span>
+              <strong>{form.panelBrand || 'Panel'} · {form.panelModel || 'Modelo manual'}</strong>
+              <span>{form.panelCount} × {fmtW(form.panelW)} · {fmtW(form.panelCount * form.panelW)} instalados</span>
+              <Button variant="quiet" onClick={() => goToStep(3)}>Cambiar paneles</Button>
+            </Panel>
+          </div>
+          <Panel tone="paper" className="offer-equipment-verification">
+            <div className="row row--between">
+              <strong>Compatibilidad eléctrica</strong>
+              <Badge tone={equipmentReport?.status === 'verified' ? 'solar' : 'warning'}>
+                {equipmentReport?.status === 'incompatible' ? 'Incompatible' : equipmentReport?.status === 'verified' ? 'Sin incompatibilidades detectadas' : 'Verificación parcial'}
+              </Badge>
+            </div>
+            {equipmentReport?.status === 'incompatible' ? (
+              <>
+                <Note level="error" title="No continúes con esta combinación">
+                  Hay conexiones eléctricas incompatibles entre los equipos seleccionados. Corrige el elemento indicado antes de describir tu vivienda.
+                </Note>
+                <div className="stack offer-equipment-errors">
+                  {equipmentReport.diagnostics.filter((item) => item.level === 'error').map((item, index) => (
+                    <div key={`${item.code}-${index}`}>
+                      <strong>{item.message}</strong>
+                      <p>{item.code === 'BATT_VOLTAGE'
+                        ? 'Cambia la batería por un banco de la tensión admitida, o el inversor por un modelo compatible con esa batería.'
+                        : item.code === 'PV_INPUT'
+                          ? 'Reduce la cantidad/potencia de paneles o elige un inversor que admita una entrada fotovoltaica mayor.'
+                          : item.code === 'MPPT'
+                            ? 'Cambia el inversor o el modelo/cantidad de paneles para que las tensiones, corrientes y potencias de los strings estén dentro de los límites MPPT.'
+                            : 'Revisa la especificación que aparece en el mensaje y sustituye el equipo que impone el límite incompatible.'}</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : equipmentReport?.status === 'verified' ? (
+              <Note level="success">No detectamos incompatibilidades eléctricas entre los equipos con los datos declarados. La demanda de tu vivienda se comprobará en el paso siguiente.</Note>
+            ) : (
+              <>
+                <Note level="warning">No encontramos una incompatibilidad conocida. Hay datos de las fichas que no se han podido verificar, pero puedes continuar; no vamos a pedirte que inventes esos valores.</Note>
+                {equipmentReport?.missing.length ? (
+                  <details className="offer-unverified-details">
+                    <summary>Ver datos pendientes de confirmar ({equipmentReport.missing.length})</summary>
+                    <ul>{equipmentReport.missing.map((item) => <li key={item}>{item}</li>)}</ul>
+                  </details>
+                ) : null}
+              </>
+            )}
+          </Panel>
+          <div className="action-bar"><div className="action-bar__buttons">
+            <Button variant="quiet" onClick={() => goToStep(3)}>Volver a paneles</Button>
+            <Button icon="chevron" trailing disabled={equipmentReport?.status === 'incompatible'} onClick={() => goToStep(5)}>
+              {equipmentReport?.status === 'incompatible' ? 'Corrige la incompatibilidad' : 'Continuar a tu casa'}
+            </Button>
+          </div></div>
+        </>
+      )}
+
+      {step === 5 && (
+        <>
+          <ScreenHeading label="Comprobación de oferta · 5/5" icon="house" title="¿Qué equipos tienes en casa?">
             Partimos de «Lo imprescindible» del recorrido principal. Añade los demás equipos que quieras incluir en la comprobación y ajusta sus cantidades.
           </ScreenHeading>
-
           {state.households.length > 0 && (
             <Panel tone="paper">
               <Field label="Vivienda de referencia" htmlFor="offer-household">
@@ -643,21 +727,16 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
                   ))}
                 </select>
               </Field>
-              <p className="field__hint">
-                La selección inicial conserva los equipos del nivel «Lo imprescindible». Tu vivienda guardada no se modifica al revisar una oferta.
-              </p>
+              <p className="field__hint">La selección inicial conserva los equipos del nivel «Lo imprescindible». Tu vivienda guardada no se modifica.</p>
             </Panel>
           )}
-
           <div className="offer-check__household-summary">
             <strong>{household.appliances.length} {household.appliances.length === 1 ? 'equipo seleccionado' : 'equipos seleccionados'}</strong>
             <span>{fmtKwh(energy.dailyKwh)} al día · {fmtW(energy.peakSimultaneousW)} de potencia simultánea estimada</span>
           </div>
-
           {!household.cooking.hasAlternativeFuel && hasCookingAppliances(household.appliances) && (
             <Note level="info">No tienes una alternativa para cocinar sin electricidad: las comidas eléctricas seleccionadas se consideran parte de la demanda.</Note>
           )}
-
           <StepAppliances
             household={household}
             appliances={household.appliances}
@@ -674,13 +753,12 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
               };
             })}
             onActivitiesChange={(activities) => setHousehold((current) => ({ ...current, activities }))}
-            onBack={() => goToStep(1)}
+            onBack={() => goToStep(4)}
             nextLabel="Comprobar oferta"
             onNext={() => { setRun(true); setToast(''); }}
           />
         </>
       )}
-
 
       {run && usual && flexible && verdict && (
         <Panel tone="dark">

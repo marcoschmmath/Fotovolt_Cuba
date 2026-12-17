@@ -195,6 +195,36 @@ export function offerToSystem(form: OfferEquipmentForm, householdProfileId: stri
 }
 
 /**
+ * Revisión eléctrica previa de los tres equipos ofertados.
+ * Sólo comprueba la interconexión inversor-batería-campo FV; no necesita
+ * conocer aún los electrodomésticos de la vivienda.
+ */
+export function checkOfferEquipmentCompatibility(input: {
+  form: OfferEquipmentForm;
+  panel: PanelSpec;
+  battery: BatterySpec;
+  inverter: InverterSpec;
+}): OfferCompatibilityReport {
+  const { form, panel, battery, inverter } = input;
+  const check = checkInverterCompatibility({
+    inverter,
+    battery,
+    panel,
+    panelCount: Math.max(0, Math.round(form.panelCount)),
+    batteryCount: Math.max(1, Math.round(form.batteryCount)),
+    continuousW: 0,
+    peakW: 0,
+    params: systemParams(),
+  });
+  return {
+    status: check.status,
+    verified: check.status === 'verified',
+    diagnostics: check.diagnostics,
+    missing: check.diagnostics.filter((item) => item.level !== 'error').map((item) => item.message),
+  };
+}
+
+/**
  * Comprobaciones técnicas de la oferta. Lo que no está declarado se lista como
  * «missing» y la verificación global queda en falso.
  */

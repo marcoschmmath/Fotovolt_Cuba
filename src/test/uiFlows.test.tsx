@@ -69,14 +69,31 @@ const click = async (element: HTMLElement) => {
 };
 const withHome = (): AppState => ({ ...createInitialState(), households: [home], activeHouseholdId: 'h1' });
 
-async function selectFirstOfferCatalogItems() {
-  for (const kind of ['panel', 'batería', 'inversor']) {
-    const option = host.querySelector<HTMLButtonElement>(`button[aria-label^="Seleccionar ${kind}:"]`);
-    if (!option) throw new Error(`No hay una opción de catálogo para ${kind}`);
-    await click(option);
-  }
+async function setSearch(kind: 'panel' | 'batería' | 'inversor', query: string) {
+  const input = host.querySelector<HTMLInputElement>(`[aria-label="Buscar ${kind} por marca o modelo"]`)!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, query);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 }
 
+async function chooseOfferCatalogItem(kind: 'panel' | 'batería' | 'inversor', query: string, match: string) {
+  await setSearch(kind, query);
+  const item = [...host.querySelectorAll<HTMLButtonElement>(`button[aria-label^="Seleccionar ${kind}:"]`)]
+    .find((candidate) => candidate.textContent?.includes(match));
+  if (!item) throw new Error(`No se encontró ${kind}: ${match}`);
+  await click(item);
+}
+
+async function selectOfferModels(panelQuery = 'JA Solar', panelMatch = 'JAM72S30-550') {
+  await chooseOfferCatalogItem('inversor', 'DEMO', 'Híbrido de prueba 3 kW / 48 V');
+  await click(button('Continuar a batería'));
+  await chooseOfferCatalogItem('batería', 'DEMO', 'Batería de prueba 4,8 kWh / 48 V');
+  await click(button('Continuar a paneles'));
+  await chooseOfferCatalogItem('panel', panelQuery, panelMatch);
+  await click(button('Revisar compatibilidad'));
+  await click(button('Continuar a tu casa'));
+}
 describe('recursos y administración en Inicio', () => {
   it.each([['Explorar catálogo', '#/equipos'], ['Contactar al instalador', '#/contacto']])('«%s» abre %s', async (label, hash) => {
     await start(withHome());
@@ -116,7 +133,7 @@ describe('autoguardado de la casa', () => {
 });
 
 describe('guardar ofertas', () => {
-  it('busca y selecciona modelos del catálogo antes de describir la vivienda', async () => {
+  it('selecciona inversor, batería y paneles en pantallas separadas antes de la vivienda', async () => {
     const state = withHome();
     state.households[0] = {
       ...home,
@@ -127,15 +144,28 @@ describe('guardar ofertas', () => {
       night: { essentialIds: ['fridge'] },
     };
     await start(state, '#/oferta');
+    expect(host.textContent).toContain('¿Qué inversor te ofrecen?');
+    expect(host.textContent).toContain('Paso 1 de 5');
+    expect(host.querySelector('[aria-label="Buscar batería por marca o modelo"]')).toBeNull();
 
-    expect(host.textContent).toContain('¿Qué incluye la oferta?');
-    expect(host.querySelector('#offer-household')).toBeNull();
+    await chooseOfferCatalogItem('inversor', 'DEMO', 'Híbrido de prueba 3 kW / 48 V');
+    await click(button('Continuar a batería'));
+    expect(host.textContent).toContain('¿Qué batería incluye?');
+    expect(host.querySelector('[aria-label="Buscar panel por marca o modelo"]')).toBeNull();
 
-    const panelSearch = host.querySelector<HTMLInputElement>('[aria-label="Buscar panel por marca o modelo"]')!;
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(panelSearch, 'Trina');
-      panelSearch.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    await chooseOfferCatalogItem('batería', 'DEMO', 'Batería de prueba 4,8 kWh / 48 V');
+    await click(button('Continuar a paneles'));
+    expect(host.textContent).toContain('¿Qué paneles incluye?');
+
+    await chooseOfferCatalogItem('panel', 'JA Solar', 'JAM72S30-550');
+    await click(button('Revisar compatibilidad'));
+    expect(host.textContent).toContain('Compatibilidad eléctrica');
+    await click(button('Continuar a tu casa'));
+    const picker = [...host.querySelectorAll<HTMLButtonElement>('.pick')];
+    expect(picker.find((item) => item.textContent?.includes('Nevera'))?.getAttribute('aria-pressed')).toBe('true');
+    expect(picker.find((item) => item.textContent?.includes('Televisión'))?.getAttribute('aria-pressed')).toBe('false');
+    expect(host.textContent).toContain('Vivienda de referencia');
+  });
     await click([...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Seleccionar panel:"]')].find((item) => item.textContent?.includes('Trina Solar'))!);
     await click(host.querySelector<HTMLButtonElement>('button[aria-label^="Seleccionar batería:"]')!);
     await click(host.querySelector<HTMLButtonElement>('button[aria-label^="Seleccionar inversor:"]')!);
@@ -154,11 +184,11 @@ describe('guardar ofertas', () => {
 
   it('permite introducir manualmente un equipo que no aparece en el catálogo', async () => {
     await start(withHome(), '#/oferta');
-    await click(button('No aparece: introducir panel manualmente'));
+    await click(button('No aparece: introducir inversor manualmente'));
     expect(host.textContent).toContain('Entrada manual');
-    expect(host.querySelector('input[placeholder="Ej.: Trina Solar"]')).toBeTruthy();
+    expect(host.querySelector('input[placeholder="Ej.: Deye"]')).toBeTruthy();
     expect(host.querySelector('input[placeholder="Modelo o referencia"]')).toBeTruthy();
-    expect([...host.querySelectorAll('label')].some((label) => label.textContent === 'Potencia por panel')).toBe(true);
+    expect([...host.querySelectorAll('label')].some((label) => label.textContent === 'Potencia continua')).toBe(true);
   });
 
   it('sin vivienda guardada propone los equipos esenciales como punto de partida', async () => {
@@ -171,17 +201,20 @@ describe('guardar ofertas', () => {
     expect(host.querySelectorAll('.pick[aria-pressed="true"]').length).toBeGreaterThanOrEqual(4);
   });
 
-  it('muestra una incompatibilidad de la oferta aunque falten otros datos', async () => {
-    const state = withHome();
-    state.households[0] = { ...home, appliances: home.appliances.map((item) => ({ ...item, voltage: 220 })) };
-    await start(state, '#/oferta');
-    await selectFirstOfferCatalogItems();
-    await click([...host.querySelectorAll('button')].find((item) => item.textContent?.includes('Datos técnicos adicionales (opcional)'))!);
-    const voltage = host.querySelector<HTMLSelectElement>('#offer-ac-voltage')!;
-    act(() => {
-      voltage.value = '110';
-      voltage.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+  it('detiene el recorrido antes de pedir la vivienda si inversor y batería tienen tensiones incompatibles', async () => {
+    await start(withHome(), '#/oferta');
+    await chooseOfferCatalogItem('inversor', 'DEMO', 'Híbrido de prueba 1 kW / 24 V');
+    await click(button('Continuar a batería'));
+    await chooseOfferCatalogItem('batería', 'DEMO', 'Batería de prueba 4,8 kWh / 48 V');
+    await click(button('Continuar a paneles'));
+    await chooseOfferCatalogItem('panel', 'JA Solar', 'JAM72S30-550');
+    await click(button('Revisar compatibilidad'));
+
+    expect(host.textContent).toContain('Tensión de batería incompatible');
+    expect(host.textContent).toContain('Cambia la batería por un banco de la tensión admitida');
+    expect(button('Continuar a tu casa').disabled).toBe(true);
+    expect(button('Cambiar inversor').disabled).toBe(false);
+  });
     await click(button('Continuar'));
     expect(host.textContent).toContain('En tu casa');
     await click(button('Comprobar oferta'));
@@ -190,13 +223,29 @@ describe('guardar ofertas', () => {
     expect(host.textContent).toContain('No verifica la recarga de la batería ni la autonomía para un segundo día');
   });
 
-  it('guarda la marca y modelo de los equipos seleccionados en el catálogo', async () => {
+  it('guarda cada oferta con los modelos elegidos desde el catálogo', async () => {
     await start(withHome(), '#/oferta');
-    const panelSearch = host.querySelector<HTMLInputElement>('[aria-label="Buscar panel por marca o modelo"]')!;
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(panelSearch, 'Trina');
-      panelSearch.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    await selectOfferModels('JA Solar', 'JAM72S30-550');
+    await click(button('Comprobar oferta'));
+    await click(button('Guardar'));
+    await click(button('Inicio'));
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    await click([...host.querySelectorAll<HTMLButtonElement>('.mobile-drawer__item')].find((item) => item.textContent?.includes('Revisar una oferta'))!);
+
+    await selectOfferModels('Trina', 'TSM-500');
+    await click(button('Comprobar oferta'));
+    await click(button('Guardar y ver detalle'));
+    await wait(450);
+
+    const { installations, panels } = stored();
+    expect(installations).toHaveLength(2);
+    expect(installations.map((item) => panels.find((panel) => panel.id === item.panelId)?.powerW)).toEqual([550, 500]);
+    expect(panels.some((item) => item.brand === 'JA Solar' && item.powerW === 550)).toBe(true);
+    expect(panels.some((item) => item.brand === 'Trina Solar' && item.powerW === 500)).toBe(true);
+    expect(installations.every((item) => item.householdProfileId !== 'h1')).toBe(true);
+    expect(stored().households.find((item) => item.id === 'h1')?.appliances).toHaveLength(1);
+    expect(window.location.hash).toBe(`#/resultado?id=${installations[1].id}`);
+  });
     await click([...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Seleccionar panel:"]')].find((item) => item.textContent?.includes('Trina'))!);
     await click(host.querySelector<HTMLButtonElement>('button[aria-label^="Seleccionar batería:"]')!);
     await click(host.querySelector<HTMLButtonElement>('button[aria-label^="Seleccionar inversor:"]')!);

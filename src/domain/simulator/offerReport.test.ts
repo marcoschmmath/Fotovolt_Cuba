@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOfferSpecs, type OfferEquipmentForm } from './offerReport';
+import { buildOfferSpecs, checkOfferEquipmentCompatibility, type OfferEquipmentForm } from './offerReport';
 
 const base: OfferEquipmentForm = {
   panelCount: 8, panelW: 500, panelVocV: 40, panelVmppV: 33, panelIscA: 15, panelImppA: 14,
@@ -42,5 +42,35 @@ describe('construcción de equipos desde una oferta', () => {
     expect(specs.inverter.mppt).toHaveLength(1);
     expect(specs.inverter.maxPvVoltageV).toBe(425);
     expect(specs.inverter.surgeSeconds).toBe(0);
+  });
+});
+
+describe('compatibilidad eléctrica previa a la vivienda', () => {
+  it('marca como incompatible una tensión de batería que no admite el inversor', () => {
+    const form = { ...base, batteryV: 24 };
+    const specs = buildOfferSpecs(form);
+    const result = checkOfferEquipmentCompatibility({ form, ...specs });
+    expect(result.status).toBe('incompatible');
+    expect(result.diagnostics.some((item) => item.code === 'BATT_VOLTAGE' && item.level === 'error')).toBe(true);
+  });
+
+  it('permite continuar si faltan datos de MPPT y no hay contradicciones demostradas', () => {
+    const form = {
+      ...base,
+      panelVocV: 0,
+      panelVmppV: 0,
+      panelIscA: 0,
+      panelImppA: 0,
+      inverterMaxPvVoltageV: 0,
+      inverterMppt: [{ maxVoltageV: 0, minVoltageV: 0, maxCurrentA: 0, maxPowerW: 0 }],
+      mpptMaxV: 0,
+      mpptMinV: 0,
+      mpptMaxA: 0,
+      mpptMaxW: 0,
+    };
+    const specs = buildOfferSpecs(form);
+    const result = checkOfferEquipmentCompatibility({ form, ...specs });
+    expect(result.status).toBe('partial');
+    expect(result.diagnostics.some((item) => item.level === 'error')).toBe(false);
   });
 });

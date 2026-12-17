@@ -17,7 +17,7 @@
 
 .offer-equipment-section { gap: .8rem; }
 .offer-catalog-picker { display: grid; gap: .6rem; min-width: 0; }
-.offer-catalog-picker__results { display: grid; gap: .4rem; max-height: 17rem; overflow: auto; overscroll-behavior: contain; }
+.offer-catalog-picker__results { display: grid; gap: .4rem; }
 .offer-catalog-picker__results > button {
   display: flex;
   align-items: center;
@@ -51,3 +51,23 @@
 .offer-catalog-picker__manual { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .offer-catalog-picker__manual > span { color: var(--accent-text); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 @media (max-width: 22rem) { .offer-catalog-picker__selected .badge { white-space: normal; } }
+
+.offer-equipment-review { display: grid; gap: .7rem; }
+.offer-equipment-review > .panel { display: grid; gap: .35rem; }
+.offer-equipment-review > .panel > span:not(.field__hint) { color: var(--muted); font-size: .85rem; }
+.offer-equipment-verification { display: grid; gap: .7rem; }
+.offer-equipment-errors { gap: .65rem; }
+.offer-equipment-errors > div { display: grid; gap: .2rem; padding-left: .8rem; border-left: 3px solid var(--danger); }
+.offer-equipment-errors strong { font-size: .9rem; line-height: 1.4; }
+.offer-equipment-errors p { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.45; }
+.offer-unverified-details { margin-top: .25rem; font-size: .85rem; }
+.offer-unverified-details summary,
+.offer-technical-details summary { color: var(--primary); cursor: pointer; font-weight: 650; padding: .45rem 0; }
+.offer-unverified-details ul { margin: .4rem 0 0; padding-left: 1.2rem; color: var(--muted); }
+.offer-technical-details { border-top: 1px solid var(--border); padding-top: .4rem; margin-top: .4rem; }
+.offer-technical-details .field-grid { margin-top: .65rem; }
+@media (max-width: 40rem) {
+  .offer-check .stepper { gap: .15rem; }
+  .offer-check .stepper__item { min-width: 0; padding-inline: .1rem; font-size: .7rem; }
+  .offer-check .stepper__label { overflow-wrap: anywhere; }
+}
