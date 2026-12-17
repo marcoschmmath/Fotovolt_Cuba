@@ -309,6 +309,28 @@ describe('recommend', () => {
     expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
   });
 
+  it('la búsqueda de ajustes conserva todos los equipos seleccionados en la comprobación', () => {
+    const selectedHousehold = house({
+      appliances: [
+        appliance({ id: 'nevera', name: 'Nevera', priority: 'critical', hoursPerDay: 24, schedule: 'both' }),
+        appliance({ id: 'ac-1', name: 'Aire acondicionado 1', priority: 'discretionary', powerW: 1800, hoursPerDay: 8, schedule: 'night' }),
+        appliance({ id: 'ac-2', name: 'Aire acondicionado 2', priority: 'discretionary', powerW: 1800, hoursPerDay: 8, schedule: 'night' }),
+        appliance({ id: 'ac-3', name: 'Aire acondicionado 3', priority: 'discretionary', powerW: 1800, hoursPerDay: 8, schedule: 'night' }),
+      ],
+      activities: [],
+      night: { essentialIds: ['nevera'] },
+    });
+    const emptyCatalog = { panels: [], batteries: [], inverters: [] };
+
+    const regularTier = recommend(selectedHousehold, emptyCatalog, params, 'normal');
+    const exactCheck = recommend(selectedHousehold, emptyCatalog, params, 'normal', {
+      includeAllSelectedAppliances: true,
+    });
+
+    expect(regularTier.excluded).toEqual(['Aire acondicionado 1', 'Aire acondicionado 2', 'Aire acondicionado 3']);
+    expect(exactCheck.excluded).toEqual([]);
+  });
+
   it('no impone un tope de potencia al inversor del nivel esencial', () => {
     const essentialHouse = house({
       appliances: [

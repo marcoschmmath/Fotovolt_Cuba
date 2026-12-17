@@ -149,6 +149,13 @@ describe('guardar ofertas', () => {
 });
 
 describe('kits recomendados', () => {
+  it('recupera el acceso directo «Ya tengo una oferta» desde Inicio', async () => {
+    await start(withHome());
+    expect(button('Ya tengo una oferta')).toBeTruthy();
+    await click(button('Ya tengo una oferta'));
+    expect(window.location.hash).toBe('#/oferta');
+  });
+
   it('Inicio tiene una sola acción principal y reutiliza la vivienda guardada', async () => {
     await start(withHome());
     expect(host.querySelectorAll('.home-hero__cta')).toHaveLength(1);
