@@ -62,13 +62,13 @@ export function resolveInstallation(state: AppState, installationId?: string): A
  * Evalúa una instalación sobre los 24 escenarios + apagón total, con los dos
  * comportamientos de cocción. Memoizado por identidad de hogar e instalación.
  */
-export function useEvaluation(state: AppState, installationId?: string, gridWindowHours?: number): {
+export function useEvaluation(state: AppState, installationId?: string, gridWindowHours?: number, enabled = true): {
   evaluation: SystemEvaluation | null;
   active: ActiveInstallation;
 } {
   const active = resolveInstallation(state, installationId);
   const evaluation = useMemo(() => {
-    if (!active.household || !active.system || !active.panel || !active.battery || !active.inverter) return null;
+    if (!enabled || !active.household || !active.system || !active.panel || !active.battery || !active.inverter) return null;
     if (active.needsDesign) return null;
     const input: EvaluationInput = {
       household: active.household,
@@ -78,7 +78,7 @@ export function useEvaluation(state: AppState, installationId?: string, gridWind
       inverter: active.inverter,
     };
     return evaluateSystem(input, gridWindowHours);
-  }, [active.household, active.system, active.panel, active.battery, active.inverter, active.needsDesign, gridWindowHours]);
+  }, [active.household, active.system, active.panel, active.battery, active.inverter, active.needsDesign, gridWindowHours, enabled]);
   return { evaluation, active };
 }
 
@@ -106,8 +106,10 @@ export function useHouseholdComparison(
   state: AppState,
   householdId: string,
   gridWindowHours?: number,
+  enabled = true,
 ): Array<{ system: SystemConfiguration; evaluation: SystemEvaluation }> {
   return useMemo(() => {
+    if (!enabled) return [];
     return state.installations
       .filter((system) => system.householdProfileId === householdId && system.panelCount + system.batteryCount > 0)
       .map((system) => {
@@ -120,5 +122,5 @@ export function useHouseholdComparison(
         return { system, evaluation: evaluateSystem({ household: profile, system, panel, battery, inverter }, gridWindowHours) };
       })
       .filter((row): row is { system: SystemConfiguration; evaluation: SystemEvaluation } => row !== null);
-  }, [state, householdId, gridWindowHours]);
+  }, [state, householdId, gridWindowHours, enabled]);
 }

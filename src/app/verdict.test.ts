@@ -46,7 +46,10 @@ describe('systemVerdict', () => {
   });
 
   it('no da el visto bueno con potencia estimada aunque el equipo sea eléctricamente verificable', () => {
-    expect(systemVerdict(outcome({ diagnostics: [unverified] }), 'verified')).toMatchObject({ tone: 'warn', title: 'Falta confirmar la potencia de tus equipos' });
+    const verdict = systemVerdict(outcome({ diagnostics: [unverified] }), 'verified');
+    expect(verdict).toMatchObject({ tone: 'warn', title: 'Falta confirmar la potencia de tus equipos' });
+    expect(verdict.text).toContain('placas de los equipos');
+    expect(verdict.text).not.toContain('se cubre la demanda simulada');
   });
 
   it.each(['GRID_ASSIST_UNVERIFIED', 'COOKING_WINDOW_EXTENDED'])('no aprueba con %s', (code) => {
@@ -56,6 +59,7 @@ describe('systemVerdict', () => {
   it('delimita el resultado positivo a los escenarios con retorno; no avala el apagón', () => {
     const verdict = systemVerdict(outcome(), 'verified');
     expect(verdict.tone).toBe('good');
-    expect(verdict.text).toContain('El apagón total de 24 h se evalúa aparte.');
+    expect(verdict.text).toContain('La demanda simulada se cubre');
+    expect(verdict.text).not.toContain('apagón total de 24 h');
   });
 });
