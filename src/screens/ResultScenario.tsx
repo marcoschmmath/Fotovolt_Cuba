@@ -5,7 +5,6 @@ import type { IntervalResult } from '../domain/core/types';
 import { EVALUATION_START_HOUR, hasUnservedEnergy, simulateEvaluationScenario, type CookingMode, type EvaluationInput, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
 import { formatHour, InverterPowerChart, SocChart } from '../ui/charts';
 import { fmtKwh, fmtW, Note } from '../ui/components';
-import { coveragePercent } from '../ui/coverageText';
 
 export function ResultScenario({ input, scenario, outcome, behavior, blackout, initialSoc, nightKwh, section }: {
   input: EvaluationInput;
