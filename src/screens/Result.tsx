@@ -269,7 +269,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
     ? 'Hay una incompatibilidad que corregir'
     : hasEstimatedPower
       ? 'Falta validar algunos datos del sistema'
-      : technicalCheck.status === 'partial'
+      : technicalCheck!.status === 'partial'
         ? 'La ficha técnica está incompleta'
         : technicalReserveWarning
           ? 'Conviene revisar el margen de potencia'
@@ -278,7 +278,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
     ? 'No instales esta configuración hasta corregir los puntos indicados.'
     : hasEstimatedPower
       ? 'Las potencias estimadas orientan el cálculo, pero no sustituyen los datos de placa.'
-      : technicalCheck.status === 'partial'
+      : technicalCheck!.status === 'partial'
         ? 'La simulación energética no confirma por sí sola la compatibilidad de todos los equipos.'
         : 'La demanda cabe en el límite declarado, pero deja menos reserva que la recomendada.';
 
