@@ -1,4 +1,3 @@
-import { BatteryDischargeSummary } from '../ui/BatteryDischargeSummary';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import './offer-check.css';
