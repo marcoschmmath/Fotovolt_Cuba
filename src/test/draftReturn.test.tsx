@@ -63,11 +63,6 @@ async function start(hash: string) {
 
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
-const click = async (element: HTMLElement) => {
-  act(() => element.click());
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 35)); });
-  await act(() => vi.dynamicImportSettled());
-};
 async function chooseOfferItem(kind: 'inversor' | 'batería' | 'panel', query: string, match: string) {
   const input = host.querySelector<HTMLInputElement>(`[aria-label="Buscar ${kind} por marca o modelo"]`)!;
   act(() => {
