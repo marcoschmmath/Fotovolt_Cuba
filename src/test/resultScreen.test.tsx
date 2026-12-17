@@ -21,7 +21,7 @@ let host: HTMLElement;
 const home: HouseholdProfile = {
   id: 'result-house',
   name: 'Casa de prueba',
-  appliances: [appliance({ id: 'fridge', name: 'Nevera', powerW: 150, hoursPerDay: 24, schedule: 'both' })],
+  appliances: [appliance({ id: 'fridge', name: 'Nevera', powerW: 150, hoursPerDay: 24, schedule: 'both', voltage: 110 })],
   cooking: { ...DEFAULT_COOKING },
   activities: defaultCookingActivities(),
   night: { essentialIds: ['fridge'] },
@@ -77,7 +77,7 @@ async function mountResult(options: { incompatibleMppt?: boolean } = {}) {
       surgeSeconds: 5,
       maxPvInputW: 6500,
       maxPvVoltageV: 500,
-      mppt: [{ minVoltageV: 180, maxVoltageV: 425, maxCurrentA: 25, maxPowerW: 6500 }],
+      mppt: [{ minVoltageV: 145, maxVoltageV: 425, maxCurrentA: 25, maxPowerW: 6500 }],
       batteryVoltageV: 48,
       maxChargeA: 120,
       maxPvChargeA: 120,

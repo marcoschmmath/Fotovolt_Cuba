@@ -160,9 +160,11 @@ export function findElectricalAlternatives(input: ElectricalAlternativeInput): E
     inverter: 2,
     battery: 3,
   };
-  return [...found.values()]
-    .sort((a, b) => rank[a.kind] - rank[b.kind])
-    .slice(0, 4);
+  const bestByKind = new Map<ElectricalChangeKind, ElectricalAlternative>();
+  for (const alternative of found.values()) {
+    if (!bestByKind.has(alternative.kind)) bestByKind.set(alternative.kind, alternative);
+  }
+  return [...bestByKind.values()].sort((a, b) => rank[a.kind] - rank[b.kind]);
 }
 
 export function compatibilityParameter(code: string): { equipment: string; parameter: string } {
