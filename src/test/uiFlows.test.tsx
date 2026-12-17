@@ -36,6 +36,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   window.location.hash = '#/';
   window.scrollTo = () => {};
 });
