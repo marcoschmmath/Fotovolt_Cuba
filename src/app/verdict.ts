@@ -28,19 +28,17 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
   if (!outcome.energySustainable) {
     return { tone: 'warn', title: 'La batería no se recupera', text: 'La demanda se cubre ese día, pero en algún escenario de retorno de red la batería termina por debajo de su carga inicial. No se puede dar por repetible ese día.' };
   }
-  const fuel = outcome.scenarios.some((scenario) => scenario.cookingMealsSubstituted > 0) ? ' Hay comidas cubiertas por el combustible declarado, no por el sistema eléctrico.' : '';
-  const scope = `${outcome.scenarios.length === 1 ? 'Con corriente todo el día' : 'En todos los horarios ensayados'} se cubre la demanda simulada y la batería recupera su carga inicial. El apagón total de 24 h se evalúa aparte.` + fuel;
   if (outcome.diagnostics.some(({ code }) => code === POWER_ESTIMATE_UNVERIFIED)) {
-    return { tone: 'warn', title: 'Falta confirmar la potencia de tus equipos', text: `${scope} Comprueba las placas: el margen aplicado a las estimaciones no confirma el pico real.` };
+    return { tone: 'warn', title: 'Falta confirmar la potencia de tus equipos', text: 'La simulación energética es favorable, pero el pico real debe contrastarse con las placas de los equipos.' };
   }
   if (outcome.diagnostics.some(({ code }) => code === COOKING_WINDOW_EXTENDED)) {
-    return { tone: 'warn', title: 'La cocina se sale del horario declarado', text: 'Se conserva la demanda eléctrica, pero la simulación cambia el horario. Ajusta las ventanas antes de dar por cubierto tu horario habitual.' };
+    return { tone: 'warn', title: 'La cocina se sale del horario declarado', text: 'Una comida rebasa la ventana indicada. Ajusta el horario para evaluar tu rutina real.' };
   }
   if (outcome.diagnostics.some(({ code }) => code === GRID_ASSIST_UNVERIFIED)) {
-    return { tone: 'warn', title: 'Falta confirmar el funcionamiento combinado con la red', text: `${scope} Comprueba que el inversor y la instalación admitan alimentar cargas simultáneamente desde la red y el inversor.` };
+    return { tone: 'warn', title: 'Falta confirmar el funcionamiento combinado con la red', text: 'Hay que confirmar que el inversor permita alimentar las cargas desde la red y el inversor al mismo tiempo.' };
   }
   if (status !== 'verified') {
-    return { tone: 'warn', title: 'La energía alcanza en la simulación, falta verificar la conexión', text: scope };
+    return { tone: 'warn', title: 'La energía alcanza en la simulación, falta verificar la conexión', text: 'La simulación orienta sobre la energía, pero faltan datos de ficha para confirmar todos los límites eléctricos.' };
   }
-  return { tone: 'good', title: 'Cubre los escenarios ensayados con retorno de red', text: scope };
+  return { tone: 'good', title: 'Cubre los escenarios ensayados con retorno de red', text: 'La demanda simulada se cubre y la batería recupera su carga inicial en los horarios evaluados.' };
 }

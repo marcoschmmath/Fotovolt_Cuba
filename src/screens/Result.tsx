@@ -15,7 +15,7 @@ import { cookingActivities } from '../domain/household/types';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { ResultScenario } from './ResultScenario';
 import { Icon } from '../ui/icons';
-import { Button, Note, Panel, SectionTitle, Segmented, Toast, fmtKwh, fmtW } from '../ui/components';
+import { Button, Panel, SectionTitle, Segmented, Toast, fmtKwh, fmtW } from '../ui/components';
 
 type View = 'worst' | 'schedule' | 'blackout';
 const VIEW_OPTIONS: Array<{ value: View; label: string }> = [
@@ -109,8 +109,9 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
   const nightKwh = nightEssentialKwh(household, system.params);
   const excludedAppliances = fullHousehold?.appliances
-    .filter((appliance) => !household.appliances.some((included) => included.id === appliance.id))
-    .map(({ name }) => name) ?? [];
+    .filter((appliance) => !household.appliances.some((included) => included.id === appliance.id)) ?? [];
+  const includedEquipmentCount = household.appliances.reduce((total, appliance) => total + appliance.quantity, 0);
+  const excludedEquipmentCount = excludedAppliances.reduce((total, appliance) => total + appliance.quantity, 0);
   const meals = cookingActivities(household);
   const mealsMandatory = meals.length > 0 &&
     (!household.cooking.hasAlternativeFuel || household.cooking.substitution === 'never');
@@ -164,6 +165,29 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   });
   const technicalIncompatibility = technicalCheck.status === 'incompatible';
   const technicalReserveWarning = technicalCheck.diagnostics.some(({ level }) => level === 'warning');
+  const reviewDiagnostics = [
+    ...outcome.diagnostics.filter(({ level }) => level !== 'info'),
+    ...technicalCheck.diagnostics.filter(({ level, code }) => level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(code)),
+  ].filter((diagnostic, index, all) => all.findIndex((item) => item.code === diagnostic.code) === index);
+  const needsTechnicalReview = technicalCheck.status !== 'verified' || technicalReserveWarning || reviewDiagnostics.length > 0;
+  const reviewHasErrors = technicalIncompatibility || reviewDiagnostics.some(({ level }) => level === 'error');
+  const hasEstimatedPower = outcome.diagnostics.some(({ code }) => code === 'POWER_ESTIMATE_UNVERIFIED');
+  const reviewTitle = reviewHasErrors
+    ? 'Hay una incompatibilidad que corregir'
+    : hasEstimatedPower
+      ? 'Falta validar algunos datos del sistema'
+      : technicalCheck.status === 'partial'
+        ? 'La ficha técnica está incompleta'
+        : technicalReserveWarning
+          ? 'Conviene revisar el margen de potencia'
+          : 'Hay comprobaciones pendientes';
+  const reviewDescription = reviewHasErrors
+    ? 'No instales esta configuración hasta corregir los puntos indicados.'
+    : hasEstimatedPower
+      ? 'Las potencias estimadas orientan el cálculo, pero no sustituyen los datos de placa.'
+      : technicalCheck.status === 'partial'
+        ? 'La simulación energética no confirma por sí sola la compatibilidad de todos los equipos.'
+        : 'La demanda cabe en el límite declarado, pero deja menos reserva que la recomendada.';
 
   const verdict = systemVerdict(outcome, technicalCheck.status);
 
@@ -199,36 +223,75 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
             <dd>{coveragePercent(outcome.coverageWorst)}</dd>
           </div>
           <div>
-            <dt>Energía no suministrada</dt>
-            <dd>{fmtKwh(outcome.unservedKwhWorst)}</dd>
+            <dt>Energía solar aprovechada</dt>
+            <dd>{fmtKwh(outcome.pvKwhMedian)}</dd>
           </div>
           <div>
-            <dt>Uso medio de la red</dt>
+            <dt>Red utilizada · caso mediano</dt>
             <dd>{fmtKwh(outcome.gridKwhMedian)}</dd>
           </div>
         </dl>
+        {hasUnservedEnergy(outcome.unservedKwhWorst) && (
+          <div className="result-overview__deficit" role="status">
+            <span>Demanda sin cubrir en el peor caso</span>
+            <strong>{fmtKwh(outcome.unservedKwhWorst)}</strong>
+          </div>
+        )}
       </section>
 
-      {system.recommendationTier && (
-        <Note level="info" title={`Alcance evaluado: ${TIER_INFO[system.recommendationTier].label}`}>
-          <p>Electrodomésticos incluidos: {household.appliances.map((appliance) => appliance.name).join(', ') || 'ninguno'}.</p>
-          {excludedAppliances.length > 0 && (
-            <p>No incluye estos equipos opcionales: {excludedAppliances.join(', ')}. Por tanto, la cobertura indicada no certifica esos consumos.</p>
-          )}
-          {mealsMandatory && <p>Como no hay sustitución de cocina, todas las comidas programadas se consideran obligatorias y están incluidas en esta evaluación.</p>}
-          {system.recommendationTier === 'blackout' && <p>Este nivel incluye todos los equipos registrados; además se comprueba por separado un apagón de 24 horas.</p>}
-        </Note>
-      )}
-
-      {(technicalCheck.status !== 'verified' || technicalReserveWarning) && (
-        <section className={`check check--${technicalIncompatibility ? 'bad' : 'warn'} result-technical-warning`} aria-live="polite">
-          <h2><Icon name="warning" size={20} />{technicalIncompatibility ? 'Problemas eléctricos' : technicalCheck.status === 'verified' && technicalReserveWarning ? 'Reserva de diseño' : 'Datos por confirmar'}</h2>
-          <ul>
-            {technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(diagnostic.code)).map((diagnostic) => (
-              <li key={diagnostic.code}>{diagnostic.message}</li>
+      <section className="result-scope-card" aria-labelledby="result-scope-title">
+        <div className="result-scope-card__heading">
+          <span className="result-scope-card__icon"><Icon name="info" size={19} /></span>
+          <div>
+            <span className="eyebrow">ALCANCE DE LA EVALUACIÓN</span>
+            <h2 id="result-scope-title">{system.recommendationTier ? TIER_INFO[system.recommendationTier].label : 'Equipos de la vivienda'}</h2>
+            <p>{includedEquipmentCount} {includedEquipmentCount === 1 ? 'equipo incluido' : 'equipos incluidos'} en la simulación.</p>
+          </div>
+        </div>
+        <div className="result-scope-card__badges">
+          {mealsMandatory && <span className="result-scope-card__badge">Comidas eléctricas incluidas</span>}
+          {system.recommendationTier === 'blackout' && <span className="result-scope-card__badge">También se evalúa un apagón de 24 h</span>}
+          {excludedEquipmentCount > 0 && <span className="result-scope-card__badge result-scope-card__badge--muted">{excludedEquipmentCount} opcionales fuera del cálculo</span>}
+        </div>
+        <details className="result-scope-card__details">
+          <summary>Ver equipos evaluados ({household.appliances.length})</summary>
+          <ul className="result-scope-card__chips">
+            {household.appliances.map((appliance) => (
+              <li key={appliance.id}>{appliance.name}{appliance.quantity > 1 ? ` × ${appliance.quantity}` : ''}</li>
             ))}
           </ul>
-          <Button variant="dark" icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
+        </details>
+        {excludedAppliances.length > 0 && (
+          <details className="result-scope-card__details result-scope-card__details--muted">
+            <summary>Ver equipos opcionales no incluidos ({excludedAppliances.length})</summary>
+            <p>Estos equipos no forman parte de la cobertura indicada.</p>
+            <ul className="result-scope-card__chips">
+              {excludedAppliances.map((appliance) => (
+                <li key={appliance.id}>{appliance.name}{appliance.quantity > 1 ? ` × ${appliance.quantity}` : ''}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
+      {needsTechnicalReview && (
+        <section className={`result-review-card ${reviewHasErrors ? 'result-review-card--error' : 'result-review-card--warning'}`} aria-live="polite">
+          <div className="result-review-card__heading">
+            <span className="result-review-card__status"><Icon name="warning" size={18} /> Revisión técnica pendiente</span>
+            <h2>{reviewTitle}</h2>
+            <p>{reviewDescription}</p>
+          </div>
+          {reviewDiagnostics.length > 0 && (
+            <details className="result-review-card__details">
+              <summary>Ver {reviewDiagnostics.length} {reviewDiagnostics.length === 1 ? 'comprobación' : 'comprobaciones'}</summary>
+              <ul>
+                {reviewDiagnostics.map((diagnostic) => (
+                  <li key={diagnostic.code} data-level={diagnostic.level}>{diagnostic.message}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <Button variant="outline" icon="phone" onClick={() => navigate('/contacto')}>Revisar con el instalador</Button>
         </section>
       )}
 

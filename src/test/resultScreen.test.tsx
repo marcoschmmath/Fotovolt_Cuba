@@ -89,10 +89,16 @@ describe('resultado del sistema: análisis progresivo', () => {
     expect(host.querySelector('.result-flow__steps')).toBeNull();
     expect(host.querySelector('.result-flow__footer')).toBeNull();
     expect(host.textContent).toContain('Cobertura en el peor caso');
+    expect(host.textContent).toContain('Energía solar aprovechada');
+    expect(host.textContent).toContain('Red utilizada · caso mediano');
+    expect(host.textContent).not.toContain('Energía no suministrada');
+    expect(host.querySelector('.result-scope-card__details')?.getAttribute('open')).toBeNull();
     expect(host.textContent).toContain('Condiciones de la simulación');
     expect(host.textContent).toContain('Potencia y demanda');
     expect(host.textContent).toContain('Carga de la batería');
     expect(host.textContent).toContain('Picos y arranques');
+    expect(host.textContent).toContain('ALCANCE DE LA EVALUACIÓN');
+    expect(host.textContent).toContain('Ver equipos evaluados');
     expect(host.querySelector('.result-analysis__panel')).toBeNull();
 
     const power = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
@@ -101,6 +107,9 @@ describe('resultado del sistema: análisis progresivo', () => {
     expect(power.getAttribute('aria-expanded')).toBe('true');
     expect(host.querySelector('.result-analysis__panel')).not.toBeNull();
     expect(host.querySelectorAll('.result-analysis__panel .chart svg').length).toBeGreaterThan(0);
+    expect(host.textContent).toContain('Red utilizada en este horario');
+    expect(host.textContent).not.toContain('Demanda cubierta');
+    expect(host.textContent).not.toContain('Energía no suministrada');
 
     const battery = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
       .find((button) => button.textContent?.includes('Carga de la batería'))!;

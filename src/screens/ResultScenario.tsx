@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { batteryPack } from '../domain/calculator/battery';
 import type { GridReturnScenario } from '../domain/simulator/gridScenarios';
 import type { IntervalResult } from '../domain/core/types';
-import { EVALUATION_START_HOUR, simulateEvaluationScenario, type CookingMode, type EvaluationInput, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
+import { EVALUATION_START_HOUR, hasUnservedEnergy, simulateEvaluationScenario, type CookingMode, type EvaluationInput, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
 import { formatHour, InverterPowerChart, SocChart } from '../ui/charts';
 import { fmtKwh, fmtW, Note } from '../ui/components';
 import { coveragePercent } from '../ui/coverageText';
@@ -51,98 +51,131 @@ export function ResultScenario({ input, scenario, outcome, behavior, blackout, i
   const surgeOverload = inverter.surgeW > 0 && designPeakW > inverter.surgeW + 1;
   const surgeUnverified = inverter.surgeW <= 0;
   return (
-    <section className="block" aria-labelledby="result-trace-heading">
-      <h2 id="result-trace-heading">{blackout ? 'Apagón de 24 horas' : scenario.label}</h2>
-      <p className="field__hint">
-        {blackout
-          ? 'Sin red durante toda la simulación.'
-          : `Ventana de retorno de la corriente: ${scenario.label}. ${outcome.scenarioId === 'blackout' ? '' : 'Se evalúa este horario de forma independiente.'}`}{' '}
-        De 08:00 a 08:00 del día siguiente, con la batería al {Math.round(initialSoc * 100)} % al empezar.
-      </p>
+    <section className="block result-trace" aria-labelledby="result-trace-heading">
+      <div className="result-trace__heading">
+        <h3 id="result-trace-heading">{blackout ? 'Apagón de 24 horas' : scenario.label}</h3>
+        <p>{blackout ? 'Sin red durante toda la simulación.' : `Retorno de la corriente: ${scenario.label}.`} Periodo evaluado: 08:00 a 08:00; batería al {Math.round(initialSoc * 100)} % al comenzar.</p>
+      </div>
       {!outcome.balanceValid ? <Note level="warning">No se pudo validar el balance energético de este escenario.</Note> : (
         <>
-          {section === 'power' && <dl className="figures">
-            <div><dt>Demanda cubierta</dt><dd>{coveragePercent(outcome.coverage)}</dd></div>
-            <div><dt>Energía no suministrada</dt><dd>{fmtKwh(outcome.unservedKwh)}</dd></div>
-            <div><dt>Energía tomada de la red</dt><dd>{fmtKwh(outcome.gridKwh)}</dd></div>
-          </dl>}
-          {(outcome.cookingMealsUnmet > 0 || outcome.cookingMealsSubstituted > 0) && (
-            <p className="field__hint">Comidas sin cubrir: {outcome.cookingMealsUnmet}. Con combustible alternativo: {outcome.cookingMealsSubstituted}.</p>
+          {section === 'power' && (
+            <>
+              <div className="result-trace__energy">
+                <div>
+                  <span>Red utilizada en este horario</span>
+                  <strong>{fmtKwh(outcome.gridKwh)}</strong>
+                </div>
+                {hasUnservedEnergy(outcome.unservedKwh) && (
+                  <div className="result-trace__energy--deficit">
+                    <span>Demanda sin cubrir</span>
+                    <strong>{fmtKwh(outcome.unservedKwh)}</strong>
+                  </div>
+                )}
+              </div>
+              {(outcome.cookingMealsUnmet > 0 || outcome.cookingMealsSubstituted > 0) && (
+                <p className="result-trace__context">
+                  {outcome.cookingMealsUnmet > 0 && `${outcome.cookingMealsUnmet} comida(s) sin cubrir. `}
+                  {outcome.cookingMealsSubstituted > 0 && `${outcome.cookingMealsSubstituted} cubierta(s) con combustible alternativo.`}
+                </p>
+              )}
+              <h3>Potencia que pide la casa y aporte del inversor</h3>
+              <p className="result-trace__intro">Compara la potencia que exigen los equipos con el aporte del sistema y los límites declarados del inversor.</p>
+              <InverterPowerChart
+                intervals={trace.intervals}
+                ratedW={inverter.ratedW}
+                surgeW={inverter.surgeW}
+                surgeSeconds={inverter.surgeSeconds}
+                designPeakW={designPeakW}
+                designPeakAtHour={trace.totals.peakSurgeAtHour}
+                startHour={EVALUATION_START_HOUR}
+              />
+              {(continuousOverload || surgeOverload || surgeUnverified) && (
+                <details className="result-trace__warnings">
+                  <summary>Ver {Number(continuousOverload) + Number(surgeOverload) + Number(surgeUnverified)} comprobaciones de potencia</summary>
+                  <ul>
+                    {continuousOverload && <li>La vivienda llega a pedir {fmtW(maximumInstantaneousW)} al mismo tiempo; el inversor declara {fmtW(inverter.ratedW)} continuos.</li>}
+                    {surgeOverload && <li>El pico estimado es {fmtW(designPeakW)} y supera la sobrecarga declarada de {fmtW(inverter.surgeW)} durante {inverter.surgeSeconds} s.</li>}
+                    {surgeUnverified && <li>La ficha no declara potencia de sobrecarga. La potencia continua por sí sola no acredita el arranque de motores o compresores.</li>}
+                  </ul>
+                  <p>Antes de instalar, confirma los picos reales y su duración con las placas o fichas de los equipos.</p>
+                </details>
+              )}
+            </>
           )}
-          {nightKwh > 0 && <p className="field__hint">Consumo reservado para la noche: {fmtKwh(nightKwh)}. Déficit nocturno: {fmtKwh(outcome.nightDeficitKwh)}.</p>}
-          {section === 'power' && <>
-          <h3>Potencia que pide la casa y aporte del inversor</h3>
-          <p className="field__hint">La curva continua es el aporte medio real de FV y batería. La línea discontinua conserva la potencia de funcionamiento máxima de los equipos que coinciden dentro del intervalo. El punto destacado muestra el pico de diseño al añadir los márgenes de arranque coincidentes.</p>
-          <InverterPowerChart
-            intervals={trace.intervals}
-            ratedW={inverter.ratedW}
-            surgeW={inverter.surgeW}
-            surgeSeconds={inverter.surgeSeconds}
-            designPeakW={designPeakW}
-            designPeakAtHour={trace.totals.peakSurgeAtHour}
-            startHour={EVALUATION_START_HOUR}
-          />
-          {continuousOverload && (
-            <Note level="warning" title="La potencia continua del inversor puede ser insuficiente">
-              La vivienda llega a pedir {fmtW(maximumInstantaneousW)} al mismo tiempo, pero el inversor declara {fmtW(inverter.ratedW)} continuos. El simulador puede dejar equipos sin alimentar por potencia aunque todavía quede energía en la batería.
-            </Note>
+
+          {section === 'loads' && (
+            <section className="result-peak-view" aria-labelledby="instant-peaks-heading">
+              <div className="result-section-heading">
+                <h3 id="instant-peaks-heading">Picos que debe soportar el inversor</h3>
+                <p>Solo se combinan equipos que coinciden en el mismo instante.</p>
+              </div>
+              <dl className="result-peak-view__metrics">
+                <div>
+                  <dt>Funcionamiento simultáneo</dt>
+                  <dd>{fmtW(maximumInstantaneousW)}</dd>
+                  {peakRows[0] && <small>A las {formatHour(peakRows[0].hour)}</small>}
+                </div>
+                <div>
+                  <dt>Con márgenes de arranque</dt>
+                  <dd>{fmtW(designPeakW)}</dd>
+                  {typeof trace.totals.peakSurgeAtHour === 'number' && <small>A las {formatHour(trace.totals.peakSurgeAtHour)}</small>}
+                </div>
+              </dl>
+              <div className="result-peak-view__limits">
+                <span>Inversor: {fmtW(inverter.ratedW)} continuos</span>
+                <span>{inverter.surgeW > 0 ? `Sobrecarga: ${fmtW(inverter.surgeW)} durante ${inverter.surgeSeconds} s` : 'Sobrecarga no declarada en la ficha'}</span>
+              </div>
+              <details className="result-trace__warnings">
+                <summary>Ver equipos que forman los picos</summary>
+                <div className="result-peak-view__breakdown">
+                  <h4>Equipos en el mayor pico simultáneo</h4>
+                  {peakRows.length > 0 ? (
+                    <ol className="peak-list__items">
+                      {peakRows.map((peak, index) => (
+                        <li className="peak-list__item" key={peak.loads.map((load) => load.id).join('|') || index}>
+                          <div className="peak-list__head"><strong>{fmtW(peak.watts)}</strong><span>{formatHour(peak.hour)}</span></div>
+                          <p>{peak.loads.map((load) => `${load.name} · ${fmtW(load.powerW)}`).join(' + ') || 'Cargas simultáneas'}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : <p className="field__hint">No se registraron cargas simultáneas en este escenario.</p>}
+                  {designPeakLoads.length > 0 && <>
+                    <h4>Contribución estimada al pico de arranque</h4>
+                    <ol className="peak-list__items peak-list__items--surge">
+                      {designPeakLoads.map((load) => (
+                        <li className="peak-list__item" key={load.id}>
+                          <div className="peak-list__head"><strong>{load.name}</strong><span>{fmtW(load.surgeW)} de diseño</span></div>
+                          <p>{fmtW(load.runningW)} en funcionamiento + {fmtW(load.surgeExtraW)} de margen</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </>}
+                </div>
+              </details>
+              <p className="result-trace__footnote">Los márgenes de arranque son estimaciones. La corriente y duración reales deben confirmarse en las placas o fichas de los motores antes de instalar.</p>
+            </section>
           )}
-          {surgeOverload && (
-            <Note level="warning" title="El pico de diseño supera la sobrecarga declarada">
-              Se estiman {fmtW(designPeakW)} con arranques coincidentes y el inversor declara {fmtW(inverter.surgeW)} durante {inverter.surgeSeconds} s. No debe considerarse compatible sin revisar los picos reales y las fichas de los motores.
-            </Note>
+
+          {section === 'battery' && (
+            <section className="result-battery-view" aria-labelledby="battery-state-heading">
+              <div className="result-battery-view__summary">
+                <div>
+                  <span>Carga al terminar</span>
+                  <strong>{Math.round(trace.totals.finalSoc * 100)} %</strong>
+                </div>
+                {nightKwh > 0 && (
+                  <div className={outcome.nightDeficitKwh > 1e-6 ? 'is-deficit' : 'is-covered'}>
+                    <span>Consumo esencial nocturno</span>
+                    <strong>{outcome.nightDeficitKwh > 1e-6 ? `Faltan ${fmtKwh(outcome.nightDeficitKwh)}` : 'Cubierto'}</strong>
+                    <small>{fmtKwh(nightKwh)} estimados para la noche</small>
+                  </div>
+                )}
+              </div>
+              <h3 id="battery-state-heading">Carga de la batería durante el día</h3>
+              <SocChart intervals={trace.intervals} minSoc={minSoc} startHour={EVALUATION_START_HOUR} />
+            </section>
           )}
-          {surgeUnverified && (
-            <Note level="warning" title="No se puede verificar la capacidad de arranque">
-              El catálogo no declara potencia de sobrecarga para este inversor. La potencia continua por sí sola no demuestra que pueda arrancar motores o compresores.
-            </Note>
-          )}
-          </>}
-          {section === 'loads' && <section className="peak-list" aria-labelledby="instant-peaks-heading">
-            <h3 id="instant-peaks-heading">Picos de funcionamiento y arranque</h3>
-            <p className="field__hint">El listado identifica los aparatos que coinciden y el mayor pico de funcionamiento. El pico de diseño añade una envolvente conservadora de arranques: suma los márgenes de los motores que coinciden en esa franja, no los de equipos que trabajan a distintas horas.</p>
-            {peakRows.length > 0 ? (
-              <ol className="peak-list__items">
-                {peakRows.map((peak, index) => (
-                  <li className="peak-list__item" key={peak.loads.map((load) => load.id).join('|') || index}>
-                    <div className="peak-list__head">
-                      <strong>{fmtW(peak.watts)}</strong>
-                      <span>{formatHour(peak.hour)}</span>
-                    </div>
-                    <p>{peak.loads.map((load) => `${load.name} · ${fmtW(load.powerW)}`).join(' + ') || 'Cargas simultáneas'}</p>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="field__hint">No se registraron cargas simultáneas en este escenario.</p>
-            )}
-            <div className="peak-list__design">
-              <strong>Pico de diseño con arranques coincidentes: {fmtW(designPeakW)}</strong>
-              {typeof trace.totals.peakSurgeAtHour === 'number' && <span> a las {formatHour(trace.totals.peakSurgeAtHour)}</span>}
-            </div>
-            {designPeakLoads.length > 0 && (
-              <ol className="peak-list__items peak-list__items--surge">
-                {designPeakLoads.map((load) => (
-                  <li className="peak-list__item" key={load.id}>
-                    <div className="peak-list__head">
-                      <strong>{load.name}</strong>
-                      <span>{fmtW(load.surgeW)} de diseño</span>
-                    </div>
-                    <p>{fmtW(load.runningW)} en funcionamiento + {fmtW(load.surgeExtraW)} de margen de arranque</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-            <p className="field__hint">Ficha del inversor: {fmtW(inverter.ratedW)} continuos · {fmtW(inverter.surgeW)} de sobrecarga durante {inverter.surgeSeconds} s.</p>
-            <p className="field__hint">La aplicación compara la amplitud en W. No inventa la duración de arranque de cada aparato: comprueba ese dato en la placa o ficha del motor y confirma que su pico cabe dentro de los {inverter.surgeSeconds} s declarados por el inversor.</p>
-          </section>}
-          {section === 'battery' && <>
-          <h3>Carga de la batería</h3>
-          <SocChart intervals={trace.intervals} minSoc={minSoc} startHour={EVALUATION_START_HOUR} />
-          <p className="field__hint">Carga al terminar: {Math.round(trace.totals.finalSoc * 100)} %.</p>
-          </>}
         </>
       )}
     </section>
-  );
-}
+  );}
