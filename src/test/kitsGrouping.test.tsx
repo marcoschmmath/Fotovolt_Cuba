@@ -221,32 +221,40 @@ describe('tarjetas de kits recomendados', () => {
       await act(async () => vi.dynamicImportSettled());
       await wait(500);
       expect(window.location.hash).toMatch(/^#\/resultado\?id=/);
-      expect(host.textContent).toContain('DETALLE DEL RESULTADO');
+      expect(host.textContent).toContain('RESULTADO DEL SISTEMA');
       expect(host.querySelector('.workflow-progress')).toBeNull();
       expect(host.textContent).toContain('Condiciones de la simulación');
       expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
+      expect(host.querySelector('.result-flow__steps')).toBeNull();
+      expect(host.querySelector('.result-flow__footer')).toBeNull();
+      expect(host.querySelector('.result-analysis__panel')).toBeNull();
 
-      const powerTab = [...host.querySelectorAll<HTMLButtonElement>('.result-flow__steps button')]
-        .find((button) => button.textContent?.includes('Potencia'));
-      expect(powerTab).toBeDefined();
-      act(() => powerTab!.click());
+      const powerSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
+        .find((button) => button.textContent?.includes('Potencia y demanda'));
+      expect(powerSection).toBeDefined();
+      act(() => powerSection!.click());
+      expect(powerSection!.getAttribute('aria-expanded')).toBe('true');
       expect(host.textContent).toContain('Potencia que pide la casa y aporte del inversor');
-      expect(host.textContent).not.toContain('Carga de la batería');
+      expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
 
-      const loadsTab = [...host.querySelectorAll<HTMLButtonElement>('.result-flow__steps button')]
-        .find((button) => button.textContent?.includes('Consumos'));
-      expect(loadsTab).toBeDefined();
-      act(() => loadsTab!.click());
+      const loadsSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
+        .find((button) => button.textContent?.includes('Picos y arranques'));
+      expect(loadsSection).toBeDefined();
+      act(() => loadsSection!.click());
+      expect(loadsSection!.getAttribute('aria-expanded')).toBe('true');
       expect(host.textContent).toContain('Picos de funcionamiento y arranque');
       expect(host.textContent).toContain('Pico de diseño con arranques coincidentes:');
       expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
+      expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
 
-      const batteryTab = [...host.querySelectorAll<HTMLButtonElement>('.result-flow__steps button')]
-        .find((button) => button.textContent?.includes('Batería'));
-      expect(batteryTab).toBeDefined();
-      act(() => batteryTab!.click());
+      const batterySection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
+        .find((button) => button.textContent?.includes('Carga de la batería'));
+      expect(batterySection).toBeDefined();
+      act(() => batterySection!.click());
+      expect(batterySection!.getAttribute('aria-expanded')).toBe('true');
       expect(host.textContent).toContain('Carga de la batería');
       expect(host.textContent).not.toContain('Picos de funcionamiento y arranque');
+      expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
     } finally {
       vi.unstubAllGlobals();
     }
