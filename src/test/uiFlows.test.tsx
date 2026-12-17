@@ -107,6 +107,40 @@ describe('autoguardado de la casa', () => {
 });
 
 describe('guardar ofertas', () => {
+  it('primero introduce la oferta y luego parte de los equipos mínimos de la vivienda', async () => {
+    const state = withHome();
+    state.households[0] = {
+      ...home,
+      appliances: [
+        appliance({ id: 'fridge', name: 'Nevera', priority: 'critical', powerW: 150 }),
+        appliance({ id: 'tv', name: 'Televisión', priority: 'discretionary', powerW: 100 }),
+      ],
+      night: { essentialIds: ['fridge'] },
+    };
+    await start(state, '#/oferta');
+
+    expect(host.textContent).toContain('¿Qué incluye la oferta?');
+    expect(host.querySelector('#offer-household')).toBeNull();
+    await click(button('Continuar'));
+
+    const picker = [...host.querySelectorAll<HTMLButtonElement>('.pick')];
+    const fridge = picker.find((item) => item.textContent?.includes('Nevera'))!;
+    const tv = picker.find((item) => item.textContent?.includes('Televisión'))!;
+    expect(fridge.getAttribute('aria-pressed')).toBe('true');
+    expect(tv.getAttribute('aria-pressed')).toBe('false');
+    expect(host.textContent).toContain('Vivienda de referencia');
+  });
+
+  it('sin vivienda guardada propone los equipos esenciales como punto de partida', async () => {
+    await start(createInitialState(), '#/oferta');
+    await click(button('Continuar'));
+    expect(host.textContent).toContain('Nevera');
+    expect(host.textContent).toContain('Ventilador');
+    expect(host.textContent).toContain('Bombillas LED');
+    expect(host.querySelectorAll('.pick[aria-pressed="true"]').length).toBeGreaterThanOrEqual(4);
+  });
+
+
   it('muestra una incompatibilidad de la oferta aunque falten otros datos', async () => {
     const state = withHome();
     state.households[0] = { ...home, appliances: home.appliances.map((item) => ({ ...item, voltage: 220 })) };
@@ -117,7 +151,9 @@ describe('guardar ofertas', () => {
       voltage.value = '110';
       voltage.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await click(button('Comprobar esta oferta'));
+    await click(button('Continuar'));
+    expect(host.textContent).toContain('En tu casa');
+    await click(button('Comprobar oferta'));
     expect(host.textContent).toContain('Incompatible');
     expect(host.textContent).toContain('Los equipos que funcionan con 220 V no se pueden usar con este inversor porque no tiene salida de 220 V.');
     expect(host.textContent).toContain('No verifica la recarga de la batería ni la autonomía para un segundo día');
@@ -125,7 +161,8 @@ describe('guardar ofertas', () => {
 
   it('cada oferta conserva sus equipos y el detalle abre esa oferta', async () => {
     await start(withHome(), '#/oferta');
-    await click(button('Comprobar esta oferta'));
+    await click(button('Continuar'));
+    await click(button('Comprobar oferta'));
     await click(button('Guardar'));
     await click(button('Inicio'));
     await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
@@ -137,13 +174,16 @@ describe('guardar ofertas', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '300');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await click(button('Comprobar esta oferta'));
+    await click(button('Continuar'));
+    await click(button('Comprobar oferta'));
     await click(button('Guardar y ver detalle'));
     await wait(450);
 
     const { installations, panels } = stored();
     expect(installations).toHaveLength(2);
     expect(installations.map((i) => panels.find((p) => p.id === i.panelId)?.powerW)).toEqual([550, 300]);
+    expect(installations.every((item) => item.householdProfileId !== 'h1')).toBe(true);
+    expect(stored().households.find((item) => item.id === 'h1')?.appliances).toHaveLength(1);
     expect(window.location.hash).toBe(`#/resultado?id=${installations[1].id}`);
   });
 });

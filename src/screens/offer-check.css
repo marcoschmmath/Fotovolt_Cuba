@@ -1,0 +1,16 @@
+.offer-check { gap: 1rem; }
+.offer-check__household-summary {
+  display: grid;
+  gap: .2rem;
+  padding: .8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.offer-check__household-summary span { color: var(--muted); font-size: .85rem; line-height: 1.4; }
+.offer-check .stepper { margin-bottom: .1rem; }
+.offer-check .action-bar { margin-top: .5rem; }
+@media (max-width: 40rem) {
+  .offer-check .stepper__item { font-size: .82rem; }
+  .offer-check .action-bar__buttons { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+}

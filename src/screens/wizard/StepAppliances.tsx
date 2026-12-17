@@ -261,6 +261,8 @@ export function StepAppliances({
   simpleMode = false,
   nextDisabled = false,
   hideHeading = false,
+  onBack,
+  nextLabel,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -274,6 +276,10 @@ export function StepAppliances({
   nextDisabled?: boolean;
   /** Permite que la pantalla contenedora presente un único encabezado. */
   hideHeading?: boolean;
+  /** Acción opcional para volver al paso anterior del flujo contenedor. */
+  onBack?: () => void;
+  /** Texto alternativo para el botón principal de este paso. */
+  nextLabel?: string;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
@@ -513,8 +519,9 @@ export function StepAppliances({
           <span><strong>{fmtW(peak)}</strong> al arrancar</span>
         </p>
         <div className="action-bar__buttons">
+          {onBack && <Button variant="quiet" onClick={onBack}>Atrás</Button>}
           <Button onClick={onNext} disabled={appliances.length === 0 || nextDisabled} icon="chevron" trailing>
-            {appliances.length === 0 ? 'Añade un equipo' : simpleMode ? 'Comprobar este kit' : 'Continuar'}
+            {appliances.length === 0 ? 'Añade un equipo' : nextLabel ?? (simpleMode ? 'Comprobar este kit' : 'Continuar')}
           </Button>
         </div>
       </div>

@@ -465,19 +465,20 @@ img { max-width: 100%; }
 /* ---------- Barra de acción de cada pantalla ---------- */
 .action-bar, .wizard-actions { display: flex; gap: 0.6rem; }
 .action-bar {
-  position: sticky;
-  z-index: 10;
-  bottom: var(--nav-h);
+  position: static;
+  z-index: auto;
   flex-direction: column;
-  margin: 0 -1rem;
-  padding: 0.65rem 1rem;
+  min-width: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.8rem 0 0;
   border-top: 1px solid var(--border);
-  background: var(--background-deep);
+  background: transparent;
 }
 .household-wizard .action-bar { margin-top: 1rem; }
 .action-bar__summary { display: flex; flex-wrap: wrap; gap: 0 1rem; font-size: 0.85rem; color: var(--muted); }
 .action-bar__summary strong { color: var(--text); font-variant-numeric: tabular-nums; }
-.action-bar__buttons { display: flex; gap: 0.6rem; }
+.action-bar__buttons { display: flex; gap: 0.6rem; width: 100%; }
+.action-bar__buttons > .btn { min-width: 0; }
 .action-bar__buttons .btn:last-child { flex: 1; }
 .wizard-actions { flex-wrap: wrap; }
 .wizard-actions .btn { flex: 1 1 9rem; }

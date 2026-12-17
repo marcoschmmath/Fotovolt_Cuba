@@ -14,7 +14,18 @@
 .kit-check .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kit-check .pick { min-height: 5rem; padding: .75rem .45rem; }
 .kit-check .gear-row__main { cursor: default; }
-.kit-check .action-bar { position: sticky; bottom: calc(var(--nav-h) + .35rem); z-index: 2; padding: .65rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); box-shadow: 0 8px 28px rgb(0 0 0 / .10); }
+.kit-check .action-bar {
+  position: static;
+  bottom: auto;
+  z-index: auto;
+  margin: 0;
+  padding: .65rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .kit-check .action-bar__summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .35rem .75rem; margin: 0 0 .5rem; font-size: .78rem; }
 .kit-check .action-bar__buttons .btn { width: 100%; min-height: 3.15rem; }
 .kit-check-result {

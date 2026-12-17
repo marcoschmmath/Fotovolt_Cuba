@@ -1,8 +1,10 @@
 import { BatteryDischargeSummary } from '../ui/BatteryDischargeSummary';
 import { ScreenHeading } from '../ui/ScreenHeading';
+import { StepAppliances } from './wizard/StepAppliances';
+import './offer-check.css';
 import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
 import { coveragePercent } from '../ui/coverageText';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
 import { useApp } from '../app/AppContext';
 import { useOfferEvaluation } from '../app/useCalculation';
@@ -10,9 +12,12 @@ import { systemVerdict } from '../app/verdict';
 import { hasUnservedEnergy, POWER_ESTIMATE_UNVERIFIED, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
 import { buildOfferSpecs, checkOfferCompatibility, offerToSystem, type OfferEquipmentForm } from '../domain/simulator/offerReport';
 import { systemParams } from '../domain/system/types';
+import { householdForTier } from '../domain/household/tiers';
+import { createQuickHouseholdProfile } from '../domain/household/quickProfiles';
+import type { HouseholdProfile } from '../domain/household/types';
 import { uid } from '../domain/persistence/storage';
 import { householdEnergySummary } from '../domain/calculator/loads';
-import { Badge, Button, Field, Note, NumberField, Panel, SectionTitle, Stat, Toast, fmtKwh, fmtW, plural } from '../ui/components';
+import { Badge, Button, Field, Note, NumberField, Panel, Stat, Stepper, Toast, fmtKwh, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
 
 const blackoutCoverage = (scenario: ScenarioOutcome) => scenario.balanceValid
@@ -56,37 +61,92 @@ const emptyForm: OfferEquipmentForm = {
 };
 
 /**
+ * El comprobador de ofertas parte de los equipos mínimos del recorrido
+ * principal. La selección se clona para no modificar la vivienda guardada.
+ */
+function initialOfferHousehold(source: HouseholdProfile | null): HouseholdProfile {
+  const essential = source ? householdForTier(source, 'essential') : createQuickHouseholdProfile('essential');
+  const selected = essential.appliances.length > 0 ? essential : createQuickHouseholdProfile('essential');
+  return {
+    ...selected,
+    id: source?.id ?? selected.id,
+    name: source?.name ?? selected.name,
+    cooking: { ...selected.cooking },
+    activities: selected.activities.map((activity) => ({
+      ...activity,
+      applianceIds: [...activity.applianceIds],
+    })),
+    appliances: selected.appliances.map((appliance) => ({
+      ...appliance,
+      ...(appliance.usage ? { usage: { ...appliance.usage } } : {}),
+      ...(appliance.cookingMealIds ? { cookingMealIds: [...appliance.cookingMealIds] } : {}),
+    })),
+    night: { essentialIds: [...selected.night.essentialIds] },
+  };
+}
+
+type OfferCheckDraft = {
+  householdId: string;
+  form: OfferEquipmentForm;
+  household?: HouseholdProfile;
+  step?: number;
+};
+
+/**
  * Comprobador de ofertas integrado: se elige una vivienda guardada, se
  * introduce lo que el vendedor oferta y UNA sola acción ejecuta las
  * comprobaciones técnicas y la simulación completa.
  */
 export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const { state, patch } = useApp();
-  const [restored] = useState(() => peekDraft<{ householdId: string; form: OfferEquipmentForm }>('/oferta'));
-  const [householdId, setHouseholdId] = useState(() =>
-    restored && state.households.some((h) => h.id === restored.householdId) ? restored.householdId : state.activeHouseholdId || state.households[0]?.id || '',
+  const [restored] = useState(() => peekDraft<OfferCheckDraft>('/oferta'));
+  const initialHouseholdId = restored && state.households.some((h) => h.id === restored.householdId)
+    ? restored.householdId
+    : state.households.some((h) => h.id === state.activeHouseholdId)
+      ? state.activeHouseholdId
+      : state.households[0]?.id ?? '';
+  const [householdId, setHouseholdId] = useState(initialHouseholdId);
+  const [household, setHousehold] = useState<HouseholdProfile>(() =>
+    restored?.household ?? initialOfferHousehold(
+      state.households.find((item) => item.id === initialHouseholdId) ?? null,
+    ),
   );
   const [form, setForm] = useState<OfferEquipmentForm>(() => ({ ...emptyForm, ...restored?.form }));
-  const initial = useRef({ householdId, form });
-  useEffect(() => {
-    if (householdId && (initial.current.householdId !== householdId || initial.current.form !== form)) {
-      stashDraft('/oferta', { householdId, form });
-    }
-  }, [householdId, form]);
+  const [step, setStep] = useState(() => restored?.step === 2 ? 2 : 1);
   const [technical, setTechnical] = useState(false);
   const [run, setRun] = useState(false);
   const [toast, setToast] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
+  const params = useMemo(() => systemParams(), []);
 
-  const household = state.households.find((h) => h.id === householdId) ?? null;
+  useEffect(() => {
+    stashDraft('/oferta', { householdId, form, household, step });
+  }, [householdId, form, household, step]);
+
+  function goToStep(next: number) {
+    setStep(next);
+    setRun(false);
+    setToast('');
+    setSavedId(null);
+    window.scrollTo?.({ top: 0, behavior: 'auto' });
+  }
+
+  function chooseHousehold(id: string) {
+    const source = state.households.find((item) => item.id === id) ?? null;
+    setHouseholdId(id);
+    setHousehold(initialOfferHousehold(source));
+    setRun(false);
+    setSavedId(null);
+  }
+
   const specs = useMemo(() => buildOfferSpecs(form), [form]);
   const system = useMemo(
-    () => offerToSystem(form, householdId, `Oferta: ${form.panelCount}×${form.panelW} W`, systemParams()),
-    [form, householdId],
+    () => offerToSystem(form, household.id, `Oferta: ${form.panelCount}×${form.panelW} W`, params),
+    [form, household.id, params],
   );
   const evaluation = useOfferEvaluation(state, household, system, specs.panel, specs.battery, specs.inverter);
   const report = useMemo(
-    () => (household ? checkOfferCompatibility({ household, form, ...specs, evaluation }) : null),
+    () => checkOfferCompatibility({ household, form, ...specs, evaluation }),
     [household, form, specs, evaluation],
   );
 
@@ -96,7 +156,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     setSavedId(null);
   };
 
-  const energy = household ? householdEnergySummary(household, systemParams()) : null;
+  const energy = householdEnergySummary(household, params);
   const usual = evaluation?.behaviors.usual ?? null;
   const flexible = evaluation?.behaviors.flexible ?? null;
   const verdict = usual && report ? systemVerdict(usual, report.status) : null;
@@ -114,21 +174,37 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     const panel = { ...built.panel, id: `${built.panel.id}-${suffix}` };
     const battery = { ...built.battery, id: `${built.battery.id}-${suffix}` };
     const inverter = { ...built.inverter, id: `${built.inverter.id}-${suffix}` };
+    const now = new Date().toISOString();
+    const savedHousehold: HouseholdProfile = {
+      ...household,
+      id: uid('hogar'),
+      name: `${household.name} (oferta)`,
+      appliances: household.appliances.map((item) => ({ ...item })),
+      activities: household.activities.map((activity) => ({
+        ...activity,
+        applianceIds: [...activity.applianceIds],
+      })),
+      cooking: { ...household.cooking },
+      night: { essentialIds: [...household.night.essentialIds] },
+      createdAt: now,
+      updatedAt: now,
+    };
     const record = {
-      ...offerToSystem(form, household.id, `Oferta: ${form.panelCount}×${form.panelW} W`, systemParams()),
+      ...offerToSystem(form, savedHousehold.id, `Oferta: ${form.panelCount}×${form.panelW} W`, params),
       id: uid('inst'),
       panelId: panel.id,
       batteryId: battery.id,
       inverterId: inverter.id,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     };
     patch((current) => ({
+      households: [...current.households, savedHousehold],
       panels: [...current.panels, panel],
       batteries: [...current.batteries, battery],
       inverters: [...current.inverters, inverter],
       installations: [...current.installations, record],
-      activeHouseholdId: household.id,
+      activeHouseholdId: savedHousehold.id,
       activeInstallationId: record.id,
     }));
     clearDraft('/oferta');
@@ -142,54 +218,16 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     if (id) navigate(`/resultado?id=${id}`);
   }
 
-  if (!household) {
-    return (
-      <Panel tone="paper">
-        <SectionTitle
-          title="Primero necesito tu vivienda"
-          description="Para decirte si un sistema ofertado sirve en tu casa necesito saber qué equipos usas y cómo cocinas."
-        />
-        <div className="wizard-actions">
-          <Button variant="quiet" onClick={() => navigate('/')}>Volver al inicio</Button>
-          <Button icon="house" onClick={() => navigate('/hogar')}>Configurar mi vivienda</Button>
-        </div>
-      </Panel>
-    );
-  }
 
   return (
-    <div className="stack">
-      <ScreenHeading label="Comprobación de oferta" icon="shield" title="¿Te sirve lo que te ofrecen?">
-        Cambia los valores de ejemplo por los de la oferta. En los datos técnicos, deja en 0 lo que no sepas.
-      </ScreenHeading>
+    <div className="stack offer-check">
+      <Stepper step={step} labels={['Oferta', 'Tu casa']} onStep={goToStep} canGoTo={(target) => target <= step} />
 
-      <Panel tone="paper">
-        <Field label="Vivienda" htmlFor="offer-household">
-          <select
-            id="offer-household"
-            value={householdId}
-            onChange={(event) => {
-              setHouseholdId(event.target.value);
-              setRun(false);
-              setSavedId(null);
-            }}
-          >
-            {state.households.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name} · {h.appliances.length} {plural(h.appliances.length, 'equipo')}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <p className="field__hint">
-          {energy
-            ? `Consumo declarado: ${fmtKwh(energy.dailyKwh)} al día · ${fmtKwh(energy.nightKwh)} de noche · potencia simultánea ${fmtW(energy.peakSimultaneousW)}.`
-            : 'Esta vivienda no tiene equipos: añádelos antes de evaluar una oferta.'}
-        </p>
-        {!household.cooking.hasAlternativeFuel && hasCookingAppliances(household.appliances) && (
-          <Note level="info">Esta vivienda no tiene una alternativa para cocinar sin electricidad: si la cocción eléctrica falla, la comida quedará sin prepararse.</Note>
-        )}
-      </Panel>
+      {step === 1 ? (
+        <>
+          <ScreenHeading label="Comprobación de oferta · 1/2" icon="shield" title="¿Qué incluye la oferta?">
+            Introduce primero los paneles, las baterías y el inversor que te están ofreciendo. Los datos que no conozcas pueden quedarse en 0.
+          </ScreenHeading>
 
       <section className="slot">
         <div className="slot__head"><span className="icon-tile"><Icon name="sun" size={20} /></span><h2>Paneles</h2></div>
@@ -280,11 +318,66 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
 
       <div className="action-bar">
         <div className="action-bar__buttons">
-          <Button icon="bolt" onClick={() => { setRun(true); setToast(''); }}>
-            Comprobar esta oferta
-          </Button>
+          <Button variant="quiet" onClick={() => navigate('/')}>Cancelar</Button>
+          <Button icon="chevron" trailing onClick={() => goToStep(2)}>Continuar</Button>
         </div>
       </div>
+        </>
+      ) : (
+        <>
+          <ScreenHeading label="Comprobación de oferta · 2/2" icon="house" title="¿Qué equipos tienes en casa?">
+            Partimos de «Lo imprescindible» del recorrido principal. Añade los demás equipos que quieras incluir en la comprobación y ajusta sus cantidades.
+          </ScreenHeading>
+
+          {state.households.length > 0 && (
+            <Panel tone="paper">
+              <Field label="Vivienda de referencia" htmlFor="offer-household">
+                <select id="offer-household" value={householdId} onChange={(event) => chooseHousehold(event.target.value)}>
+                  {state.households.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} · {item.appliances.length === 1 ? '1 equipo' : `${item.appliances.length} equipos`}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <p className="field__hint">
+                La selección inicial conserva los equipos del nivel «Lo imprescindible». Tu vivienda guardada no se modifica al revisar una oferta.
+              </p>
+            </Panel>
+          )}
+
+          <div className="offer-check__household-summary">
+            <strong>{household.appliances.length} {household.appliances.length === 1 ? 'equipo seleccionado' : 'equipos seleccionados'}</strong>
+            <span>{fmtKwh(energy.dailyKwh)} al día · {fmtW(energy.peakSimultaneousW)} de potencia simultánea estimada</span>
+          </div>
+
+          {!household.cooking.hasAlternativeFuel && hasCookingAppliances(household.appliances) && (
+            <Note level="info">No tienes una alternativa para cocinar sin electricidad: las comidas eléctricas seleccionadas se consideran parte de la demanda.</Note>
+          )}
+
+          <StepAppliances
+            household={household}
+            appliances={household.appliances}
+            params={params}
+            startOpen
+            hideHeading
+            onChange={(change) => setHousehold((current) => {
+              const appliances = typeof change === 'function' ? change(current.appliances) : change;
+              const ids = new Set(appliances.map((item) => item.id));
+              return {
+                ...current,
+                appliances,
+                night: { essentialIds: current.night.essentialIds.filter((id) => ids.has(id)) },
+              };
+            })}
+            onActivitiesChange={(activities) => setHousehold((current) => ({ ...current, activities }))}
+            onBack={() => goToStep(1)}
+            nextLabel="Comprobar oferta"
+            onNext={() => { setRun(true); setToast(''); }}
+          />
+        </>
+      )}
+
 
       {run && usual && flexible && verdict && (
         <Panel tone="dark">
