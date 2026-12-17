@@ -144,6 +144,7 @@ describe('guardar ofertas', () => {
       night: { essentialIds: ['fridge'] },
     };
     await start(state, '#/oferta');
+    expect(host.querySelector('main.app__body--offer')).toBeTruthy();
     expect(host.textContent).toContain('¿Qué inversor te ofrecen?');
     expect(host.querySelector('.stepper')?.getAttribute('aria-label')).toBe('Paso 1 de 5');
     expect(host.querySelector('[aria-label="Buscar batería por marca o modelo"]')).toBeNull();

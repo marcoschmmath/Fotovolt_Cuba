@@ -390,7 +390,7 @@ export default function App() {
         </div>
       )}
 
-      <main className={`app__body ${route.path === '/simulacion' ? 'app__body--fit' : ''}`} tabIndex={-1}>
+      <main className={`app__body ${route.path === '/simulacion' ? 'app__body--fit' : ''} ${route.path === '/oferta' ? 'app__body--offer' : ''}`} tabIndex={-1}>
         {isHome && <Home navigate={navigate} />}
         {!isHome && (
           <ScreenBoundary key={route.path}>

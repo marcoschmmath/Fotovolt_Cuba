@@ -17,7 +17,11 @@
 
 .offer-equipment-section { gap: .8rem; }
 .offer-catalog-picker { display: grid; gap: .6rem; min-width: 0; }
-.offer-catalog-picker__results { display: grid; gap: .4rem; }
+.offer-catalog-picker__results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .5rem;
+}
 .offer-catalog-picker__results > button {
   display: flex;
   align-items: center;
@@ -52,7 +56,12 @@
 .offer-catalog-picker__manual > span { color: var(--accent-text); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 @media (max-width: 22rem) { .offer-catalog-picker__selected .badge { white-space: normal; } }
 
-.offer-equipment-review { display: grid; gap: .7rem; }
+.offer-equipment-review {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: stretch;
+  gap: .7rem;
+}
 .offer-equipment-review > .panel { display: grid; gap: .35rem; }
 .offer-equipment-review > .panel > span:not(.field__hint) { color: var(--muted); font-size: .85rem; }
 .offer-equipment-verification { display: grid; gap: .7rem; }
@@ -70,4 +79,11 @@
   .offer-check .stepper { gap: .15rem; }
   .offer-check .stepper__item { min-width: 0; padding-inline: .1rem; font-size: .7rem; }
   .offer-check .stepper__label { overflow-wrap: anywhere; }
+}
+
+/* En escritorio el recorrido aprovecha el ancho disponible. auto-fit colapsa
+   las columnas vacías: una coincidencia ocupa todo el espacio; varias se
+   distribuyen en columnas sin reservar huecos artificiales. */
+@media (min-width: 760px) {
+  .app__body--offer { max-width: 76rem; }
 }
