@@ -204,7 +204,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       <p><strong>Compatibilidad eléctrica.</strong> Descartamos combinaciones que incumplen tensiones, límites de potencia, sobrecarga o restricciones MPPT declaradas.</p>
       <p><strong>Funcionamiento.</strong> Simulamos las cargas a lo largo del día y los escenarios de disponibilidad de red. La estimación diaria FV es un filtro de dimensionamiento, no sustituye la simulación temporal.</p>
       <p><strong>Comparación.</strong> Conservamos alternativas no dominadas por potencia FV, energía AC útil de batería, potencia continua del inversor y coste cuando los precios son comparables. La primera tarjeta no tiene por qué ser la más barata.</p>
-      <p><strong>Orden y heurísticas.</strong> La primera opción prioriza menos batería útil y menos potencia FV; después, menos paneles, menor inversor y menos baterías. El banco se estima con consumo nocturno y autonomía; el 80 % de carga continua es una reserva recomendada, no un límite físico.</p>
+      <p><strong>Orden y heurísticas.</strong> La primera opción prioriza menos batería útil y menos potencia FV; después, menos paneles, menor inversor y menos baterías. El banco mínimo se estima con el consumo nocturno y la autonomía solicitada; su tamaño estándar se limita a una jornada de consumo total. El 80 % de carga continua es una reserva recomendada, no un límite físico.</p>
+      <p><strong>Dimensionamiento FV.</strong> El mínimo de paneles se estima con HSP y el modelo conservador de producción del simulador; la simulación temporal sigue siendo la comprobación final.</p>
       <p><strong>Alcance.</strong> La búsqueda explora hasta 30 paneles y 5 baterías por combinación. Son límites prácticos, no máximos eléctricos universales. Los precios incompletos o en monedas distintas no se comparan.</p>
     </>
   );
