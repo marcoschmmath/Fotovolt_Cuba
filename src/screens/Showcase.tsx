@@ -93,6 +93,20 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
         <p className="field__hint">Escríbenos para publicar tus precios en el catálogo.</p>
         <ContactLink variant="quiet" message="Hola, vendo equipos solares y quiero publicar mis precios en Fotovolt Cuba. Equipos y precios:">Publicar mis precios</ContactLink>
       </section>
+
+      <section className="showcase__learn" aria-labelledby="showcase-learn-title">
+        <div className="showcase__learn-mark" aria-hidden="true">
+          <Icon name="spark" size={25} />
+        </div>
+        <div className="showcase__learn-copy">
+          <span className="showcase__eyebrow">Aprende a tu ritmo</span>
+          <h2 id="showcase-learn-title">Entiende tu sistema solar antes de elegir.</h2>
+          <p>Explora explicaciones y ejemplos interactivos sobre potencia, consumo, baterías, inversores y autonomía.</p>
+        </div>
+        <CatalogLink to="/aprender" navigate={navigate} className="btn btn--primary">
+          Ir a Aprender <Icon name="chevron" size={18} />
+        </CatalogLink>
+      </section>
     </div>
   );
 }

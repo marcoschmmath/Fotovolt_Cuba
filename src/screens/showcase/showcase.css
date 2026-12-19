@@ -89,6 +89,36 @@
 }
 .showcase__parts small { display: block; color: var(--muted); }
 
+.showcase__learn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1.1rem, 3vw, 1.7rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: linear-gradient(115deg, var(--surface-raised), var(--background-deep));
+}
+.showcase__learn-mark {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface-subtle);
+  color: var(--primary);
+}
+.showcase__learn-copy { display: grid; gap: 0.35rem; min-width: 0; }
+.showcase__learn-copy h2 { margin: 0; font-size: clamp(1.25rem, 2.5vw, 1.75rem); line-height: 1.15; }
+.showcase__learn-copy p { margin: 0; color: var(--muted); }
+.showcase__learn > .btn { white-space: nowrap; }
+
+@media (max-width: 650px) {
+  .showcase__learn { grid-template-columns: auto minmax(0, 1fr); }
+  .showcase__learn > .btn { grid-column: 1 / -1; justify-self: start; }
+}
+
 @media (min-width: 650px) {
   .showcase__product { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .showcase__product .equipment-media { aspect-ratio: auto; }
