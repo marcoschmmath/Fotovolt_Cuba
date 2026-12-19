@@ -23,6 +23,11 @@ function androidOfflineBundle(): Plugin {
           force: true,
         });
       }
+      // Keep root-relative public image URLs available in the Android WebView too.
+      await cp(resolve('public/images'), join(output, 'images'), {
+        recursive: true,
+        force: true,
+      });
       await copyFile(
         resolve('public/app/manifest.webmanifest'),
         join(appOutput, 'manifest.webmanifest'),
