@@ -1447,3 +1447,17 @@ img { max-width: 100%; }
   .result-analysis-screen__tabs { gap: .25rem; }
   .result-analysis-screen__tabs button { font-size: .64rem; padding-inline: .2rem; }
 }
+
+
+/* Los globos de ayuda usan coordenadas de pantalla y nunca desbordan el viewport. */
+.info-tip__panel {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-height: min(60dvh, calc(100dvh - var(--nav-h) - 1.5rem));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
