@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
@@ -190,6 +190,11 @@ describe('Solar Cell Design — tema y navegación', () => {
 
   it('usa el check solo para el perfil seleccionado y reserva la información para InfoTip', async () => {
     await mountApp('#/necesidades');
+    // NeedsWizard se carga con React.lazy; espera a que termine la importación
+    // antes de inspeccionar sus opciones, igual que en los recorridos de UI.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
     expect(options).toHaveLength(3);
     expect(options[0].getAttribute('aria-pressed')).toBe('true');
