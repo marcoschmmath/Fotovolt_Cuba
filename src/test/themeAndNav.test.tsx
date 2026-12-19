@@ -94,6 +94,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(drawer.textContent).toContain('Mis equipos');
     expect(drawer.textContent).toContain('Administrar viviendas guardadas (0)');
     expect(drawer.textContent).toContain('Todavía no tienes viviendas guardadas.');
+    expect(drawer.lastElementChild?.classList.contains('drawer-households')).toBe(true);
     expect(drawer.textContent).not.toContain('Editar vivienda');
     expect(drawer.textContent).not.toContain('Configurar sistema manualmente');
     expect(drawer.textContent).not.toContain('Resultado detallado');
