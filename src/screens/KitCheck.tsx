@@ -5,6 +5,7 @@ import type { KitCheckWorkerRequest, KitCheckWorkerResponse } from '../domain/re
 import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
 import { Button, Note, fmt, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { InfoTip } from '../ui/InfoTip';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
@@ -203,9 +204,18 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
 
   return (
     <div className="stack wizard-page kit-check">
-      <ScreenHeading label="05 / Comprobar kit" icon="check-circle" title="Ajusta los equipos de tu casa">
-        Esta es una lista estimada para empezar. Añade los equipos que tienes y quita los que no utilizas; después comprobaremos el kit con esa selección.
-      </ScreenHeading>
+      <ScreenHeading
+        label="05 / Comprobar kit"
+        icon="check-circle"
+        title="Ajusta los equipos de tu casa"
+        infoLabel="Más información sobre los equipos"
+        info={(
+          <>
+            <p>Esta es una lista estimada para empezar. Añade los equipos que tienes y quita los que no utilizas.</p>
+            <p>Usamos consumos medios y asumimos 110 V en los equipos habituales y 220 V en los aires acondicionados. El instalador debe confirmar los datos reales antes de instalar.</p>
+          </>
+        )}
+      />
 
       <SelectedKit kit={selectedKit} />
 
@@ -218,13 +228,13 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
               setKitCheckResult(null);
               setCheck({ kind: 'idle' });
             }} />
-          <span>
-            <strong>{blackoutTier ? 'Este nivel exige 24 horas sin red' : 'Exigir 24 horas continuas sin red'}</strong>
-            <small>{blackoutTier
-              ? 'La recomendación de este nivel sólo es válida si mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
-              : 'Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.'}</small>
-          </span>
+          <strong>{blackoutTier ? 'Este nivel exige 24 horas sin red' : 'Exigir 24 horas continuas sin red'}</strong>
         </label>
+        <InfoTip label="Más información sobre las 24 horas sin red" align="end">
+          <p>{blackoutTier
+            ? 'Este nivel solo es válido si mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
+            : 'Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.'}</p>
+        </InfoTip>
       </section>
 
       <StepAppliances
