@@ -33,7 +33,7 @@ export function offlineFlow(): Plugin {
         for (const dependency of chunk.imports) include(dependency);
       }
       function thisError(file: string): never {
-        throw new Error(\`Falta un recurso del flujo sin conexión: \${file}\`);
+        throw new Error(`Falta un recurso del flujo sin conexión: ${file}`);
       }
       for (const entry of offlineEntries) {
         const chunk = Object.values(bundle).find((file) => file.type === 'chunk' && file.facadeModuleId === join(root, entry));
