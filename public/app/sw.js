@@ -9,11 +9,11 @@ const BUILD_ASSETS = ['__BUILD_ASSETS__'];
 const CORE = [
   'index.html',
   'manifest.webmanifest',
-  '../images/chavez-mark.webp',
-  '../fonts/space-grotesk.woff2',
-  '../icons/icon-192.png',
-  '../icons/icon-512.png',
-  '../icons/icon-maskable.png',
+  'images/chavez-mark.webp',
+  'fonts/space-grotesk.woff2',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable.png',
   ...BUILD_ASSETS,
 ];
 
@@ -24,7 +24,7 @@ function scopeUrl(path) {
 async function precache() {
   const cache = await caches.open(CACHE);
   await cache.addAll(CORE.map((path) => new Request(scopeUrl(path), {
-    cache: path.includes('/assets/') ? 'default' : 'reload',
+    cache: path.includes('assets/') ? 'default' : 'reload',
   })));
 }
 
