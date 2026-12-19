@@ -31,22 +31,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
     },
     vivienda: {
       nombre: household.name,
-      equipos: household.appliances.map((item) => ({
-        nombre: item.name,
-        cantidad: item.quantity,
-        potencia_w: item.powerW,
-        tension_v: item.voltage,
-        horas_dia: item.hoursPerDay,
-        horario: item.schedule,
-        hora_inicio: item.startHour,
-        prioridad: item.priority,
-        factor_arranque: item.surgeFactor,
-        perfil: item.profile,
-        consumo_declarado: item.consumption,
-        uso: item.usage,
-        potencia_estimada: item.powerIsEstimate,
-        fuente_potencia: item.instantaneousPowerSource,
-      })),
+      equipos: household.appliances,
       cocina: household.cooking,
       actividades_cocina: household.activities,
       esenciales_noche: household.night.essentialIds,
@@ -54,26 +39,11 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
     kit: {
       nombre: installation.name,
       cantidad_paneles: installation.panelCount,
-      panel: {
-        marca: panel.brand, modelo: panel.model, potencia_w: panel.powerW,
-        vmpp_v: panel.vmppV, impp_a: panel.imppA, voc_v: panel.vocV, isc_a: panel.iscA,
-      },
+      panel,
       cantidad_baterias: installation.batteryCount,
-      bateria: {
-        marca: battery.brand, modelo: battery.model, capacidad_kwh: battery.nominalKwh,
-        tension_v: battery.nominalV, capacidad_ah: battery.capacityAh,
-        potencia_carga_max_w: battery.maxChargeW, potencia_descarga_max_w: battery.maxDischargeW,
-        dod: battery.dod, eficiencia_carga: battery.chargeEff, eficiencia_descarga: battery.dischargeEff,
-      },
-      inversor: {
-        marca: inverter.brand, modelo: inverter.model, potencia_nominal_w: inverter.ratedW,
-        potencia_pico_w: inverter.surgeW, segundos_pico: inverter.surgeSeconds,
-        eficiencia: inverter.efficiency, entrada_fv_max_w: inverter.maxPvInputW,
-        tension_fv_max_v: inverter.maxPvVoltageV, mppt: inverter.mppt,
-        tensiones_ac_v: inverter.acVoltages, tension_bateria_v: inverter.batteryVoltageV,
-        corriente_carga_max_a: inverter.maxChargeA, corriente_descarga_max_a: inverter.maxDischargeA,
-      },
-      tipo_instalacion: installation.installationType,
+      bateria: battery,
+      inversor: inverter,
+      configuracion_completa: installation,
       parametros_simulacion: installation.params,
       nivel_recomendado: installation.recommendationTier ?? null,
       evaluar_apagon_24h: installation.requireBlackout ?? false,
@@ -89,7 +59,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
         : 'Todavía no tengo un kit y una vivienda configurados en la aplicación; quisiera orientación para empezar.'
       : 'Por ahora prefiero no compartir los datos de mi kit ni los equipos de mi vivienda.',
     ...(includeSimulationData && simulationData ? [JSON.stringify(simulationData, null, 2)] : []),
-  ].join('\\n\\n');
+  ].join('\n\n');
 
   function shareContact() {
     const text = [
@@ -97,7 +67,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
       contact.installerName,
       contact.services,
       configured ? `Teléfono y WhatsApp: ${contact.phone}` : 'Teléfono pendiente de configurar.',
-    ].join('\\n');
+    ].join('\n');
     clipboard.copy(text);
   }
 
