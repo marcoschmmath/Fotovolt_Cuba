@@ -1146,6 +1146,10 @@ img { max-width: 100%; }
 .result-overview__deficit { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.65rem .8rem; border:1px solid var(--bad-border); border-radius:var(--radius-sm); background:var(--bad-bg); color:var(--bad-ink); font-size:.85rem; }
 .result-overview__deficit strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .result-scope-card, .result-review-card { display:grid; gap:.75rem; padding:.9rem 1rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.result-refine-card { display:grid; gap:.65rem; padding:.85rem 1rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.result-refine-card > div { display:grid; gap:.25rem; }
+.result-refine-card strong { color:var(--text); font-size:.9rem; }
+.result-refine-card p { margin:0; color:var(--muted); font-size:.82rem; line-height:1.45; }
 .result-scope-card__heading { display:grid; grid-template-columns:2.4rem minmax(0,1fr); align-items:start; gap:.65rem; }
 .result-scope-card__icon { display:grid; place-items:center; width:2.25rem; height:2.25rem; border-radius:.7rem; background:var(--selected); color:var(--primary); }
 .result-scope-card__heading > div { display:grid; gap:.15rem; min-width:0; }
