@@ -1,10 +1,7 @@
-import { copyName, MAX_NAME_LENGTH } from '../domain/core/names';
-import { lazy, useState } from 'react';
+import { lazy } from 'react';
 import { useApp } from '../app/AppContext';
 import { currentSelection } from '../app/selection';
-import { Button, Note, plural } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { uid } from '../domain/persistence/storage';
 import { ScreenBoundary } from '../ui/ScreenBoundary';
 import { HomeCommercial } from './home/HomeCommercial';
 
@@ -17,10 +14,6 @@ const HomeEnergy = lazy(() => import('./home/HomeEnergy'));
  */
 export function Home({ navigate }: { navigate: (path: string) => void }) {
   const { state, patch } = useApp();
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [nameDraft, setNameDraft] = useState('');
-
   const households = state.households;
   const current = currentSelection(state);
   const home = current.household;
@@ -39,51 +32,6 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
       ? 'Ver kits para esta vivienda'
       : 'Encontrar mi kit';
 
-  const duplicateHousehold = (id: string) => {
-    const source = households.find((item) => item.id === id);
-    if (!source) return;
-    const idMap = new Map<string, string>();
-    const appliances = source.appliances.map((item) => {
-      const nextId = uid('app');
-      idMap.set(item.id, nextId);
-      return { ...item, id: nextId };
-    });
-    const created = {
-      ...source,
-      id: uid('hogar'),
-      name: copyName(source.name),
-      appliances,
-      night: { essentialIds: source.night.essentialIds.map((id) => idMap.get(id)).filter((id): id is string => Boolean(id)) },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    patch((currentState) => ({
-      households: [...currentState.households, created],
-      activeHouseholdId: created.id,
-      activeInstallationId: null,
-    }));
-  };
-
-  const deleteHousehold = (id: string) => {
-    patch((currentState) => ({
-      households: currentState.households.filter((item) => item.id !== id),
-      installations: currentState.installations.filter((item) => item.householdProfileId !== id),
-      simulations: currentState.simulations.filter((item) => item.householdProfileId !== id),
-      activeHouseholdId: currentState.households.find((item) => item.id !== id)?.id ?? '',
-      activeInstallationId: null,
-    }));
-    setConfirmDelete(null);
-  };
-
-  const renameHousehold = (id: string, name: string) => {
-    patch((currentState) => ({
-      households: currentState.households.map((item) => (
-        item.id === id ? { ...item, name, updatedAt: new Date().toISOString() } : item
-      )),
-    }));
-    setRenaming(null);
-    setNameDraft('');
-  };
 
   return (
     <div className="stack home">
@@ -147,49 +95,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
 
       <HomeCommercial navigate={navigate} />
 
-      {households.length > 0 && (
-        <details className="more-info home-manage">
-          <summary>Administrar viviendas guardadas ({households.length})</summary>
-          <p className="home-manage__hint">Puedes reutilizar una vivienda para pedir otra recomendación sin volver a introducir sus equipos.</p>
-          {households.map((household) => {
-            const installations = state.installations.filter((item) => item.householdProfileId === household.id);
-            const simulations = state.simulations.filter((item) => item.householdProfileId === household.id);
-            return (
-              <div key={household.id} className="manage-row">
-                {renaming === household.id ? (
-                  <div className="rename-row">
-                    <input
-                      className="text-field"
-                      maxLength={MAX_NAME_LENGTH}
-                      value={nameDraft}
-                      onChange={(event) => setNameDraft(event.target.value)}
-                      aria-label="Nuevo nombre de la vivienda"
-                    />
-                    <Button icon="check" onClick={() => renameHousehold(household.id, nameDraft.trim() || household.name)}>Guardar</Button>
-                  </div>
-                ) : (
-                  <strong>{household.name}</strong>
-                )}
-                {confirmDelete === household.id ? (
-                  <Note level="warning" title={`¿Eliminar «${household.name}»?`}>
-                    Se eliminarán sus {installations.length} {plural(installations.length, 'instalación', 'instalaciones')} y {simulations.length} resultados guardados. Las demás viviendas no se modifican.
-                    <div className="chip-grid">
-                      <Button variant="danger" icon="trash" onClick={() => deleteHousehold(household.id)}>Sí, eliminar</Button>
-                      <Button variant="quiet" onClick={() => setConfirmDelete(null)}>Cancelar</Button>
-                    </div>
-                  </Note>
-                ) : (
-                  <div className="link-row">
-                    <button type="button" className="linkish" onClick={() => duplicateHousehold(household.id)}>Duplicar</button>
-                    <button type="button" className="linkish" onClick={() => { setRenaming(household.id); setNameDraft(household.name); }}>Renombrar</button>
-                    <button type="button" className="linkish linkish--danger" onClick={() => setConfirmDelete(household.id)}>Eliminar</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </details>
-      )}
+
     </div>
   );
 }
