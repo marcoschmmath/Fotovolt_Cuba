@@ -1363,11 +1363,14 @@ img { max-width: 100%; }
 .bottom-nav {
   position: fixed;
   z-index: 35;
-  inset: auto auto calc(.55rem + env(safe-area-inset-bottom)) 50%;
+  left: 50vw;
+  right: auto;
+  bottom: calc(.55rem + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: min(calc(100% - 1.5rem), 38rem);
+  box-sizing: border-box;
+  width: min(38rem, calc(100vw - 1.5rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   height: 4.45rem;
   padding: .38rem;
   border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
@@ -1404,7 +1407,6 @@ img { max-width: 100%; }
 .bottom-nav__item.is-active span { font-weight: 800; }
 .bottom-nav :focus-visible { outline-color: var(--primary); outline-offset: -3px; }
 @media (max-width: 360px) {
-  .bottom-nav { width: calc(100% - 1rem); }
   .bottom-nav__item { font-size: .62rem; }
   .bottom-nav__item svg { width: 1.3rem; height: 1.3rem; }
 }
