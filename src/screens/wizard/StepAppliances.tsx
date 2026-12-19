@@ -449,8 +449,11 @@ export function StepAppliances({
               <div className="gear-row">
                 {simpleMode ? (
                   <div className="gear-row__main">
-                    <strong>{appliance.name}</strong>
-                    <small>{loadText(appliance, params)} · consumo aproximado</small>
+                    <span className="gear-row__icon" aria-hidden="true"><Icon name={(appliance.icon || 'plug') as IconName} size={21} /></span>
+                    <span className="gear-row__copy">
+                      <strong>{appliance.name}</strong>
+                      <small>{loadText(appliance, params)} · consumo aproximado</small>
+                    </span>
                   </div>
                 ) : (
                   <button
@@ -459,9 +462,12 @@ export function StepAppliances({
                     onClick={() => setExpanded(open ? null : appliance.id)}
                     aria-expanded={open}
                   >
-                    <strong>{appliance.name}</strong>
-                    <small>{loadText(appliance, params)}</small>
-                    <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
+                    <span className="gear-row__icon" aria-hidden="true"><Icon name={(appliance.icon || 'plug') as IconName} size={21} /></span>
+                    <span className="gear-row__copy">
+                      <strong>{appliance.name}</strong>
+                      <small>{loadText(appliance, params)}</small>
+                      <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
+                    </span>
                   </button>
                 )}
                 <QtyStepper hideLabel label={`Cantidad de ${appliance.name}`} value={appliance.quantity} min={1} max={30} onChange={(v) => update(appliance.id, { quantity: v })} />
