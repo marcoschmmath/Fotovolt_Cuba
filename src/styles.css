@@ -102,8 +102,8 @@
   --color-battery: var(--storage);
   --color-danger: var(--demand);
   --solar-line: var(--solar-text);
-  --ambient-one: rgba(32, 75, 183, .065);
-  --ambient-two: rgba(39, 188, 231, .045);
+  --ambient-one: rgba(32, 75, 183, .105);
+  --ambient-two: rgba(39, 188, 231, .075);
   color-scheme: light;
 }
 
