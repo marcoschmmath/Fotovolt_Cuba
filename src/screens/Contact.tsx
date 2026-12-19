@@ -3,8 +3,9 @@ import { useApp } from '../app/AppContext';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
 import { Button, Note, Toast, useClipboard } from '../ui/components';
+import { GRID_RETURN_WINDOW_HOURS } from '../domain/simulator/gridScenarios';
 
-export function Contact({ installationId }: { installationId?: string }) {
+export function Contact({ installationId, gridHours, cookingMode }: { installationId?: string; gridHours?: number; cookingMode?: 'usual' | 'flexible' }) {
   const clipboard = useClipboard();
   const { state } = useApp();
   const [includeSimulationData, setIncludeSimulationData] = useState(true);
@@ -24,6 +25,10 @@ export function Contact({ installationId }: { installationId?: string }) {
   const simulationData = installation && household && panel && battery && inverter ? {
     formato: 'fotovolt-cuba-simulacion-v1',
     fecha_exportacion: new Date().toISOString(),
+    escenario: {
+      horas_de_red_al_dia: gridHours ?? GRID_RETURN_WINDOW_HOURS,
+      comportamiento_cocina: cookingMode ?? 'usual',
+    },
     vivienda: {
       nombre: household.name,
       equipos: household.appliances.map((item) => ({
