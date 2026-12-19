@@ -42,7 +42,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
       panel,
       cantidad_baterias: installation.batteryCount,
       bateria: battery,
-      inversor: inverter,
+      inversor,
       configuracion_completa: installation,
       parametros_simulacion: installation.params,
       nivel_recomendado: installation.recommendationTier ?? null,
@@ -52,14 +52,64 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
   } : null;
 
   const whatsappMessage = [
-    'Hola, quisiera información y asesoramiento sobre este kit fotovoltaico para mi vivienda.',
+    'Hola, quisiera información y asesoramiento sobre un kit fotovoltaico para mi vivienda.',
     includeSimulationData
       ? simulationData
-        ? 'Te comparto también los datos de mi kit y de los equipos de mi casa en formato JSON para que puedas revisar y reproducir la simulación:'
+        ? 'Te comparto el archivo JSON con los datos de mi vivienda, los equipos y la configuración del kit para que puedas revisar la simulación.'
         : 'Todavía no tengo un kit y una vivienda configurados en la aplicación; quisiera orientación para empezar.'
       : 'Por ahora prefiero no compartir los datos de mi kit ni los equipos de mi vivienda.',
-    ...(includeSimulationData && simulationData ? [JSON.stringify(simulationData, null, 2)] : []),
   ].join('\n\n');
+
+  function downloadSimulationFile(data: NonNullable<typeof simulationData>) {
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'fotovolt-cuba-simulacion.json';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function openWhatsApp() {
+    const messageUrl = whatsappHref(contact.phone, whatsappMessage);
+
+    if (!includeSimulationData || !simulationData) {
+      window.open(messageUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const file = new File(
+      [JSON.stringify(simulationData, null, 2)],
+      'fotovolt-cuba-simulacion.json',
+      { type: 'application/json' },
+    );
+
+    // Web Share API can hand the actual JSON file to WhatsApp on supported
+    // mobile browsers. The user still chooses the app and confirms sending.
+    if (typeof navigator.share === 'function'
+      && typeof navigator.canShare === 'function'
+      && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: 'Datos de simulación · Fotovolt Cuba',
+          text: whatsappMessage,
+          files: [file],
+        });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        // Fall through to download + short WhatsApp message if sharing fails.
+      }
+    }
+
+    // Browsers without file sharing still provide the real JSON as a download.
+    // WhatsApp opens with only the short text; the user can attach the file.
+    downloadSimulationFile(simulationData);
+    window.open(messageUrl, '_blank', 'noopener,noreferrer');
+  }
 
   function shareContact() {
     const text = [
@@ -99,16 +149,18 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
           />
           <span>
             <strong>Enviar información de mi kit y de los equipos de mi casa</strong>
-            <small>Incluye un bloque JSON con las características del kit, los equipos, sus consumos y los parámetros usados para poder reproducir la simulación. Está marcado por defecto; puedes desmarcarlo.</small>
+            <small>Genera un archivo JSON con la configuración completa de la vivienda, los equipos, el kit y los parámetros de simulación. Está marcado por defecto; puedes desmarcarlo.</small>
           </span>
         </label>
-        <p className="field__hint">Al pulsar WhatsApp se abrirá un mensaje preparado. Los datos solo se compartirán si mantienes esta casilla marcada y pulsas Enviar dentro de WhatsApp; Fotovolt Cuba no los envía automáticamente a ningún servidor.</p>
+        <p className="field__hint">
+          Si tu navegador lo permite, podrás compartir el archivo directamente con WhatsApp. Si no, se descargará el JSON y se abrirá un mensaje breve para que puedas adjuntarlo manualmente. Nada se envía hasta que confirmes el envío en WhatsApp.
+        </p>
 
         <div className="installer-card__actions">
           <Button
             icon="whatsapp"
             disabled={!configured}
-            onClick={() => window.open(whatsappHref(contact.phone, whatsappMessage), '_blank', 'noopener,noreferrer')}
+            onClick={() => { void openWhatsApp(); }}
           >
             Escribir por WhatsApp
           </Button>
