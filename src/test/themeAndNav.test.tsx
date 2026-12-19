@@ -12,6 +12,9 @@ let root: Root;
 async function mountApp(hash = '#/') {
   window.location.hash = hash;
   await act(async () => {
+    // Espera al evento real de hashchange cuando se reutiliza la misma raíz.
+    // Así las aserciones no leen el paso anterior por una carrera de timing.
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
     root.render(
       <AppProvider>
         <App />
