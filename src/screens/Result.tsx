@@ -513,7 +513,7 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           <Button full icon="play" onClick={() => navigate(`/simulacion?id=${system.id}&escenario=${scenario?.id ?? ''}&red=${gridHours}&cocina=${behavior}`)}>
             Abrir simulación animada
           </Button>
-          <Button full variant="outline" icon="phone" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}`)}>Contactar al instalador</Button>
+          <Button full variant="outline" icon="phone" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}&red=${gridHours}&cocina=${behavior}`)}>Contactar al instalador</Button>
         </div>
         <details className="result-more-actions">
           <summary>Modificar, comparar o guardar</summary>
