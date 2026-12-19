@@ -154,7 +154,7 @@ describe('resultado del sistema: análisis progresivo', () => {
     expect(host.textContent).toContain('Condiciones de la simulación');
   });
 
-  it('mantiene el resumen visible y abre un solo análisis bajo demanda', async () => {
+  it('mantiene el resumen visible y abre cada análisis en una vista independiente', async () => {
     await mountResult();
 
     expect(host.querySelector('.result-flow__steps')).toBeNull();
@@ -175,22 +175,22 @@ describe('resultado del sistema: análisis progresivo', () => {
     const power = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
       .find((button) => button.textContent?.includes('Potencia y demanda'))!;
     await click(power);
-    expect(power.getAttribute('aria-expanded')).toBe('true');
-    expect(host.querySelector('.result-analysis__panel')).not.toBeNull();
-    expect(host.querySelectorAll('.result-analysis__panel .chart svg').length).toBeGreaterThan(0);
+    expect(window.location.hash).toBe('#/resultado?id=result-system&analisis=power');
+    await vi.waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Potencia y demanda'));
+    expect(host.querySelector('.result-overview')).toBeNull();
+    expect(host.querySelectorAll('.result-analysis-screen .chart svg').length).toBeGreaterThan(0);
     expect(host.textContent).toContain('Red utilizada en este horario');
-    expect(host.textContent).not.toContain('Demanda cubierta');
-    expect(host.textContent).not.toContain('Energía no suministrada');
 
-    const battery = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
+    const battery = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis-screen__tabs button')]
       .find((button) => button.textContent?.includes('Carga de la batería'))!;
     await click(battery);
-    expect(battery.getAttribute('aria-expanded')).toBe('true');
-    expect(power.getAttribute('aria-expanded')).toBe('false');
-    expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
+    expect(window.location.hash).toBe('#/resultado?id=result-system&analisis=battery');
+    await vi.waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Carga de la batería'));
 
-    await click(battery);
-    expect(battery.getAttribute('aria-expanded')).toBe('false');
-    expect(host.querySelector('.result-analysis__panel')).toBeNull();
+    const back = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Volver al resultado'))!;
+    await click(back);
+    expect(window.location.hash).toBe('#/resultado?id=result-system');
+    await vi.waitFor(() => expect(host.querySelector('.result-overview')).not.toBeNull());
   });
 });
