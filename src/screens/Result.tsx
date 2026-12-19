@@ -484,14 +484,11 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
 
         <div className="result-analysis__options">
           {ANALYSIS_OPTIONS.map((option) => {
-            const expanded = analysisSection === option.id;
             return (
               <button
                 type="button"
                 key={option.id}
-                className={`result-analysis__option${expanded ? ' is-expanded' : ''}`}
-                aria-expanded={expanded}
-                aria-controls="result-analysis-panel"
+                className="result-analysis__option"
                 onClick={() => navigate(`/resultado?id=${system.id}&analisis=${option.id}`)}
               >
                 <span className="result-analysis__icon"><Icon name={option.icon} size={20} /></span>
