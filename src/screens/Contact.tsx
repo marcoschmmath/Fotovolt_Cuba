@@ -4,14 +4,14 @@ import { ScreenHeading } from '../ui/ScreenHeading';
 import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
 import { Button, Note, Toast, useClipboard } from '../ui/components';
 
-export function Contact() {
+export function Contact({ installationId }: { installationId?: string }) {
   const clipboard = useClipboard();
   const { state } = useApp();
   const [includeSimulationData, setIncludeSimulationData] = useState(true);
   const contact = PUBLIC_INSTALLER_CONTACT;
   const configured = phoneConfigured(contact.phone);
 
-  const installation = state.installations.find((item) => item.id === state.activeInstallationId) ?? null;
+  const installation = state.installations.find((item) => item.id === (installationId ?? state.activeInstallationId)) ?? null;
   const household = installation
     ? state.households.find((item) => item.id === installation.householdProfileId) ?? null
     : null;
