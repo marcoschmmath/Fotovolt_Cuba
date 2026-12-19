@@ -1,166 +1,317 @@
 <!doctype html>
-<html lang="es" data-theme="white">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
-    <meta name="color-scheme" content="light dark" />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem('fotovolt:theme:v1') === 'black' ? 'black' : 'white';
-          document.documentElement.dataset.theme = t;
-          var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.content = t === 'black' ? '#080d15' : '#ffffff';
-        } catch (e) {}
-      })();
-    </script>
-    <style>
-      :root, :root[data-theme="white"] {
-        color-scheme: light;
-        --init-bg: #ffffff;
-        --init-deep: #f5f7fa;
-        --init-surface: #ffffff;
-        --init-border: #cbd5e2;
-        --init-text: #17263c;
-        --init-muted: #4b5e76;
-        --init-primary: #204bb7;
-        --init-primary-ink: #ffffff;
-        --init-glow-one: rgba(32, 75, 183, .065);
-        --init-glow-two: rgba(39, 188, 231, .045);
-        --init-solar: #815013;
-      }
-      :root[data-theme="black"] {
-        color-scheme: dark;
-        --init-bg: #080d15;
-        --init-deep: #05080d;
-        --init-surface: #111d2a;
-        --init-border: #2d4359;
-        --init-text: #f3f6fa;
-        --init-muted: #b2c2d2;
-        --init-primary: #27bce7;
-        --init-primary-ink: #041521;
-        --init-glow-one: rgba(39, 188, 231, .10);
-        --init-glow-two: rgba(255, 200, 87, .055);
-        --init-solar: #ffc857;
-      }
-      html, body {
-        margin: 0;
-        background-color: var(--init-bg);
-        background-image:
-          radial-gradient(54rem 36rem at 0% 0%, var(--init-glow-one), transparent 72%),
-          radial-gradient(42rem 32rem at 100% 4%, var(--init-glow-two), transparent 70%);
-        background-attachment: fixed;
-        color: var(--init-text);
-      }
-      .initial { min-height: 100vh; font: 1rem/1.5 system-ui, sans-serif; }
-      .initial__header {
-        padding-top: env(safe-area-inset-top, 0px);
-        background: var(--init-deep);
-        border-bottom: 1px solid var(--init-border);
-      }
-      .initial__inner {
-        box-sizing: border-box;
-        max-width: 78rem;
-        margin: 0 auto;
-        padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
-      }
-      .initial__brand { display: flex; align-items: center; min-height: 3.5rem; gap: .65rem; }
-      .initial__mark {
-        display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: none;
-        border-radius: 9px; background: var(--init-surface); border: 1px solid var(--init-border); color: var(--init-solar);
-      }
-      .initial__mark svg { display: block; width: 1.25rem; height: 1.25rem; }
-      .initial__brand small { display: block; color: var(--init-muted); font-size: .75rem; }
-      .initial__content {
-        display: grid; justify-items: center; align-content: start; text-align: center;
-        gap: clamp(.55rem, 1.6vh, 1rem); padding-block: clamp(.75rem, 3.5vh, 2.5rem) .25rem;
-        min-height: calc(100vh - 3.5rem - 1px - env(safe-area-inset-top, 0px));
-        min-height: calc(100svh - 3.5rem - 1px - env(safe-area-inset-top, 0px));
-      }
-      .initial__content p { max-width: 48ch; margin: 0; color: var(--init-muted); }
-      .initial__content .initial__eyebrow {
-        font-size: .75rem; font-weight: 700; letter-spacing: .08em;
-        color: var(--init-primary);
-      }
-      .initial__content h1 {
-        max-width: 20ch; margin: 0; color: var(--init-text); text-wrap: balance;
-        font: 700 clamp(1.85rem, 4.2vw, 3.75rem)/1.06 system-ui, sans-serif; letter-spacing: -.04em;
-      }
-      .initial__cta {
-        display: inline-flex; align-items: center; gap: .5rem; box-sizing: border-box;
-        min-height: 3rem; padding: .6rem 1.15rem; border: 1px solid transparent;
-        border-radius: 12px; background: var(--init-primary); color: var(--init-primary-ink);
-        text-decoration: none; font-weight: 600; line-height: 1.25;
-      }
-      @media (min-width: 1024px) {
-        .initial__inner { padding-inline: 2rem; }
-        .initial__brand { min-height: 4rem; }
-        .initial__content {
-          min-height: calc(100vh - 4rem - 1px - env(safe-area-inset-top, 0px));
-          min-height: calc(100svh - 4rem - 1px - env(safe-area-inset-top, 0px));
-          font-size: 1.125rem;
-        }
-        .initial__cta { font-size: 1rem; }
-      }
-    </style>
-    <meta name="description" content="Calcula cuántos paneles solares y baterías necesitas para tu vivienda en Cuba. Simula apagones, compara opciones y contacta con el instalador." />
-    <meta name="google-site-verification" content="U5MumZ5-8vuKi4YRF66vB5VQLmRdEEc2Kllxz7nvJrk" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <title>Fotovolt Cuba | Calculadora de paneles solares pensada para Cuba</title>
+    <meta name="theme-color" content="#071a35" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="Encuentra el sistema fotovoltaico adecuado para tu vivienda en Cuba. Calcula tus necesidades, compara paneles, baterías e inversores y comprueba un kit antes de comprar." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://fotovolt-cuba.pages.dev/" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="preload" as="image" href="/images/solar-home-hero.webp" fetchpriority="high" />
+    <title>Fotovolt Cuba | Energía solar pensada para tu hogar</title>
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CU" />
     <meta property="og:site_name" content="Fotovolt Cuba" />
-    <meta property="og:title" content="Fotovolt Cuba | Calculadora de paneles solares pensada para Cuba" />
-    <meta property="og:description" content="Calcula paneles, baterías e inversor para tu casa y comprueba si aguantan los apagones." />
+    <meta property="og:title" content="Que los apagones no apaguen tu vida | Fotovolt Cuba" />
+    <meta property="og:description" content="Calcula qué sistema solar necesita tu casa y comprueba si un kit es adecuado para tu consumo." />
     <meta property="og:url" content="https://fotovolt-cuba.pages.dev/" />
     <meta property="og:image" content="https://fotovolt-cuba.pages.dev/images/solar-home-hero.webp" />
     <meta property="og:image:width" content="1456" />
     <meta property="og:image:height" content="720" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      @font-face{font-family:Space Grotesk;src:url('/fonts/space-grotesk.woff2') format('woff2');font-display:swap}
+      @font-face{font-family:Instrument Serif;src:url('/fonts/instrument-serif-regular.woff2') format('woff2');font-display:swap}
+      :root{font-family:'Space Grotesk',system-ui,sans-serif;color:#10233f;background:#fff;font-synthesis:none;text-rendering:optimizeLegibility;scroll-behavior:smooth;--navy:#071a35;--blue:#2456ce;--cyan:#7bd7ee;--ink:#10233f;--muted:#5e6d83;--line:#dce5f0;--wash:#f3f7fc;--white:#fff}
+      *{box-sizing:border-box}
+      body{margin:0;min-width:320px}
+      a{color:inherit}
+      .skip{position:absolute;left:1rem;top:-5rem;z-index:20;background:#fff;padding:.8rem 1rem;border-radius:10px;color:var(--navy)}.skip:focus{top:1rem}
+      .wrap{width:min(1160px,calc(100% - 40px));margin-inline:auto}
+      .site-header{position:absolute;z-index:5;inset:0 0 auto;color:#fff;border-bottom:1px solid rgba(255,255,255,.16)}
+      .header-inner{height:82px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+      .brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;font-weight:700;letter-spacing:-.035em;font-size:1.1rem}
+      .brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);color:#a5e9fa}
+      .brand-mark svg{width:21px;height:21px}
+      .brand small{display:block;font-size:.65rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#c2d1e4;margin-top:1px}
+      .main-nav{display:flex;align-items:center;gap:30px;font-size:.88rem;color:#e1e9f4}
+      .main-nav a{text-decoration:none;transition:color .2s}.main-nav a:hover{color:#9ce9fa}
+      .header-cta,.button{display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font:600 .92rem 'Space Grotesk',sans-serif;border-radius:12px;min-height:48px;padding:0 20px;transition:transform .2s,background .2s,box-shadow .2s}
+      .header-cta{color:var(--navy);background:#fff}.header-cta:hover,.button:hover{transform:translateY(-2px)}
+      .menu-toggle{display:none;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;width:42px;height:42px;font-size:1.2rem}
+      .hero{position:relative;isolation:isolate;min-height:720px;display:flex;align-items:center;color:#fff;background:#071a35;overflow:hidden}
+      .hero:before{content:"";position:absolute;z-index:-2;inset:0;background:url('/images/solar-home-hero.webp') center 48%/cover no-repeat;transform:scale(1.015)}
+      .hero:after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,rgba(5,18,39,.96) 0%,rgba(7,26,53,.87) 43%,rgba(7,26,53,.32) 100%),linear-gradient(0deg,rgba(5,18,39,.52),transparent 45%)}
+      .hero-content{padding-top:118px;padding-bottom:74px;max-width:1160px;width:min(1160px,calc(100% - 40px));margin-inline:auto}
+      .eyebrow{display:inline-flex;align-items:center;gap:10px;color:#a4e9f7;font-size:.74rem;letter-spacing:.16em;font-weight:700;text-transform:uppercase}
+      .eyebrow:before{content:"";width:26px;height:1px;background:#70d9ee}
+      h1,h2,h3,p{margin-top:0}
+      .hero h1{font-size:clamp(3.1rem,7vw,5.9rem);line-height:.99;letter-spacing:-.065em;max-width:780px;margin:24px 0 24px;font-weight:600;text-wrap:balance}
+      .hero h1 em{font-family:'Instrument Serif',Georgia,serif;font-weight:400;color:#8be1f3;letter-spacing:-.025em}
+      .hero-copy{max-width:580px;color:#d4dfed;font-size:clamp(1rem,1.55vw,1.16rem);line-height:1.75;margin-bottom:32px}
+      .hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+      .button-primary{background:#fff;color:#0a2142;box-shadow:0 12px 30px rgba(0,0,0,.15)}
+      .button-primary:hover{background:#eaf8fc;box-shadow:0 16px 34px rgba(0,0,0,.22)}
+      .button-ghost{color:#fff;border:1px solid rgba(255,255,255,.42);background:rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+      .button-ghost:hover{background:rgba(255,255,255,.16)}
+      .hero-proof{display:flex;flex-wrap:wrap;gap:18px 26px;margin-top:34px;color:#d6e1ef;font-size:.82rem}
+      .hero-proof span{display:inline-flex;align-items:center;gap:8px}.check{color:#8ce2f1;font-weight:700}
+      .hero-note{margin-top:14px;color:#9eb1c9;font-size:.74rem}
+      .trust-strip{background:#fff;border-bottom:1px solid var(--line)}
+      .trust-inner{min-height:92px;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;gap:22px}
+      .trust-item{display:flex;align-items:center;justify-content:center;gap:12px;color:#344962;font-size:.85rem;font-weight:600}
+      .trust-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#eef5ff;color:#2456ce;font-size:1.1rem}
+      .section{padding:105px 0}
+      .section-soft{background:var(--wash)}
+      .section-head{max-width:720px;margin:0 auto 50px;text-align:center}
+      .section-kicker{color:var(--blue);font-size:.73rem;letter-spacing:.16em;font-weight:700;text-transform:uppercase;margin-bottom:14px}
+      h2{font-size:clamp(2.25rem,4vw,3.6rem);letter-spacing:-.055em;line-height:1.08;color:var(--navy);font-weight:600;margin-bottom:18px;text-wrap:balance}
+      .section-head p{color:var(--muted);font-size:1.04rem;line-height:1.75;margin:0}
+      .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+      .step-card{position:relative;padding:30px 28px 32px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 28px rgba(20,54,95,.035)}
+      .step-number{display:inline-grid;place-items:center;width:43px;height:43px;border-radius:14px;background:#eaf2ff;color:#214fc0;font-size:.9rem;font-weight:700;margin-bottom:25px}
+      .step-card h3{font-size:1.18rem;letter-spacing:-.025em;margin-bottom:10px;color:var(--navy)}
+      .step-card p{font-size:.91rem;line-height:1.7;color:var(--muted);margin:0}
+      .split{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}
+      .split-copy .section-kicker{margin-bottom:16px}
+      .split-copy h2{max-width:550px}
+      .split-copy>p{font-size:1rem;line-height:1.8;color:var(--muted);max-width:560px}
+      .feature-list{list-style:none;padding:0;margin:27px 0 30px;display:grid;gap:16px}
+      .feature-list li{display:flex;gap:12px;align-items:flex-start;color:#2b415d;font-size:.94rem;line-height:1.6}
+      .feature-list b{display:block;color:var(--navy);margin-bottom:2px}
+      .feature-mark{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:#e6f4fb;color:#1b67a3;font-size:.8rem;font-weight:700}
+      .split-visual{position:relative;min-height:500px;border-radius:28px;overflow:hidden;background:#0b274d;box-shadow:0 22px 55px rgba(13,40,76,.15)}
+      .split-visual img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+      .visual-caption{position:absolute;left:22px;right:22px;bottom:22px;padding:20px 22px;border:1px solid rgba(255,255,255,.2);border-radius:17px;background:rgba(5,23,48,.82);backdrop-filter:blur(12px);color:#fff}
+      .visual-caption strong{display:block;font-size:1.04rem;margin-bottom:4px}.visual-caption span{font-size:.83rem;color:#cad8e8;line-height:1.55}
+      .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+      .level-card{padding:27px;border:1px solid var(--line);border-radius:18px;background:#fff}
+      .level-card .level-tag{font-size:.7rem;font-weight:700;letter-spacing:.12em;color:var(--blue);text-transform:uppercase}
+      .level-card h3{margin:10px 0 9px;color:var(--navy);font-size:1.17rem}
+      .level-card p{color:var(--muted);font-size:.9rem;line-height:1.7;margin:0}
+      .level-card:first-child{border-top:3px solid #5a90e8}.level-card:nth-child(2){border-top:3px solid #3984c8}.level-card:nth-child(3){border-top:3px solid #1f5bba}
+      .offer-band{background:linear-gradient(115deg,#0a2347,#123b73);color:#fff;padding:58px 0}
+      .offer-inner{display:flex;align-items:center;justify-content:space-between;gap:28px}
+      .offer-inner .eyebrow{font-size:.68rem}.offer-inner h2{color:#fff;font-size:clamp(1.8rem,3.5vw,2.75rem);margin:11px 0 9px}.offer-inner p{color:#c5d5e9;margin:0;line-height:1.6;max-width:620px;font-size:.92rem}
+      .offer-inner .button{flex:none}
+      .faq-grid{max-width:850px;margin:0 auto;border-top:1px solid var(--line)}
+      details{border-bottom:1px solid var(--line);padding:21px 2px}
+      summary{cursor:pointer;list-style:none;font-weight:600;color:var(--navy);display:flex;justify-content:space-between;gap:20px;align-items:center}
+      summary::-webkit-details-marker{display:none}
+      summary:after{content:"+";font-size:1.35rem;color:var(--blue);font-weight:400}
+      details[open] summary:after{content:"−"}
+      details p{margin:13px 38px 0 0;color:var(--muted);font-size:.92rem;line-height:1.75}
+      .final-cta{padding:100px 0;text-align:center;background:linear-gradient(180deg,#f4f8fd,#eaf3fb)}
+      .final-cta h2{max-width:740px;margin:0 auto 17px}
+      .final-cta p{max-width:620px;margin:0 auto 28px;color:var(--muted);line-height:1.75}
+      .final-cta .button-primary{background:var(--blue);color:#fff;box-shadow:0 12px 24px rgba(36,86,206,.22)}
+      .final-cta .button-primary:hover{background:#1b46b0}
+      footer{background:#06162d;color:#d5dfed;padding:48px 0 25px}
+      .footer-main{display:flex;justify-content:space-between;gap:36px;padding-bottom:38px}
+      .footer-brand{max-width:360px}.footer-brand p{color:#9fb1c9;line-height:1.7;font-size:.85rem;margin:15px 0 0}
+      .footer-links{display:flex;gap:65px}.footer-links strong{display:block;color:#fff;font-size:.82rem;margin-bottom:14px}.footer-links a{display:block;text-decoration:none;color:#aebfd4;font-size:.83rem;margin:10px 0}.footer-links a:hover{color:#8be1f3}
+      .footer-bottom{border-top:1px solid rgba(255,255,255,.13);padding-top:20px;display:flex;justify-content:space-between;gap:20px;color:#8195b0;font-size:.74rem}
+      @media(max-width:800px){.header-inner{height:72px}.main-nav{display:none;position:absolute;top:72px;left:20px;right:20px;padding:18px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:#0b2346;flex-direction:column;align-items:stretch;gap:0}.main-nav.is-open{display:flex}.main-nav a{padding:12px 5px}.menu-toggle{display:block}.header-cta{min-height:42px;padding:0 14px;font-size:.8rem}.hero{min-height:760px;align-items:flex-end}.hero:after{background:linear-gradient(90deg,rgba(5,18,39,.88),rgba(7,26,53,.55)),linear-gradient(0deg,rgba(5,18,39,.91),rgba(5,18,39,.08) 85%)}.hero-content{padding-top:145px;padding-bottom:54px}.hero h1{font-size:clamp(3rem,11vw,4.8rem)}.hero-copy{font-size:1rem}.trust-inner{grid-template-columns:1fr;gap:0;padding:13px 0}.trust-item{justify-content:flex-start;padding:10px 4px}.trust-icon{width:34px;height:34px}.section{padding:76px 0}.section-head{margin-bottom:34px}.steps,.levels{grid-template-columns:1fr}.step-card{padding:25px}.step-number{margin-bottom:18px}.split{grid-template-columns:1fr;gap:35px}.split-visual{min-height:380px;order:2}.offer-inner{align-items:flex-start;flex-direction:column}.offer-inner .button{width:100%}.footer-main{flex-direction:column}.footer-links{gap:42px}.footer-bottom{flex-direction:column}.hero-proof{gap:12px 18px}}
+      @media(max-width:420px){.wrap,.hero-content{width:min(100% - 32px,1160px)}.brand{font-size:1rem}.brand small{font-size:.58rem}.brand-mark{width:35px;height:35px}.header-cta{font-size:.76rem;padding:0 11px}.hero h1{font-size:2.9rem}.hero-actions{align-items:stretch;flex-direction:column}.hero-actions .button{width:100%}.hero-proof{display:grid;gap:10px}.section{padding:65px 0}.split-visual{min-height:320px}.footer-links{gap:25px}}
+      @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+    </style>
+    <script>
+      // Compatibilidad con enlaces históricos que apuntaban a la app en la raíz.
+      (function () {
+        if (location.hash && /^#\\//.test(location.hash)) {
+          location.replace('/app/' + location.hash + location.search);
+        }
+      })();
+    </script>
     <script type="application/ld+json">
       {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Fotovolt Cuba",
-        "url": "https://fotovolt-cuba.pages.dev/",
-        "inLanguage": "es",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Web",
-        "description": "Calculadora de paneles solares, baterías e inversores para viviendas en Cuba.",
-        "provider": { "@type": "Person", "name": "Marcos Chávez Mesa", "jobTitle": "Instalador de sistemas fotovoltaicos", "address": { "@type": "PostalAddress", "addressLocality": "La Habana", "addressCountry": "CU" } }
+        "@context":"https://schema.org",
+        "@type":"WebSite",
+        "name":"Fotovolt Cuba",
+        "url":"https://fotovolt-cuba.pages.dev/",
+        "inLanguage":"es-CU",
+        "description":"Orientación y simulación de sistemas fotovoltaicos residenciales para viviendas en Cuba."
       }
     </script>
   </head>
   <body>
-    <div id="root">
-      <!-- Contenido legible antes de React, también disponible sin JavaScript. -->
-      <div class="initial">
-        <header class="initial__header">
-          <div class="initial__inner initial__brand">
-            <span class="initial__mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19" />
-              </svg>
-            </span>
-            <span><strong>Fotovolt Cuba</strong><small>Simulador fotovoltaico residencial</small></span>
-          </div>
-        </header>
-        <main class="initial__inner initial__content">
-          <p class="initial__eyebrow">SIMULADOR FOTOVOLTAICO RESIDENCIAL EN CUBA</p>
-          <h1>¿Qué sistema solar necesita tu casa?</h1>
-          <p>Calcula la autonomía ante apagones y dimensiona los paneles, las baterías y el inversor para tu vivienda.</p>
-          <a class="initial__cta" href="#/hogar">Comenzar</a>
-          <noscript>Necesitas JavaScript para usar la calculadora de Fotovolt Cuba.</noscript>
-        </main>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="/" aria-label="Fotovolt Cuba, inicio">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg></span>
+          <span>Fotovolt Cuba<small>Energía para tu hogar</small></span>
+        </a>
+        <nav class="main-nav" id="main-nav" aria-label="Navegación principal">
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#soluciones">Qué puedes comprobar</a>
+          <a href="#preguntas">Preguntas frecuentes</a>
+        </nav>
+        <div style="display:flex;align-items:center;gap:10px">
+          <a class="header-cta" href="/app/#/necesidades">Entrar al simulador <span aria-hidden="true">↗</span></a>
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="main-nav">☰</button>
+        </div>
       </div>
-    </div>
-    <script type="module" src="/src/main.tsx"></script>
+    </header>
+
+    <main id="contenido">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-content">
+          <span class="eyebrow">Energía solar pensada para Cuba</span>
+          <h1 id="hero-title">Que los apagones no apaguen <em>tu vida.</em></h1>
+          <p class="hero-copy">Descubre qué sistema fotovoltaico necesita tu casa. Define lo que quieres mantener encendido, compara configuraciones y comprueba un kit antes de tomar una decisión.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="/app/#/necesidades">Calcular mi sistema <span aria-hidden="true">→</span></a>
+            <a class="button button-ghost" href="/app/#/oferta">Ya tengo una oferta <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-proof" aria-label="Ventajas del simulador">
+            <span><b class="check">✓</b> Diseñado para los apagones</span>
+            <span><b class="check">✓</b> Paneles, baterías e inversores</span>
+            <span><b class="check">✓</b> Comprueba antes de comprar</span>
+          </div>
+          <p class="hero-note">Empieza con una estimación y ajusta los datos de tu vivienda cuando los conozcas.</p>
+        </div>
+      </section>
+
+      <section class="trust-strip" aria-label="Qué puedes hacer">
+        <div class="wrap trust-inner">
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true">⌂</span><span>Parte de las necesidades de tu hogar</span></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true">◈</span><span>Compara configuraciones de equipos</span></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true">✓</span><span>Revisa la compatibilidad de un kit</span></div>
+        </div>
+      </section>
+
+      <section class="section" id="como-funciona">
+        <div class="wrap">
+          <div class="section-head">
+            <div class="section-kicker">Un proceso más claro</div>
+            <h2>Antes de comprar, entiende qué necesita tu casa.</h2>
+            <p>No tienes que llegar con todos los datos técnicos. Empieza por tus necesidades y avanza paso a paso hacia una configuración que puedas revisar.</p>
+          </div>
+          <div class="steps">
+            <article class="step-card">
+              <span class="step-number">01</span>
+              <h3>Define tus prioridades</h3>
+              <p>Indica qué equipos necesitas mantener funcionando: desde los esenciales hasta una parte mayor de la vivienda.</p>
+            </article>
+            <article class="step-card">
+              <span class="step-number">02</span>
+              <h3>Explora opciones de kits</h3>
+              <p>Consulta alternativas con paneles, baterías e inversores, y revisa cómo se ajustan a las necesidades declaradas.</p>
+            </article>
+            <article class="step-card">
+              <span class="step-number">03</span>
+              <h3>Comprueba antes de decidir</h3>
+              <p>Revisa una configuración concreta, identifica posibles incompatibilidades y comparte los datos con el instalador.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-soft" id="soluciones">
+        <div class="wrap split">
+          <div class="split-copy">
+            <div class="section-kicker">No todos los hogares son iguales</div>
+            <h2>Tu sistema debe responder a tu forma de vivir.</h2>
+            <p>Una nevera y algunas luces no plantean las mismas necesidades que una vivienda que también quiere usar aire acondicionado, bomba de agua o equipos de cocina.</p>
+            <ul class="feature-list">
+              <li><span class="feature-mark">✓</span><span><b>Empieza por lo importante</b>Selecciona un nivel de cobertura como punto de partida, sin perder la posibilidad de personalizar tus equipos.</span></li>
+              <li><span class="feature-mark">✓</span><span><b>Ten en cuenta el conjunto</b>La batería, el inversor y los paneles cumplen funciones distintas y deben evaluarse en conjunto.</span></li>
+              <li><span class="feature-mark">✓</span><span><b>Revisa los datos reales</b>Las estimaciones iniciales orientan; las fichas y consumos confirmados permiten una comprobación más fiable.</span></li>
+            </ul>
+            <a class="button button-primary" style="background:#2456ce;color:#fff" href="/app/#/necesidades">Empezar mi cálculo <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="split-visual">
+            <img src="/images/solar-home-hero.webp" alt="Vivienda con una instalación fotovoltaica en el tejado" loading="lazy" width="1456" height="720" />
+            <div class="visual-caption"><strong>Una decisión informada empieza por tus necesidades.</strong><span>Compara alternativas y comprueba sus límites antes de comprar o instalar.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <div class="section-head">
+            <div class="section-kicker">Empieza por tu nivel de consumo</div>
+            <h2>Desde lo esencial hasta una mayor cobertura.</h2>
+            <p>Elige un perfil inicial que se acerque a tu objetivo. Después podrás revisar y editar los equipos de tu vivienda.</p>
+          </div>
+          <div class="levels">
+            <article class="level-card"><span class="level-tag">Nivel 01</span><h3>Lo esencial</h3><p>Prioriza nevera, ventiladores, iluminación, teléfonos y conexión a internet.</p></article>
+            <article class="level-card"><span class="level-tag">Nivel 02</span><h3>Más comodidad</h3><p>Añade equipos de uso habitual como televisión, ordenador y cocina eléctrica según tus necesidades.</p></article>
+            <article class="level-card"><span class="level-tag">Nivel 03</span><h3>Casi toda la casa</h3><p>Considera también cargas de mayor demanda, como climatización, bomba de agua y lavadora.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="offer-band">
+        <div class="wrap offer-inner">
+          <div>
+            <span class="eyebrow">¿Ya estás valorando un kit?</span>
+            <h2>No compres a ciegas.</h2>
+            <p>Introduce los equipos de una oferta y revisa si la configuración encaja con las necesidades que quieres cubrir.</p>
+          </div>
+          <a class="button button-primary" href="/app/#/oferta">Comprobar mi oferta <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="section" id="preguntas">
+        <div class="wrap">
+          <div class="section-head">
+            <div class="section-kicker">Resolvemos tus dudas</div>
+            <h2>Preguntas frecuentes</h2>
+            <p>Lo que conviene saber antes de empezar a dimensionar una instalación.</p>
+          </div>
+          <div class="faq-grid">
+            <details><summary>¿Necesito conocer el consumo exacto de mi vivienda?</summary><p>No para empezar. Puedes utilizar un perfil orientativo y editar después los equipos que conoces. Cuanto más precisos sean los datos, más útil será la comprobación.</p></details>
+            <details><summary>¿Puedo revisar un kit que ya me ofrecieron?</summary><p>Sí. Entra en «Ya tengo una oferta» para introducir los componentes de una configuración que estás valorando y comprobarla con tus necesidades.</p></details>
+            <details><summary>¿El resultado garantiza que mi instalación funcionará en cualquier situación?</summary><p>No. La simulación es una herramienta de orientación y comprobación basada en los datos introducidos. Antes de comprar o instalar, hay que confirmar las fichas técnicas, las condiciones reales del sitio y el diseño eléctrico con un profesional.</p></details>
+            <details><summary>¿Puedo cambiar los equipos después de obtener una recomendación?</summary><p>Sí. Puedes revisar los equipos de la vivienda y volver a comprobar una configuración con las cargas que hayas seleccionado.</p></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="final-cta">
+        <div class="wrap">
+          <div class="section-kicker">Tu próxima decisión, con más claridad</div>
+          <h2>Empieza por tu casa. Nosotros te ayudamos a ordenar las opciones.</h2>
+          <p>Dedica unos minutos a definir qué necesitas mantener encendido y explora configuraciones antes de comprometer tu inversión.</p>
+          <a class="button button-primary" href="/app/#/necesidades">Calcular mi sistema solar <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <div class="footer-main">
+          <div class="footer-brand">
+            <a class="brand" href="/" aria-label="Fotovolt Cuba, inicio"><span class="brand-mark" aria-hidden="true">☼</span><span>Fotovolt Cuba<small>Energía para tu hogar</small></span></a>
+            <p>Una forma más clara de explorar sistemas fotovoltaicos para viviendas en Cuba. Compara, revisa y pregunta antes de decidir.</p>
+          </div>
+          <div class="footer-links">
+            <div><strong>Explora</strong><a href="/app/#/necesidades">Calcular mi sistema</a><a href="/app/#/oferta">Comprobar una oferta</a><a href="/app/#/equipos">Catálogo de equipos</a></div>
+            <div><strong>Contacto</strong><a href="/app/#/contacto">Hablar con el instalador</a><a href="#preguntas">Preguntas frecuentes</a></div>
+          </div>
+        </div>
+        <div class="footer-bottom"><span>© <span id="year">2026</span> Fotovolt Cuba. Todos los derechos reservados.</span><span>La información de la simulación no sustituye una evaluación técnica in situ.</span></div>
+      </div>
+    </footer>
+    <script>
+      const toggle = document.getElementById('menu-toggle');
+      const nav = document.getElementById('main-nav');
+      toggle?.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+        nav?.classList.toggle('is-open', open);
+      });
+      nav?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+        nav.classList.remove('is-open');
+        toggle?.setAttribute('aria-expanded', 'false');
+      }));
+      const year = document.getElementById('year');
+      if (year) year.textContent = String(new Date().getFullYear());
+    </script>
   </body>
 </html>
