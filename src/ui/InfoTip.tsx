@@ -8,8 +8,7 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
   align?: 'start' | 'end';
 }) {
   const [open, setOpen] = useState(false);
-  const [side, setSide] = useState<'start' | 'end'>(align);
-  const [vertical, setVertical] = useState<'top' | 'bottom'>('bottom');
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const id = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
@@ -20,25 +19,31 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
       const anchor = rootRef.current?.getBoundingClientRect();
       const panel = panelRef.current;
       if (!anchor || !panel) return;
-      const width = panel.offsetWidth;
-      const height = panel.offsetHeight;
       const margin = 12;
+      const gap = 8;
+      const width = panel.getBoundingClientRect().width;
+      const height = panel.getBoundingClientRect().height;
       const navHeight = document.querySelector('.bottom-nav')?.getBoundingClientRect().height ?? 0;
       const visibleBottom = window.innerHeight - navHeight - margin;
-      const fitsBelow = anchor.bottom + height + margin <= visibleBottom;
-      const fitsAbove = anchor.top - height - margin >= margin;
-      setVertical(!fitsBelow && fitsAbove ? 'top' : 'bottom');
-      const fitsStart = anchor.left + width <= window.innerWidth - margin;
-      const fitsEnd = anchor.right - width >= margin;
-      let next: 'start' | 'end' = align;
-      if (next === 'start' && !fitsStart && fitsEnd) next = 'end';
-      else if (next === 'end' && !fitsEnd && fitsStart) next = 'start';
-      else if (!fitsStart && !fitsEnd) next = anchor.left > window.innerWidth / 2 ? 'end' : 'start';
-      setSide(next);
+      const desiredLeft = align === 'end' ? anchor.right - width : anchor.left;
+      const left = Math.max(margin, Math.min(window.innerWidth - width - margin, desiredLeft));
+      const fitsBelow = anchor.bottom + height + gap <= visibleBottom;
+      const fitsAbove = anchor.top - height - gap >= margin;
+      const desiredTop = fitsBelow
+        ? anchor.bottom + gap
+        : fitsAbove
+          ? anchor.top - height - gap
+          : Math.min(anchor.bottom + gap, visibleBottom - height);
+      const top = Math.max(margin, Math.min(visibleBottom - height, desiredTop));
+      setPosition({ left, top });
     };
     place();
     window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
   }, [open, align]);
 
   useEffect(() => {
@@ -58,7 +63,7 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
   }, [open]);
 
   return (
-    <span className={`info-tip info-tip--${side} info-tip--${vertical}`} ref={rootRef}>
+    <span className="info-tip" ref={rootRef}>
       <button
         type="button"
         className="info-tip__btn"
@@ -67,14 +72,12 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
         aria-expanded={open}
         aria-controls={id}
         onClick={() => {
-          setSide(align);
-          setVertical('bottom');
           setOpen((value) => !value);
         }}
       >
         <Icon name="info" size={15} />
       </button>
-      <span className="info-tip__panel" id={id} role="note" ref={panelRef} hidden={!open}>
+      <span className="info-tip__panel" id={id} role="note" ref={panelRef} style={position ?? undefined} hidden={!open}>
         {children}
       </span>
     </span>
