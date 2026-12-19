@@ -2,7 +2,7 @@
  * Retira el service worker antiguo que tenía alcance sobre todo el dominio.
  * La aplicación nueva registra su propio worker aislado en /app/.
  */
-const PREFIX = \`solar-cuba:\${self.registration.scope}:\`;
+const PREFIX = `solar-cuba:${self.registration.scope}:`;
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
 });
