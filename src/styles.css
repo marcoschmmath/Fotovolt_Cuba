@@ -102,15 +102,15 @@
   --color-battery: var(--storage);
   --color-danger: var(--demand);
   --solar-line: var(--solar-text);
-  --ambient-one: rgba(32, 75, 183, .105);
-  --ambient-two: rgba(39, 188, 231, .075);
+  --ambient-one: rgba(32, 75, 183, .18);
+  --ambient-two: rgba(39, 188, 231, .16);
   color-scheme: light;
 }
 
 :root[data-theme="black"] {
   --solar-line: var(--solar);
-  --ambient-one: rgba(39, 188, 231, .10);
-  --ambient-two: rgba(255, 200, 87, .055);
+  --ambient-one: rgba(39, 188, 231, .22);
+  --ambient-two: rgba(32, 75, 183, .14);
   color-scheme: dark;
   --background: #080d15;
   --background-deep: #05080d;
@@ -163,11 +163,12 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
-  background-color: var(--background);
+  background-color: var(--background-deep);
   background-image:
-    radial-gradient(54rem 36rem at 0% 0%, var(--ambient-one), transparent 72%),
-    radial-gradient(42rem 32rem at 100% 4%, var(--ambient-two), transparent 70%),
-    linear-gradient(180deg, var(--background) 0%, var(--background-deep) 100%);
+    radial-gradient(58rem 42rem at 100% 100%, var(--ambient-one), transparent 68%),
+    radial-gradient(46rem 36rem at 88% 74%, var(--ambient-two), transparent 72%),
+    radial-gradient(52rem 38rem at 0% 0%, color-mix(in srgb, var(--background) 96%, transparent), transparent 64%),
+    linear-gradient(155deg, var(--background) 0%, var(--background-deep) 48%, color-mix(in srgb, var(--grid) 14%, var(--background-deep)) 100%);
   background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-body);
