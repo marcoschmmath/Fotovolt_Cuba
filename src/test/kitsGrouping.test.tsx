@@ -242,14 +242,14 @@ describe('tarjetas de kits recomendados', () => {
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(window.location.hash).toContain('&analisis=power');
-      await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Potencia y demanda'));
+      await waitFor(() => host.querySelector('.result-analysis-screen h1')?.textContent === 'Potencia y demanda');
       expect(host.querySelector('.result-analysis__option')).toBeNull();
 
       act(() => {
         host.querySelector<HTMLButtonElement>('[aria-label="Volver"]')!.click();
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
-      await waitFor(() => expect(host.querySelector('.result-analysis__option')).not.toBeNull());
+      await waitFor(() => host.querySelector('.result-analysis__option') !== null);
       const loadsSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
         .find((button) => button.textContent?.includes('Picos y arranques'));
       expect(loadsSection).toBeDefined();
@@ -258,7 +258,7 @@ describe('tarjetas de kits recomendados', () => {
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(window.location.hash).toContain('&analisis=loads');
-      await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Picos y arranques'));
+      await waitFor(() => host.querySelector('.result-analysis-screen h1')?.textContent === 'Picos y arranques');
       expect(host.textContent).toContain('Con márgenes de arranque');
       expect(host.querySelector('.result-analysis__option')).toBeNull();
 
@@ -270,7 +270,7 @@ describe('tarjetas de kits recomendados', () => {
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(window.location.hash).toContain('&analisis=battery');
-      await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Carga de la batería'));
+      await waitFor(() => host.querySelector('.result-analysis-screen h1')?.textContent === 'Carga de la batería');
       expect(host.querySelector('.result-analysis__option')).toBeNull();
     } finally {
       vi.unstubAllGlobals();
