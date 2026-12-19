@@ -9,6 +9,7 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
 }) {
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<'start' | 'end'>(align);
+  const [vertical, setVertical] = useState<'top' | 'bottom'>('bottom');
   const id = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
@@ -20,7 +21,13 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
       const panel = panelRef.current;
       if (!anchor || !panel) return;
       const width = panel.offsetWidth;
+      const height = panel.offsetHeight;
       const margin = 12;
+      const navHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 0;
+      const visibleBottom = window.innerHeight - navHeight - margin;
+      const fitsBelow = anchor.bottom + height + margin <= visibleBottom;
+      const fitsAbove = anchor.top - height - margin >= margin;
+      setVertical(!fitsBelow && fitsAbove ? 'top' : 'bottom');
       const fitsStart = anchor.left + width <= window.innerWidth - margin;
       const fitsEnd = anchor.right - width >= margin;
       let next: 'start' | 'end' = align;
@@ -51,7 +58,7 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
   }, [open]);
 
   return (
-    <span className={`info-tip info-tip--${side}`} ref={rootRef}>
+    <span className={`info-tip info-tip--${side} info-tip--${vertical}`} ref={rootRef}>
       <button
         type="button"
         className="info-tip__btn"
@@ -61,6 +68,7 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
         aria-controls={id}
         onClick={() => {
           setSide(align);
+          setVertical('bottom');
           setOpen((value) => !value);
         }}
       >
