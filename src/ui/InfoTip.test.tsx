@@ -44,6 +44,8 @@ describe('InfoTip', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(panel.hidden).toBe(false);
     expect(panel.textContent).toContain('Explicación');
+    expect(Number.parseFloat(panel.style.left)).toBeGreaterThanOrEqual(12);
+    expect(Number.parseFloat(panel.style.top)).toBeGreaterThanOrEqual(12);
     act(() => button.click());
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(panel.hidden).toBe(true);
