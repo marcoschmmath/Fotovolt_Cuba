@@ -43,7 +43,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
       panel,
       cantidad_baterias: installation.batteryCount,
       bateria: battery,
-      inversor,
+      inversor: inverter,
       configuracion_completa: installation,
       parametros_simulacion: installation.params,
       nivel_recomendado: installation.recommendationTier ?? null,
