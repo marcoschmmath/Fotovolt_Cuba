@@ -16,18 +16,20 @@ Los datos locales del navegador y los de la APK son almacenamientos separados. L
 
 ## Requisitos
 
-- Bun, utilizado por este repositorio.
+- Bun, utilizado por este repositorio para instalar dependencias y compilar el frontend.
+- Node.js 22 o posterior, requerido por la CLI oficial de Capacitor 8. Bun sigue siendo el gestor del proyecto; la CLI se ejecuta mediante su shebang de Node.
 - Android Studio 2025.2.1 o posterior.
 - Android SDK con una plataforma API 24 o superior y Android SDK Build-Tools.
 - Un teléfono Android o un emulador para probar la instalación.
 
-Se fija Capacitor 8.7.1 para mantener compatibilidad con Android 7 (API 24). Capacitor 8 requiere Android Studio 2025.2.1 como mínimo. Android Studio instala su propio JDK.
+Se fija Capacitor 8.7.1 para mantener compatibilidad con Android 7 (API 24). Capacitor 8 requiere Node.js 22 o posterior y Android Studio 2025.2.1 como mínimo. Android Studio instala su propio JDK. En CachyOS/Arch, Android Studio puede instalarse desde AUR con el paquete `android-studio`; el asistente de Android Studio instala el SDK en `~/Android/Sdk` de forma predeterminada.
 
 ## Primera configuración
 
 Desde la raíz del repositorio:
 
 ```bash
+node --version   # debe ser v22 o superior
 bun install --frozen-lockfile
 bun run android:setup
 ```

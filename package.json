@@ -11,10 +11,10 @@
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
     "test:watch": "vitest",
     "build:android": "tsc -b && vite build --mode android",
-    "android:setup": "bun add @capacitor/core@8.7.1 @capacitor/android@8.7.1 && bun add -d @capacitor/cli@8.7.1 && bunx --bun cap add android",
-    "android:sync": "bun run build:android && bunx --bun cap sync android",
+    "android:setup": "bun add @capacitor/core@8.7.1 @capacitor/android@8.7.1 && bun add -d @capacitor/cli@8.7.1 && bunx cap add android",
+    "android:sync": "bun run build:android && bunx cap sync android",
     "android:debug": "bun run android:sync && cd android && ./gradlew assembleDebug",
-    "android:open": "bunx --bun cap open android"
+    "android:open": "bunx cap open android"
   },
   "dependencies": {
     "react": "^18.3.1",
