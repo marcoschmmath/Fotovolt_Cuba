@@ -35,7 +35,6 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
     return { tone: 'warn', title: 'Falta confirmar el funcionamiento combinado con la red', text: 'Hay que confirmar que el inversor permita alimentar las cargas desde la red y el inversor al mismo tiempo.' };
   }
   if (
-    status === 'partial' &&
     outcome.diagnostics.length > 0 &&
     outcome.diagnostics.every(({ code }) => code === POWER_ESTIMATE_UNVERIFIED)
   ) {
