@@ -1292,3 +1292,67 @@ img { max-width: 100%; }
 .needs-page__title { display: flex; align-items: flex-start; gap: .6rem; }
 .needs-page__title h1 { flex: 0 1 auto; }
 .needs-page__title .info-tip { margin-top: .4rem; }
+
+
+/* Navegación móvil inspirada en Telegram: superficie propia y selección suave. */
+.bottom-nav {
+  height: var(--nav-h);
+  padding-block: .38rem calc(.38rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -6px 24px color-mix(in srgb, var(--shadow-color) 45%, transparent);
+}
+.bottom-nav__item {
+  gap: .18rem;
+  min-height: 3.15rem;
+  border-radius: 14px;
+  color: var(--muted);
+  transition: background-color .16s ease, color .16s ease;
+}
+.bottom-nav__item svg { width: 1.45rem; height: 1.45rem; }
+.bottom-nav__item.is-active {
+  background: color-mix(in srgb, var(--primary) 15%, var(--surface));
+  color: var(--primary);
+}
+.bottom-nav__item.is-active span { font-weight: 800; }
+
+/* La ayuda se abre hacia arriba cuando la barra inferior no deja espacio. */
+.info-tip__panel {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(60dvh, calc(100dvh - var(--nav-h) - 2rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.info-tip--top .info-tip__panel {
+  top: auto;
+  bottom: calc(100% + .4rem);
+}
+
+/* Icono reconocible y filas más densas al ajustar los equipos de la vivienda. */
+.gear-row { gap: .55rem; padding: .42rem 0; }
+.gear-row__main {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.5rem;
+}
+.gear-row__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--primary);
+}
+.gear-row__copy { display: grid; min-width: 0; gap: .08rem; }
+.gear-row__copy strong { line-height: 1.25; }
+.gear-row__copy small { line-height: 1.3; }
+@media (max-width: 420px) {
+  .gear-row__icon { width: 2rem; height: 2rem; border-radius: 9px; }
+  .gear-row__copy small { font-size: .76rem; }
+  .gear-row { gap: .4rem; }
+}
