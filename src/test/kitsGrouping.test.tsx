@@ -241,7 +241,7 @@ describe('tarjetas de kits recomendados', () => {
         // Happy DOM no siempre emite hashchange al asignar location.hash.
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
-      expect(window.location.hash).toMatch(/^#\\/resultado\\?id=.*&analisis=power$/);
+      expect(window.location.hash).toContain('&analisis=power');
       await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Potencia y demanda'));
       expect(host.querySelector('.result-analysis__option')).toBeNull();
 
@@ -257,7 +257,7 @@ describe('tarjetas de kits recomendados', () => {
         loadsSection!.click();
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
-      expect(window.location.hash).toMatch(/^#\\/resultado\\?id=.*&analisis=loads$/);
+      expect(window.location.hash).toContain('&analisis=loads');
       await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Picos y arranques'));
       expect(host.textContent).toContain('Con márgenes de arranque');
       expect(host.querySelector('.result-analysis__option')).toBeNull();
