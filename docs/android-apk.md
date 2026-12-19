@@ -42,17 +42,17 @@ Después de la configuración inicial, conserva en Git los cambios de `package.j
 
 ## Descargar la APK de prueba desde GitHub Actions
 
-El workflow `.github/workflows/android-apk.yml` compila una APK de depuración automáticamente en cada actualización del PR hacia `master`, en cada push a `master` y cuando se ejecuta manualmente.
+El workflow `.github/workflows/verify.yml` (nombre visible en GitHub Actions: **Verify application**) incluye el job **Build downloadable Android APK**. Se ejecuta automáticamente en cada actualización de un PR dirigido a `master`, en cada push a `master` y cuando se inicia manualmente el workflow. El job Android comienza solamente después de que los tests y las compilaciones web/offline hayan terminado correctamente.
 
-Para descargarla:
+Para descargar la APK:
 
-1. Abre **Actions → Build Android APK** en GitHub.
-2. Entra en la ejecución más reciente que terminó correctamente.
-3. Baja hasta **Artifacts**.
-4. Descarga `fotovolt-cuba-debug-<commit>` y descomprime el ZIP.
-5. Dentro encontrarás `app-debug.apk`, que puedes instalar en un teléfono Android.
+1. Abre la pestaña **Actions** del repositorio.
+2. Selecciona una ejecución llamada **Verify application** correspondiente a la rama `feat/professional-landing` (o al commit que quieras probar).
+3. Comprueba que los jobs **Tests and production build** y **Build downloadable Android APK** terminaron con una marca verde.
+4. En la parte inferior de la página, abre **Artifacts** y descarga el archivo `fotovolt-cuba-debug-<commit>`.
+5. Descomprime el ZIP. Dentro encontrarás `app-debug.apk`, que puedes instalar en un teléfono Android.
 
-También puedes abrir la pestaña **Actions** del PR y entrar en el workflow Android asociado a ese commit.
+También puedes abrir **Checks** dentro del PR #10 y entrar en la ejecución **Verify application** asociada al último commit. El artefacto queda disponible durante 14 días.
 
 Esta APK de CI está firmada con la clave de depuración que genera el runner. Sirve para instalar y probar desde cero, pero no para actualizar de forma fiable una APK de otra ejecución: cada runner puede generar una clave diferente. No es el archivo que debemos publicar como descarga permanente en la landing.
 
