@@ -1,5 +1,6 @@
 import { prepareOfflineFlow } from './app/prepareOfflineFlow';
 import { lazy, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './ui/icons';
 import { useApp } from './app/AppContext';
 import { Home } from './screens/Home';
@@ -416,23 +417,26 @@ export default function App() {
         )}
       </main>
 
-      <nav className="bottom-nav" aria-label="Navegación principal">
-        {NAV.filter((item) => item.label !== 'Aprender').map((item) => {
-          const active = item.activePaths.includes(route.path);
-          return (
-            <button
-              type="button"
-              key={item.label}
-              className={`bottom-nav__item ${active ? 'is-active' : ''}`}
-              aria-current={active ? 'page' : undefined}
-              onClick={() => navigate(item.to(state))}
-            >
-              <Icon name={item.icon} size={20} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {createPortal(
+        <nav className="bottom-nav" aria-label="Navegación principal">
+          {NAV.filter((item) => item.label !== 'Aprender').map((item) => {
+            const active = item.activePaths.includes(route.path);
+            return (
+              <button
+                type="button"
+                key={item.label}
+                className={`bottom-nav__item ${active ? 'is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => navigate(item.to(state))}
+              >
+                <Icon name={item.icon} size={20} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>,
+        document.body,
+      )}
     </div>
   );
 }
