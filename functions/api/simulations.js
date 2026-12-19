@@ -22,13 +22,46 @@ function createToken() {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
+async function readLimitedBody(request) {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new Error('too_large');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(body);
+}
+
 export async function onRequestPost({ request, env }) {
   if (!env.SIMULATION_SHARES) {
     return jsonResponse({ error: 'Temporary sharing is not configured.' }, 503);
   }
 
-  const contentType = request.headers.get('content-type') ?? '';
-  if (!contentType.toLowerCase().includes('application/json')) {
+  const origin = request.headers.get('origin');
+  if (origin && origin !== new URL(request.url).origin) {
+    return jsonResponse({ error: 'Cross-origin requests are not allowed.' }, 403);
+  }
+
+  const contentType = (request.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+  if (contentType !== 'application/json') {
     return jsonResponse({ error: 'Expected application/json.' }, 415);
   }
 
@@ -39,12 +72,12 @@ export async function onRequestPost({ request, env }) {
 
   let raw;
   try {
-    raw = await request.text();
-  } catch {
+    raw = await readLimitedBody(request);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'too_large') {
+      return jsonResponse({ error: 'Payload too large.' }, 413);
+    }
     return jsonResponse({ error: 'Could not read request body.' }, 400);
-  }
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    return jsonResponse({ error: 'Payload too large.' }, 413);
   }
 
   let data;
