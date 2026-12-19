@@ -9,6 +9,8 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
   const clipboard = useClipboard();
   const { state } = useApp();
   const [includeSimulationData, setIncludeSimulationData] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   const contact = PUBLIC_INSTALLER_CONTACT;
   const configured = phoneConfigured(contact.phone);
 
@@ -20,8 +22,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
   const battery = installation ? state.batteries.find((item) => item.id === installation.batteryId) ?? null : null;
   const inverter = installation ? state.inverters.find((item) => item.id === installation.inverterId) ?? null : null;
 
-  // Inputs are deliberately serialized rather than browser storage or private
-  // state: the installer receives enough model data to reconstruct the setup.
+  // Serialize only the selected installation snapshot and its linked household.
   const simulationData = installation && household && panel && battery && inverter ? {
     formato: 'fotovolt-cuba-simulacion-v1',
     fecha_exportacion: new Date().toISOString(),
@@ -42,7 +43,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
       panel,
       cantidad_baterias: installation.batteryCount,
       bateria: battery,
-      inversor: inverter,
+      inversor,
       configuracion_completa: installation,
       parametros_simulacion: installation.params,
       nivel_recomendado: installation.recommendationTier ?? null,
@@ -55,60 +56,50 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
     'Hola, quisiera información y asesoramiento sobre un kit fotovoltaico para mi vivienda.',
     includeSimulationData
       ? simulationData
-        ? 'Te comparto el archivo JSON con los datos de mi vivienda, los equipos y la configuración del kit para que puedas revisar la simulación.'
+        ? 'Te comparto un enlace temporal con los datos de mi vivienda, los equipos y la configuración del kit para que puedas revisar la simulación:'
         : 'Todavía no tengo un kit y una vivienda configurados en la aplicación; quisiera orientación para empezar.'
       : 'Por ahora prefiero no compartir los datos de mi kit ni los equipos de mi vivienda.',
   ].join('\n\n');
 
-  function downloadSimulationFile(data: NonNullable<typeof simulationData>) {
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'fotovolt-cuba-simulacion.json';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   async function openWhatsApp() {
+    setShareError(null);
     const messageUrl = whatsappHref(contact.phone, whatsappMessage);
 
     if (!includeSimulationData || !simulationData) {
-      window.open(messageUrl, '_blank', 'noopener,noreferrer');
+      window.location.assign(messageUrl);
       return;
     }
 
-    const file = new File(
-      [JSON.stringify(simulationData, null, 2)],
-      'fotovolt-cuba-simulacion.json',
-      { type: 'application/json' },
-    );
-
-    // Web Share API can hand the actual JSON file to WhatsApp on supported
-    // mobile browsers. The user still chooses the app and confirms sending.
-    if (typeof navigator.share === 'function'
-      && typeof navigator.canShare === 'function'
-      && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          title: 'Datos de simulación · Fotovolt Cuba',
-          text: whatsappMessage,
-          files: [file],
-        });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-        // Fall through to download + short WhatsApp message if sharing fails.
+    setSharing(true);
+    try {
+      const response = await fetch('/api/simulations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(simulationData),
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!response.ok) {
+        const detail = response.status === 503
+          ? 'El servicio de enlaces temporales aún no está configurado. Puedes desmarcar el envío de datos y contactar por WhatsApp.'
+          : 'No se pudo preparar el enlace temporal. Inténtalo de nuevo o contacta sin adjuntar los datos.';
+        throw new Error(detail);
       }
+      const result = await response.json() as { url?: unknown };
+      if (typeof result.url !== 'string' || !result.url.startsWith(window.location.origin + '/api/simulations/')) {
+        throw new Error('El servidor devolvió un enlace no válido. No se abrió WhatsApp.');
+      }
+      const messageWithLink = [
+        whatsappMessage,
+        result.url,
+        'El enlace caduca automáticamente en 24 horas.',
+      ].join('\n\n');
+      window.location.assign(whatsappHref(contact.phone, messageWithLink));
+    } catch (error) {
+      setShareError(error instanceof Error ? error.message : 'No se pudo crear el enlace temporal.');
+    } finally {
+      setSharing(false);
     }
-
-    // Browsers without file sharing still provide the real JSON as a download.
-    // WhatsApp opens with only the short text; the user can attach the file.
-    downloadSimulationFile(simulationData);
-    window.open(messageUrl, '_blank', 'noopener,noreferrer');
   }
 
   function shareContact() {
@@ -149,20 +140,21 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
           />
           <span>
             <strong>Enviar información de mi kit y de los equipos de mi casa</strong>
-            <small>Genera un archivo JSON con la configuración completa de la vivienda, los equipos, el kit y los parámetros de simulación. Está marcado por defecto; puedes desmarcarlo.</small>
+            <small>Genera un enlace privado y temporal para consultar la configuración completa de la vivienda, los equipos, el kit y los parámetros de simulación. Caduca en 24 horas. Puedes desmarcarlo.</small>
           </span>
         </label>
         <p className="field__hint">
-          Si tu navegador lo permite, podrás compartir el archivo directamente con WhatsApp. Si no, se descargará el JSON y se abrirá un mensaje breve para que puedas adjuntarlo manualmente. Nada se envía hasta que confirmes el envío en WhatsApp.
+          Al continuar se guardará una copia temporal para crear el enlace. Solo quien tenga ese enlace podrá consultar los datos durante 24 horas; no se envían a WhatsApp como archivo adjunto.
         </p>
+        {shareError && <Note level="warning" title="No se pudo compartir la simulación">{shareError}</Note>}
 
         <div className="installer-card__actions">
           <Button
             icon="whatsapp"
-            disabled={!configured}
+            disabled={!configured || sharing}
             onClick={() => { void openWhatsApp(); }}
           >
-            Escribir por WhatsApp
+            {sharing ? 'Preparando enlace…' : 'Escribir por WhatsApp'}
           </Button>
           <Button variant="quiet" icon="phone" disabled={!configured} onClick={() => { window.location.href = telHref(contact.phone); }}>
             Llamar
