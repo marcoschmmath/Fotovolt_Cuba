@@ -5,6 +5,7 @@ import type { CatalogInput } from '../../domain/recommender/recommend';
 import type { HouseholdProfile } from '../../domain/household/types';
 import { systemParams } from '../../domain/system/types';
 import { Button } from '../../ui/components';
+import { InfoTip } from '../../ui/InfoTip';
 import { KitCard } from './KitCard';
 
 export function KitAlternatives({ household, panels, batteries, inverters, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
@@ -41,9 +42,11 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
     <>
       <section className="rec-kit-section" aria-labelledby="rec-kit-alternatives-title">
         <header className="rec-kit-section__header">
-          <div>
+          <div className="rec-kit-section__title">
             <h2 id="rec-kit-alternatives-title">Otros modelos</h2>
-            <p className="field__hint">Búsqueda complementaria: prioriza modelos cercanos al kit principal y un balance energético orientativo.</p>
+            <InfoTip label="Más información sobre otros modelos">
+              <p>Búsqueda complementaria: prioriza modelos cercanos al kit principal y un balance energético orientativo. Cada alternativa también debe superar las comprobaciones eléctricas y la simulación.</p>
+            </InfoTip>
           </div>
           {alternatives && <span className="rec-kit-section__count">{alternatives.length} opciones</span>}
         </header>

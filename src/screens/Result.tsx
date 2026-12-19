@@ -56,14 +56,13 @@ const ANALYSIS_OPTIONS = [
   },
 ] as const;
 
-function ResultScreen({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
+function ResultScreen({ navigate, installationId, analysisSection }: { navigate: (path: string) => void; installationId?: string; analysisSection?: ResultAnalysisSection }) {
   const { state, saveSnapshot, patch } = useApp();
   const [gridHours, setGridHours] = useState(GRID_RETURN_WINDOW_HOURS);
   const [view, setView] = useState<View>('worst');
   const [scenarioId, setScenarioId] = useState('rt-14');
   const [behavior, setBehavior] = useState<CookingMode>('usual');
   const [toast, setToast] = useState('');
-  const [analysisSection, setAnalysisSection] = useState<ResultAnalysisSection | null>(null);
 
   // Check known electrical limits BEFORE running the 24 scenarios. A hard
   // incompatibility blocks both energy simulation and household comparisons.
@@ -119,7 +118,6 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           ? { ...installation, ...alternative.changes, updatedAt: new Date().toISOString() }
           : installation),
       }));
-      setAnalysisSection(null);
       navigate(`/resultado?id=${encodeURIComponent(system.id)}`);
     };
     return (
@@ -184,7 +182,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
         <div className="result-blocked__actions">
           <Button full icon="settings" onClick={() => navigate(`/instalacion?id=${encodeURIComponent(system.id)}`)}>Cambiar equipos manualmente</Button>
-          <Button full variant="quiet" icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
+          <Button full variant="quiet" icon="phone" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}&red=${gridHours}&cocina=${behavior}`)}>Consultar al instalador</Button>
         </div>
       </div>
     );
@@ -257,32 +255,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
     kwh: (state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh ?? 0) * row.system.batteryCount,
   }));
 
-  const technicalReserveWarning = technicalCheck!.diagnostics.some(({ level }) => level === 'warning');
-  const reviewDiagnostics = [
-    ...outcome.diagnostics.filter(({ level }) => level !== 'info'),
-    ...technicalCheck!.diagnostics.filter(({ level, code }) => level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(code)),
-  ].filter((diagnostic, index, all) => all.findIndex((item) => item.code === diagnostic.code) === index);
-  const needsTechnicalReview = technicalCheck!.status !== 'verified' || technicalReserveWarning || reviewDiagnostics.length > 0;
-  const reviewHasErrors = technicalIncompatibility || reviewDiagnostics.some(({ level }) => level === 'error');
-  const hasEstimatedPower = outcome.diagnostics.some(({ code }) => code === 'POWER_ESTIMATE_UNVERIFIED');
-  const reviewTitle = reviewHasErrors
-    ? 'Hay una incompatibilidad que corregir'
-    : hasEstimatedPower
-      ? 'Falta validar algunos datos del sistema'
-      : technicalCheck!.status === 'partial'
-        ? 'La ficha técnica está incompleta'
-        : technicalReserveWarning
-          ? 'Conviene revisar el margen de potencia'
-          : 'Hay comprobaciones pendientes';
-  const reviewDescription = reviewHasErrors
-    ? 'No instales esta configuración hasta corregir los puntos indicados.'
-    : hasEstimatedPower
-      ? 'Las potencias estimadas orientan el cálculo, pero no sustituyen los datos de placa.'
-      : technicalCheck!.status === 'partial'
-        ? 'La simulación energética no confirma por sí sola la compatibilidad de todos los equipos.'
-        : 'La demanda cabe en el límite declarado, pero deja menos reserva que la recomendada.';
-
-  const verdict = systemVerdict(outcome, technicalCheck!.status);
+  const verdict = systemVerdict(outcome, technicalCheck?.status ?? 'partial');
 
   const isBlackout = view === 'blackout';
   const selected = isBlackout
@@ -293,6 +266,46 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
   const scenario = isBlackout
     ? evaluation.blackoutScenario
     : evaluation.scenarios.find(({ id }) => id === selected?.scenarioId);
+
+  if (analysisSection && selected && scenario) {
+    const activeOption = ANALYSIS_OPTIONS.find((option) => option.id === analysisSection);
+    return (
+      <div className="stack wizard-page result-analysis-screen">
+        <div className="result-analysis-screen__intro">
+          <span className="eyebrow">ANÁLISIS DEL SISTEMA</span>
+          <h1>{activeOption?.title ?? 'Análisis del sistema'}</h1>
+          <p>{activeOption?.description}</p>
+        </div>
+        <nav className="result-analysis-screen__tabs" aria-label="Análisis disponible">
+          {ANALYSIS_OPTIONS.map((option) => (
+            <button
+              type="button"
+              key={option.id}
+              className={option.id === analysisSection ? 'is-active' : ''}
+              aria-current={option.id === analysisSection ? 'page' : undefined}
+              onClick={() => navigate(`/resultado?id=${system.id}&analisis=${option.id}`)}
+            >
+              <Icon name={option.icon} size={18} />
+              <span>{option.title}</span>
+            </button>
+          ))}
+        </nav>
+        <ResultScenario
+          input={{ household, system, panel, battery, inverter }}
+          outcome={selected}
+          scenario={scenario}
+          behavior={behavior}
+          blackout={isBlackout}
+          initialSoc={outcome.initialSoc}
+          nightKwh={nightKwh}
+          section={analysisSection}
+        />
+        <Button full variant="outline" icon="chevron" onClick={() => navigate(`/resultado?id=${system.id}`)}>
+          Volver al resultado
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="stack wizard-page result-screen result-flow">
@@ -367,26 +380,15 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
         )}
       </section>
 
-      {needsTechnicalReview && (
-        <section className={`result-review-card ${reviewHasErrors ? 'result-review-card--error' : 'result-review-card--warning'}`} aria-live="polite">
-          <div className="result-review-card__heading">
-            <span className="result-review-card__status"><Icon name="warning" size={18} /> Revisión técnica pendiente</span>
-            <h2>{reviewTitle}</h2>
-            <p>{reviewDescription}</p>
-          </div>
-          {reviewDiagnostics.length > 0 && (
-            <details className="result-review-card__details">
-              <summary>Ver {reviewDiagnostics.length} {reviewDiagnostics.length === 1 ? 'comprobación' : 'comprobaciones'}</summary>
-              <ul>
-                {reviewDiagnostics.map((diagnostic) => (
-                  <li key={diagnostic.code} data-level={diagnostic.level}>{diagnostic.message}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <Button variant="outline" icon="phone" onClick={() => navigate('/contacto')}>Revisar con el instalador</Button>
-        </section>
-      )}
+      <section className="result-refine-card" aria-label="Afinar los datos de consumo">
+        <div>
+          <strong>¿Conoces el consumo exacto de tus equipos?</strong>
+          <p>Introduce las potencias de placa que tengas a mano para afinar la comprobación eléctrica. Si no las conoces, puedes continuar con estas estimaciones.</p>
+        </div>
+        <Button full variant="outline" icon="settings" onClick={() => navigate(`/hogar?id=${encodeURIComponent(household.id)}`)}>
+          Introducir consumos exactos
+        </Button>
+      </section>
 
       <section className="block result-scenario-controls" aria-labelledby="simulated-conditions">
         <div className="result-section-heading">
@@ -399,7 +401,6 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           <span className="field__label">Escenario a mostrar</span>
           <Segmented value={view} options={VIEW_OPTIONS} label="Escenario a mostrar" onChange={(next) => {
             setView(next);
-            setAnalysisSection(null);
           }} />
         </div>
 
@@ -409,7 +410,6 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
             <select value={gridHours} onChange={(event) => {
               setGridHours(Number(event.target.value));
               setScenarioId('rt-14');
-              setAnalysisSection(null);
             }}>
               {GRID_HOURS.map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hora' : 'horas'}</option>)}
             </select>
@@ -422,7 +422,6 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
             <span>¿En qué horario vuelve la corriente?</span>
             <select value={scenarioId} onChange={(event) => {
               setScenarioId(event.target.value);
-              setAnalysisSection(null);
             }}>
               {evaluation.scenarios.map((option) => (
                 <option key={option.id} value={option.id}>{option.label}</option>
@@ -436,7 +435,6 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           <span className="field__label">Comportamiento de cocina</span>
           <Segmented value={behavior} options={BEHAVIOR_LABELS} label="Comportamiento de cocina" onChange={(next) => {
             setBehavior(next);
-            setAnalysisSection(null);
           }} />
         </div>
       </section>
@@ -450,15 +448,12 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
 
         <div className="result-analysis__options">
           {ANALYSIS_OPTIONS.map((option) => {
-            const expanded = analysisSection === option.id;
             return (
               <button
                 type="button"
                 key={option.id}
-                className={`result-analysis__option${expanded ? ' is-expanded' : ''}`}
-                aria-expanded={expanded}
-                aria-controls="result-analysis-panel"
-                onClick={() => setAnalysisSection((current) => current === option.id ? null : option.id)}
+                className="result-analysis__option"
+                onClick={() => navigate(`/resultado?id=${system.id}&analisis=${option.id}`)}
               >
                 <span className="result-analysis__icon"><Icon name={option.icon} size={20} /></span>
                 <span className="result-analysis__copy">
@@ -471,20 +466,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           })}
         </div>
 
-        {analysisSection && selected && scenario && (
-          <div id="result-analysis-panel" className="result-analysis__panel">
-            <ResultScenario
-              input={{ household, system, panel, battery, inverter }}
-              outcome={selected}
-              scenario={scenario}
-              behavior={behavior}
-              blackout={isBlackout}
-              initialSoc={outcome.initialSoc}
-              nightKwh={nightKwh}
-              section={analysisSection}
-            />
-          </div>
-        )}
+
       </section>
 
       <details className="result-technical-details">
@@ -531,7 +513,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           <Button full icon="play" onClick={() => navigate(`/simulacion?id=${system.id}&escenario=${scenario?.id ?? ''}&red=${gridHours}&cocina=${behavior}`)}>
             Abrir simulación animada
           </Button>
-          <Button full variant="outline" icon="phone" onClick={() => navigate('/contacto')}>Contactar al instalador</Button>
+          <Button full variant="outline" icon="phone" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}&red=${gridHours}&cocina=${behavior}`)}>Contactar al instalador</Button>
         </div>
         <details className="result-more-actions">
           <summary>Modificar, comparar o guardar</summary>

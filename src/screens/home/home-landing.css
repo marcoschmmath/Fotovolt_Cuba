@@ -484,3 +484,20 @@
   .workflow-progress__segment:enabled:hover::before { filter: brightness(1.12); }
   .workflow-progress__labels button:enabled:hover { color: var(--primary); }
 }
+
+/* Acceso directo al comprobador de ofertas desde Inicio. */
+.btn.home-hero__offer {
+  min-height: 3.5rem;
+  gap: .65rem;
+  padding: .75rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 700;
+}
+.btn.home-hero__offer svg { color: var(--primary); flex: none; }
+.btn.home-hero__offer:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .btn.home-hero__offer:hover { border-color: var(--primary); background: var(--surface-raised); }
+}

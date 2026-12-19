@@ -3,9 +3,9 @@ import { applianceVoltageRequirements, checkInverterCompatibility } from '../cal
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import type { HouseholdProfile } from '../household/types';
-import { TIER_IDS } from '../household/tiers';
 import type { SystemConfiguration } from '../system/types';
 import { createRecommendationSequence, type Recommendation } from './recommend';
+import { kitCheckRecommendationScope } from './kitCheckScope';
 import type { CatalogInput } from './candidateGeneration';
 
 export interface KitCheckWorkerRequest {
@@ -31,6 +31,7 @@ const workerScope = self as unknown as {
 workerScope.onmessage = (event) => {
   try {
     const { household, system, panel, battery, inverter, catalog } = event.data;
+    const recommendationScope = kitCheckRecommendationScope(system);
     const evaluation = evaluateSystem({ household, system, panel, battery, inverter });
     const outcome = evaluation.behaviors.usual;
     const technical = checkInverterCompatibility({
@@ -55,7 +56,7 @@ workerScope.onmessage = (event) => {
       outcome.blackout.cookingMealsUnmet === 0;
     // El nivel blackout siempre exige 24 h sin red, incluso en instalaciones
     // antiguas que guardaron explícitamente requireBlackout=false.
-    const blackoutRequired = system.recommendationTier === 'blackout' || system.requireBlackout === true;
+    const blackoutRequired = recommendationScope.requireBlackout;
     const needsAlternative =
       !returnScenariosPass ||
       (blackoutRequired && !blackoutPass) ||
@@ -83,21 +84,24 @@ workerScope.onmessage = (event) => {
     const reason = reasons.join(' ');
     workerScope.postMessage({ type: 'searching', reason });
 
-    // La búsqueda de alternativas también se queda en el worker. Se cede el
-    // turno entre niveles para que la interfaz siga recibiendo el progreso.
+    // La búsqueda conserva el nivel elegido y TODOS los equipos que el cliente
+    // confirmó en /comprobar. No ofrece sustitutos de niveles inferiores
+    // (por ejemplo, un inversor de 1 kW para una solicitud de 24 h con aires).
+    // Sigue en el worker y cede el turno para mantener la UI fluida.
     const sequence = createRecommendationSequence(
       household,
       catalog,
       system.params,
-      TIER_IDS,
+      recommendationScope.tiers,
       blackoutRequired,
+      { includeAllSelectedAppliances: recommendationScope.includeAllSelectedAppliances },
     );
     const recommendations: Recommendation[] = [];
     const next = () => {
       try {
         const result = sequence.next();
         if (result) recommendations.push(result);
-        if (recommendations.length < TIER_IDS.length) {
+        if (recommendations.length < recommendationScope.tiers.length) {
           setTimeout(next, 0);
           return;
         }

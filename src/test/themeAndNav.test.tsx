@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
@@ -12,6 +12,9 @@ let root: Root;
 async function mountApp(hash = '#/') {
   window.location.hash = hash;
   await act(async () => {
+    // Espera al evento real de hashchange cuando se reutiliza la misma raíz.
+    // Así las aserciones no leen el paso anterior por una carrera de timing.
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
     root.render(
       <AppProvider>
         <App />
@@ -89,6 +92,9 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(drawer).toBeTruthy();
     expect(drawer.textContent).toContain('Revisar una oferta');
     expect(drawer.textContent).toContain('Mis equipos');
+    expect(drawer.textContent).toContain('Administrar viviendas guardadas (0)');
+    expect(drawer.textContent).toContain('Todavía no tienes viviendas guardadas.');
+    expect(drawer.lastElementChild?.classList.contains('drawer-households')).toBe(true);
     expect(drawer.textContent).not.toContain('Editar vivienda');
     expect(drawer.textContent).not.toContain('Configurar sistema manualmente');
     expect(drawer.textContent).not.toContain('Resultado detallado');
@@ -141,11 +147,12 @@ describe('Solar Cell Design — tema y navegación', () => {
   it('mantiene el recorrido nuevo separado de las herramientas avanzadas', async () => {
     await mountApp('#/recomendar?perfil=comfort');
     expect(host.querySelector('.topbar__cta')).toBeNull();
-    expect([...host.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
-      .toEqual(['Inicio', 'Kits', 'Equipos', 'Aprender', 'Instalador']);
-    expect(host.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
+    expect([...document.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
+      .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
+    expect(host.querySelector('.topbar__nav')?.textContent).toContain('Aprender');
+    expect(document.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
 
-    await click(host.querySelector('.bottom-nav button[aria-current="page"]')!);
+    await click(document.querySelector('.bottom-nav button[aria-current="page"]')!);
     expect(window.location.hash).toBe('#/necesidades');
   });
 
@@ -172,9 +179,38 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(host.querySelector('.workflow-progress')).toBeNull();
   });
 
+  it('monta la navegación inferior en el viewport y mantiene sus cuatro destinos', async () => {
+    await mountApp('#/contacto');
+    const nav = document.querySelector<HTMLElement>('.bottom-nav');
+    expect(nav).not.toBeNull();
+    expect(nav?.parentElement).toBe(document.body);
+    expect(nav?.querySelectorAll('button')).toHaveLength(4);
+    expect(nav?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Instalador');
+  });
+
+  it('usa el check solo para el perfil seleccionado y reserva la información para InfoTip', async () => {
+    await mountApp('#/necesidades');
+    // NeedsWizard se carga con React.lazy; espera a que termine la importación
+    // antes de inspeccionar sus opciones, igual que en los recorridos de UI.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
+    expect(options).toHaveLength(3);
+    expect(options[0].getAttribute('aria-pressed')).toBe('true');
+    expect(options[0].querySelector('.needs-option__choice svg')).not.toBeNull();
+    expect(options.slice(1).every((option) => option.querySelector('.needs-option__choice svg') === null)).toBe(true);
+
+    await click(options[1]);
+    options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
+    expect(options[0].querySelector('.needs-option__choice svg')).toBeNull();
+    expect(options[1].querySelector('.needs-option__choice svg')).not.toBeNull();
+    expect(options[2].querySelector('.needs-option__choice svg')).toBeNull();
+  });
+
   it('sincroniza el estado activo en navegación superior e inferior', async () => {
     await mountApp('#/contacto');
-    const bottomActive = host.querySelector('.bottom-nav [aria-current="page"]');
+    const bottomActive = document.querySelector('.bottom-nav [aria-current="page"]');
     const topActive = host.querySelector('.topbar__nav [aria-current="page"]');
     expect(bottomActive?.textContent).toBe('Instalador');
     expect(topActive?.textContent).toBe('Instalador');

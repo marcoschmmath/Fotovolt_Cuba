@@ -471,6 +471,11 @@ function bestByCapacity(
 export interface RecommendOptions {
   /** Añade la prueba de 24 h a niveles distintos de `blackout`. */
   requireBlackout?: boolean;
+  /**
+   * Mantiene todos los equipos que la persona dejó seleccionados al comprobar
+   * un kit. La búsqueda de ajustes no debe volver a filtrar cargas por prioridad.
+   */
+  includeAllSelectedAppliances?: boolean;
 }
 
 /** El nivel `blackout` siempre exige 24 h sin red; la opción sólo puede añadirla. */
@@ -496,7 +501,9 @@ function recommendTier(
   options: RecommendOptions,
   generate: ReturnType<typeof createCandidateGenerator>,
 ): Recommendation {
-  const profile = householdForTier(household, tier);
+  const profile = options.includeAllSelectedAppliances
+    ? household
+    : householdForTier(household, tier);
   const included = new Set(profile.appliances.map((a) => a.id));
   const excluded = household.appliances.filter((a) => !included.has(a.id)).map((a) => a.name);
   const none = (reason: string, simulations = 0): Recommendation => ({ tier, kit: null, reason, excluded, simulations });
@@ -611,6 +618,7 @@ export function createRecommendationSequence(
   params: DesignParams,
   tiers: readonly RecommendationTierId[] = TIER_IDS,
   requireBlackout = false,
+  options: Pick<RecommendOptions, 'includeAllSelectedAppliances'> = {},
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
   const generate = createCandidateGenerator(params);
@@ -623,7 +631,7 @@ export function createRecommendationSequence(
         catalog,
         params,
         tier,
-        { requireBlackout },
+        { requireBlackout, ...options },
         generate,
       );
       results.push(result);

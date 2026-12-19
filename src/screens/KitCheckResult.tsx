@@ -6,9 +6,10 @@ import { uid } from '../domain/persistence/storage';
 import type { Kit } from '../domain/recommender/meets';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { InfoTip } from '../ui/InfoTip';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { KitCard } from './recommendations/KitCard';
-import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
+import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref } from '../domain/config/installerContact';
 import './kit-check.css';
 import './recommendations/kits.css';
 
@@ -144,9 +145,9 @@ function KitCheckResultView({
 
   const contactActions = phoneConfigured(contact.phone) ? (
     <div className="kit-check-contact__actions">
-      <a className="btn btn--primary" href={whatsappHref(contact.phone)} target="_blank" rel="noreferrer">
+      <button className="btn btn--primary" type="button" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}`)}>
         <Icon name="whatsapp" size={18} /> Contactar por WhatsApp
-      </a>
+      </button>
       <a className="btn btn--outline" href={telHref(contact.phone)}>
         <Icon name="phone" size={18} /> Llamar al instalador
       </a>
@@ -172,9 +173,9 @@ function KitCheckResultView({
         label={kitCheckResult.kind === 'passed' ? 'TU KIT SOLAR' : kitCheckResult.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
         icon={kitCheckResult.kind === 'passed' ? 'check-circle' : 'warning'}
         title={title}
-      >
-        {description}
-      </ScreenHeading>
+        infoLabel="Más información sobre este resultado"
+        info={<p>{description}</p>}
+      />
 
       <SelectedKit kit={kit} />
 
@@ -183,9 +184,17 @@ function KitCheckResultView({
           <div className="kit-check-result__summary">
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
             <div>
-              <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
-                ? '¡Tu hogar puede contar con 24 horas de respaldo!'
-                : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
+              <div className="kit-check-result__headline-row">
+                <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
+                  ? '¡Tu hogar puede contar con 24 horas de respaldo!'
+                  : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
+                <InfoTip label="Más información sobre este resultado" align="end">
+                  {!kitCheckResult.blackoutPassed && (
+                    <p>Si necesitas más autonomía durante apagones prolongados, podemos valorar una batería de mayor capacidad.</p>
+                  )}
+                  <p>Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.</p>
+                </InfoTip>
+              </div>
               <div className="kit-check-result__metrics">
                 <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
                 <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.continuousW)}</strong></div>
@@ -193,14 +202,7 @@ function KitCheckResultView({
               </div>
             </div>
           </div>
-          {!kitCheckResult.blackoutPassed && (
-            <p className="kit-check-result__autonomy-note">
-              Si deseas más autonomía durante apagones prolongados, podemos valorar una batería de mayor capacidad.
-            </p>
-          )}
-          <Note level="info">
-            Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.
-          </Note>
+          <p className="kit-check-result__disclaimer">Estimación orientativa. El instalador debe verificar los datos y las conexiones reales antes de instalar.</p>
           <section className="kit-check-contact" aria-label="Contacto del instalador">
             <div className="kit-check-contact__intro">
               <span className="kit-check-contact__eyebrow">¿Listo para dar el siguiente paso?</span>

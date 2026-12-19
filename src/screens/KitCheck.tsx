@@ -5,10 +5,13 @@ import type { KitCheckWorkerRequest, KitCheckWorkerResponse } from '../domain/re
 import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
 import { Button, Note, fmt, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { InfoTip } from '../ui/InfoTip';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
+import { SHOWCASE } from '../domain/catalog/showcase';
+import { EquipmentMedia, equipmentPath, KINDS } from './showcase/presentation';
 import './kit-check.css';
 import './recommendations/kits.css';
 
@@ -17,7 +20,57 @@ type CheckState =
   | { kind: 'checking' }
   | { kind: 'searching'; reason: string };
 
-function SelectedKit({ kit }: { kit: Kit }) {
+function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => void }) {
+  const [detail, setDetail] = useState<{ spec: Kit['inverter'] | Kit['battery'] | Kit['panel']; kind: 'inverter' | 'battery' | 'panel'; count: string } | null>(null);
+  const parts = [
+    { spec: kit.inverter, kind: 'inverter' as const, count: '1 unidad', value: fmtW(kit.inverter.ratedW), caption: 'Potencia nominal' },
+    { spec: kit.battery, kind: 'battery' as const, count: `${kit.batteryCount} ${kit.batteryCount === 1 ? 'unidad' : 'unidades'}`, value: `${fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh`, caption: 'Almacenamiento total' },
+    { spec: kit.panel, kind: 'panel' as const, count: `${kit.panelCount} ${kit.panelCount === 1 ? 'panel' : 'paneles'}`, value: `${fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp`, caption: `${fmtW(kit.panel.powerW)} por panel` },
+  ];
+  const labels: Record<string, string> = {
+    brand: 'Marca', model: 'Modelo', ratedW: 'Potencia nominal', nominalKwh: 'Capacidad nominal',
+    nominalV: 'Tensión nominal', capacityAh: 'Capacidad', chemistry: 'Química', dod: 'Profundidad de descarga',
+    maxChargeW: 'Potencia máxima de carga', maxDischargeW: 'Potencia máxima de descarga',
+    powerW: 'Potencia por panel', voc: 'Tensión de circuito abierto', vmp: 'Tensión a máxima potencia',
+    imp: 'Corriente a máxima potencia', isc: 'Corriente de cortocircuito', efficiency: 'Eficiencia',
+    maxSeries: 'Máximo en serie', acVoltages: 'Tensiones AC compatibles', phases: 'Fases',
+    mpptCount: 'Cantidad de MPPT', maxPvW: 'Potencia FV máxima', maxPvV: 'Tensión FV máxima',
+    maxPvA: 'Corriente FV máxima', maxChargeA: 'Corriente máxima de carga', sourceUrl: 'Ficha del fabricante',
+    note: 'Notas y límites de la ficha',
+  };
+  if (detail) {
+    const item = SHOWCASE.find((entry) => entry.id === detail.spec.id);
+    return (
+      <section className="kit-check-product-detail stack" aria-label={`Ficha del ${KINDS[detail.kind].singular.toLowerCase()}`}>
+        <button type="button" className="linkish kit-check-product-detail__back" onClick={() => setDetail(null)}>
+          <Icon name="chevron" size={16} /> Volver a comprobar mi kit
+        </button>
+        <header className="kit-check-product-detail__heading">
+          <span className="eyebrow">Ficha del producto · {KINDS[detail.kind].singular}</span>
+          <h2>{detail.spec.brand} {detail.spec.model}</h2>
+          <span className="kit-check-equipment__quantity">{detail.count}</span>
+        </header>
+        <article className="kit-check-product-detail__card">
+          {item ? <EquipmentMedia item={item} eager /> : <span className="kit-check-equipment__icon"><Icon name={KINDS[detail.kind].icon} size={32} /></span>}
+          <strong>{detail.spec.brand} {detail.spec.model}</strong>
+          <span>{detail.kind === 'inverter' ? fmtW(kit.inverter.ratedW) : detail.kind === 'battery' ? `${fmt(kit.battery.nominalKwh, 2)} kWh` : `${fmtW(kit.panel.powerW)} por panel`}</span>
+        </article>
+        <section className="block kit-check-product-detail__specs">
+          <h3>Características disponibles</h3>
+          <dl className="spec-list">
+            {Object.entries(detail.spec).filter(([key, value]) => key !== 'id' && value !== undefined && value !== null).map(([key, value]) => (
+              <div key={key}>
+                <dt>{labels[key] ?? key}</dt>
+                <dd>{Array.isArray(value) ? value.join(' / ') : typeof value === 'object' ? JSON.stringify(value) : typeof value === 'number' ? (key === 'dod' || key === 'efficiency' ? `${fmt(value * 100, 1)} %` : String(value)) : String(value)}</dd>
+              </div>
+            ))}
+          </dl>
+          {item?.sourceUrl && <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Consultar ficha del fabricante</a>}
+          {item?.note && <p className="field__hint">{item.note}</p>}
+        </section>
+      </section>
+    );
+  }
   return (
     <section className="kit-check-selected" aria-label="Kit que vas a comprobar">
       <div className="kit-check-selected__head">
@@ -25,42 +78,28 @@ function SelectedKit({ kit }: { kit: Kit }) {
         <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
       </div>
       <div className="kit-check-selected__items">
-        <article className="kit-check-equipment kit-check-equipment--inverter">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
-            <span className="kit-check-equipment__category">Inversor</span>
-            <span className="kit-check-equipment__quantity">1 unidad</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.inverter.brand} {kit.inverter.model}</strong>
-            <span className="kit-check-equipment__value">{fmtW(kit.inverter.ratedW)}</span>
-            <span className="kit-check-equipment__caption">Potencia nominal</span>
-          </div>
-        </article>
-        <article className="kit-check-equipment kit-check-equipment--battery">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
-            <span className="kit-check-equipment__category">Batería</span>
-            <span className="kit-check-equipment__quantity">{kit.batteryCount} {kit.batteryCount === 1 ? 'unidad' : 'unidades'}</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.battery.brand} {kit.battery.model}</strong>
-            <span className="kit-check-equipment__value">{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh</span>
-            <span className="kit-check-equipment__caption">Almacenamiento total</span>
-          </div>
-        </article>
-        <article className="kit-check-equipment kit-check-equipment--solar">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
-            <span className="kit-check-equipment__category">Paneles solares</span>
-            <span className="kit-check-equipment__quantity">{kit.panelCount} {kit.panelCount === 1 ? 'panel' : 'paneles'}</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.panel.brand} {kit.panel.model}</strong>
-            <span className="kit-check-equipment__value">{fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp</span>
-            <span className="kit-check-equipment__caption">{fmtW(kit.panel.powerW)} por panel</span>
-          </div>
-        </article>
+        {parts.map(({ spec, kind, count, value, caption }) => {
+          const item = SHOWCASE.find((entry) => entry.id === spec.id);
+          return (
+            <article className={`kit-check-equipment kit-check-equipment--${kind}`} key={kind}>
+              <div className="kit-check-equipment__media">
+                {item ? <EquipmentMedia item={item} /> : <span className="kit-check-equipment__icon"><Icon name={KINDS[kind].icon} size={23} /></span>}
+              </div>
+              <div className="kit-check-equipment__details">
+                <small>{KINDS[kind].singular} · {count}</small>
+                <strong>{spec.brand} {spec.model}</strong>
+                <span className="kit-check-equipment__value">{value}</span>
+                <span className="kit-check-equipment__caption">{caption}</span>
+                <button type="button" className="kit-check-equipment__link" onClick={() => {
+                  if (item) navigate(equipmentPath(item.id));
+                  else setDetail({ spec, kind, count });
+                }}>
+                  Ver características <Icon name="chevron" size={14} />
+                </button>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
@@ -203,11 +242,20 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
 
   return (
     <div className="stack wizard-page kit-check">
-      <ScreenHeading label="05 / Comprobar kit" icon="check-circle" title="Ajusta los equipos de tu casa">
-        Esta es una lista estimada para empezar. Añade los equipos que tienes y quita los que no utilizas; después comprobaremos el kit con esa selección.
-      </ScreenHeading>
+      <ScreenHeading
+        label="05 / Comprobar kit"
+        icon="check-circle"
+        title="Ajusta los equipos de tu casa"
+        infoLabel="Más información sobre los equipos"
+        info={(
+          <>
+            <p>Esta es una lista estimada para empezar. Añade los equipos que tienes y quita los que no utilizas.</p>
+            <p>Usamos consumos medios y asumimos 110 V en los equipos habituales y 220 V en los aires acondicionados. El instalador debe confirmar los datos reales antes de instalar.</p>
+          </>
+        )}
+      />
 
-      <SelectedKit kit={selectedKit} />
+      <SelectedKit kit={selectedKit} navigate={navigate} />
 
       <section className="kit-check-autonomy">
         <label>
@@ -218,13 +266,13 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
               setKitCheckResult(null);
               setCheck({ kind: 'idle' });
             }} />
-          <span>
-            <strong>{blackoutTier ? 'Este nivel exige 24 horas sin red' : 'Exigir 24 horas continuas sin red'}</strong>
-            <small>{blackoutTier
-              ? 'La recomendación de este nivel sólo es válida si mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
-              : 'Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.'}</small>
-          </span>
+          <strong>{blackoutTier ? 'Este nivel exige 24 horas sin red' : 'Exigir 24 horas continuas sin red'}</strong>
         </label>
+        <InfoTip label="Más información sobre las 24 horas sin red" align="end">
+          <p>{blackoutTier
+            ? 'Este nivel solo es válido si mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
+            : 'Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.'}</p>
+        </InfoTip>
       </section>
 
       <StepAppliances

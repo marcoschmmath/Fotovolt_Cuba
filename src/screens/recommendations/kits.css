@@ -309,3 +309,5 @@
   .rec-loading__icon, .rec-loading__track span { animation: none; }
   .rec-loading__track span { width: 100%; opacity: .65; }
 }
+
+.rec-kit-more__content { display: grid; gap: 1rem; margin-top: .75rem; }

@@ -11,7 +11,7 @@
  * hipótesis declaradas.
  */
 
-import type { BatterySpec, DesignParams, Diagnostic, InverterSpec, PanelSpec } from '../core/types';
+import type { BatterySpec, DesignParams, Diagnostic, InverterSpec, MpptSpec, PanelSpec } from '../core/types';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { batteryModuleDischargeW } from '../calculator/battery';
 import { checkBalancedArrayConfiguration } from '../calculator/pv';
@@ -23,6 +23,23 @@ import { COOKING_WINDOW_EXTENDED, evaluateSystem, GRID_ASSIST_UNVERIFIED, POWER_
 
 /** Equipo ofertado, tal y como lo introduce el usuario. */
 export interface OfferEquipmentForm {
+  /** Identidad y procedencia de la ficha elegida; opcionales para borradores antiguos. */
+  panelBrand?: string;
+  panelModel?: string;
+  panelIsDemo?: boolean;
+  panelNote?: string;
+  panelSourceUrl?: string;
+  batteryBrand?: string;
+  batteryModel?: string;
+  batteryChemistry?: string;
+  batteryIsDemo?: boolean;
+  batteryNote?: string;
+  batterySourceUrl?: string;
+  inverterBrand?: string;
+  inverterModel?: string;
+  inverterIsDemo?: boolean;
+  inverterNote?: string;
+  inverterSourceUrl?: string;
   panelCount: number;
   panelW: number;
   panelVocV: number;
@@ -44,7 +61,12 @@ export interface OfferEquipmentForm {
   batteryDischargeEff: number;
   inverterRatedW: number;
   inverterSurgeW: number;
+  inverterSurgeSeconds?: number;
   inverterMaxPvInputW: number;
+  /** Tensión PV absoluta máxima independiente de las entradas MPPT. */
+  inverterMaxPvVoltageV?: number;
+  /** Conserva todas las entradas MPPT de la ficha seleccionada. */
+  inverterMppt?: MpptSpec[];
   inverterEfficiency: number;
   /** Máximo combinado de carga PV + AC (salida DC a batería). */
   inverterMaxChargeA: number;
@@ -81,8 +103,8 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
   return {
     panel: {
       id: 'oferta-panel',
-      brand: '',
-      model: 'Panel ofertado',
+      brand: form.panelBrand?.trim() ?? '',
+      model: form.panelModel?.trim() || 'Panel ofertado',
       powerW: Math.max(0, form.panelW),
       vmppV: declared(form.panelVmppV),
       imppA: declared(form.panelImppA),
@@ -92,12 +114,14 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       tempCoeffPmpp: form.panelTempCoeffPmpp,
       noct: declared(form.panelNoct) || 45, // 45 = plantilla; si no declaró, queda en `missing`
       isReference: false,
-      note,
+      ...(form.panelIsDemo ? { isDemo: true } : {}),
+      sourceUrl: form.panelSourceUrl,
+      note: form.panelNote || note,
     },
     battery: {
       id: 'oferta-bateria',
-      brand: '',
-      model: 'Batería ofertada',
+      brand: form.batteryBrand?.trim() ?? '',
+      model: form.batteryModel?.trim() || 'Batería ofertada',
       nominalKwh: Math.max(0.01, form.batteryKwhEach),
       nominalV: declared(form.batteryV),
       capacityAh: Math.max(0, form.batteryCapacityAh),
@@ -107,28 +131,35 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       dod: Math.min(1, Math.max(0.05, form.batteryDod)),
       chargeEff: Math.min(1, Math.max(0.5, form.batteryChargeEff)),
       dischargeEff: Math.min(1, Math.max(0.5, form.batteryDischargeEff)),
-      chemistry: '',
+      chemistry: form.batteryChemistry?.trim() ?? '',
       isReference: false,
-      note,
+      ...(form.batteryIsDemo ? { isDemo: true } : {}),
+      sourceUrl: form.batterySourceUrl,
+      note: form.batteryNote || note,
     },
     inverter: {
       id: 'oferta-inversor',
-      brand: '',
-      model: 'Inversor ofertado',
+      brand: form.inverterBrand?.trim() ?? '',
+      model: form.inverterModel?.trim() || 'Inversor ofertado',
       ratedW: Math.max(1, form.inverterRatedW),
       surgeW: declared(form.inverterSurgeW),
-      surgeSeconds: 0,
+      surgeSeconds: Math.max(0, form.inverterSurgeSeconds ?? 0),
       efficiency: Math.min(1, Math.max(0.5, form.inverterEfficiency)),
       maxPvInputW: Math.max(0, form.inverterMaxPvInputW),
-      maxPvVoltageV: declared(form.mpptMaxV),
-      mppt: [
-        {
-          maxVoltageV: declared(form.mpptMaxV),
-          minVoltageV: declared(form.mpptMinV),
-          maxCurrentA: declared(form.mpptMaxA),
-          maxPowerW: declared(form.mpptMaxW),
-        },
-      ],
+      maxPvVoltageV: declared(form.inverterMaxPvVoltageV === undefined ? form.mpptMaxV : form.inverterMaxPvVoltageV),
+      mppt: form.inverterMppt?.length
+        ? form.inverterMppt.map((row) => ({
+            maxVoltageV: declared(row.maxVoltageV),
+            minVoltageV: declared(row.minVoltageV),
+            maxCurrentA: declared(row.maxCurrentA),
+            maxPowerW: declared(row.maxPowerW),
+          }))
+        : [{
+            maxVoltageV: declared(form.mpptMaxV),
+            minVoltageV: declared(form.mpptMinV),
+            maxCurrentA: declared(form.mpptMaxA),
+            maxPowerW: declared(form.mpptMaxW),
+          }],
       batteryVoltageV: declared(form.inverterBatteryVoltageV),
       maxChargeA: Math.max(0, form.inverterMaxChargeA),
       maxPvChargeA: declared(form.inverterMaxPvChargeA ?? 0) || undefined,
@@ -137,7 +168,9 @@ export function buildOfferSpecs(form: OfferEquipmentForm): {
       gridChargerW: declared(form.inverterGridChargerW) || undefined,
       acVoltages: form.inverterAcVoltage === 'both' ? [110, 220] : form.inverterAcVoltage ? [form.inverterAcVoltage] : [],
       isReference: false,
-      note,
+      ...(form.inverterIsDemo ? { isDemo: true } : {}),
+      sourceUrl: form.inverterSourceUrl,
+      note: form.inverterNote || note,
     },
   };
 }
@@ -162,6 +195,36 @@ export function offerToSystem(form: OfferEquipmentForm, householdProfileId: stri
 }
 
 /**
+ * Revisión eléctrica previa de los tres equipos ofertados.
+ * Sólo comprueba la interconexión inversor-batería-campo FV; no necesita
+ * conocer aún los electrodomésticos de la vivienda.
+ */
+export function checkOfferEquipmentCompatibility(input: {
+  form: OfferEquipmentForm;
+  panel: PanelSpec;
+  battery: BatterySpec;
+  inverter: InverterSpec;
+}): OfferCompatibilityReport {
+  const { form, panel, battery, inverter } = input;
+  const check = checkInverterCompatibility({
+    inverter,
+    battery,
+    panel,
+    panelCount: Math.max(0, Math.round(form.panelCount)),
+    batteryCount: Math.max(1, Math.round(form.batteryCount)),
+    continuousW: 0,
+    peakW: 0,
+    params: systemParams(),
+  });
+  return {
+    status: check.status,
+    verified: check.status === 'verified',
+    diagnostics: check.diagnostics,
+    missing: check.diagnostics.filter((item) => item.level !== 'error').map((item) => item.message),
+  };
+}
+
+/**
  * Comprobaciones técnicas de la oferta. Lo que no está declarado se lista como
  * «missing» y la verificación global queda en falso.
  */
@@ -178,7 +241,7 @@ export function checkOfferCompatibility(input: {
   if (!(form.panelVocV > 0)) missing.push('Tensión Voc del panel');
   if (!(form.panelVmppV > 0)) missing.push('Tensión Vmp del panel');
   if (!(form.panelIscA > 0)) missing.push('Corriente Isc del panel');
-  if (!(form.mpptMaxV > 0) || !(form.mpptMinV > 0)) missing.push('Límites de tensión del MPPT');
+  if (!inverter.mppt.some((mppt) => mppt.maxVoltageV > 0 && mppt.minVoltageV > 0)) missing.push('Límites de tensión del MPPT');
   if (!(batteryModuleDischargeW(battery) > 0)) missing.push('Límite continuo de descarga de la batería (W o A con tensión nominal)');
   if (!(form.batteryMaxChargeW > 0)) missing.push('Potencia máxima de carga de la batería');
   if (!(form.panelNoct > 0)) missing.push('NOCT del panel');
