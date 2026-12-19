@@ -9,7 +9,7 @@ import { Icon } from '../ui/icons';
 import { InfoTip } from '../ui/InfoTip';
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { KitCard } from './recommendations/KitCard';
-import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref, whatsappHref } from '../domain/config/installerContact';
+import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref } from '../domain/config/installerContact';
 import './kit-check.css';
 import './recommendations/kits.css';
 
