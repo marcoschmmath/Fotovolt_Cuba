@@ -10,6 +10,8 @@ import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
+import { SHOWCASE } from '../domain/catalog/showcase';
+import { EquipmentMedia, equipmentPath, KINDS } from './showcase/presentation';
 import './kit-check.css';
 import './recommendations/kits.css';
 
@@ -18,7 +20,12 @@ type CheckState =
   | { kind: 'checking' }
   | { kind: 'searching'; reason: string };
 
-function SelectedKit({ kit }: { kit: Kit }) {
+function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => void }) {
+  const parts = [
+    { spec: kit.inverter, kind: 'inverter' as const, count: '1 unidad', value: fmtW(kit.inverter.ratedW), caption: 'Potencia nominal' },
+    { spec: kit.battery, kind: 'battery' as const, count: `${kit.batteryCount} ${kit.batteryCount === 1 ? 'unidad' : 'unidades'}`, value: `${fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh`, caption: 'Almacenamiento total' },
+    { spec: kit.panel, kind: 'panel' as const, count: `${kit.panelCount} ${kit.panelCount === 1 ? 'panel' : 'paneles'}`, value: `${fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp`, caption: `${fmtW(kit.panel.powerW)} por panel` },
+  ];
   return (
     <section className="kit-check-selected" aria-label="Kit que vas a comprobar">
       <div className="kit-check-selected__head">
@@ -26,42 +33,29 @@ function SelectedKit({ kit }: { kit: Kit }) {
         <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
       </div>
       <div className="kit-check-selected__items">
-        <article className="kit-check-equipment kit-check-equipment--inverter">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
-            <span className="kit-check-equipment__category">Inversor</span>
-            <span className="kit-check-equipment__quantity">1 unidad</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.inverter.brand} {kit.inverter.model}</strong>
-            <span className="kit-check-equipment__value">{fmtW(kit.inverter.ratedW)}</span>
-            <span className="kit-check-equipment__caption">Potencia nominal</span>
-          </div>
-        </article>
-        <article className="kit-check-equipment kit-check-equipment--battery">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
-            <span className="kit-check-equipment__category">Batería</span>
-            <span className="kit-check-equipment__quantity">{kit.batteryCount} {kit.batteryCount === 1 ? 'unidad' : 'unidades'}</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.battery.brand} {kit.battery.model}</strong>
-            <span className="kit-check-equipment__value">{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh</span>
-            <span className="kit-check-equipment__caption">Almacenamiento total</span>
-          </div>
-        </article>
-        <article className="kit-check-equipment kit-check-equipment--solar">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
-            <span className="kit-check-equipment__category">Paneles solares</span>
-            <span className="kit-check-equipment__quantity">{kit.panelCount} {kit.panelCount === 1 ? 'panel' : 'paneles'}</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.panel.brand} {kit.panel.model}</strong>
-            <span className="kit-check-equipment__value">{fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp</span>
-            <span className="kit-check-equipment__caption">{fmtW(kit.panel.powerW)} por panel</span>
-          </div>
-        </article>
+        {parts.map(({ spec, kind, count, value, caption }) => {
+          const item = SHOWCASE.find((entry) => entry.id === spec.id);
+          return (
+            <article className={`kit-check-equipment kit-check-equipment--${kind}`} key={kind}>
+              <div className="kit-check-equipment__media">
+                {item ? <EquipmentMedia item={item} /> : <span className="kit-check-equipment__icon"><Icon name={KINDS[kind].icon} size={23} /></span>}
+              </div>
+              <div className="kit-check-equipment__details">
+                <small>{KINDS[kind].singular} · {count}</small>
+                <strong>{spec.brand} {spec.model}</strong>
+                <span className="kit-check-equipment__value">{value}</span>
+                <span className="kit-check-equipment__caption">{caption}</span>
+                {item ? (
+                  <button type="button" className="kit-check-equipment__link" onClick={() => navigate(equipmentPath(item.id))}>
+                    Ver ficha completa <Icon name="chevron" size={14} />
+                  </button>
+                ) : (
+                  <span className="kit-check-equipment__unlisted">Ficha pública no disponible</span>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
@@ -217,7 +211,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
         )}
       />
 
-      <SelectedKit kit={selectedKit} />
+      <SelectedKit kit={selectedKit} navigate={navigate} />
 
       <section className="kit-check-autonomy">
         <label>
