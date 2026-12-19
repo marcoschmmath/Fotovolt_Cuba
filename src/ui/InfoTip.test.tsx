@@ -22,7 +22,7 @@ function mount(): HTMLElement {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(createElement(InfoTip, { label: 'Ayuda' }, createElement('p', null, 'Explicación'))));
+  act(() => root!.render(createElement(InfoTip, { label: 'Ayuda', children: createElement('p', null, 'Explicación') })));
   return host;
 }
 
