@@ -237,16 +237,18 @@ describe('tarjetas de kits recomendados', () => {
         .find((button) => button.textContent?.includes('Potencia y demanda'));
       expect(powerSection).toBeDefined();
       act(() => powerSection!.click());
-      expect(powerSection!.getAttribute('aria-expanded')).toBe('true');
-      expect(host.textContent).toContain('Potencia que pide la casa y aporte del inversor');
-      expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
+      expect(window.location.hash).toMatch(/^#\/resultado\?id=.*&analisis=power$/);
+      await waitFor(() => expect(host.textContent).toContain('Potencia que pide la casa y aporte del inversor'));
+      expect(host.querySelector('.result-analysis__option')).toBeNull();
 
+      act(() => host.querySelector<HTMLButtonElement>('[aria-label="Volver"]')!.click());
+      await waitFor(() => expect(host.querySelector('.result-analysis__option')).not.toBeNull());
       const loadsSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
         .find((button) => button.textContent?.includes('Picos y arranques'));
       expect(loadsSection).toBeDefined();
       act(() => loadsSection!.click());
-      expect(loadsSection!.getAttribute('aria-expanded')).toBe('true');
-      expect(host.textContent).toContain('Picos que debe soportar el inversor');
+      expect(window.location.hash).toMatch(/^#\/resultado\?id=.*&analisis=loads$/);
+      await waitFor(() => expect(host.textContent).toContain('Picos que debe soportar el inversor'));
       expect(host.textContent).toContain('Con márgenes de arranque');
       expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
       expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
