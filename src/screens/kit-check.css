@@ -431,3 +431,69 @@
 .kit-check-result__headline-row { display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .65rem; }
 .kit-check-result__headline-row .kit-check-result__headline { margin: 0; }
 .kit-check-result__disclaimer { margin: .55rem 0 0; color: var(--muted); font-size: .76rem; line-height: 1.4; }
+
+
+/* Resumen del kit: tarjetas compactas; los datos completos viven en su ficha. */
+.kit-check-selected { gap: .55rem; padding: .75rem; }
+.kit-check-selected__items { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.kit-check-equipment {
+  display: grid;
+  align-content: start;
+  gap: .4rem;
+  min-height: 0;
+  padding: .55rem .45rem;
+  border-radius: 12px;
+  text-align: left;
+}
+.kit-check-equipment__media { width: 100%; min-width: 0; overflow: hidden; border-radius: 8px; }
+.kit-check-equipment__media .equipment-media {
+  aspect-ratio: 1.7 / 1;
+  min-height: 0;
+  background: var(--surface-subtle);
+}
+.kit-check-equipment__media .equipment-media img { padding: .15rem; }
+.kit-check-equipment__media .equipment-media svg { width: 65%; height: 85%; }
+.kit-check-equipment__media .equipment-media span { display: none; }
+.kit-check-equipment__media .kit-check-equipment__icon {
+  width: 100%;
+  height: 3.2rem;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+.kit-check-equipment__details { gap: .2rem; }
+.kit-check-equipment__details > small {
+  font-size: .6rem;
+  line-height: 1.2;
+  letter-spacing: .025em;
+}
+.kit-check-equipment__details > strong {
+  display: -webkit-box;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: .69rem;
+  line-height: 1.25;
+}
+.kit-check-equipment__value { font-size: 1rem; }
+.kit-check-equipment__caption { font-size: .61rem; line-height: 1.2; }
+.kit-check-equipment__link {
+  display: inline-flex;
+  align-items: center;
+  gap: .1rem;
+  justify-self: start;
+  padding: .15rem 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: .62rem;
+  font-weight: 750;
+  text-align: left;
+}
+.kit-check-equipment__unlisted { color: var(--muted); font-size: .58rem; line-height: 1.2; }
+@media (max-width: 370px) {
+  .kit-check-selected__items { gap: .28rem; }
+  .kit-check-equipment { padding: .4rem .3rem; }
+  .kit-check-equipment__details > strong { font-size: .63rem; }
+  .kit-check-equipment__value { font-size: .9rem; }
+}
