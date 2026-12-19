@@ -28,14 +28,22 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
   if (!outcome.energySustainable) {
     return { tone: 'warn', title: 'La batería no se recupera', text: 'La demanda se cubre ese día, pero en algún escenario de retorno de red la batería termina por debajo de su carga inicial. No se puede dar por repetible ese día.' };
   }
-  if (outcome.diagnostics.some(({ code }) => code === POWER_ESTIMATE_UNVERIFIED)) {
-    return { tone: 'warn', title: 'Falta confirmar la potencia de tus equipos', text: 'La simulación energética es favorable, pero el pico real debe contrastarse con las placas de los equipos.' };
-  }
   if (outcome.diagnostics.some(({ code }) => code === COOKING_WINDOW_EXTENDED)) {
     return { tone: 'warn', title: 'La cocina se sale del horario declarado', text: 'Una comida rebasa la ventana indicada. Ajusta el horario para evaluar tu rutina real.' };
   }
   if (outcome.diagnostics.some(({ code }) => code === GRID_ASSIST_UNVERIFIED)) {
     return { tone: 'warn', title: 'Falta confirmar el funcionamiento combinado con la red', text: 'Hay que confirmar que el inversor permita alimentar las cargas desde la red y el inversor al mismo tiempo.' };
+  }
+  if (
+    status === 'partial' &&
+    outcome.diagnostics.length > 0 &&
+    outcome.diagnostics.every(({ code }) => code === POWER_ESTIMATE_UNVERIFIED)
+  ) {
+    return {
+      tone: 'good',
+      title: 'La simulación cubre los escenarios evaluados',
+      text: 'La demanda energética estimada queda cubierta en los escenarios con red analizados.',
+    };
   }
   if (status !== 'verified') {
     return { tone: 'warn', title: 'La energía alcanza en la simulación, falta verificar la conexión', text: 'La simulación orienta sobre la energía, pero faltan datos de ficha para confirmar todos los límites eléctricos.' };
