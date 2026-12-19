@@ -170,6 +170,11 @@ describe('resultado del sistema: análisis progresivo', () => {
     expect(host.textContent).toContain('Picos y arranques');
     expect(host.textContent).toContain('ALCANCE DE LA EVALUACIÓN');
     expect(host.textContent).toContain('Ver equipos evaluados');
+    expect(host.querySelector('.result-review-card')).toBeNull();
+    expect(host.textContent).not.toContain('Revisión técnica pendiente');
+    expect(host.textContent).not.toContain('Falta confirmar el funcionamiento combinado con la red');
+    expect(host.textContent).toContain('¿Conoces el consumo exacto de tus equipos?');
+    expect(host.textContent).toContain('Introducir consumos exactos');
     expect(host.querySelector('.result-analysis__panel')).toBeNull();
 
     const power = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
