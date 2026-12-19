@@ -141,12 +141,12 @@ describe('Solar Cell Design — tema y navegación', () => {
   it('mantiene el recorrido nuevo separado de las herramientas avanzadas', async () => {
     await mountApp('#/recomendar?perfil=comfort');
     expect(host.querySelector('.topbar__cta')).toBeNull();
-    expect([...host.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
+    expect([...document.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
       .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
     expect(host.querySelector('.topbar__nav')?.textContent).toContain('Aprender');
-    expect(host.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
+    expect(document.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
 
-    await click(host.querySelector('.bottom-nav button[aria-current="page"]')!);
+    await click(document.querySelector('.bottom-nav button[aria-current="page"]')!);
     expect(window.location.hash).toBe('#/necesidades');
   });
 
@@ -173,9 +173,33 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(host.querySelector('.workflow-progress')).toBeNull();
   });
 
+  it('monta la navegación inferior en el viewport y mantiene sus cuatro destinos', async () => {
+    await mountApp('#/contacto');
+    const nav = document.querySelector<HTMLElement>('.bottom-nav');
+    expect(nav).not.toBeNull();
+    expect(nav?.parentElement).toBe(document.body);
+    expect(nav?.querySelectorAll('button')).toHaveLength(4);
+    expect(nav?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Instalador');
+  });
+
+  it('usa el check solo para el perfil seleccionado y reserva la información para InfoTip', async () => {
+    await mountApp('#/necesidades');
+    let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
+    expect(options).toHaveLength(3);
+    expect(options[0].getAttribute('aria-pressed')).toBe('true');
+    expect(options[0].querySelector('.needs-option__choice svg')).not.toBeNull();
+    expect(options.slice(1).every((option) => option.querySelector('.needs-option__choice svg') === null)).toBe(true);
+
+    await click(options[1]);
+    options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
+    expect(options[0].querySelector('.needs-option__choice svg')).toBeNull();
+    expect(options[1].querySelector('.needs-option__choice svg')).not.toBeNull();
+    expect(options[2].querySelector('.needs-option__choice svg')).toBeNull();
+  });
+
   it('sincroniza el estado activo en navegación superior e inferior', async () => {
     await mountApp('#/contacto');
-    const bottomActive = host.querySelector('.bottom-nav [aria-current="page"]');
+    const bottomActive = document.querySelector('.bottom-nav [aria-current="page"]');
     const topActive = host.querySelector('.topbar__nav [aria-current="page"]');
     expect(bottomActive?.textContent).toBe('Instalador');
     expect(topActive?.textContent).toBe('Instalador');
