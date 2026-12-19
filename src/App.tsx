@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './ui/icons';
 import { useApp } from './app/AppContext';
 import { Home } from './screens/Home';
+import { HouseholdManager } from './screens/HouseholdManager';
 import { currentSelection } from './app/selection';
 import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
@@ -334,6 +335,7 @@ export default function App() {
                 </button>
               ))}
             </div>
+            <HouseholdManager />
           </div>
         </div>
       )}
