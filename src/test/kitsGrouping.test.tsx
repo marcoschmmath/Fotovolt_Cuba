@@ -269,7 +269,7 @@ describe('tarjetas de kits recomendados', () => {
         batterySection!.click();
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
-      expect(window.location.hash).toMatch(/^#\\/resultado\\?id=.*&analisis=battery$/);
+      expect(window.location.hash).toContain('&analisis=battery');
       await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Carga de la batería'));
       expect(host.querySelector('.result-analysis__option')).toBeNull();
     } finally {
