@@ -42,7 +42,7 @@ export function NeedsWizard({ navigate, initialProfile }: { navigate: (path: str
               <small>{profile.examples}</small>
             </span>
             <span className="needs-option__choice" aria-hidden="true">
-              <Icon name={selected === profile.id ? 'check-circle' : 'info'} size={21} />
+              {selected === profile.id && <Icon name="check-circle" size={21} />}
             </span>
           </button>
         ))}
