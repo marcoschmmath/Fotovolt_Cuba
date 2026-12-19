@@ -40,7 +40,23 @@ El identificador de Android queda fijado como `com.fotovolt.cuba`. No lo cambies
 
 Después de la configuración inicial, conserva en Git los cambios de `package.json`, `bun.lock` y el proyecto fuente `android/`. No subas `android/local.properties`, carpetas `build/`, archivos de firma ni contraseñas. El proyecto `android/` debe versionarse para que futuras compilaciones sean reproducibles.
 
-## Compilar una APK de prueba
+## Descargar la APK de prueba desde GitHub Actions
+
+El workflow `.github/workflows/android-apk.yml` compila una APK de depuración automáticamente en cada actualización del PR hacia `master`, en cada push a `master` y cuando se ejecuta manualmente.
+
+Para descargarla:
+
+1. Abre **Actions → Build Android APK** en GitHub.
+2. Entra en la ejecución más reciente que terminó correctamente.
+3. Baja hasta **Artifacts**.
+4. Descarga `fotovolt-cuba-debug-<commit>` y descomprime el ZIP.
+5. Dentro encontrarás `app-debug.apk`, que puedes instalar en un teléfono Android.
+
+También puedes abrir la pestaña **Actions** del PR y entrar en el workflow Android asociado a ese commit.
+
+Esta APK de CI está firmada con la clave de depuración que genera el runner. Sirve para instalar y probar desde cero, pero no para actualizar de forma fiable una APK de otra ejecución: cada runner puede generar una clave diferente. No es el archivo que debemos publicar como descarga permanente en la landing.
+
+## Compilar una APK de prueba localmente
 
 ```bash
 bun run android:debug
