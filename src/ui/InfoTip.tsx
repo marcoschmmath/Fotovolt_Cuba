@@ -23,7 +23,7 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
       const width = panel.offsetWidth;
       const height = panel.offsetHeight;
       const margin = 12;
-      const navHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 0;
+      const navHeight = document.querySelector('.bottom-nav')?.getBoundingClientRect().height ?? 0;
       const visibleBottom = window.innerHeight - navHeight - margin;
       const fitsBelow = anchor.bottom + height + margin <= visibleBottom;
       const fitsAbove = anchor.top - height - margin >= margin;
