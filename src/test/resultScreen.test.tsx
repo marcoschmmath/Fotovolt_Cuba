@@ -197,5 +197,10 @@ describe('resultado del sistema: análisis progresivo', () => {
     await click(back);
     expect(window.location.hash).toBe('#/resultado?id=result-system');
     await vi.waitFor(() => expect(host.querySelector('.result-overview')).not.toBeNull());
+
+    const refine = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Introducir consumos exactos'))!;
+    await click(refine);
+    expect(window.location.hash).toBe('#/hogar?id=result-house');
   });
 });
