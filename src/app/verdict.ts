@@ -1,19 +1,12 @@
 import { coveragePercent } from '../ui/coverageText';
-import { COOKING_WINDOW_EXTENDED, GRID_ASSIST_UNVERIFIED, hasUnservedEnergy, POWER_ESTIMATE_UNVERIFIED, type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
-import type { TechnicalVerificationStatus } from '../domain/calculator/inverter';
+import { hasUnservedEnergy, type BehaviorOutcome } from '../domain/simulator/scenarioGrid';
 
 export type VerdictTone = 'good' | 'warn' | 'bad';
 
-/** Traduce el resultado de los escenarios con red; no certifica el apagón total. */
-export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerificationStatus): { tone: VerdictTone; title: string; text: string } {
-  if (status === 'incompatible') {
-    return { tone: 'bad', title: 'No lo instales así todavía', text: 'Hay una incompatibilidad eléctrica que corregir. La cobertura simulada no sustituye esta comprobación.' };
-  }
-  if (!outcome.balanceValid) {
-    return { tone: 'warn', title: 'No se pudo validar la simulación', text: 'El balance energético no cuadra en al menos un escenario de retorno de red. No se puede concluir que el sistema alcance.' };
-  }
+/** Resume suficiencia energética; los datos estimados o pendientes no se convierten en advertencias. */
+export function systemVerdict(outcome: BehaviorOutcome): { tone: VerdictTone; title: string; text: string } {
   if (outcome.cookingMealsUnmetWorst > 0) {
-    return { tone: 'warn', title: 'Quedan comidas sin preparar', text: 'Al menos una comida queda sin cubrir en los escenarios de retorno de red ensayados.' };
+    return { tone: 'warn', title: 'Quedan comidas sin preparar', text: 'El sistema no alcanza a cubrir todas las comidas declaradas en los escenarios evaluados.' };
   }
   if (hasUnservedEnergy(outcome.unservedKwhWorst)) {
     return {
@@ -22,30 +15,11 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
       text: `La cobertura en el peor escenario con red es ${coveragePercent(outcome.coverageWorst, true)}.`,
     };
   }
-  if (outcome.coverageWorst === 0) {
-    return { tone: 'warn', title: 'No hay demanda que verificar', text: 'Declara los consumos de la vivienda para comprobar si el sistema los cubre.' };
-  }
   if (!outcome.energySustainable) {
-    return { tone: 'warn', title: 'La batería no se recupera', text: 'La demanda se cubre ese día, pero en algún escenario de retorno de red la batería termina por debajo de su carga inicial. No se puede dar por repetible ese día.' };
+    return { tone: 'warn', title: 'La batería no se recupera', text: 'Aunque la demanda se cubre durante el día evaluado, la batería no recupera su carga inicial en todos los escenarios. El sistema no podría repetir ese comportamiento indefinidamente.' };
   }
-  if (outcome.diagnostics.some(({ code }) => code === COOKING_WINDOW_EXTENDED)) {
-    return { tone: 'warn', title: 'La cocina se sale del horario declarado', text: 'Una comida rebasa la ventana indicada. Ajusta el horario para evaluar tu rutina real.' };
+  if (outcome.coverageWorst === 0) {
+    return { tone: 'good', title: 'Añade los consumos de tu vivienda', text: 'Cuando declares los equipos que utilizas podremos estimar qué parte de tu consumo puede cubrir el sistema.' };
   }
-  if (outcome.diagnostics.some(({ code }) => code === GRID_ASSIST_UNVERIFIED)) {
-    return { tone: 'warn', title: 'Falta confirmar el funcionamiento combinado con la red', text: 'Hay que confirmar que el inversor permita alimentar las cargas desde la red y el inversor al mismo tiempo.' };
-  }
-  if (
-    outcome.diagnostics.length > 0 &&
-    outcome.diagnostics.every(({ code }) => code === POWER_ESTIMATE_UNVERIFIED)
-  ) {
-    return {
-      tone: 'good',
-      title: 'La simulación cubre los escenarios evaluados',
-      text: 'La demanda energética estimada queda cubierta en los escenarios con red analizados.',
-    };
-  }
-  if (status !== 'verified') {
-    return { tone: 'warn', title: 'La energía alcanza en la simulación, falta verificar la conexión', text: 'La simulación orienta sobre la energía, pero faltan datos de ficha para confirmar todos los límites eléctricos.' };
-  }
-  return { tone: 'good', title: 'Cubre los escenarios ensayados con retorno de red', text: 'La demanda simulada se cubre y la batería recupera su carga inicial en los horarios evaluados.' };
+  return { tone: 'good', title: 'Cubre los escenarios ensayados con retorno de red', text: 'La demanda declarada queda cubierta en los escenarios evaluados.' };
 }
