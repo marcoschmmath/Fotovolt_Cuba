@@ -120,8 +120,13 @@
     <script>
       // Compatibilidad con enlaces históricos que apuntaban a la app en la raíz.
       (function () {
-        if (location.hash && /^#\\//.test(location.hash)) {
-          location.replace('/app/' + location.hash + location.search);
+        const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        if (standalone && !location.hash) {
+          location.replace('/app/');
+          return;
+        }
+        if (location.hash && /^#\//.test(location.hash)) {
+          location.replace('/app/' + location.search + location.hash);
         }
       })();
     </script>
