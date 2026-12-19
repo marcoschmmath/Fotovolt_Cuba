@@ -56,14 +56,13 @@ const ANALYSIS_OPTIONS = [
   },
 ] as const;
 
-function ResultScreen({ navigate, installationId }: { navigate: (path: string) => void; installationId?: string }) {
+function ResultScreen({ navigate, installationId, analysisSection }: { navigate: (path: string) => void; installationId?: string; analysisSection?: ResultAnalysisSection }) {
   const { state, saveSnapshot, patch } = useApp();
   const [gridHours, setGridHours] = useState(GRID_RETURN_WINDOW_HOURS);
   const [view, setView] = useState<View>('worst');
   const [scenarioId, setScenarioId] = useState('rt-14');
   const [behavior, setBehavior] = useState<CookingMode>('usual');
   const [toast, setToast] = useState('');
-  const [analysisSection, setAnalysisSection] = useState<ResultAnalysisSection | null>(null);
 
   // Check known electrical limits BEFORE running the 24 scenarios. A hard
   // incompatibility blocks both energy simulation and household comparisons.
@@ -294,6 +293,46 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
     ? evaluation.blackoutScenario
     : evaluation.scenarios.find(({ id }) => id === selected?.scenarioId);
 
+  if (analysisSection && selected && scenario) {
+    const activeOption = ANALYSIS_OPTIONS.find((option) => option.id === analysisSection);
+    return (
+      <div className="stack wizard-page result-analysis-screen">
+        <div className="result-analysis-screen__intro">
+          <span className="eyebrow">ANÁLISIS DEL SISTEMA</span>
+          <h1>{activeOption?.title ?? 'Análisis del sistema'}</h1>
+          <p>{activeOption?.description}</p>
+        </div>
+        <nav className="result-analysis-screen__tabs" aria-label="Análisis disponible">
+          {ANALYSIS_OPTIONS.map((option) => (
+            <button
+              type="button"
+              key={option.id}
+              className={option.id === analysisSection ? 'is-active' : ''}
+              aria-current={option.id === analysisSection ? 'page' : undefined}
+              onClick={() => navigate(`/resultado?id=${system.id}&analisis=${option.id}`)}
+            >
+              <Icon name={option.icon} size={18} />
+              <span>{option.title}</span>
+            </button>
+          ))}
+        </nav>
+        <ResultScenario
+          input={{ household, system, panel, battery, inverter }}
+          outcome={selected}
+          scenario={scenario}
+          behavior={behavior}
+          blackout={isBlackout}
+          initialSoc={outcome.initialSoc}
+          nightKwh={nightKwh}
+          section={analysisSection}
+        />
+        <Button full variant="outline" icon="chevron" onClick={() => navigate(`/resultado?id=${system.id}`)}>
+          Volver al resultado
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="stack wizard-page result-screen result-flow">
       <section className={`verdict verdict--${verdict.tone} result-overview`} aria-labelledby="result-verdict-title">
@@ -399,7 +438,6 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           <span className="field__label">Escenario a mostrar</span>
           <Segmented value={view} options={VIEW_OPTIONS} label="Escenario a mostrar" onChange={(next) => {
             setView(next);
-            setAnalysisSection(null);
           }} />
         </div>
 
@@ -458,7 +496,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
                 className={`result-analysis__option${expanded ? ' is-expanded' : ''}`}
                 aria-expanded={expanded}
                 aria-controls="result-analysis-panel"
-                onClick={() => setAnalysisSection((current) => current === option.id ? null : option.id)}
+                onClick={() => navigate(`/resultado?id=${system.id}&analisis=${option.id}`)}
               >
                 <span className="result-analysis__icon"><Icon name={option.icon} size={20} /></span>
                 <span className="result-analysis__copy">
@@ -471,20 +509,7 @@ function ResultScreen({ navigate, installationId }: { navigate: (path: string) =
           })}
         </div>
 
-        {analysisSection && selected && scenario && (
-          <div id="result-analysis-panel" className="result-analysis__panel">
-            <ResultScenario
-              input={{ household, system, panel, battery, inverter }}
-              outcome={selected}
-              scenario={scenario}
-              behavior={behavior}
-              blackout={isBlackout}
-              initialSoc={outcome.initialSoc}
-              nightKwh={nightKwh}
-              section={analysisSection}
-            />
-          </div>
-        )}
+
       </section>
 
       <details className="result-technical-details">
