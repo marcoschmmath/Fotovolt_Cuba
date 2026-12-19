@@ -142,7 +142,8 @@ describe('Solar Cell Design — tema y navegación', () => {
     await mountApp('#/recomendar?perfil=comfort');
     expect(host.querySelector('.topbar__cta')).toBeNull();
     expect([...host.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
-      .toEqual(['Inicio', 'Kits', 'Equipos', 'Aprender', 'Instalador']);
+      .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
+    expect(host.querySelector('.topbar__nav')?.textContent).toContain('Aprender');
     expect(host.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
 
     await click(host.querySelector('.bottom-nav button[aria-current="page"]')!);

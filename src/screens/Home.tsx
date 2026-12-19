@@ -99,16 +99,18 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
               ? <>Encuentra el kit solar para <span className="home-hero__accent">{home.name}</span></>
               : <>Que los apagones no decidan por <span className="home-hero__accent">tu casa.</span></>}
           </h1>
-          <p>
-            Elige qué necesitas mantener encendido, compara kits compatibles y comprueba
-            cómo responderían con los horarios de la red eléctrica.
-          </p>
-          <button type="button" className="btn home-hero__cta" onClick={() => navigate(primaryPath)}>
-            <Icon name="play" size={19} className="home-hero__play" />
-            <span>{primaryLabel}</span>
-            <Icon name="chevron" size={20} />
-          </button>
-          <span className="home-hero__support">Un solo recorrido · desde tus necesidades hasta la comprobación del kit</span>
+          <p>Elige qué mantener encendido y comprueba tu kit.</p>
+          <div className="home-simulator__actions">
+            <button type="button" className="btn home-hero__cta" onClick={() => navigate(primaryPath)}>
+              <Icon name="play" size={19} className="home-hero__play" />
+              <span>{primaryLabel}</span>
+              <Icon name="chevron" size={20} />
+            </button>
+            <button type="button" className="btn home-hero__offer" onClick={() => navigate('/oferta')}>
+              <Icon name="shield" size={18} />
+              <span>Ya tengo una oferta</span>
+            </button>
+          </div>
         </div>
 
         {home && (

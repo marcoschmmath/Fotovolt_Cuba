@@ -82,9 +82,9 @@
   }
 
   /* Sistema y oferta: paneles, batería e inversor lado a lado */
-  .system-wizard.stack, .app__body > .stack:has(> .slot) { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
-  .system-wizard > *, .stack:has(> .slot) > * { grid-column: 1 / -1; }
-  .system-wizard > .slot, .stack:has(> .slot) > .slot { grid-column: auto; align-self: stretch; align-content: start; }
+  .system-wizard.stack { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .system-wizard > * { grid-column: 1 / -1; }
+  .system-wizard > .slot { grid-column: auto; align-self: stretch; align-content: start; }
 
   /* Resultado: bloques en dos columnas */
   .result-screen.stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }

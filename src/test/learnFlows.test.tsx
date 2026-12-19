@@ -137,10 +137,12 @@ describe('pantalla Aprender', () => {
     expect(section('calc-inversor')).toBeTruthy();
   });
 
-  it('mantiene «Aprender» marcado en la navegación principal', async () => {
+  it('mantiene Aprender accesible sin añadirlo a la barra inferior', async () => {
     await start(withHome(), '#/aprender');
-    const current = host.querySelector('.bottom-nav [aria-current="page"]');
-    expect(current?.textContent).toContain('Aprender');
+    expect(host.querySelector('.bottom-nav [aria-current="page"]')).toBeNull();
+    expect([...host.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
+      .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
+    expect(host.querySelector('.topbar__nav')?.textContent).toContain('Aprender');
   });
 
   it('el botón «Volver» regresa al inicio', async () => {

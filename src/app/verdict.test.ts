@@ -45,11 +45,16 @@ describe('systemVerdict', () => {
     expect(systemVerdict(outcome({ energySustainable: false }), 'verified').title).toBe('La batería no se recupera');
   });
 
-  it('no da el visto bueno con potencia estimada aunque el equipo sea eléctricamente verificable', () => {
+  it('no convierte una estimación de potencia en una advertencia si la evaluación energética es favorable', () => {
     const verdict = systemVerdict(outcome({ diagnostics: [unverified] }), 'verified');
-    expect(verdict).toMatchObject({ tone: 'warn', title: 'Falta confirmar la potencia de tus equipos' });
-    expect(verdict.text).toContain('placas de los equipos');
-    expect(verdict.text).not.toContain('se cubre la demanda simulada');
+    expect(verdict).toMatchObject({ tone: 'good', title: 'La simulación cubre los escenarios evaluados' });
+    expect(verdict.text).not.toContain('placas de los equipos');
+    expect(verdict.text).toContain('La demanda energética estimada queda cubierta');
+  });
+
+  it('mantiene un resultado favorable cuando la única limitación es una potencia estimada', () => {
+    const verdict = systemVerdict(outcome({ diagnostics: [unverified] }), 'partial');
+    expect(verdict.tone).toBe('good');
   });
 
   it.each(['GRID_ASSIST_UNVERIFIED', 'COOKING_WINDOW_EXTENDED'])('no aprueba con %s', (code) => {

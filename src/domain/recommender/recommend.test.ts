@@ -11,7 +11,7 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
 
@@ -307,6 +307,41 @@ describe('recommend', () => {
 
   it('indica qué equipos deja fuera cada nivel', () => {
     expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
+  });
+
+  it('la búsqueda de ajustes conserva todos los equipos seleccionados en la comprobación', () => {
+    const selectedHousehold = house({
+      appliances: [
+        appliance({ id: 'nevera', name: 'Nevera', priority: 'critical', hoursPerDay: 24, schedule: 'both' }),
+        appliance({ id: 'ac-1', name: 'Aire acondicionado 1', priority: 'discretionary', powerW: 1800, hoursPerDay: 8, schedule: 'night' }),
+        appliance({ id: 'ac-2', name: 'Aire acondicionado 2', priority: 'discretionary', powerW: 1800, hoursPerDay: 8, schedule: 'night' }),
+        appliance({ id: 'ac-3', name: 'Aire acondicionado 3', priority: 'discretionary', powerW: 1800, hoursPerDay: 8, schedule: 'night' }),
+      ],
+      activities: [],
+      night: { essentialIds: ['nevera'] },
+    });
+    const emptyCatalog = { panels: [], batteries: [], inverters: [] };
+
+    const regularTier = recommend(selectedHousehold, emptyCatalog, params, 'normal');
+    const exactCheck = recommend(selectedHousehold, emptyCatalog, params, 'normal', {
+      includeAllSelectedAppliances: true,
+    });
+
+    expect(regularTier.excluded).toEqual(['Aire acondicionado 1', 'Aire acondicionado 2', 'Aire acondicionado 3']);
+    expect(exactCheck.excluded).toEqual([]);
+
+    const sequence = createRecommendationSequence(
+      selectedHousehold,
+      emptyCatalog,
+      params,
+      ['blackout'],
+      true,
+      { includeAllSelectedAppliances: true },
+    );
+    const alternative = sequence.next();
+    expect(alternative?.tier).toBe('blackout');
+    expect(alternative?.excluded).toEqual([]);
+    expect(sequence.next()).toBeUndefined();
   });
 
   it('no impone un tope de potencia al inversor del nivel esencial', () => {

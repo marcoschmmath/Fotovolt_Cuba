@@ -11,6 +11,7 @@ import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
 import { Button, Note } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { InfoTip } from '../ui/InfoTip';
 
 import { KitCard } from './recommendations/KitCard';
 import { KitAlternatives } from './recommendations/KitAlternatives';
@@ -198,6 +199,17 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       : groupTitle(tiers)
   );
 
+  const methodInfo = (
+    <>
+      <p><strong>Compatibilidad eléctrica.</strong> Descartamos combinaciones que incumplen tensiones, límites de potencia, sobrecarga o restricciones MPPT declaradas.</p>
+      <p><strong>Funcionamiento.</strong> Simulamos las cargas a lo largo del día y los escenarios de disponibilidad de red. La estimación diaria FV es un filtro de dimensionamiento, no sustituye la simulación temporal.</p>
+      <p><strong>Comparación.</strong> Conservamos alternativas no dominadas por potencia FV, energía AC útil de batería, potencia continua del inversor y coste cuando los precios son comparables. La primera tarjeta no tiene por qué ser la más barata.</p>
+      <p><strong>Orden y heurísticas.</strong> La primera opción prioriza menos batería útil y menos potencia FV; después, menos paneles, menor inversor y menos baterías. El banco mínimo se estima con el consumo nocturno y la autonomía solicitada; su tamaño estándar se limita a una jornada de consumo total. El 80 % de carga continua es una reserva recomendada, no un límite físico.</p>
+      <p><strong>Dimensionamiento FV.</strong> El mínimo de paneles se estima con HSP y el modelo conservador de producción del simulador; la simulación temporal sigue siendo la comprobación final.</p>
+      <p><strong>Alcance.</strong> La búsqueda explora hasta 30 paneles y 5 baterías por combinación. Son límites prácticos, no máximos eléctricos universales. Los precios incompletos o en monedas distintas no se comparan.</p>
+    </>
+  );
+
   if (!household) {
     return (
       <div className="stack kits-screen">
@@ -267,7 +279,13 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
   return (
     <div className="stack kits-screen">
-      <ScreenHeading label="CATÁLOGO ORIENTATIVO" icon="shopping-cart" title="Kits recomendados">
+      <ScreenHeading
+        label="CATÁLOGO ORIENTATIVO"
+        icon="shopping-cart"
+        title="Kits recomendados"
+        infoLabel="Cómo seleccionamos estos kits"
+        info={methodInfo}
+      >
         {validQuickProfile
           ? 'Opciones orientativas para ' + QUICK_PROFILE_TITLE[validQuickProfile].toLocaleLowerCase('es') + '.'
           : 'Opciones orientativas para ' + household.name + '.'}
@@ -287,18 +305,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         Aprender: conoce tu kit solar
       </Button>
 
-      <details className="rec-kit-method">
-        <summary><Icon name="info" size={16} /> Cómo seleccionamos estos kits</summary>
-        <div className="rec-kit-method__content">
-          <p><strong>Primero, compatibilidad eléctrica.</strong> Descartamos combinaciones que incumplen las tensiones, los límites continuos declarados, la capacidad de sobrecarga o las restricciones de entrada y conexión de paneles indicadas en las fichas técnicas.</p>
-          <p><strong>Después, funcionamiento.</strong> Simulamos las cargas a lo largo del día y los escenarios de disponibilidad de red. La estimación diaria de energía solar sirve para filtrar y dimensionar; no sustituye esa comprobación temporal.</p>
-          <p><strong>Cómo comparamos los kits.</strong> Conservamos alternativas no dominadas en cuatro aspectos: potencia FV instalada, energía AC útil de batería, potencia continua nominal del inversor y coste total cuando los tres precios están disponibles en la misma moneda. Una opción que ahorra dinero a cambio de instalar más capacidad puede seguir siendo válida.</p>
-          <p><strong>Cómo ordenamos la primera opción.</strong> Entre las alternativas que no están dominadas, priorizamos menos energía útil de batería y menos potencia FV instalada; después, menos paneles, menor potencia nominal del inversor y menos baterías. Es una preferencia de presentación, no otra restricción: la primera tarjeta no tiene por qué ser la más barata.</p>
-          <p><strong>Otros modelos.</strong> Esa sección complementaria prioriza equipos cercanos al kit principal y un balance energético diario orientativo. Sus resultados también deben superar la simulación, pero no forman parte de la frontera Pareto principal.</p>
-          <p><strong>Reglas orientativas, no límites físicos.</strong> El banco mínimo se estima a partir del consumo nocturno y la autonomía solicitada; su tamaño estándar se limita a una jornada de consumo total. Procuramos que la demanda continua no supere el 80 % de la potencia nominal del inversor: entre el 80 % y el 100 % no hay incompatibilidad física, pero preferimos dejar margen. El mínimo FV se estima con HSP y rendimiento global. Son criterios prudentes, no garantías ni sustitutos de las condiciones del fabricante.</p>
-          <p><strong>Alcance de la búsqueda.</strong> El recomendador explora hasta 30 paneles y 5 baterías por combinación. Son límites prácticos de búsqueda residencial, no máximos eléctricos universales. Los precios sin datos completos o en monedas distintas no se comparan entre sí.</p>
-        </div>
-      </details>
+
 
       {!complete && !calculationError && (
         <div className="rec-loading" role="status" aria-live="polite">
@@ -323,25 +330,51 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           onSelect={() => select(main.choice)} />
       )}
 
-      {sameLevelOptions.length > 0 && (
-        <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
-          <header className="rec-kit-section__header">
-            <div>
-              <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
-              <p className="field__hint">
-                Todas cumplen los requisitos. Cada una representa un equilibrio distinto entre
-                potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.
-              </p>
-            </div>
-          </header>
-          <ul className="rec-kit-list">
-            {sameLevelOptions.map(({ choice }) => (
-              <li key={kitKey(choice.kit)}>
-                <KitCard kit={choice.kit} title={titleFor(main!.tiers)} onSelect={() => select(choice)} />
-              </li>
-            ))}
-          </ul>
-        </section>
+
+
+      {(sameLevelOptions.length > 0 || (main && complete) || otherLevels.length > 0) && (
+        <details className="rec-kit-more">
+          <summary><Icon name="layers" size={16} /> Ver otras opciones</summary>
+          <div className="rec-kit-more__content">
+            {sameLevelOptions.length > 0 && (
+              <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
+                <header className="rec-kit-section__header">
+                  <div className="rec-kit-section__title">
+                    <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
+                    <InfoTip label="Más información sobre estas configuraciones">
+                      <p>Todas cumplen los requisitos. Cada una representa un equilibrio distinto entre potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.</p>
+                    </InfoTip>
+                  </div>
+                </header>
+                <ul className="rec-kit-list">
+                  {sameLevelOptions.map(({ choice }) => (
+                    <li key={kitKey(choice.kit)}>
+                      <KitCard kit={choice.kit} title={titleFor(main!.tiers)} onSelect={() => select(choice)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {main && complete && (
+              <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
+                main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
+            )}
+            {otherLevels.length > 0 && (
+              <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
+                <header className="rec-kit-section__header">
+                  <div><h2 id="rec-kit-other-title">{main ? 'Otros niveles de respaldo' : 'Niveles inferiores disponibles'}</h2></div>
+                </header>
+                <ul className="rec-kit-list">
+                  {otherLevels.map(({ tiers, choice }) => (
+                    <li key={kitKey(choice.kit)}>
+                      <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </details>
       )}
 
       {!main && complete && (
@@ -358,25 +391,9 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         </Note>
       )}
 
-      {main && complete && (
-        <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
-          main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
-      )}
 
-      {otherLevels.length > 0 && (
-        <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
-          <header className="rec-kit-section__header">
-            <div><h2 id="rec-kit-other-title">{main ? 'Otros niveles de respaldo' : 'Niveles inferiores disponibles'}</h2></div>
-          </header>
-          <ul className="rec-kit-list">
-            {otherLevels.map(({ tiers, choice }) => (
-              <li key={kitKey(choice.kit)}>
-                <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+
+
 
       {groups.filter(({ result }) => !result.kit).map(({ tiers, result }) => (
         <details className="rec-kit-unavailable" key={tiers.join('-')}>

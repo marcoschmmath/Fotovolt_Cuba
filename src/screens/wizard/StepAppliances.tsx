@@ -261,6 +261,8 @@ export function StepAppliances({
   simpleMode = false,
   nextDisabled = false,
   hideHeading = false,
+  onBack,
+  nextLabel,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -274,6 +276,10 @@ export function StepAppliances({
   nextDisabled?: boolean;
   /** Permite que la pantalla contenedora presente un único encabezado. */
   hideHeading?: boolean;
+  /** Acción opcional para volver al paso anterior del flujo contenedor. */
+  onBack?: () => void;
+  /** Texto alternativo para el botón principal de este paso. */
+  nextLabel?: string;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
@@ -443,8 +449,11 @@ export function StepAppliances({
               <div className="gear-row">
                 {simpleMode ? (
                   <div className="gear-row__main">
-                    <strong>{appliance.name}</strong>
-                    <small>{loadText(appliance, params)} · consumo aproximado</small>
+                    <span className="gear-row__icon" aria-hidden="true"><Icon name={(appliance.icon || 'plug') as IconName} size={21} /></span>
+                    <span className="gear-row__copy">
+                      <strong>{appliance.name}</strong>
+                      <small>{loadText(appliance, params)} · consumo aproximado</small>
+                    </span>
                   </div>
                 ) : (
                   <button
@@ -453,9 +462,12 @@ export function StepAppliances({
                     onClick={() => setExpanded(open ? null : appliance.id)}
                     aria-expanded={open}
                   >
-                    <strong>{appliance.name}</strong>
-                    <small>{loadText(appliance, params)}</small>
-                    <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
+                    <span className="gear-row__icon" aria-hidden="true"><Icon name={(appliance.icon || 'plug') as IconName} size={21} /></span>
+                    <span className="gear-row__copy">
+                      <strong>{appliance.name}</strong>
+                      <small>{loadText(appliance, params)}</small>
+                      <span className="gear-row__edit">{open ? 'Cerrar' : 'Ajustar'}</span>
+                    </span>
                   </button>
                 )}
                 <QtyStepper hideLabel label={`Cantidad de ${appliance.name}`} value={appliance.quantity} min={1} max={30} onChange={(v) => update(appliance.id, { quantity: v })} />
@@ -513,8 +525,9 @@ export function StepAppliances({
           <span><strong>{fmtW(peak)}</strong> al arrancar</span>
         </p>
         <div className="action-bar__buttons">
+          {onBack && <Button variant="quiet" onClick={onBack}>Atrás</Button>}
           <Button onClick={onNext} disabled={appliances.length === 0 || nextDisabled} icon="chevron" trailing>
-            {appliances.length === 0 ? 'Añade un equipo' : simpleMode ? 'Comprobar este kit' : 'Continuar'}
+            {appliances.length === 0 ? 'Añade un equipo' : nextLabel ?? (simpleMode ? 'Comprobar este kit' : 'Continuar')}
           </Button>
         </div>
       </div>
