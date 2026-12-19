@@ -118,7 +118,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           ? { ...installation, ...alternative.changes, updatedAt: new Date().toISOString() }
           : installation),
       }));
-      setAnalysisSection(null);
       navigate(`/resultado?id=${encodeURIComponent(system.id)}`);
     };
     return (
@@ -447,7 +446,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
             <select value={gridHours} onChange={(event) => {
               setGridHours(Number(event.target.value));
               setScenarioId('rt-14');
-              setAnalysisSection(null);
             }}>
               {GRID_HOURS.map((hours) => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hora' : 'horas'}</option>)}
             </select>
@@ -460,7 +458,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
             <span>¿En qué horario vuelve la corriente?</span>
             <select value={scenarioId} onChange={(event) => {
               setScenarioId(event.target.value);
-              setAnalysisSection(null);
             }}>
               {evaluation.scenarios.map((option) => (
                 <option key={option.id} value={option.id}>{option.label}</option>
@@ -474,7 +471,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           <span className="field__label">Comportamiento de cocina</span>
           <Segmented value={behavior} options={BEHAVIOR_LABELS} label="Comportamiento de cocina" onChange={(next) => {
             setBehavior(next);
-            setAnalysisSection(null);
           }} />
         </div>
       </section>
