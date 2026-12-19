@@ -344,6 +344,39 @@ img { max-width: 100%; }
 .mobile-drawer__item span { display: grid; min-width: 0; }
 .mobile-drawer__item strong { font-size: 0.92rem; }
 .mobile-drawer__item small { font-size: var(--text-xs); color: var(--muted); }
+.drawer-households {
+  display: grid;
+  gap: .65rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--border);
+}
+.drawer-households__heading {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--text);
+}
+.drawer-households__heading svg { flex: none; color: var(--primary); }
+.drawer-households__heading strong { font-size: .88rem; }
+.drawer-households__hint, .drawer-households__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+.drawer-households__row {
+  display: grid;
+  gap: .45rem;
+  padding: .7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.drawer-households__row > strong { font-size: .9rem; }
+.drawer-households .link-row { display: flex; flex-wrap: wrap; gap: .9rem; }
+.mobile-drawer-backdrop { overflow-y: auto; }
+.mobile-drawer { max-height: calc(100dvh - 5rem - env(safe-area-inset-top, 0px)); overflow-y: auto; }
+
 
 /* Barra inferior móvil */
 .bottom-nav {
@@ -351,7 +384,7 @@ img { max-width: 100%; }
   z-index: 30;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   justify-content: center;
   height: var(--nav-h);
   padding-block: 0.3rem calc(0.3rem + env(safe-area-inset-bottom));
