@@ -139,8 +139,8 @@ describe('pantalla Aprender', () => {
 
   it('mantiene Aprender accesible sin añadirlo a la barra inferior', async () => {
     await start(withHome(), '#/aprender');
-    expect(host.querySelector('.bottom-nav [aria-current="page"]')).toBeNull();
-    expect([...host.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
+    expect(document.querySelector('.bottom-nav [aria-current="page"]')).toBeNull();
+    expect([...document.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
       .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
     expect(host.querySelector('.topbar__nav')?.textContent).toContain('Aprender');
   });
