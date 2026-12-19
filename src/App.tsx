@@ -414,7 +414,7 @@ export default function App() {
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
             {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} />}
-            {route.path === '/contacto' && <Contact installationId={route.id ?? undefined} />}
+            {route.path === '/contacto' && <Contact installationId={route.id ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
           </ScreenBoundary>
         )}
       </main>
