@@ -21,11 +21,56 @@ type CheckState =
   | { kind: 'searching'; reason: string };
 
 function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => void }) {
+  const [detail, setDetail] = useState<{ spec: Kit['inverter'] | Kit['battery'] | Kit['panel']; kind: 'inverter' | 'battery' | 'panel'; count: string } | null>(null);
   const parts = [
     { spec: kit.inverter, kind: 'inverter' as const, count: '1 unidad', value: fmtW(kit.inverter.ratedW), caption: 'Potencia nominal' },
     { spec: kit.battery, kind: 'battery' as const, count: `${kit.batteryCount} ${kit.batteryCount === 1 ? 'unidad' : 'unidades'}`, value: `${fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh`, caption: 'Almacenamiento total' },
     { spec: kit.panel, kind: 'panel' as const, count: `${kit.panelCount} ${kit.panelCount === 1 ? 'panel' : 'paneles'}`, value: `${fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp`, caption: `${fmtW(kit.panel.powerW)} por panel` },
   ];
+  const labels: Record<string, string> = {
+    brand: 'Marca', model: 'Modelo', ratedW: 'Potencia nominal', nominalKwh: 'Capacidad nominal',
+    nominalV: 'Tensión nominal', capacityAh: 'Capacidad', chemistry: 'Química', dod: 'Profundidad de descarga',
+    maxChargeW: 'Potencia máxima de carga', maxDischargeW: 'Potencia máxima de descarga',
+    powerW: 'Potencia por panel', voc: 'Tensión de circuito abierto', vmp: 'Tensión a máxima potencia',
+    imp: 'Corriente a máxima potencia', isc: 'Corriente de cortocircuito', efficiency: 'Eficiencia',
+    maxSeries: 'Máximo en serie', acVoltages: 'Tensiones AC compatibles', phases: 'Fases',
+    mpptCount: 'Cantidad de MPPT', maxPvW: 'Potencia FV máxima', maxPvV: 'Tensión FV máxima',
+    maxPvA: 'Corriente FV máxima', maxChargeA: 'Corriente máxima de carga', sourceUrl: 'Ficha del fabricante',
+    note: 'Notas y límites de la ficha',
+  };
+  if (detail) {
+    const item = SHOWCASE.find((entry) => entry.id === detail.spec.id);
+    return (
+      <section className="kit-check-product-detail stack" aria-label={`Ficha del ${KINDS[detail.kind].singular.toLowerCase()}`}>
+        <button type="button" className="linkish kit-check-product-detail__back" onClick={() => setDetail(null)}>
+          <Icon name="chevron" size={16} /> Volver a comprobar mi kit
+        </button>
+        <header className="kit-check-product-detail__heading">
+          <span className="eyebrow">Ficha del producto · {KINDS[detail.kind].singular}</span>
+          <h2>{detail.spec.brand} {detail.spec.model}</h2>
+          <span className="kit-check-equipment__quantity">{detail.count}</span>
+        </header>
+        <article className="kit-check-product-detail__card">
+          {item ? <EquipmentMedia item={item} eager /> : <span className="kit-check-equipment__icon"><Icon name={KINDS[detail.kind].icon} size={32} /></span>}
+          <strong>{detail.spec.brand} {detail.spec.model}</strong>
+          <span>{detail.kind === 'inverter' ? fmtW(kit.inverter.ratedW) : detail.kind === 'battery' ? `${fmt(kit.battery.nominalKwh, 2)} kWh` : `${fmtW(kit.panel.powerW)} por panel`}</span>
+        </article>
+        <section className="block kit-check-product-detail__specs">
+          <h3>Características disponibles</h3>
+          <dl className="spec-list">
+            {Object.entries(detail.spec).filter(([key, value]) => key !== 'id' && value !== undefined && value !== null).map(([key, value]) => (
+              <div key={key}>
+                <dt>{labels[key] ?? key}</dt>
+                <dd>{Array.isArray(value) ? value.join(' / ') : typeof value === 'object' ? JSON.stringify(value) : typeof value === 'number' ? (key === 'dod' || key === 'efficiency' ? `${fmt(value * 100, 1)} %` : String(value)) : String(value)}</dd>
+              </div>
+            ))}
+          </dl>
+          {item?.sourceUrl && <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Consultar ficha del fabricante</a>}
+          {item?.note && <p className="field__hint">{item.note}</p>}
+        </section>
+      </section>
+    );
+  }
   return (
     <section className="kit-check-selected" aria-label="Kit que vas a comprobar">
       <div className="kit-check-selected__head">
@@ -45,13 +90,12 @@ function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => 
                 <strong>{spec.brand} {spec.model}</strong>
                 <span className="kit-check-equipment__value">{value}</span>
                 <span className="kit-check-equipment__caption">{caption}</span>
-                {item ? (
-                  <button type="button" className="kit-check-equipment__link" onClick={() => navigate(equipmentPath(item.id))}>
-                    Ver ficha completa <Icon name="chevron" size={14} />
-                  </button>
-                ) : (
-                  <span className="kit-check-equipment__unlisted">Ficha pública no disponible</span>
-                )}
+                <button type="button" className="kit-check-equipment__link" onClick={() => {
+                  if (item) navigate(equipmentPath(item.id));
+                  else setDetail({ spec, kind, count });
+                }}>
+                  Ver características <Icon name="chevron" size={14} />
+                </button>
               </div>
             </article>
           );
