@@ -255,32 +255,7 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
     kwh: (state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh ?? 0) * row.system.batteryCount,
   }));
 
-  const technicalReserveWarning = technicalCheck!.diagnostics.some(({ level }) => level === 'warning');
-  const reviewDiagnostics = [
-    ...outcome.diagnostics.filter(({ level }) => level !== 'info'),
-    ...technicalCheck!.diagnostics.filter(({ level, code }) => level !== 'info' || !['INV_SURGE_OK', 'MPPT_OK'].includes(code)),
-  ].filter((diagnostic, index, all) => all.findIndex((item) => item.code === diagnostic.code) === index);
-  const needsTechnicalReview = technicalCheck!.status !== 'verified' || technicalReserveWarning || reviewDiagnostics.length > 0;
-  const reviewHasErrors = technicalIncompatibility || reviewDiagnostics.some(({ level }) => level === 'error');
-  const hasEstimatedPower = outcome.diagnostics.some(({ code }) => code === 'POWER_ESTIMATE_UNVERIFIED');
-  const reviewTitle = reviewHasErrors
-    ? 'Hay una incompatibilidad que corregir'
-    : hasEstimatedPower
-      ? 'Falta validar algunos datos del sistema'
-      : technicalCheck!.status === 'partial'
-        ? 'La ficha técnica está incompleta'
-        : technicalReserveWarning
-          ? 'Conviene revisar el margen de potencia'
-          : 'Hay comprobaciones pendientes';
-  const reviewDescription = reviewHasErrors
-    ? 'No instales esta configuración hasta corregir los puntos indicados.'
-    : hasEstimatedPower
-      ? 'Las potencias estimadas orientan el cálculo, pero no sustituyen los datos de placa.'
-      : technicalCheck!.status === 'partial'
-        ? 'La simulación energética no confirma por sí sola la compatibilidad de todos los equipos.'
-        : 'La demanda cabe en el límite declarado, pero deja menos reserva que la recomendada.';
-
-  const verdict = systemVerdict(outcome, technicalCheck!.status);
+  const verdict = systemVerdict(outcome);
 
   const isBlackout = view === 'blackout';
   const selected = isBlackout
@@ -405,26 +380,15 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
         )}
       </section>
 
-      {needsTechnicalReview && (
-        <section className={`result-review-card ${reviewHasErrors ? 'result-review-card--error' : 'result-review-card--warning'}`} aria-live="polite">
-          <div className="result-review-card__heading">
-            <span className="result-review-card__status"><Icon name="warning" size={18} /> Revisión técnica pendiente</span>
-            <h2>{reviewTitle}</h2>
-            <p>{reviewDescription}</p>
-          </div>
-          {reviewDiagnostics.length > 0 && (
-            <details className="result-review-card__details">
-              <summary>Ver {reviewDiagnostics.length} {reviewDiagnostics.length === 1 ? 'comprobación' : 'comprobaciones'}</summary>
-              <ul>
-                {reviewDiagnostics.map((diagnostic) => (
-                  <li key={diagnostic.code} data-level={diagnostic.level}>{diagnostic.message}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <Button variant="outline" icon="phone" onClick={() => navigate('/contacto')}>Revisar con el instalador</Button>
-        </section>
-      )}
+      <section className="result-refine-card" aria-label="Afinar los datos de consumo">
+        <div>
+          <strong>¿Conoces el consumo exacto de tus equipos?</strong>
+          <p>Introduce las potencias de placa que tengas a mano para afinar la comprobación eléctrica. Si no las conoces, puedes continuar con estas estimaciones.</p>
+        </div>
+        <Button full variant="outline" icon="settings" onClick={() => navigate(`/hogar?id=${encodeURIComponent(household.id)}`)}>
+          Introducir consumos exactos
+        </Button>
+      </section>
 
       <section className="block result-scenario-controls" aria-labelledby="simulated-conditions">
         <div className="result-section-heading">
