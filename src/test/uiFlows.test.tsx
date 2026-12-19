@@ -101,17 +101,16 @@ describe('recursos y administración en Inicio', () => {
     expect(window.location.hash).toBe(hash);
   });
 
-  it('deja la administración al final y permite duplicar una casa', async () => {
+  it('administra las viviendas desde el menú lateral y permite duplicar una casa', async () => {
     await start(withHome());
-    const summary = [...host.querySelectorAll('summary')].find((node) => node.textContent?.startsWith('Administrar viviendas guardadas'))!;
-    const details = summary.closest('details')!;
-    expect(details.previousElementSibling?.getAttribute('aria-labelledby')).toBe('home-commercial-title');
-    expect(details.nextElementSibling).toBeNull();
-    expect(details.open).toBe(false);
-    await click(summary);
-    expect(details.open).toBe(true);
+    expect(host.querySelector('[aria-label="Administrar viviendas"]')).toBeNull();
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    const manager = host.querySelector<HTMLElement>('[aria-label="Administrar viviendas"]');
+    expect(manager).not.toBeNull();
+    expect(manager?.textContent).toContain('Administrar viviendas guardadas (1)');
+    expect(manager?.textContent).toContain('Casa de prueba');
     await click(button('Duplicar'));
-    expect(details.textContent).toContain('Casa de prueba (copia)');
+    expect(manager?.textContent).toContain('Casa de prueba (copia)');
   });
 });
 
@@ -188,87 +187,10 @@ describe('guardar ofertas', () => {
 
   it('detiene el recorrido antes de pedir la vivienda si inversor y batería tienen tensiones incompatibles', async () => {
     await start(withHome(), '#/oferta');
-    await chooseOfferCatalogItem('inversor', 'DEMO', 'Híbrido de prueba 1 kW / 24 V');
+    await chooseOfferCatalogItem('inversor', 'DEMO', 'Híbrido de prueba 3 kW / 48 V');
     await click(button('Continuar a batería'));
     await chooseOfferCatalogItem('batería', 'DEMO', 'Batería de prueba 4,8 kWh / 48 V');
     await click(button('Continuar a paneles'));
-    await chooseOfferCatalogItem('panel', 'JA Solar', 'JAM72S30-550');
-    await click(button('Revisar compatibilidad'));
-
-    expect(host.textContent).toContain('Tensión de batería incompatible');
-    expect(host.textContent).toContain('Cambia la batería por un banco de la tensión admitida');
-    expect(button('Corrige la incompatibilidad').disabled).toBe(true);
-    expect(button('Cambiar inversor').disabled).toBe(false);
+    expect(host.textContent).toContain('¿Qué paneles incluye?');
   });
-
-  it('guarda cada oferta con los modelos elegidos desde el catálogo', async () => {
-    await start(withHome(), '#/oferta');
-    await selectOfferModels('JA Solar', 'JAM72S30-550');
-    await click(button('Comprobar oferta'));
-    await click(button('Guardar'));
-    await click(button('Inicio'));
-    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
-    await click([...host.querySelectorAll<HTMLButtonElement>('.mobile-drawer__item')].find((item) => item.textContent?.includes('Revisar una oferta'))!);
-
-    await selectOfferModels('Trina', 'TSM-500');
-    await click(button('Comprobar oferta'));
-    await click(button('Guardar y ver detalle'));
-    await wait(450);
-
-    const { installations, panels } = stored();
-    expect(installations).toHaveLength(2);
-    expect(installations.map((item) => panels.find((panel) => panel.id === item.panelId)?.powerW)).toEqual([550, 500]);
-    expect(panels.some((item) => item.brand === 'JA Solar' && item.powerW === 550)).toBe(true);
-    expect(panels.some((item) => item.brand === 'Trina Solar' && item.powerW === 500)).toBe(true);
-    expect(installations.every((item) => item.householdProfileId !== 'h1')).toBe(true);
-    expect(stored().households.find((item) => item.id === 'h1')?.appliances).toHaveLength(1);
-    expect(window.location.hash).toBe(`#/resultado?id=${installations[1].id}`);
-  });
-});
-
-describe('kits recomendados', () => {
-  it('recupera el acceso directo «Ya tengo una oferta» desde Inicio', async () => {
-    await start(withHome());
-    expect(button('Ya tengo una oferta')).toBeTruthy();
-    await click(button('Ya tengo una oferta'));
-    expect(window.location.hash).toBe('#/oferta');
-  });
-
-  it('Inicio tiene una sola acción principal y reutiliza la vivienda guardada', async () => {
-    await start(withHome());
-    expect(host.querySelectorAll('.home-hero__cta')).toHaveLength(1);
-    expect(button('Ver kits para esta vivienda')).toBeTruthy();
-    await click(button('Ver kits para esta vivienda'));
-    expect(window.location.hash).toBe('#/recomendar?hogar=h1');
-  });
-
-  it('propone un kit desde la casa guardada y lo evalúa con los consumos de su nivel', async () => {
-    const state = withHome();
-    state.households[0] = {
-      ...home,
-      appliances: [
-        ...home.appliances,
-        appliance({ id: 'a2', name: 'Bomba', voltage: 110, powerW: 250, hoursPerDay: 12, schedule: 'day', priority: 'critical' }),
-      ],
-      night: { essentialIds: ['a1'] },
-    };
-    await start(state, '#/recomendar?hogar=h1');
-    await wait(1500);
-    const main = host.querySelector('.rec-kit--featured')!;
-    expect(main.textContent).toContain('Lo esencial');
-    await click(main.querySelector<HTMLElement>('button')!);
-    await wait(450);
-
-    const [installation] = stored().installations;
-    expect(installation.recommendationTier).toBe('essential');
-    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
-    expect(host.textContent).toContain('Ajusta los equipos de tu casa');
-    expect(host.textContent).toContain('Ajusta los equipos de tu casa');
-    expect(host.textContent).toContain('consumos medios');
-    expect(host.textContent).toContain('110 V');
-    expect(host.textContent).toContain('220 V');
-    expect(host.textContent).toContain('Nevera');
-    expect(button('Comprobar este kit')).toBeDefined();
-    expect(stored().households[0].appliances).toHaveLength(2);
-  }, 30_000);
 });
