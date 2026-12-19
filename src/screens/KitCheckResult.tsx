@@ -145,7 +145,7 @@ function KitCheckResultView({
 
   const contactActions = phoneConfigured(contact.phone) ? (
     <div className="kit-check-contact__actions">
-      <button className="btn btn--primary" type="button" onClick={() => navigate('/contacto')}>
+      <button className="btn btn--primary" type="button" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}`)}>
         <Icon name="whatsapp" size={18} /> Contactar por WhatsApp
       </button>
       <a className="btn btn--outline" href={telHref(contact.phone)}>
