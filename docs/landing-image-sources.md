@@ -1,11 +1,13 @@
 # Imágenes de la landing
 
-La portada utiliza la fotografía de una vivienda tropical con paneles solares entregada por el propietario del proyecto.
+La fotografía principal debe ser la vivienda tropical con paneles solares que el propietario del proyecto adjuntó para esta actualización. El HTML la referencia como:
 
-Las tres fotografías complementarias de la sección «Una buena instalación trabaja como un conjunto» se sirven desde Unsplash y se publican bajo la Unsplash License:
+`/images/solar-home-tropical.webp`
 
-- Paneles solares — Soren H: https://unsplash.com/photos/solar-panels-on-a-roof-omfN1pW-n2Y
-- Almacenamiento doméstico — Sergio Martins: https://unsplash.com/photos/wall-mounted-solar-power-and-energy-storage-system-7WzD2mTRWK8
-- Instalación en cubierta — Bill Mead: https://unsplash.com/photos/person-installing-solar-panel-on-roof-wmaP3Tl80ww
+Las imágenes complementarias de la sección «Una buena instalación trabaja como un conjunto» se cargan desde el CDN de Unsplash:
 
-Las imágenes complementarias se cargan de forma diferida y usan texto alternativo descriptivo. La fotografía principal se sirve desde los archivos del proyecto para que no dependa de un proveedor externo.
+- `photo-1658298775754-5839ffd434cc`
+- `photo-1780445392417-68b9dccc45f2`
+- `photo-1624397640148-949b1732bb0a`
+
+Las imágenes son ilustrativas; no representan necesariamente los equipos ni los resultados de una instalación concreta. Revisar los términos de uso y la atribución de cada fotografía antes de una publicación comercial definitiva.
