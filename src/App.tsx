@@ -55,6 +55,7 @@ const parse = (hash: string) => {
     kit: params.get('kit'),
     perfil: params.get('perfil'),
     vista: params.get('vista'),
+    analisis: params.get('analisis'),
     scenario: params.get('escenario'),
     gridHours: params.get('red') ? Number(params.get('red')) : undefined,
     cookingMode: params.get('cocina') === 'flexible' ? 'flexible' as const : 'usual' as const,
@@ -105,7 +106,10 @@ function useHashRoute() {
   return { route, navigate };
 }
 
-function headerTitle(path: string): string {
+function headerTitle(path: string, analysis?: string | null): string {
+  if (path === '/resultado' && analysis) {
+    return ({ power: 'Potencia y demanda', battery: 'Carga de la batería', loads: 'Picos y arranques' } as Record<string, string>)[analysis] ?? 'Análisis del sistema';
+  }
   const titles: Record<string, string> = {
     '/hogar': 'Mi casa',
     '/instalacion': 'Mi sistema',
@@ -125,7 +129,8 @@ function headerTitle(path: string): string {
 }
 
 /** La flecha vuelve al paso anterior del mismo recorrido, no al flujo legado. */
-function backTarget({ path, id, desde, kit, hogar, perfil }: ReturnType<typeof parse>): string {
+function backTarget({ path, id, desde, kit, hogar, perfil, analisis }: ReturnType<typeof parse>): string {
+  if (path === '/resultado' && analisis) return `/resultado${id ? `?id=${id}` : ''}`;
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
   if (path === '/resultado-kit') return id ? `/comprobar?id=${id}&desde=${encodeURIComponent(desde ?? '/necesidades')}` : '/necesidades';
@@ -204,7 +209,7 @@ export default function App() {
                 <Icon name="chevron" size={22} />
               </button>
             )}
-            {!isHome && <strong className="topbar__page-title">{headerTitle(route.path)}</strong>}
+            {!isHome && <strong className="topbar__page-title">{headerTitle(route.path, route.analisis)}</strong>}
 
             <button
               type="button"
@@ -397,7 +402,7 @@ export default function App() {
             {route.path === '/hogar' && <HouseholdWizard key={route.id ?? 'nueva'} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
-            {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} />}
+            {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}
             {route.path === '/necesidades' && <NeedsWizard navigate={navigate} initialProfile={route.perfil ?? undefined} />}
             {route.path === '/recomendar' && <Recommendations key={route.hogar ?? route.perfil ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} quickProfileId={route.perfil ?? undefined} />}
             {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} returnPath={safeReturnPath(route.desde) ?? undefined} />}
@@ -412,7 +417,7 @@ export default function App() {
       </main>
 
       <nav className="bottom-nav" aria-label="Navegación principal">
-        {NAV.map((item) => {
+        {NAV.filter((item) => item.label !== 'Aprender').map((item) => {
           const active = item.activePaths.includes(route.path);
           return (
             <button
