@@ -2,7 +2,7 @@
  * Service worker exclusivo de /app/. La landing y los endpoints /api/ quedan fuera.
  */
 const VERSION = '__BUILD_VERSION__';
-const CACHE_PREFIX = \`solar-cuba:\${self.registration.scope}:\`;
+const CACHE_PREFIX = `solar-cuba:${self.registration.scope}:`;
 const CACHE = CACHE_PREFIX + VERSION;
 const BUILD_ASSETS = ['__BUILD_ASSETS__'];
 
@@ -18,7 +18,7 @@ const CORE = [
 ];
 
 function scopeUrl(path) {
-  return new URL(path.replace(/^\\.\\//, ''), self.registration.scope).toString();
+  return new URL(path.replace(/^\.\//, ''), self.registration.scope).toString();
 }
 
 async function precache() {
