@@ -236,31 +236,42 @@ describe('tarjetas de kits recomendados', () => {
       const powerSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
         .find((button) => button.textContent?.includes('Potencia y demanda'));
       expect(powerSection).toBeDefined();
-      act(() => powerSection!.click());
-      expect(window.location.hash).toMatch(/^#\/resultado\?id=.*&analisis=power$/);
-      await waitFor(() => expect(host.textContent).toContain('Potencia que pide la casa y aporte del inversor'));
+      act(() => {
+        powerSection!.click();
+        // Happy DOM no siempre emite hashchange al asignar location.hash.
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(window.location.hash).toMatch(/^#\\/resultado\\?id=.*&analisis=power$/);
+      await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Potencia y demanda'));
       expect(host.querySelector('.result-analysis__option')).toBeNull();
 
-      act(() => host.querySelector<HTMLButtonElement>('[aria-label="Volver"]')!.click());
+      act(() => {
+        host.querySelector<HTMLButtonElement>('[aria-label="Volver"]')!.click();
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
       await waitFor(() => expect(host.querySelector('.result-analysis__option')).not.toBeNull());
       const loadsSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
         .find((button) => button.textContent?.includes('Picos y arranques'));
       expect(loadsSection).toBeDefined();
-      act(() => loadsSection!.click());
-      expect(window.location.hash).toMatch(/^#\/resultado\?id=.*&analisis=loads$/);
-      await waitFor(() => expect(host.textContent).toContain('Picos que debe soportar el inversor'));
+      act(() => {
+        loadsSection!.click();
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(window.location.hash).toMatch(/^#\\/resultado\\?id=.*&analisis=loads$/);
+      await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Picos y arranques'));
       expect(host.textContent).toContain('Con márgenes de arranque');
-      expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
-      expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
+      expect(host.querySelector('.result-analysis__option')).toBeNull();
 
-      const batterySection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
+      const batterySection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis-screen__tabs button')]
         .find((button) => button.textContent?.includes('Carga de la batería'));
       expect(batterySection).toBeDefined();
-      act(() => batterySection!.click());
-      expect(batterySection!.getAttribute('aria-expanded')).toBe('true');
-      expect(host.textContent).toContain('Carga de la batería');
-      expect(host.textContent).not.toContain('Picos que debe soportar el inversor');
-      expect(host.querySelectorAll('.result-analysis__panel')).toHaveLength(1);
+      act(() => {
+        batterySection!.click();
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(window.location.hash).toMatch(/^#\\/resultado\\?id=.*&analisis=battery$/);
+      await waitFor(() => expect(host.querySelector('.result-analysis-screen h1')?.textContent).toBe('Carga de la batería'));
+      expect(host.querySelector('.result-analysis__option')).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
