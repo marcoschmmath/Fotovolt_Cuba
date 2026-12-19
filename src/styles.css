@@ -1241,3 +1241,53 @@ img { max-width: 100%; }
   .result-blocked__options { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .result-blocked__actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+
+/* Ayudas breves: la explicación aparece solo cuando la persona la solicita. */
+.info-tip { position: relative; display: inline-flex; flex: none; }
+.info-tip__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--muted);
+  cursor: pointer;
+}
+.info-tip__btn:hover,
+.info-tip__btn[aria-expanded="true"] { color: var(--primary); border-color: var(--primary); }
+.info-tip__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.info-tip__panel {
+  position: absolute;
+  top: calc(100% + .4rem);
+  left: 0;
+  z-index: 40;
+  display: grid;
+  gap: .5rem;
+  width: min(19rem, calc(100vw - 2.5rem));
+  max-height: 60vh;
+  overflow: auto;
+  padding: .75rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--muted);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .16);
+  font-size: .8rem;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+}
+.info-tip__panel[hidden] { display: none; }
+.info-tip__panel p { margin: 0; }
+.info-tip__panel strong { color: var(--text); }
+.info-tip--end .info-tip__panel { left: auto; right: 0; }
+
+.screen-heading__title { display: flex; align-items: flex-start; gap: .55rem; min-width: 0; }
+.screen-heading__title h1 { min-width: 0; }
+.needs-page__title { display: flex; align-items: flex-start; gap: .6rem; }
+.needs-page__title h1 { flex: 0 1 auto; }
+.needs-page__title .info-tip { margin-top: .4rem; }

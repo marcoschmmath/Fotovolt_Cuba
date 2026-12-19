@@ -72,3 +72,5 @@
   .needs-page { padding-top: 2rem; }
   .needs-option { min-height: 5.2rem; }
 }
+
+.needs-page__title .info-tip { margin-top: .4rem; }
