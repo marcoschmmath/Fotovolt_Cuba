@@ -99,9 +99,9 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
           <Icon name="spark" size={25} />
         </div>
         <div className="showcase__learn-copy">
-          <span className="showcase__eyebrow">Aprende a tu ritmo</span>
-          <h2 id="showcase-learn-title">Entiende tu sistema solar antes de elegir.</h2>
-          <p>Explora explicaciones y ejemplos interactivos sobre potencia, consumo, baterías, inversores y autonomía.</p>
+          <span className="showcase__eyebrow">Aprendizaje solar</span>
+          <h2 id="showcase-learn-title">Aprende sobre energía solar, paso a paso.</h2>
+          <p>Descubre cómo funcionan los paneles, las baterías y los inversores, entiende el consumo de tu vivienda y aprende a interpretar una instalación fotovoltaica.</p>
         </div>
         <CatalogLink to="/aprender" navigate={navigate} className="btn btn--primary">
           Ir a Aprender <Icon name="chevron" size={18} />

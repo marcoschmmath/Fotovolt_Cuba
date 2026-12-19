@@ -34,3 +34,13 @@ jobs:
         run: bun run test
       - name: Build production bundle
         run: bun run build
+      - name: Build offline Android web bundle
+        run: bun run build:android
+      - name: Verify Android bundle contains local app resources
+        run: |
+          test -s dist-android/index.html
+          test -d dist-android/app/assets
+          test -s dist-android/app/images/solar-home-hero.webp
+          test -s dist-android/app/fonts/space-grotesk.woff2
+          test -s dist-android/app/icons/icon-192.png
+          test -s dist-android/app/manifest.webmanifest

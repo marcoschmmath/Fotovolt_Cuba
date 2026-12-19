@@ -1,7 +1,8 @@
 const MAX_BODY_BYTES = 64 * 1024;
 const SHARE_TTL_SECONDS = 24 * 60 * 60;
+const NATIVE_APP_ORIGINS = new Set(['https://localhost']);
 
-function jsonResponse(body, status = 200) {
+function jsonResponse(body, status = 200, corsOrigin) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -10,6 +11,7 @@ function jsonResponse(body, status = 200) {
       'Pragma': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
+      ...(corsOrigin ? { 'Access-Control-Allow-Origin': corsOrigin, 'Vary': 'Origin' } : {}),
     },
   });
 }
@@ -50,24 +52,44 @@ async function readLimitedBody(request) {
   return new TextDecoder().decode(body);
 }
 
-export async function onRequestPost({ request, env }) {
-  if (!env.SIMULATION_SHARES) {
-    return jsonResponse({ error: 'Temporary sharing is not configured.' }, 503);
+export async function onRequestOptions({ request }) {
+  const origin = request.headers.get('origin') ?? '';
+  if (!NATIVE_APP_ORIGINS.has(origin)) {
+    return new Response(null, { status: 403 });
   }
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '86400',
+      'Vary': 'Origin',
+    },
+  });
+}
 
+export async function onRequestPost({ request, env }) {
   const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin) {
+  const requestOrigin = new URL(request.url).origin;
+  const isNativeOrigin = Boolean(origin && NATIVE_APP_ORIGINS.has(origin));
+  if (origin && origin !== requestOrigin && !isNativeOrigin) {
     return jsonResponse({ error: 'Cross-origin requests are not allowed.' }, 403);
+  }
+  const respond = (body, status = 200) => jsonResponse(body, status, isNativeOrigin ? origin : undefined);
+
+  if (!env.SIMULATION_SHARES) {
+    return respond({ error: 'Temporary sharing is not configured.' }, 503);
   }
 
   const contentType = (request.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
   if (contentType !== 'application/json') {
-    return jsonResponse({ error: 'Expected application/json.' }, 415);
+    return respond({ error: 'Expected application/json.' }, 415);
   }
 
   const declaredLength = Number(request.headers.get('content-length') ?? 0);
   if (declaredLength > MAX_BODY_BYTES) {
-    return jsonResponse({ error: 'Payload too large.' }, 413);
+    return respond({ error: 'Payload too large.' }, 413);
   }
 
   let raw;
@@ -75,22 +97,22 @@ export async function onRequestPost({ request, env }) {
     raw = await readLimitedBody(request);
   } catch (error) {
     if (error instanceof Error && error.message === 'too_large') {
-      return jsonResponse({ error: 'Payload too large.' }, 413);
+      return respond({ error: 'Payload too large.' }, 413);
     }
-    return jsonResponse({ error: 'Could not read request body.' }, 400);
+    return respond({ error: 'Could not read request body.' }, 400);
   }
 
   let data;
   try {
     data = JSON.parse(raw);
   } catch {
-    return jsonResponse({ error: 'Invalid JSON.' }, 400);
+    return respond({ error: 'Invalid JSON.' }, 400);
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)
     || data.formato !== 'fotovolt-cuba-simulacion-v1'
     || !data.vivienda || typeof data.vivienda !== 'object'
     || !data.kit || typeof data.kit !== 'object') {
-    return jsonResponse({ error: 'Invalid simulation payload.' }, 400);
+    return respond({ error: 'Invalid simulation payload.' }, 400);
   }
 
   const token = createToken();
@@ -100,11 +122,11 @@ export async function onRequestPost({ request, env }) {
       metadata: { schema: 'fotovolt-cuba-simulacion-v1' },
     });
   } catch {
-    return jsonResponse({ error: 'Could not store temporary share.' }, 503);
+    return respond({ error: 'Could not store temporary share.' }, 503);
   }
 
   const url = new URL(`/api/simulations/${token}`, request.url).toString();
-  return jsonResponse({
+  return respond({
     url,
     expiresAt: new Date(Date.now() + SHARE_TTL_SECONDS * 1000).toISOString(),
   }, 201);

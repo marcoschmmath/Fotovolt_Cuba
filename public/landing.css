@@ -154,3 +154,34 @@ footer{background:#fff;color:#354d69;border-top:1px solid var(--line);padding:48
 .footer-links{gap:25px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Descarga de la aplicación Android */
+.android-download{padding-top:84px;padding-bottom:34px;background:linear-gradient(180deg,#fff 0%,#f7fbff 100%)}
+.android-download-card{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(230px,.65fr);align-items:center;gap:42px;position:relative;overflow:hidden;padding:clamp(28px,5vw,58px);border:1px solid #dce8f5;border-radius:28px;background:radial-gradient(circle at 90% 8%,rgba(105,200,237,.22),transparent 31%),linear-gradient(120deg,#f0f7ff 0%,#fff 72%);box-shadow:0 20px 55px rgba(31,78,132,.08)}
+.android-download-copy{position:relative;z-index:1}
+.android-download-copy .section-kicker{margin-bottom:14px}
+.android-download-copy h2{max-width:730px;font-size:clamp(2rem,4.5vw,3.15rem);line-height:1.08;letter-spacing:-.045em;color:var(--navy)}
+.android-download-copy>p{max-width:650px;margin:18px 0 22px;color:var(--muted);line-height:1.8}
+.android-download-features{display:grid;gap:12px;margin:22px 0 27px}
+.android-download-features span{display:flex;align-items:flex-start;gap:10px;color:#314a66;font-size:.92rem;line-height:1.55}
+.android-download-features b{flex:0 0 22px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#e3f2ff;color:#2456ce;font-size:.8rem}
+.android-download-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.android-download-actions .button-primary{background:var(--blue);color:#fff;box-shadow:0 10px 22px rgba(36,86,206,.2)}
+.android-download-actions .button-primary:hover{background:#1b46b0}
+.android-download-actions small{max-width:245px;color:#7b8da2;font-size:.73rem;line-height:1.5}
+.android-download-art{min-height:310px;display:grid;place-items:center;position:relative}
+.android-phone{width:180px;height:300px;padding:9px;border:5px solid #183b65;border-radius:31px;background:#183b65;box-shadow:0 22px 42px rgba(16,43,77,.19);transform:rotate(5deg)}
+.android-phone-camera{position:absolute;z-index:2;top:13px;left:50%;width:45px;height:8px;transform:translateX(-50%);border-radius:99px;background:#183b65}
+.android-phone-screen{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:20px;background:linear-gradient(160deg,#f8fcff,#e6f3ff);color:var(--navy);text-align:center}
+.android-phone-logo{width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:#2456ce;color:#fff;font-size:2rem;box-shadow:0 8px 16px rgba(36,86,206,.2)}
+.android-phone-screen strong{font-size:1rem}
+.android-phone-screen>span{font-size:.62rem;color:#6b8099}
+.android-phone-cards{width:75%;display:grid;gap:7px;margin-top:11px}
+.android-phone-cards i{height:24px;border:1px solid #d5e6f5;border-radius:7px;background:linear-gradient(90deg,#fff,#edf6ff)}
+.android-phone-nav{width:70%;display:flex;justify-content:space-around;margin-top:10px}
+.android-phone-nav i{width:10px;height:10px;border-radius:50%;background:#9bbde3}
+.android-offline-chip{position:absolute;right:0;bottom:28px;padding:10px 14px;border:1px solid #cfe3f6;border-radius:999px;background:#fff;color:#2456ce;box-shadow:0 8px 24px rgba(20,60,105,.1);font-size:.75rem;font-weight:700}
+.android-download-note{max-width:900px;margin:18px auto 0;color:#70839a;text-align:center;font-size:.78rem;line-height:1.65}
+@media(max-width:800px){.android-download{padding-top:65px}.android-download-card{grid-template-columns:1fr;gap:10px}.android-download-art{min-height:275px;grid-row:1}.android-download-copy h2{max-width:640px}.android-offline-chip{right:calc(50% - 155px);bottom:7px}}
+@media(max-width:540px){.android-download{padding-top:55px}.android-download-card{padding:25px 20px;border-radius:22px}.android-download-art{min-height:245px}.android-phone{width:150px;height:245px;border-width:4px;border-radius:27px;padding:7px}.android-phone-screen{border-radius:18px}.android-phone-camera{top:11px}.android-offline-chip{right:0;bottom:5px;padding:8px 10px;font-size:.68rem}.android-download-actions{align-items:stretch;flex-direction:column}.android-download-actions .button{width:100%}.android-download-actions small{max-width:none}}

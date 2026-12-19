@@ -72,7 +72,8 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
 
     setSharing(true);
     try {
-      const response = await fetch('/api/simulations', {
+      const apiOrigin = import.meta.env.MODE === 'android' ? 'https://fotovolt-cuba.pages.dev' : window.location.origin;
+      const response = await fetch(new URL('/api/simulations', apiOrigin).toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(simulationData),
@@ -86,7 +87,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
         throw new Error(detail);
       }
       const result = await response.json() as { url?: unknown };
-      if (typeof result.url !== 'string' || !result.url.startsWith(window.location.origin + '/api/simulations/')) {
+      if (typeof result.url !== 'string' || !result.url.startsWith(apiOrigin + '/api/simulations/')) {
         throw new Error('El servidor devolvió un enlace no válido. No se abrió WhatsApp.');
       }
       const messageWithLink = [
