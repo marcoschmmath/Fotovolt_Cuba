@@ -47,9 +47,9 @@ describe('systemVerdict', () => {
 
   it('no convierte una estimación de potencia en una advertencia si la evaluación energética es favorable', () => {
     const verdict = systemVerdict(outcome({ diagnostics: [unverified] }), 'verified');
-    expect(verdict).toMatchObject({ tone: 'good', title: 'Cubre los escenarios ensayados con retorno de red' });
+    expect(verdict).toMatchObject({ tone: 'good', title: 'La simulación cubre los escenarios evaluados' });
     expect(verdict.text).not.toContain('placas de los equipos');
-    expect(verdict.text).toContain('La demanda simulada se cubre');
+    expect(verdict.text).toContain('La demanda energética estimada queda cubierta');
   });
 
   it('mantiene un resultado favorable cuando la única limitación es una potencia estimada', () => {
