@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import { useApp } from '../app/AppContext';
 import { currentSelection } from '../app/selection';
 import { Icon } from '../ui/icons';
+import { plural } from '../ui/components';
 import { ScreenBoundary } from '../ui/ScreenBoundary';
 import { HomeCommercial } from './home/HomeCommercial';
 
