@@ -11,7 +11,7 @@ export default defineConfig({
     transformIndexHtml: {
       order: 'post',
       handler: (html) => html.replace(
-        /<link rel="stylesheet"(?=[^>]*href="\\/app\\/assets\\/[^"]+\\.css")/g,
+/<link rel="stylesheet"(?=[^>]*href="\/app\/assets\/[^"]+\.css")/g,
         '<link rel="stylesheet" media="print" data-app-css',
       ),
     },
