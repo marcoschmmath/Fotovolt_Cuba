@@ -182,7 +182,7 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
 
         <div className="result-blocked__actions">
           <Button full icon="settings" onClick={() => navigate(`/instalacion?id=${encodeURIComponent(system.id)}`)}>Cambiar equipos manualmente</Button>
-          <Button full variant="quiet" icon="phone" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}`)}>Consultar al instalador</Button>
+          <Button full variant="quiet" icon="phone" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}&red=${gridHours}&cocina=${behavior}`)}>Consultar al instalador</Button>
         </div>
       </div>
     );
