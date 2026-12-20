@@ -21,6 +21,8 @@ import { TIER_IDS, householdForTier, type RecommendationTierId } from '../househ
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
+import { checkBalancedArrayConfiguration } from '../calculator/pv';
+import { COMMERCIAL_KITS, type CommercialKit } from '../catalog/commercialKits';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
@@ -86,6 +88,19 @@ export interface Recommendation {
   reason: string | null;
   /** Equipos de la casa que este nivel no incluye. */
   excluded: string[];
+  simulations: number;
+  /** Ofertas comerciales completas que superaron simulación y frontera de Pareto para este nivel. */
+  commercialKits?: CommercialKitRecommendation[];
+}
+
+export interface CommercialKitRecommendation {
+  offer: CommercialKit;
+  kit: RecommendedKit;
+  tier: RecommendationTierId;
+}
+
+export interface CommercialKitEvaluation {
+  recommendations: CommercialKitRecommendation[];
   simulations: number;
 }
 
@@ -345,6 +360,82 @@ export function paretoKitFrontier<T extends Kit>(kits: T[], params: DesignParams
       otherIndex !== index && dominatesKitParetoMetrics(other.metrics, candidate.metrics),
     ))
     .map(({ kit }) => kit);
+}
+
+/**
+ * Evalúa ofertas cerradas una por una. No genera bancos, strings ni
+ * combinaciones entre tipos de equipos: cada oferta ya contiene un Kit completo.
+ * Sólo pasan las ofertas con compatibilidad eléctrica y simulación válida.
+ */
+export function evaluateCommercialKitOffers(
+  household: HouseholdProfile,
+  params: DesignParams,
+  tier: RecommendationTierId,
+  offers: readonly CommercialKit[] = COMMERCIAL_KITS,
+  includeAllSelectedAppliances = false,
+): CommercialKitEvaluation {
+  const profile = includeAllSelectedAppliances ? household : householdForTier(household, tier);
+  const empty: CommercialKitEvaluation = { recommendations: [], simulations: 0 };
+  if (applianceVoltageRequirements(profile.appliances).unassignedVoltageCount > 0 ||
+      !(householdEnergySummary(profile, params).dailyKwh > 0)) return empty;
+
+  const voltageRequirements = applianceVoltageRequirements(profile.appliances);
+  const demand = electricalDemand(profile, params);
+  const requirement = createRequirement(profile, params, recommendationRequiresBlackout(tier));
+  const accepted: Array<{ recommendation: CommercialKitRecommendation; metrics: KitParetoMetrics }> = [];
+  let simulations = 0;
+
+  for (const offer of offers) {
+    const kit = offer.kit;
+    const eligible = eligibleCatalog({
+      panels: [kit.panel], batteries: [kit.battery], inverters: [kit.inverter],
+    });
+    if (!eligible.panels.length || !eligible.batteries.length || !eligible.inverters.length) continue;
+
+    const electrical = checkInverterCompatibility({
+      ...kit, ...demand, ...voltageRequirements, params,
+    });
+    if (!electrical.compatible) continue;
+
+    // Una oferta comercial también debe tener strings verificables: no basta
+    // con que la potencia FV total quepa en el límite declarado.
+    if (checkBalancedArrayConfiguration(kit.panel, kit.inverter, kit.panelCount, params).status !== 'verified') continue;
+
+    const before = requirement.stats.simulations;
+    const powerStatus = requirement.check(kit);
+    simulations += requirement.stats.simulations - before;
+    if (powerStatus === 'fails') continue;
+
+    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
+    const status: TechnicalVerificationStatus = hasSyntheticEquipment || powerStatus === 'partial'
+      ? 'partial'
+      : electrical.status;
+    const recommended: RecommendedKit = {
+      ...kit,
+      status,
+      // En un kit comercial el precio de la oferta sustituye al coste calculado
+      // sumando piezas. Si el vendedor no lo declara, no se inventa ni se infiere.
+      price: offer.price,
+      equivalentBatteries: [],
+      batteryBalance: assessBatteryBalance(profile, params, kit),
+      blackoutAssessment: assessBlackout(profile, params, kit),
+    };
+    const recommendation = { offer, kit: recommended, tier };
+    const metrics = { ...kitParetoMetrics(kit, params), price: offer.price };
+    accepted.push({ recommendation, metrics });
+  }
+
+  // Pareto O(n²) sobre el pequeño conjunto de ofertas completas ya evaluadas;
+  // no hay búsqueda de cantidades ni producto cartesiano de componentes.
+  const unique: typeof accepted = [];
+  for (const candidate of accepted) {
+    if (unique.some((item) => sameParetoPoint(item.metrics, candidate.metrics))) continue;
+    unique.push(candidate);
+  }
+  const frontier = unique.filter((candidate, index) => !unique.some((other, otherIndex) =>
+    index !== otherIndex && dominatesKitParetoMetrics(other.metrics, candidate.metrics),
+  ));
+  return { recommendations: frontier.map(({ recommendation }) => recommendation), simulations };
 }
 
 export function recommendationKits(recommendation: Recommendation): RecommendedKit[] {
@@ -634,8 +725,16 @@ export function createRecommendationSequence(
         { requireBlackout, ...options },
         generate,
       );
-      results.push(result);
-      return result;
+      const commercial = evaluateCommercialKitOffers(
+        household, params, tier, COMMERCIAL_KITS, Boolean(options.includeAllSelectedAppliances),
+      );
+      const enriched: Recommendation = {
+        ...result,
+        commercialKits: commercial.recommendations,
+        simulations: result.simulations + commercial.simulations,
+      };
+      results.push(enriched);
+      return enriched;
     },
   };
 }
