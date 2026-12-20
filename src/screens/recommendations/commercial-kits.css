@@ -45,3 +45,7 @@
   .commercial-kit-card__heading { flex-wrap: wrap; }
   .commercial-kit-card__parts { grid-template-columns: 1fr; }
 }
+
+.commercial-kit-card__evaluation { margin: .05rem 0; color: var(--text); font-size: .7rem; line-height: 1.35; }
+.commercial-kit-card__evaluation strong { color: var(--primary); }
+.commercial-kits-section__empty { margin: 0; padding: .7rem; border: 1px dashed var(--border); border-radius: 9px; color: var(--muted); font-size: .75rem; line-height: 1.4; }
