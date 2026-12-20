@@ -14,6 +14,9 @@ import { Icon } from '../ui/icons';
 import { InfoTip } from '../ui/InfoTip';
 
 import { KitCard } from './recommendations/KitCard';
+import { CommercialKitCard } from './recommendations/CommercialKitCard';
+import { COMMERCIAL_KITS } from '../domain/catalog/commercialKits';
+import './recommendations/commercial-kits.css';
 import { KitAlternatives } from './recommendations/KitAlternatives';
 import './recommendations/kits.css';
 
@@ -401,6 +404,20 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           <p>{result.reason}</p>
         </details>
       ))}
+
+      {complete && COMMERCIAL_KITS.length > 0 && (
+        <section className="commercial-kits-section" aria-labelledby="commercial-kits-title">
+          <header>
+            <h2 id="commercial-kits-title">Kits completos de vendedores</h2>
+            <p>Son paquetes comerciales cerrados, distintos de las configuraciones que Fotovolt Cuba arma combinando equipos sueltos.</p>
+          </header>
+          <ul className="commercial-kits-list">
+            {COMMERCIAL_KITS.map((offer) => (
+              <li key={offer.id}><CommercialKitCard offer={offer} /></li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {complete && (
         <>
