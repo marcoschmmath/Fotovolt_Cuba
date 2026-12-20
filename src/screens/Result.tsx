@@ -351,7 +351,7 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           <div>
             <span className="eyebrow">ALCANCE DE LA EVALUACIÓN</span>
             <h2 id="result-scope-title">{system.recommendationTier ? TIER_INFO[system.recommendationTier].label : 'Equipos de la vivienda'}</h2>
-            <p>{includedEquipmentCount} {includedEquipmentCount === 1 ? 'equipo incluido' : 'equipos incluidos'} en la simulación.</p>
+            <p>{includedEquipmentCount} {includedEquipmentCount === 1 ? 'unidad' : 'unidades'} de {household.appliances.length} {household.appliances.length === 1 ? 'tipo de equipo' : 'tipos de equipo'} incluidos en la simulación.</p>
           </div>
         </div>
         <div className="result-scope-card__badges">
