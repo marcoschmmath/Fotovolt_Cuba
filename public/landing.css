@@ -194,7 +194,7 @@ footer{background:#fff;color:#354d69;border-top:1px solid var(--line);padding:48
   .main-nav {
     display: none;
     position: absolute;
-    top: 72px;
+    top: 82px;
     left: 20px;
     right: 20px;
     padding: 18px;
@@ -211,8 +211,12 @@ footer{background:#fff;color:#354d69;border-top:1px solid var(--line);padding:48
   .menu-toggle { display: block; flex: none; }
   .header-cta { min-height: 42px; padding-inline: 12px; font-size: .8rem; white-space: nowrap; }
 }
+@media (max-width: 800px) {
+  .main-nav { top: 72px; }
+}
 @media (max-width: 480px) {
   .header-inner { height: 68px; gap: 8px; }
+  .main-nav { top: 68px; }
   .brand { gap: 8px; font-size: 1rem; min-width: 0; }
   .brand small { display: none; }
   .brand-mark { width: 34px; height: 34px; flex: none; }
