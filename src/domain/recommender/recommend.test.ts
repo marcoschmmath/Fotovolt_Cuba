@@ -14,6 +14,8 @@ import { appliance } from '../../test/fixtures';
 import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
+import { evaluateCommercialKitOffers } from './recommend';
+import type { CommercialKit } from '../catalog/commercialKits';
 
 const params = systemParams();
 const catalog = {
@@ -496,5 +498,54 @@ describe('recommend', () => {
     expect(balance.withinStorageReference).toBe(false);
     expect(balance.estimatedPvDailyDcKwh).toBeCloseTo(createPvDailyYieldEstimator(panel, inverter, params).dailyDcKwh(5), 12);
     expect(balance.preferred).toBe(false);
+  });
+});
+
+describe('evaluación de kits comerciales cerrados', () => {
+  it('simula cada paquete completo una vez y conserva sólo su frontera de Pareto', () => {
+    const household = createQuickHouseholdProfile('essential');
+    const base = recommend(household, catalog, params, 'essential').kit;
+    expect(base).not.toBeNull();
+    const offer = (id: string, kit: Kit): CommercialKit => ({
+      id,
+      type: 'commercial-kit',
+      name: id,
+      seller: 'Vendedor de prueba',
+      status: 'sample',
+      description: 'Fixture de test',
+      kit,
+    });
+    const larger = {
+      ...base!,
+      panelCount: base!.panelCount + 1,
+      batteryCount: base!.batteryCount + 1,
+      inverter: { ...base!.inverter, ratedW: base!.inverter.ratedW + 1000 },
+    };
+    const result = evaluateCommercialKitOffers(
+      household, params, 'essential',
+      [offer('commercial-base', base!), offer('commercial-dominated', larger)],
+    );
+    expect(result.simulations).toBeGreaterThan(0);
+    expect(result.recommendations.length).toBeGreaterThan(0);
+    expect(result.recommendations.every(({ tier }) => tier === 'essential')).toBe(true);
+    expect(result.recommendations.map(({ offer: item }) => item.id)).toContain('commercial-base');
+    expect(result.recommendations.map(({ offer: item }) => item.id)).not.toContain('commercial-dominated');
+  });
+
+  it('no acepta ofertas con un campo FV eléctricamente incompatible', () => {
+    const household = createQuickHouseholdProfile('essential');
+    const base = recommend(household, catalog, params, 'essential').kit!;
+    const invalid = {
+      ...base,
+      panelCount: 999,
+    };
+    const offer: CommercialKit = {
+      id: 'commercial-invalid-pv', type: 'commercial-kit', name: 'Inválido',
+      seller: 'Vendedor de prueba', status: 'sample', description: 'Fixture',
+      kit: invalid,
+    };
+    const result = evaluateCommercialKitOffers(household, params, 'essential', [offer]);
+    expect(result.recommendations).toHaveLength(0);
+    expect(result.simulations).toBe(0);
   });
 });
