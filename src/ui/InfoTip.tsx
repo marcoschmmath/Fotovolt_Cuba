@@ -21,12 +21,19 @@ export function InfoTip({ children, label = 'Más información', align = 'start'
       if (!anchor || !panel) return;
       const margin = 12;
       const gap = 8;
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const navHeight = document.querySelector('.bottom-nav')?.getBoundingClientRect().height ?? 0;
+      const visibleBottom = Math.max(margin * 2, viewportHeight - navHeight - margin);
+      // Set the width before measuring: on narrow WebViews the first measurement
+      // can otherwise reflect the intrinsic width and place the panel off-screen.
+      panel.style.width = `${Math.max(0, viewportWidth - margin * 2)}px`;
+      panel.style.maxWidth = '22rem';
+      panel.style.maxHeight = `${Math.max(120, visibleBottom - margin)}px`;
       const width = panel.getBoundingClientRect().width;
       const height = panel.getBoundingClientRect().height;
-      const navHeight = document.querySelector('.bottom-nav')?.getBoundingClientRect().height ?? 0;
-      const visibleBottom = window.innerHeight - navHeight - margin;
       const desiredLeft = align === 'end' ? anchor.right - width : anchor.left;
-      const left = Math.max(margin, Math.min(window.innerWidth - width - margin, desiredLeft));
+      const left = Math.max(margin, Math.min(viewportWidth - width - margin, desiredLeft));
       const fitsBelow = anchor.bottom + height + gap <= visibleBottom;
       const fitsAbove = anchor.top - height - gap >= margin;
       const desiredTop = fitsBelow
