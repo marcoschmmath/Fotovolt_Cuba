@@ -7,7 +7,7 @@ function power(value: number): string {
 }
 
 /** Tarjeta visualmente separada: muestra el paquete cerrado, no ofrece desmontarlo. */
-export function CommercialKitCard({ offer }: { offer: CommercialKit }) {
+export function CommercialKitCard({ offer, status, tierLabel }: { offer: CommercialKit; status: 'verified' | 'partial'; tierLabel: string }) {
   const { kit } = offer;
   return (
     <article className="commercial-kit-card" data-commercial-kit-id={offer.id}>
@@ -24,13 +24,14 @@ export function CommercialKitCard({ offer }: { offer: CommercialKit }) {
         </div>
         <p className="commercial-kit-card__seller">{offer.seller}</p>
         <p className="commercial-kit-card__description">{offer.description}</p>
+        <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · {tierLabel}</p>
         <dl className="commercial-kit-card__parts">
           <div><dt>Inversor</dt><dd>{kit.inverter.brand} {kit.inverter.ratedW / 1000} kW · 1</dd></div>
           <div><dt>Baterías</dt><dd>{kit.battery.brand} · {kit.batteryCount} × {fmt(kit.battery.nominalKwh, 2)} kWh</dd></div>
           <div><dt>Paneles</dt><dd>{kit.panel.brand} · {kit.panelCount} × {power(kit.panel.powerW)}</dd></div>
         </dl>
         <p className="commercial-kit-card__notice">
-          <Icon name="lock" size={14} /> Se recomienda y gestiona como un conjunto; sus piezas no se combinan con otros kits.
+          <Icon name="lock" size={14} /> La oferta completa fue comprobada como una sola configuración; sus piezas no se combinan con otros kits.
         </p>
         <span className="commercial-kit-card__sample">Ejemplo de catálogo · No es una oferta vigente</span>
       </div>
