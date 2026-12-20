@@ -15,7 +15,6 @@ import { InfoTip } from '../ui/InfoTip';
 
 import { KitCard } from './recommendations/KitCard';
 import { CommercialKitCard } from './recommendations/CommercialKitCard';
-import { COMMERCIAL_KITS } from '../domain/catalog/commercialKits';
 import './recommendations/commercial-kits.css';
 import { KitAlternatives } from './recommendations/KitAlternatives';
 import './recommendations/kits.css';
@@ -167,6 +166,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   // ese nivel, nunca se promociona uno inferior como sustituto silencioso.
   const preferredTier = validQuickProfile ? QUICK_PROFILE_TIER[validQuickProfile] : 'essential';
   const preferredGroup = groups.find(({ tiers }) => tiers.includes(preferredTier));
+  const preferredCommercialKits = results.find((result) => result.tier === preferredTier)?.commercialKits ?? [];
   const preferredKits = preferredGroup ? recommendationKits(preferredGroup.result) : [];
   const main = preferredGroup && preferredKits.length
     ? { tiers: preferredGroup.tiers, choice: { kit: preferredKits[0], tier: preferredGroup.result.tier } }
@@ -405,17 +405,21 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         </details>
       ))}
 
-      {complete && COMMERCIAL_KITS.length > 0 && (
+      {complete && (
         <section className="commercial-kits-section" aria-labelledby="commercial-kits-title">
           <header>
             <h2 id="commercial-kits-title">Kits completos de vendedores</h2>
-            <p>Son paquetes comerciales cerrados, distintos de las configuraciones que Fotovolt Cuba arma combinando equipos sueltos.</p>
+            <p>Evaluados como paquetes cerrados para {titleFor([preferredTier]).toLocaleLowerCase('es')}. Sólo aparecen los que superan las comprobaciones y no están dominados por otra oferta.</p>
           </header>
-          <ul className="commercial-kits-list">
-            {COMMERCIAL_KITS.map((offer) => (
-              <li key={offer.id}><CommercialKitCard offer={offer} /></li>
-            ))}
-          </ul>
+          {preferredCommercialKits.length > 0 ? (
+            <ul className="commercial-kits-list">
+              {preferredCommercialKits.map(({ offer, kit }) => (
+                <li key={offer.id}><CommercialKitCard offer={offer} status={kit.status} tierLabel={titleFor([preferredTier])} /></li>
+              ))}
+            </ul>
+          ) : (
+            <p className="commercial-kits-section__empty">Ningún kit comercial de ejemplo supera la simulación y los requisitos eléctricos de este nivel.</p>
+          )}
         </section>
       )}
 
