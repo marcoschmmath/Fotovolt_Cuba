@@ -7,7 +7,7 @@ function power(value: number): string {
 }
 
 /** Tarjeta visualmente separada: muestra el paquete cerrado, no ofrece desmontarlo. */
-export function CommercialKitCard({ offer, status, tierLabel }: { offer: CommercialKit; status: 'verified' | 'partial'; tierLabel: string }) {
+export function CommercialKitCard({ offer, status, tierLabel }: { offer: CommercialKit; status: 'verified' | 'partial' | 'incompatible'; tierLabel: string }) {
   const { kit } = offer;
   return (
     <article className="commercial-kit-card" data-commercial-kit-id={offer.id}>
