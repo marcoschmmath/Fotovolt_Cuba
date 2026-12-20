@@ -11,10 +11,9 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, evaluateCommercialKitOffers, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
-import { evaluateCommercialKitOffers } from './recommend';
 import type { CommercialKit } from '../catalog/commercialKits';
 
 const params = systemParams();
