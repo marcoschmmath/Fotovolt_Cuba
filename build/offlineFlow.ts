@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -49,6 +49,8 @@ export function offlineFlow(): Plugin {
       const jsonAssets = JSON.stringify(list);
       const version = createHash('sha256').update(template).update(html).update(jsonAssets).digest('hex').slice(0, 16);
       await mkdir(join(output, 'app'), { recursive: true });
+      // Keep the installer brand image inside the PWA scope so it is available offline.
+      await cp(join(root, 'public/images'), join(output, 'app/images'), { recursive: true, force: true });
       await writeFile(join(output, 'app/sw.js'), template
         .replace("'__BUILD_VERSION__'", JSON.stringify(version))
         .replace("['__BUILD_ASSETS__']", jsonAssets));
