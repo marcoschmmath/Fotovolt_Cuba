@@ -185,3 +185,37 @@ footer{background:#fff;color:#354d69;border-top:1px solid var(--line);padding:48
 .android-download-note{max-width:900px;margin:18px auto 0;color:#70839a;text-align:center;font-size:.78rem;line-height:1.65}
 @media(max-width:800px){.android-download{padding-top:65px}.android-download-card{grid-template-columns:1fr;gap:10px}.android-download-art{min-height:275px;grid-row:1}.android-download-copy h2{max-width:640px}.android-offline-chip{right:calc(50% - 155px);bottom:7px}}
 @media(max-width:540px){.android-download{padding-top:55px}.android-download-card{padding:25px 20px;border-radius:22px}.android-download-art{min-height:245px}.android-phone{width:150px;height:245px;border-width:4px;border-radius:27px;padding:7px}.android-phone-screen{border-radius:18px}.android-phone-camera{top:11px}.android-offline-chip{right:0;bottom:5px;padding:8px 10px;font-size:.68rem}.android-download-actions{align-items:stretch;flex-direction:column}.android-download-actions .button{width:100%}.android-download-actions small{max-width:none}}
+
+
+/* The desktop navigation needs more room than the hero content. Switch to the
+   compact menu before the brand, links and CTA compete for the same row. */
+@media (max-width: 1100px) {
+  .header-inner { gap: 12px; }
+  .main-nav {
+    display: none;
+    position: absolute;
+    top: 72px;
+    left: 20px;
+    right: 20px;
+    padding: 18px;
+    border: 1px solid #d7e4f2;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 16px 35px rgba(20,50,90,.13);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .main-nav.is-open { display: flex; }
+  .main-nav a { padding: 12px 5px; color: #344d69; }
+  .menu-toggle { display: block; flex: none; }
+  .header-cta { min-height: 42px; padding-inline: 12px; font-size: .8rem; white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .header-inner { height: 68px; gap: 8px; }
+  .brand { gap: 8px; font-size: 1rem; min-width: 0; }
+  .brand small { display: none; }
+  .brand-mark { width: 34px; height: 34px; flex: none; }
+  .header-cta { min-height: 40px; padding-inline: 9px; gap: 5px; font-size: .72rem; }
+  .menu-toggle { width: 40px; height: 40px; }
+}
