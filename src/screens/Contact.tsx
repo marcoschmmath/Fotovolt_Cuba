@@ -121,7 +121,7 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
 
       <section className="installer-card">
         <div className="brand">
-          <img src="/images/chavez-mark.webp" width={256} height={112} alt="Chávez Electrical" />
+          <img src="/app/images/chavez-mark.webp" width={256} height={112} alt="Chávez Electrical" />
           <div>
             <strong>{contact.businessName}</strong>
             <small>Energía limpia, vida mejor</small>
