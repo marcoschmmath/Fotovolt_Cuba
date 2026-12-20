@@ -21,9 +21,8 @@ import { TIER_IDS, householdForTier, type RecommendationTierId } from '../househ
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
-import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { COMMERCIAL_KITS, type CommercialKit } from '../catalog/commercialKits';
-import { createPvDailyYieldEstimator } from '../calculator/pv';
+import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator } from '../calculator/pv';
 import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
