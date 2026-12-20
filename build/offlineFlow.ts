@@ -49,8 +49,14 @@ export function offlineFlow(): Plugin {
       const jsonAssets = JSON.stringify(list);
       const version = createHash('sha256').update(template).update(html).update(jsonAssets).digest('hex').slice(0, 16);
       await mkdir(join(output, 'app'), { recursive: true });
-      // Keep the installer brand image inside the PWA scope so it is available offline.
-      await cp(join(root, 'public/images'), join(output, 'app/images'), { recursive: true, force: true });
+      // Public resources referenced under /app/ must exist in the built app
+      // directory; local preview and static hosts do not apply Cloudflare redirects.
+      for (const directory of ['fonts', 'icons', 'images']) {
+        await cp(join(root, 'public', directory), join(output, 'app', directory), {
+          recursive: true,
+          force: true,
+        });
+      }
       await writeFile(join(output, 'app/sw.js'), template
         .replace("'__BUILD_VERSION__'", JSON.stringify(version))
         .replace("['__BUILD_ASSETS__']", jsonAssets));
