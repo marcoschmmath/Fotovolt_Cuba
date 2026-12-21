@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-\${{ github.workflow }}-\${{ github.ref }}
+  group: verify-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -90,7 +90,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: fotovolt-cuba-debug-\${{ github.sha }}
+          name: fotovolt-cuba-debug-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -139,8 +139,8 @@ jobs:
 
       - name: Set Android version from release tag
         env:
-          RELEASE_VERSION: \${{ github.ref_name }}
-          RELEASE_RUN_NUMBER: \${{ github.run_number }}
+          RELEASE_VERSION: ${{ github.ref_name }}
+          RELEASE_RUN_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'PY'
           import os
@@ -188,8 +188,8 @@ jobs:
 
       - name: Sign and verify release APK
         env:
-          ANDROID_SIGNING_KEY: \${{ secrets.ANDROID_SIGNING_KEY }}
-          ANDROID_SIGNING_CERT: \${{ secrets.ANDROID_SIGNING_CERT }}
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_SIGNING_CERT: ${{ secrets.ANDROID_SIGNING_CERT }}
         run: |
           set -euo pipefail
           test -n "$ANDROID_SIGNING_KEY" || { echo "Missing ANDROID_SIGNING_KEY repository secret."; exit 1; }
@@ -217,7 +217,7 @@ jobs:
             exit 1
           }
 
-          build_tools="\${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          build_tools="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
           "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
           "$build_tools/apksigner" sign \
             --key "$key_der" \
@@ -229,7 +229,7 @@ jobs:
 
       - name: Create or update GitHub Release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" fotovolt-cuba.apk --clobber
