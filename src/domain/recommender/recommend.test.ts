@@ -42,6 +42,42 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
 }
 
 describe('estaciones de energía portátiles', () => {
+  it('puede recomendar una estación aunque no haya baterías ni inversores sueltos en el catálogo', () => {
+    const conventional = recommend(house(), catalog, params, 'normal').kit!;
+    const batteryMultiplier = conventional.batteryCount;
+    const station = {
+      id: 'station-only-catalog',
+      brand: 'Test',
+      model: 'Portable unit',
+      battery: {
+        ...conventional.battery,
+        id: 'station-only-battery',
+        nominalKwh: conventional.battery.nominalKwh * batteryMultiplier,
+        capacityAh: conventional.battery.capacityAh * batteryMultiplier,
+        maxChargeW: conventional.battery.maxChargeW * batteryMultiplier,
+        maxDischargeW: conventional.battery.maxDischargeW * batteryMultiplier,
+        maxDischargeA: (conventional.battery.maxDischargeA ?? 0) * batteryMultiplier,
+        isReference: false,
+      },
+      inverter: {
+        ...conventional.inverter,
+        id: 'station-only-inverter',
+        mppt: conventional.inverter.mppt.map((mppt) => ({ ...mppt })),
+        isReference: false,
+        acVoltages: [110, 220] as Array<110 | 220>,
+      },
+      isReference: false,
+    };
+    const result = recommend(house(), {
+      panels: [conventional.panel],
+      batteries: [],
+      inverters: [],
+      powerStations: [station],
+    }, params, 'normal');
+    expect(result.kit?.powerStation?.id).toBe(station.id);
+    expect(result.simulations).toBeGreaterThan(0);
+  });
+
   it('acepta una estación sólo cuando batería, salida AC y MPPT tienen datos verificables', () => {
     const base = recommend(house(), catalog, params, 'normal').kit!;
     const station = {
