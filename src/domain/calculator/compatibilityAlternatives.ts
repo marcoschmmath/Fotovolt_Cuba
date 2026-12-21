@@ -142,15 +142,20 @@ export function findElectricalAlternatives(input: ElectricalAlternativeInput): E
     for (const count of counts) add('panel', candidate, count, battery, system.batteryCount, inverter);
   }
 
-  // Replace the inverter or battery without silently changing the other parts.
-  for (const candidate of inverters) {
-    if (candidate.id === inverter.id || !isSelectableCatalogItem(candidate)) continue;
-    add('inverter', panel, system.panelCount, battery, system.batteryCount, candidate);
-  }
-  for (const candidate of batteries) {
-    if (candidate.id === battery.id || !isSelectableCatalogItem(candidate)) continue;
-    for (let count = 1; count <= MAX_BATTERIES; count += 1) {
-      add('battery', panel, system.panelCount, candidate, count, inverter);
+  // Las partes internas de una estación no pueden sustituirse por separado.
+  // En ese caso sólo proponemos cambios de paneles; para cambiar la estación
+  // completa, el usuario vuelve al asistente y selecciona otra unidad.
+  if (!system.powerStationId) {
+    // Replace the inverter or battery without silently changing the other parts.
+    for (const candidate of inverters) {
+      if (candidate.id === inverter.id || !isSelectableCatalogItem(candidate)) continue;
+      add('inverter', panel, system.panelCount, battery, system.batteryCount, candidate);
+    }
+    for (const candidate of batteries) {
+      if (candidate.id === battery.id || !isSelectableCatalogItem(candidate)) continue;
+      for (let count = 1; count <= MAX_BATTERIES; count += 1) {
+        add('battery', panel, system.panelCount, candidate, count, inverter);
+      }
     }
   }
 
