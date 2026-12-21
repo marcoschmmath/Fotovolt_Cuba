@@ -3,12 +3,14 @@ import type { CatalogInput } from './candidateGeneration';
 import type { DesignParams } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { RecommendationTierId } from '../household/tiers';
+import type { CubanProvince } from '../geography/provinces';
 
 export interface RecommendationWorkerRequest {
   household: HouseholdProfile;
   catalog: CatalogInput;
   params: DesignParams;
   tiers: readonly RecommendationTierId[];
+  province: CubanProvince;
 }
 
 export type RecommendationWorkerResponse =
@@ -22,8 +24,8 @@ const workerScope = self as unknown as {
 };
 
 workerScope.onmessage = (event) => {
-  const { household, catalog, params, tiers } = event.data;
-  const sequence = createRecommendationSequence(household, catalog, params, tiers);
+  const { household, catalog, params, tiers, province } = event.data;
+  const sequence = createRecommendationSequence(household, catalog, params, tiers, false, {}, province);
 
   const next = () => {
     try {
