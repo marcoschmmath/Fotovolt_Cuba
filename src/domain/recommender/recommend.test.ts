@@ -780,35 +780,40 @@ describe('filtro provincial de equipos recomendables', () => {
       appliances: fridge,
       night: { essentialIds: [fridge[0].id] },
     };
-    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-us')!;
+    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
     const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
-    const fridgeCatalog = {
+    const result = recommend(fridgeOnly, {
       panels: [panel],
       batteries: [],
       inverters: [],
       powerStations: [station],
-    };
-    const candidates = electricalCandidates(
-      fridgeOnly,
-      fridgeCatalog,
-      params,
-      createKitSelectionPriority(fridgeCatalog, params),
-    );
-    const result = recommend(fridgeOnly, fridgeCatalog, params, 'essential');
-    console.info('FRIDGE_ONLY_STATION_DEBUG', JSON.stringify({
-      energy: householdEnergySummary(fridgeOnly, params),
-      demand: electricalDemand(fridgeOnly, params),
-      candidates: candidates.map((item) => ({
-        station: item.base.powerStation?.id,
-        panelCounts: item.panelCounts,
-        batteryCount: item.base.batteryCount,
-      })),
-      reason: result.reason,
-      simulations: result.simulations,
-    }));
+    }, params, 'essential');
 
     expect(result.kit?.powerStation?.id).toBe(station.id);
-    expect(result.kit?.panelCount).toBe(1);
+    expect(result.kit?.panelCount).toBe(2);
+    expect(result.kit?.status).toBe('partial');
+  });
+
+  it('recomienda un kit modular pequeño para una vivienda que sólo respalda la nevera', () => {
+    const baseHouse = createQuickHouseholdProfile('essential');
+    const fridge = baseHouse.appliances.filter((item) => item.name === 'Nevera');
+    const fridgeOnly: HouseholdProfile = {
+      ...baseHouse,
+      appliances: fridge,
+      night: { essentialIds: [fridge[0].id] },
+    };
+    const result = recommend(fridgeOnly, {
+      panels: [DEMO_PANELS.find((item) => item.id === 'demo-panel-200')!],
+      batteries: [DEMO_BATTERIES.find((item) => item.id === 'demo-batt-1-2')!],
+      inverters: [DEMO_INVERTERS.find((item) => item.id === 'demo-inv-1000')!],
+      powerStations: [],
+    }, params, 'essential');
+
+    expect(result.kit?.powerStation).toBeUndefined();
+    expect(result.kit?.battery.id).toBe('demo-batt-1-2');
+    expect(result.kit?.batteryCount).toBe(1);
+    expect(result.kit?.inverter.id).toBe('demo-inv-1000');
+    expect(result.kit?.panelCount).toBeGreaterThanOrEqual(3);
     expect(result.kit?.status).toBe('partial');
   });
 
