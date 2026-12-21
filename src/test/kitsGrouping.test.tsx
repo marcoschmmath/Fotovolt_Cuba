@@ -28,7 +28,7 @@ vi.mock('../domain/catalog/showcase', async (importOriginal) => {
     ...demo.DEMO_PANELS,
     ...demo.DEMO_BATTERIES,
     ...demo.DEMO_INVERTERS,
-    ...stations.VERIFIED_POWER_STATIONS,
+    ...stations.POWER_STATIONS,
   ].map(({ id }) => id);
   return {
     ...actual,

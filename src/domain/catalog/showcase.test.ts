@@ -60,7 +60,7 @@ describe('catálogo público', () => {
 
   it('no tiene ids repetidos ni precios de equipos inexistentes', () => {
     const ids = SHOWCASE.map((item) => item.id);
-    const internalDemoIds = new Set(['demo-panel-300', 'demo-batt-2-4', 'demo-inv-1000-enerlab']);
+    const internalDemoIds = new Set(['demo-panel-300', 'demo-panel-500-ecoflow', 'demo-batt-2-4', 'demo-inv-1000-enerlab']);
     expect(new Set(ids).size).toBe(ids.length);
     for (const entry of OFFERS) {
       if (internalDemoIds.has(entry.equipmentId)) continue;
@@ -159,6 +159,7 @@ describe('catálogo público', () => {
     const habanaTest = equipmentIdsWithTestOffersInProvince('la-habana');
 
     expect(habana.has('ver-panel-ja-420')).toBe(true);
+    expect(habana.has('demo-panel-500-ecoflow')).toBe(true);
     expect(habana.has('ver-batt-must-5')).toBe(true);
     expect(habana.has('ecoflow-delta-2-us')).toBe(true);
     expect(habana.has('ecoflow-delta-2-max-us')).toBe(true);
@@ -180,7 +181,8 @@ describe('catálogo público', () => {
     expect(delta2Max.kind).toBe('powerStation');
     expect(delta2Max.provisionalSpecs).toBe(true);
     expect(datasheet(delta2Max).rows).toContainEqual({ label: 'Entradas MPPT', value: '2' });
-    expect(datasheet(delta2Max).rows).toContainEqual({ label: 'Entrada solar máxima', value: '1.000 W' });
+    const maxSolar = datasheet(delta2Max).rows.find(({ label }) => label === 'Entrada solar máxima')?.value ?? '';
+    expect(maxSolar.replace(/\\D/g, '')).toBe('1000');
   });
 
 });

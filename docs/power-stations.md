@@ -21,7 +21,7 @@ Fuentes:
 
 ## Disponibilidad provincial de prueba
 
-Para comprobar el filtro se han asignado ofertas de prueba a **La Habana** para la mayoría de paneles, baterías y para las dos estaciones EcoFlow. Los anuncios existentes también se dejan visibles allí como asignación QA. Estas entradas se marcan «Disponibilidad de prueba», no tienen existencias ni precio inferidos cuando no se publicó precio, y no representan stock confirmado.
+Para comprobar el filtro se han asignado ofertas de prueba a **La Habana** para la mayoría de paneles, baterías y para las dos estaciones EcoFlow. Se añadió un panel QA sintético de 500 W y baja corriente para comprobar las dos entradas de 500 W / 15 A de la DELTA 2 Max; el comprobador rechaza correctamente los paneles reales actuales cuyo Isc con margen excede esos 15 A. Los anuncios existentes también se dejan visibles allí como asignación QA. Estas entradas se marcan «Disponibilidad de prueba», no tienen existencias ni precio inferidos cuando no se publicó precio, y no representan stock confirmado.
 
 En **Artemisa** queda sólo una terna aislada de equipos `DEMO`: panel de 300 W, batería de 2,4 kWh e inversor de 1 kW. Se usa para probar que el recomendador arma una combinación dentro de Artemisa y no completa el kit con paneles, baterías o estaciones de La Habana.
 

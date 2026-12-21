@@ -395,7 +395,7 @@ export const OFFERS: Offer[] = [
 
   // Disponibilidad QA en La Habana; precio y existencias reales no confirmados.
   ...[
-    'ver-panel-trina-500', 'ver-panel-ja-550', 'ver-panel-ja-420',
+    'ver-panel-trina-500', 'ver-panel-ja-550', 'ver-panel-ja-420', 'demo-panel-500-ecoflow',
     'ver-batt-must-5', 'ver-batt-eg4-5', 'ver-batt-fortress-5',
     'ecoflow-delta-2-us', 'ecoflow-delta-2-max-us',
   ].map((equipmentId) => offer(equipmentId, undefined, {

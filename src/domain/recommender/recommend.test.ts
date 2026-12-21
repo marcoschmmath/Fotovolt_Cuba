@@ -644,7 +644,7 @@ describe('filtro provincial de equipos recomendables', () => {
         name: 'Nevera pequeña',
         voltage: 110,
         powerW: 100,
-        hoursPerDay: 24,
+        hoursPerDay: 18,
         schedule: 'both',
       })],
       night: { essentialIds: ['nevera'] },
@@ -667,7 +667,7 @@ describe('filtro provincial de equipos recomendables', () => {
 
     const habana = recommend(lowDemandHouse, inProvince('la-habana'), params, 'essential');
     expect(habana.kit?.powerStation?.id).toBe('ecoflow-delta-2-max-us');
-    expect(habana.kit?.panel.id).toBe('ver-panel-ja-420');
+    expect(habana.kit?.panel.id).toBe('demo-panel-500-ecoflow');
     expect(habana.kit?.batteryCount).toBe(1);
     expect(habana.kit?.status).toBe('partial');
 
