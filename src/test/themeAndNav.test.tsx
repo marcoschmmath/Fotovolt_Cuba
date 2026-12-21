@@ -29,6 +29,14 @@ async function click(el: Element) {
   });
 }
 
+async function changeSelect(select: HTMLSelectElement, value: string) {
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(select), 'value')?.set;
+    setter?.call(select, value);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
 describe('Solar Cell Design — tema y navegación', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -112,10 +120,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
     const province = host.querySelector<HTMLSelectElement>('#drawer-province')!;
     expect(province.value).toBe('');
-    await act(async () => {
-      province.value = 'camaguey';
-      province.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await changeSelect(province, 'camaguey');
     expect(province.value).toBe('camaguey');
     await mountApp('#/necesidades');
     await act(async () => {
@@ -219,10 +224,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(host.querySelectorAll('.needs-option')).toHaveLength(0);
 
     const province = host.querySelector<HTMLSelectElement>('#needs-province')!;
-    await act(async () => {
-      province.value = 'camaguey';
-      province.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await changeSelect(province, 'camaguey');
     expect(continueButton.disabled).toBe(false);
 
     let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
