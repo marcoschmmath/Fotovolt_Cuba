@@ -1,5 +1,6 @@
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
 import type { Kit } from '../recommender/meets';
+import type { CubanProvince } from '../geography/provinces';
 
 /**
  * Kits comerciales cerrados: sus componentes describen el contenido del paquete,
@@ -13,6 +14,8 @@ export interface CommercialKit {
   seller: string;
   status: 'sample';
   description: string;
+  /** Provincias declaradas para la oferta completa; las muestras no tienen ubicación comercial. */
+  provinces: CubanProvince[];
   price?: { amount: number; currency: 'USD' | 'CUP' };
   kit: Kit;
 }
@@ -33,6 +36,7 @@ export const COMMERCIAL_KITS: CommercialKit[] = [
     name: 'Kit comercial de respaldo 5 kW',
     seller: 'Vendedor de ejemplo · Oferta de prueba',
     status: 'sample',
+    provinces: [],
     description: 'Paquete cerrado de demostración: 1 inversor, 1 batería y 6 paneles.',
     kit: {
       inverter: inverter('ver-inv-growatt-5'),
