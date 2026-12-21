@@ -10,6 +10,7 @@ import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
+import type { PowerStationSpec } from '../domain/core/types';
 import type { CatalogInput } from '../domain/recommender/candidateGeneration';
 import { equipmentIdsWithOffersInProvince, SHOWCASE } from '../domain/catalog/showcase';
 import { EquipmentMedia, equipmentPath, KINDS } from './showcase/presentation';
