@@ -357,6 +357,37 @@ describe('tarjetas de kits recomendados', () => {
     expect(window.location.hash).toBe(`#/comprobar?id=${installationId}`);
   }, 45_000);
 
+  it('muestra las recomendaciones adicionales desplegadas y al menos tres kits distintos cuando hay alternativas', async () => {
+    await start(withHome(), '#/recomendar?perfil=essential');
+    await waitFor(() => {
+      const more = host.querySelector<HTMLDetailsElement>('.rec-kit-more');
+      return Boolean(more?.open && host.querySelectorAll('.rec-kit').length >= 3);
+    }, 45_000);
+
+    const cards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
+    const keys = cards.map((card) => card.dataset.kitKey);
+    expect(new Set(keys).size).toBeGreaterThanOrEqual(3);
+    expect(host.querySelector<HTMLDetailsElement>('.rec-kit-more')?.open).toBe(true);
+    expect(host.textContent).toContain('Otros modelos');
+  }, 45_000);
+
+  it('al cambiar a Más comodidad abre directamente sus recomendaciones', async () => {
+    await start(withHome(), '#/recomendar?perfil=essential');
+    await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
+
+    const change = [...host.querySelectorAll<HTMLButtonElement>('.rec-change-level button')]
+      .find((button) => button.textContent?.includes('Cambiar a Más comodidad'));
+    expect(change).toBeDefined();
+    act(() => change!.click());
+
+    expect(window.location.hash).toBe('#/recomendar?perfil=comfort');
+    await waitFor(() =>
+      host.querySelector('.rec-kit--featured .rec-kit__subtitle')?.textContent?.includes('Más comodidad') ?? false,
+      45_000,
+    );
+    expect(host.querySelector('.needs-page')).toBeNull();
+  }, 45_000);
+
   it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);

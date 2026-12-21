@@ -365,8 +365,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
 
       {(sameLevelOptions.length > 0 || (main && complete) || otherLevels.length > 0) && (
-        <details className="rec-kit-more">
-          <summary><Icon name="layers" size={16} /> Ver otras opciones</summary>
+        <details className="rec-kit-more" open>
+          <summary><Icon name="layers" size={16} /> Otras recomendaciones</summary>
           <div className="rec-kit-more__content">
             {sameLevelOptions.length > 0 && (
               <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
@@ -474,7 +474,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           </div>
           <Button variant="quiet" full icon="chevron" trailing onClick={() => navigate(
             validQuickProfile
-              ? '/necesidades?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort')
+              ? '/recomendar?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort')
               : '/necesidades',
           )}>
             {validQuickProfile === 'essential' ? 'Cambiar a Más comodidad' : validQuickProfile === 'comfort' ? 'Cambiar a 24 horas sin red' : validQuickProfile === 'whole' ? 'Cambiar a Más comodidad' : 'Cambiar nivel de consumo'}
