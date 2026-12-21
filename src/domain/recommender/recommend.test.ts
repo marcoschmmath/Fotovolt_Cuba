@@ -780,7 +780,7 @@ describe('filtro provincial de equipos recomendables', () => {
       appliances: fridge,
       night: { essentialIds: [fridge[0].id] },
     };
-    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
+    const station = POWER_STATIONS.find((item) => item.id === 'anker-solix-f3000-us')!;
     const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
     const result = recommend(fridgeOnly, {
       panels: [panel],
