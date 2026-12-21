@@ -39,14 +39,14 @@ describe('merchandising del catálogo público', () => {
     ]);
   });
 
-  it('admite fotos relativas de equipos del catálogo y explica las tres categorías', () => {
+  it('admite fotos relativas de equipos del catálogo y explica todas las categorías', () => {
     for (const [id, { src, alt }] of Object.entries(SHOWCASE_PHOTOS)) {
       expect(SHOWCASE.some((item) => item.id === id)).toBe(true);
       expect(src).toMatch(/^images\/equipos\//);
       expect(src.split('/')).not.toContain('..');
       expect(alt.trim()).not.toBe('');
     }
-    expect(Object.keys(SHOWCASE_EXPLANATIONS).sort()).toEqual(['battery', 'inverter', 'panel']);
+    expect(Object.keys(SHOWCASE_EXPLANATIONS).sort()).toEqual(['battery', 'inverter', 'panel', 'powerStation']);
     for (const { description, example } of Object.values(SHOWCASE_EXPLANATIONS)) {
       expect(description.trim()).not.toBe('');
       expect(example.trim()).not.toBe('');
