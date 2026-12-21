@@ -406,6 +406,20 @@ export const OFFERS: Offer[] = [
     details: 'Disponibilidad de prueba en La Habana para validar el filtro provincial; no confirma existencias, vendedor ni precio.',
   })),
 
+
+  // Inversores del catálogo técnico para probar kits convencionales en La Habana.
+  // Son ofertas QA sin precio: las fichas siguen marcadas DEMO y no representan stock.
+  ...[
+    'ver-inv-growatt-5',
+    'ver-inv-srne-10',
+  ].map((equipmentId) => offer(equipmentId, undefined, {
+    seller: 'Registro QA · inversor técnico sin precio',
+    date: '2026-12-21',
+    provinces: ['la-habana'],
+    isTestData: true,
+    details: 'Oferta de prueba en La Habana para comprobar recomendaciones con inversor y batería separados; no confirma existencias ni precio. La ficha técnica sigue marcada DEMO.',
+  })),
+
   // Única terna aislada en Artemisa: todos los componentes son DEMO.
   ...[
     'demo-panel-300', 'demo-batt-2-4', 'demo-inv-1000-enerlab',

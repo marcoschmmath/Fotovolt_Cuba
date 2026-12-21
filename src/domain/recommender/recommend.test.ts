@@ -2,7 +2,7 @@ import { withCatalogEquipment } from '../catalog/equipmentDefaults';
 import { createQuickHouseholdProfile } from '../household/quickProfiles';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { POWER_STATIONS } from '../catalog/powerStations';
-import { equipmentIdsWithOffersInProvince } from '../catalog/showcase';
+import { equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince } from '../catalog/showcase';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
@@ -678,5 +678,33 @@ describe('filtro provincial de equipos recomendables', () => {
     expect(artemisa.kit?.battery.id).toBe('demo-batt-2-4');
     expect(artemisa.kit?.inverter.id).toBe('demo-inv-1000-enerlab');
     expect(inProvince('artemisa').powerStations).toEqual([]);
+  });
+
+  it('no deja vacío el nivel esencial habitual en La Habana cuando hay ofertas QA de equipos convencionales', () => {
+    const allowed = equipmentIdsWithOffersInProvince('la-habana');
+    const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');
+    const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
+      items.filter((item) => allowed.has(item.id)).map((item) =>
+        testOnly.has(item.id) ? { ...item, isDemo: true } : item,
+      );
+    const habanaCatalog = {
+      panels: selected([...DEMO_PANELS, ...VERIFIED_PANELS]),
+      batteries: selected([...DEMO_BATTERIES, ...VERIFIED_BATTERIES]),
+      inverters: selected([...DEMO_INVERTERS, ...VERIFIED_INVERTERS]),
+    };
+
+    const result = recommend(
+      createQuickHouseholdProfile('essential'),
+      habanaCatalog,
+      params,
+      'essential',
+    );
+
+    expect(result.kit).not.toBeNull();
+    expect(result.compatibleKits?.length).toBeGreaterThan(0);
+    expect(result.compatibleKits?.some((kit) =>
+      !kit.powerStation && ['ver-inv-growatt-5', 'ver-inv-srne-10'].includes(kit.inverter.id),
+    )).toBe(true);
+    expect(result.compatibleKits?.every((kit) => kit.status === 'partial')).toBe(true);
   });
 });
