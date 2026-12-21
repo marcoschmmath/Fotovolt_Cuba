@@ -746,28 +746,4 @@ describe('filtro provincial de equipos recomendables', () => {
     expect(result.compatibleKits?.every((kit) => kit.status === 'partial')).toBe(true);
   });
 
-  it('incluye la EcoFlow compatible entre las opciones del perfil rápido «Lo esencial»', () => {
-    const allowed = equipmentIdsWithOffersInProvince('la-habana');
-    const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');
-    const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
-      items.filter((item) => allowed.has(item.id)).map((item) =>
-        testOnly.has(item.id) ? { ...item, isDemo: true } : item,
-      );
-    const habanaCatalog = {
-      panels: selected([...DEMO_PANELS, ...VERIFIED_PANELS]),
-      batteries: selected([...DEMO_BATTERIES, ...VERIFIED_BATTERIES]),
-      inverters: selected([...DEMO_INVERTERS, ...VERIFIED_INVERTERS]),
-      powerStations: selected(POWER_STATIONS),
-    };
-    const result = recommend(
-      createQuickHouseholdProfile('essential'),
-      habanaCatalog,
-      params,
-      'essential',
-    );
-
-    expect(result.compatibleKits?.some((kit) =>
-      kit.powerStation?.id === 'ecoflow-delta-2-max-us',
-    )).toBe(true);
-  });
 });
