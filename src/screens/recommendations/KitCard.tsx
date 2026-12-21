@@ -40,9 +40,11 @@ function shortTierName(title: string): string {
 /** Una tarjeta de catálogo: modelo, estado, tres datos y acceso a la ficha. */
 export function KitCard({ kit, title, feature = false, featureLabel = 'Recomendado', onSelect }: KitCardProps) {
   const heading = useId();
-  const { inverter, battery, batteryCount, panel, panelCount, price } = kit;
-  const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo);
-  const productName = 'Kit ' + inverter.brand + ' ' + inverter.model;
+  const { inverter, battery, batteryCount, panel, panelCount, price, powerStation } = kit;
+  const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo || powerStation?.isDemo);
+  const productName = powerStation
+    ? 'Estación ' + powerStation.brand + ' ' + powerStation.model
+    : 'Kit ' + inverter.brand + ' ' + inverter.model;
   const subtitle = shortTierName(title) + ' · ' + (
     demo
       ? 'Equipo de prueba'
@@ -51,24 +53,31 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
         : 'Configuración orientativa'
   );
 
-  const specs = [
-    { key: 'battery', label: 'Baterías · ' + batteryCount, value: fmt(batteryCount * battery.nominalKwh, 2) + ' kWh' },
-    { key: 'inverter', label: 'Inversores · 1', value: inverterCapacity(inverter.ratedW) },
-    { key: 'solar', label: 'Paneles · ' + panelCount, value: solarCapacity(panelCount * panel.powerW) },
-  ];
+  const specs = powerStation
+    ? [
+        { key: 'battery', label: 'Capacidad integrada', value: fmt(battery.nominalKwh, 2) + ' kWh' },
+        { key: 'inverter', label: 'Salida AC', value: inverterCapacity(inverter.ratedW) },
+        { key: 'solar', label: 'Paneles · ' + panelCount, value: solarCapacity(panelCount * panel.powerW) },
+      ]
+    : [
+        { key: 'battery', label: 'Baterías · ' + batteryCount, value: fmt(batteryCount * battery.nominalKwh, 2) + ' kWh' },
+        { key: 'inverter', label: 'Inversores · 1', value: inverterCapacity(inverter.ratedW) },
+        { key: 'solar', label: 'Paneles · ' + panelCount, value: solarCapacity(panelCount * panel.powerW) },
+      ];
 
   return (
     <article
       className={'rec-kit' + (feature ? ' rec-kit--featured' : '')}
       aria-labelledby={heading}
-      data-kit-key={[panel.id, panelCount, battery.id, batteryCount, inverter.id].join('|')}
-      data-model-key={[panel.id, battery.id, inverter.id].join('|')}
+      data-kit-key={[panel.id, panelCount, battery.id, batteryCount, inverter.id, powerStation?.id ?? ''].join('|')}
+      data-model-key={[panel.id, battery.id, inverter.id, powerStation?.id ?? ''].join('|')}
     >
       <div className="rec-kit__visual" aria-hidden="true">
         <Icon name="solar-panel" size={36} className="rec-kit__visual-panel" />
         <div className="rec-kit__visual-parts">
-          <Icon name="battery" size={25} />
-          <Icon name="inverter" size={25} />
+          {powerStation
+            ? <Icon name="layers" size={26} />
+            : <><Icon name="battery" size={25} /><Icon name="inverter" size={25} /></>}
         </div>
       </div>
 
