@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PARAMS } from '../core/defaults';
+import type { PowerStationSpec } from '../core/types';
+import type { AppState } from './storage';
 import { createInitialState, isSupportedStep, loadState, saveState } from './storage';
 
 /**
@@ -353,7 +355,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
 
   it('guarda una estación completa como unidad y restaura su referencia en la instalación', () => {
     const base = createInitialState();
-    const station = {
+    const station: PowerStationSpec = {
       id: 'station-persisted',
       brand: 'Demo',
       model: 'Station 2.4',
@@ -417,7 +419,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(saveState({
       ...base,
       households: [household as never],
-      installations: [installation],
+      installations: [installation as AppState['installations'][number]],
       powerStations: [station],
     })).toBe(true);
     const restored = loadState();
