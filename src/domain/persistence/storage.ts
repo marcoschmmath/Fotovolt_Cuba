@@ -759,7 +759,7 @@ export function loadState(): AppState {
     const rawSystems = Array.isArray(parsed.installations) ? (parsed.installations as unknown[]) : [];
     const seen = new Set<string>();
     rawSystems.forEach((raw, index) => {
-      const system = sanitizeSystem(raw, households, { panels, batteries, inverters }, index);
+      const system = sanitizeSystem(raw, households, { panels, batteries, inverters, powerStations }, index);
       if (system && !seen.has(system.id)) {
         seen.add(system.id);
         installations.push(system);
