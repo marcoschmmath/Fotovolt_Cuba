@@ -16,86 +16,56 @@ Los datos locales del navegador y los de la APK son almacenamientos separados. L
 
 ## Requisitos
 
-- Bun, utilizado por este repositorio para instalar dependencias y compilar el frontend.
-- Node.js 22 o posterior, requerido por la CLI oficial de Capacitor 8. Bun sigue siendo el gestor del proyecto; la CLI se ejecuta mediante su shebang de Node.
-- Android Studio 2025.2.1 o posterior.
-- Android SDK con una plataforma API 24 o superior y Android SDK Build-Tools.
-- Un teléfono Android o un emulador para probar la instalación.
+Para compilar y publicar la APK mediante GitHub Actions no necesitas instalar Android Studio ni herramientas Android en tu PC. El runner de GitHub instala Node.js 22, Bun 1.4.5, Java 21 y Android SDK.
 
-Se fija Capacitor 8.7.1 para mantener compatibilidad con Android 7 (API 24). Capacitor 8 requiere Node.js 22 o posterior y Android Studio 2025.2.1 como mínimo. Android Studio instala su propio JDK. En CachyOS/Arch, Android Studio puede instalarse desde AUR con el paquete `android-studio`; el asistente de Android Studio instala el SDK en `~/Android/Sdk` de forma predeterminada.
+Para compilar localmente sí necesitas Node.js 22 o posterior, Bun, Java 21 y Android SDK/Build-Tools. Android Studio es una forma de instalar y administrar el SDK, pero no interviene en el proceso de publicación automatizado.
 
-## Primera configuración
-
-Desde la raíz del repositorio:
-
-```bash
-node --version   # debe ser v22 o superior
-bun install --frozen-lockfile
-bun run android:setup
-```
-
-El segundo comando instala `@capacitor/core`, `@capacitor/android` y `@capacitor/cli` en la versión 8.7.1 y genera el proyecto nativo `android/`. Se ejecuta una sola vez.
-
-El identificador de Android queda fijado como `com.fotovolt.cuba`. No lo cambies después de distribuir la primera versión, porque Android lo utiliza para reconocer las actualizaciones de la aplicación.
-
-Después de la configuración inicial, conserva en Git los cambios de `package.json`, `bun.lock` y el proyecto fuente `android/`. No subas `android/local.properties`, carpetas `build/`, archivos de firma ni contraseñas. El proyecto `android/` debe versionarse para que futuras compilaciones sean reproducibles.
+Se fija Capacitor 8.7.1 y el identificador de Android es `com.fotovolt.cuba`. No cambies ese identificador después de distribuir la primera versión, porque Android lo utiliza para reconocer las actualizaciones de la aplicación.
 
 ## Descargar la APK de prueba desde GitHub Actions
 
-El workflow `.github/workflows/verify.yml` (nombre visible en GitHub Actions: **Verify application**) incluye el job **Build downloadable Android APK**. Se ejecuta automáticamente en cada actualización de un PR dirigido a `master`, en cada push a `master` y cuando se inicia manualmente el workflow. El job Android comienza solamente después de que los tests y las compilaciones web/offline hayan terminado correctamente.
+El workflow `.github/workflows/verify.yml` (nombre visible en GitHub Actions: **Verify application**) incluye el job **Build downloadable Android APK**. Se ejecuta en las actualizaciones de un PR dirigido a `master`, en los pushes a `master` y cuando se inicia manualmente el workflow. El job Android comienza solamente después de que los tests y las compilaciones web/offline hayan terminado correctamente.
 
 Para descargar la APK:
 
 1. Abre la pestaña **Actions** del repositorio.
-2. Selecciona una ejecución llamada **Verify application** correspondiente a la rama `feat/professional-landing` (o al commit que quieras probar).
+2. Selecciona una ejecución llamada **Verify application** correspondiente a la rama o al commit que quieras probar.
 3. Comprueba que los jobs **Tests and production build** y **Build downloadable Android APK** terminaron con una marca verde.
 4. En la parte inferior de la página, abre **Artifacts** y descarga el archivo `fotovolt-cuba-debug-<commit>`.
 5. Descomprime el ZIP. Dentro encontrarás `app-debug.apk`, que puedes instalar en un teléfono Android.
 
-También puedes abrir **Checks** dentro del PR #10 y entrar en la ejecución **Verify application** asociada al último commit. El artefacto queda disponible durante 14 días.
+El artefacto de prueba queda disponible durante 14 días. Esta APK está firmada con la clave de depuración que genera el runner; sirve para instalar y probar desde cero, pero no para actualizar de forma fiable una APK de otra ejecución, porque cada runner puede generar una clave diferente.
 
-Esta APK de CI está firmada con la clave de depuración que genera el runner. Sirve para instalar y probar desde cero, pero no para actualizar de forma fiable una APK de otra ejecución: cada runner puede generar una clave diferente. No es el archivo que debemos publicar como descarga permanente en la landing.
+## Firma permanente y publicación automática
 
-## Compilar una APK de prueba localmente
+La publicación definitiva no necesita Android Studio ni una compilación local. El workflow usa dos secretos del repositorio:
+
+- `ANDROID_SIGNING_KEY`: contenido Base64 de la clave privada PEM.
+- `ANDROID_SIGNING_CERT`: contenido Base64 del certificado X.509 PEM.
+
+La clave privada y el certificado se generan una sola vez con OpenSSL y se guardan fuera del repositorio. No subas los archivos originales ni los Base64 al Git, no los adjuntes a los artefactos de Actions y no los compartas. Conserva una copia de respaldo segura: todas las actualizaciones deben usar la misma clave de firma. Si se pierde, no podrás firmar actualizaciones compatibles con la instalación existente.
+
+El workflow realiza estas operaciones al recibir una etiqueta de versión `v*`:
+
+1. Ejecuta tests y compilaciones web/offline.
+2. Genera el proyecto Android con Capacitor y construye la variante release sin firma.
+3. Convierte la clave PEM al formato PKCS#8 DER que requiere `apksigner`.
+4. Comprueba que la clave privada corresponde al certificado.
+5. Alinea, firma y verifica la APK.
+6. Crea una GitHub Release y adjunta el archivo `fotovolt-cuba.apk`.
+
+El número de versión visible se toma de la etiqueta (por ejemplo, `v1.0.0`) y el `versionCode` aumenta usando el número de ejecución de GitHub Actions.
+
+**Publica una versión solamente después de fusionar a `master` los cambios que deseas distribuir.** Desde una copia local actualizada de `master`, crea y sube una etiqueta nueva:
 
 ```bash
-bun run android:debug
+git switch master
+git pull --ff-only origin master
+git tag -a v1.0.0 -m "Fotovolt Cuba v1.0.0"
+git push origin v1.0.0
 ```
 
-El comando vuelve a generar el bundle offline, lo sincroniza con Capacitor y compila:
-
-```text
-android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-Instálala en un teléfono conectado por USB con la depuración habilitada:
-
-```bash
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-Prueba el recorrido completo: abre la APK, activa el modo avión y vuelve a entrar. Comprueba catálogo, fichas, viviendas, edición de equipos, recomendación, simulación y resultados. No basta con abrir la pantalla inicial.
-
-## Generar una versión para distribuir
-
-La APK de depuración es para pruebas. Para una versión pública:
-
-1. Abre el proyecto con `bun run android:open`.
-2. En Android Studio, selecciona **Build → Generate Signed Bundle / APK → APK**.
-3. Crea una clave de firma o selecciona la clave permanente de Fotovolt Cuba.
-4. Guarda la clave y sus contraseñas fuera del repositorio y conserva una copia de respaldo.
-5. Genera la variante **release** y prueba esa APK en un teléfono limpio.
-6. Incrementa `versionCode` y `versionName` antes de cada actualización.
-
-No pierdas la clave privada: las actualizaciones deben estar firmadas con la misma clave que la aplicación instalada.
-
-## Publicar la descarga en el landing
-
-Crea una GitHub Release y adjunta la APK firmada con este nombre exacto:
-
-```text
-fotovolt-cuba.apk
-```
+Usa una etiqueta nueva para cada versión (por ejemplo, `v1.0.1`, `v1.1.0`). No reutilices una etiqueta publicada. La ejecución aparecerá en **Actions**; al terminar correctamente, la APK firmada estará en **Releases**.
 
 El landing ya apunta al enlace estable:
 
@@ -103,7 +73,29 @@ El landing ya apunta al enlace estable:
 https://github.com/marcoschmmath/Fotovolt_Cuba/releases/latest/download/fotovolt-cuba.apk
 ```
 
-Cuando se publique el primer archivo con ese nombre, el botón **Descargar APK para Android** comenzará a descargarlo sin cambiar el HTML.
+Cuando se publique la primera release con ese archivo, el botón **Descargar APK para Android** comenzará a descargarlo sin cambiar el HTML.
+
+## Compilar una APK de prueba localmente (opcional)
+
+La compilación local es opcional; no es necesaria para publicar desde GitHub Actions. Con las herramientas Android configuradas, el comando es:
+
+```bash
+bun run android:debug
+```
+
+El comando genera:
+
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Para instalarla mediante USB con depuración habilitada:
+
+```bash
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Prueba el recorrido completo: abre la APK, activa el modo avión y vuelve a entrar. Comprueba catálogo, fichas, viviendas, edición de equipos, recomendación, simulación y resultados. No basta con abrir la pantalla inicial.
 
 ## Qué hace la compilación Android
 

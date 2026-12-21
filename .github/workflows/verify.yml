@@ -10,6 +10,8 @@ on:
       - master
       - feat/power-stations
       - feat/commercial-kits-catalog
+    tags:
+      - 'v*'
 
 permissions:
   contents: read
@@ -94,3 +96,155 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  android-release:
+    name: Build, sign and publish Android release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Ensure release tag is already merged to master
+        run: |
+          git fetch origin master --prune
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master || {
+            echo "Refusing to publish: this tag does not point to a commit already merged into master."
+            exit 1
+          }
+
+      - name: Set up Node for Capacitor CLI
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 16 SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install locked web dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Capacitor Android project
+        run: bun run android:setup
+
+      - name: Set Android version from release tag
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
+          RELEASE_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          gradle_file = Path("android/app/build.gradle")
+          if not gradle_file.is_file():
+              raise SystemExit("Generated Android app/build.gradle was not found.")
+
+          content = gradle_file.read_text()
+          version_name = os.environ["RELEASE_VERSION"].removeprefix("v")
+          version_code = os.environ["RELEASE_RUN_NUMBER"]
+
+          content, code_count = re.subn(
+              r"(?m)^(\s*versionCode\s+)\d+(\s*)$",
+              rf"\g<1>{version_code}\g<2>",
+              content,
+              count=1,
+          )
+          content, name_count = re.subn(
+              r"""(?m)^(\s*versionName\s+)[\'"][^\'"]+[\'"](\s*)$""",
+              lambda match: f'{match.group(1)}"{version_name}"{match.group(2)}',
+              content,
+              count=1,
+          )
+
+          if code_count != 1 or name_count != 1:
+              raise SystemExit(
+                  "Could not set exactly one Android versionCode and versionName "
+                  "in the generated Gradle file; review the Capacitor template."
+              )
+
+          gradle_file.write_text(content)
+          print(f"Android release version: {version_name} (code {version_code})")
+          PY
+
+      - name: Build unsigned release APK
+        run: |
+          bun run build:android
+          bunx cap sync android
+          cd android
+          ./gradlew assembleRelease
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Sign and verify release APK
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_SIGNING_CERT: ${{ secrets.ANDROID_SIGNING_CERT }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_SIGNING_KEY" || { echo "Missing ANDROID_SIGNING_KEY repository secret."; exit 1; }
+          test -n "$ANDROID_SIGNING_CERT" || { echo "Missing ANDROID_SIGNING_CERT repository secret."; exit 1; }
+
+          key_pem="$RUNNER_TEMP/fotovolt-release-key.pem"
+          key_der="$RUNNER_TEMP/fotovolt-release-key.pk8"
+          cert_pem="$RUNNER_TEMP/fotovolt-release-cert.pem"
+          unsigned_apk="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          aligned_apk="$RUNNER_TEMP/fotovolt-cuba-aligned.apk"
+          output_apk="$GITHUB_WORKSPACE/fotovolt-cuba.apk"
+
+          printf '%s' "$ANDROID_SIGNING_KEY" | base64 --decode > "$key_pem"
+          printf '%s' "$ANDROID_SIGNING_CERT" | base64 --decode > "$cert_pem"
+          chmod 600 "$key_pem" "$cert_pem"
+
+          # apksigner expects a PKCS#8 DER private key, while the repository
+          # secret contains the PEM key generated with OpenSSL.
+          openssl pkcs8 -topk8 -nocrypt -in "$key_pem" -outform DER -out "$key_der"
+
+          key_fingerprint="$(openssl pkey -in "$key_pem" -pubout -outform DER | sha256sum | cut -d' ' -f1)"
+          cert_fingerprint="$(openssl x509 -in "$cert_pem" -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum | cut -d' ' -f1)"
+          test "$key_fingerprint" = "$cert_fingerprint" || {
+            echo "The Android signing key does not match the certificate."
+            exit 1
+          }
+
+          build_tools="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
+          "$build_tools/apksigner" sign \
+            --key "$key_der" \
+            --cert "$cert_pem" \
+            --out "$output_apk" \
+            "$aligned_apk"
+          "$build_tools/apksigner" verify --verbose --print-certs "$output_apk"
+          test -s "$output_apk"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" fotovolt-cuba.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" fotovolt-cuba.apk \
+              --title "Fotovolt Cuba $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
