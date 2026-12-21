@@ -13,7 +13,7 @@ import { checkBalancedArrayConfiguration } from '../domain/calculator/pv';
 import { learnPath, type LearnTopicId } from '../domain/learn/topics';
 import { uid } from '../domain/persistence/storage';
 import { systemParams, type SystemConfiguration } from '../domain/system/types';
-import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../domain/core/types';
+import type { BatterySpec, DesignParams, InverterSpec, PanelSpec, PowerStationSpec } from '../domain/core/types';
 import { ManualEquipmentForm } from './system/ManualEquipmentForm';
 import {
   Button,
@@ -100,8 +100,15 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
 
   const household = households.find((h) => h.id === householdId) ?? null;
   const panel = state.panels.find((p) => p.id === draft.panelId) ?? null;
-  const battery = state.batteries.find((b) => b.id === draft.batteryId) ?? null;
-  const inverter = state.inverters.find((i) => i.id === draft.inverterId) ?? null;
+  const powerStation = draft.powerStationId
+    ? state.powerStations.find((station) => station.id === draft.powerStationId) ?? null
+    : null;
+  // Una estación es una unidad cerrada: se simula con sus especificaciones
+  // internas, pero no aparece como batería/inversor seleccionable aparte.
+  const battery = powerStation?.battery ??
+    (state.batteries.find((b) => b.id === draft.batteryId) ?? null);
+  const inverter = powerStation?.inverter ??
+    (state.inverters.find((i) => i.id === draft.inverterId) ?? null);
 
   if (installationId && !editing) {
     return (
@@ -172,10 +179,10 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
       setDraft((current) => ({ ...current, panelId: equipment.id }));
     } else if (kind === 'batteries') {
       patch({ batteries: [...state.batteries, equipment as BatterySpec] });
-      setDraft((current) => ({ ...current, batteryId: equipment.id }));
+      setDraft((current) => ({ ...current, powerStationId: undefined, batteryId: equipment.id, batteryCount: 1 }));
     } else {
       patch({ inverters: [...state.inverters, equipment as InverterSpec] });
-      setDraft((current) => ({ ...current, inverterId: equipment.id }));
+      setDraft((current) => ({ ...current, powerStationId: undefined, inverterId: equipment.id }));
     }
     setManualKind(null);
   }
@@ -306,7 +313,60 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
         </>
       ))}
 
-      {slot('batteries', 'battery', 'Batería', fmtKwh(bankKwh), 'Mi batería no está en la lista', (
+      <section className="slot slot--power-station">
+        <div className="slot__head">
+          <span className="icon-tile"><Icon name="layers" size={20} /></span>
+          <h2>Almacenamiento e inversor</h2>
+        </div>
+        <Field label="Tipo de equipo" htmlFor="system-power-station">
+          <select
+            id="system-power-station"
+            value={draft.powerStationId ?? ''}
+            onChange={(event) => {
+              const station = state.powerStations.find((item) => item.id === event.target.value) ?? null;
+              setDraft((current) => station
+                ? {
+                    ...current,
+                    powerStationId: station.id,
+                    batteryId: station.battery.id,
+                    batteryCount: 1,
+                    inverterId: station.inverter.id,
+                  }
+                : {
+                    ...current,
+                    powerStationId: undefined,
+                    batteryId: state.batteries[0]?.id ?? '',
+                    batteryCount: 1,
+                    inverterId: state.inverters[0]?.id ?? '',
+                  });
+            }}
+          >
+            <option value="">Batería e inversor independientes</option>
+            {state.powerStations.map((station) => (
+              <option key={station.id} value={station.id}>
+                {station.brand} {station.model} · {fmt(station.battery.nominalKwh, 2)} kWh
+              </option>
+            ))}
+          </select>
+        </Field>
+        {powerStation ? (
+          <div className="stack" style={{ gap: '.4rem' }}>
+            <strong>{powerStation.brand} {powerStation.model}</strong>
+            <p className="field__hint" style={{ margin: 0 }}>
+              1 estación · {fmtKwh(powerStation.battery.nominalKwh)} integrados · {fmtW(powerStation.inverter.ratedW)} de salida AC.
+              Batería, inversor y controlador solar forman una sola unidad.
+            </p>
+            <p className="field__hint" style={{ margin: 0 }}>
+              Entrada solar máxima: {fmtW(powerStation.inverter.maxPvInputW)} · tensión FV máxima: {powerStation.inverter.maxPvVoltageV} V.
+              La selección de paneles se valida contra sus límites MPPT.
+            </p>
+          </div>
+        ) : (
+          <p className="field__hint">Puedes elegir una estación todo-en-uno y añadirle paneles, o configurar por separado batería e inversor.</p>
+        )}
+      </section>
+
+      {!powerStation && slot('batteries', 'battery', 'Batería', fmtKwh(bankKwh), 'Mi batería no está en la lista', (
         <>
           <Field label="Modelo de batería" htmlFor="system-battery">
             <select id="system-battery" value={draft.batteryId} onChange={(event) => setDraft({ ...draft, batteryId: event.target.value })}>
@@ -324,7 +384,7 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
         </>
       ))}
 
-      {slot('inverters', 'inverter', 'Inversor', inverter ? fmtW(inverter.ratedW) : '—', 'Mi inversor no está en la lista', (
+      {!powerStation && slot('inverters', 'inverter', 'Inversor', inverter ? fmtW(inverter.ratedW) : '—', 'Mi inversor no está en la lista', (
         <>
           <Field label="Modelo de inversor" htmlFor="system-inverter">
             <select id="system-inverter" value={draft.inverterId} onChange={(event) => setDraft({ ...draft, inverterId: event.target.value })}>
@@ -382,9 +442,9 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
         <details className="more-info">
           <summary>¿Qué datos necesito de cada equipo?</summary>
           <ul>
-            <li><strong>Paneles:</strong> potencia en W.</li>
-            <li><strong>Batería:</strong> capacidad en kWh y tensión en V.</li>
-            <li><strong>Inversor:</strong> potencia continua, potencia fotovoltaica máxima y tensión del banco de baterías.</li>
+            <li><strong>Paneles:</strong> potencia en W y límites de tensión/corriente del string.</li>
+            <li><strong>Batería e inversor independientes:</strong> capacidad, tensión, potencia continua y límites MPPT.</li>
+            <li><strong>Estación portátil:</strong> es un único equipo; debe declarar batería, salida AC, cargador y controlador solar internos. Los paneles se seleccionan aparte.</li>
           </ul>
           <p>Voc, Vmp, corrientes, límites MPPT y DoD son opcionales. Si no los conoces, déjalos vacíos: no se inventan y quedan como pendientes.</p>
           <button type="button" className="linkish" onClick={() => navigate('/catalogo')}>Gestionar mis equipos</button>
@@ -420,7 +480,7 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
       </p>
 
       <div className="action-bar">
-        {missingQuantity && <p className="action-bar__summary">Indica al menos un panel y una batería.</p>}
+        {missingQuantity && <p className="action-bar__summary">Indica al menos un panel y un equipo de almacenamiento (estación o batería).</p>}
         <div className="action-bar__buttons">
           <Button icon="chevron" trailing onClick={save} disabled={missingQuantity || !basicDataReady || missingApplianceVoltage}>
             Ver resultado
