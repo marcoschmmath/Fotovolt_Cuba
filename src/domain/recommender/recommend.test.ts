@@ -11,7 +11,7 @@ import { createInitialState, loadState, saveState } from '../persistence/storage
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand } from '../calculator/loads';
 import { appliance } from '../../test/fixtures';
-import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, evaluateCommercialKitOffers, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
+import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, eligibleCatalog, evaluateCommercialKitOffers, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { createRequirement, type Kit } from './meets';
 import type { CommercialKit } from '../catalog/commercialKits';
@@ -40,6 +40,39 @@ function house(change: Partial<HouseholdProfile> = {}): HouseholdProfile {
     ...change,
   };
 }
+
+describe('estaciones de energía portátiles', () => {
+  it('acepta una estación sólo cuando batería, salida AC y MPPT tienen datos verificables', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const station = {
+      id: 'station-eligible',
+      brand: 'Demo',
+      model: 'Station',
+      battery: { ...base.battery, id: 'station-eligible-battery', isReference: false },
+      inverter: {
+        ...base.inverter,
+        id: 'station-eligible-inverter',
+        isReference: false,
+        mppt: base.inverter.mppt.map((mppt) => ({ ...mppt })),
+        acVoltages: [110, 220] as Array<110 | 220>,
+      },
+      isReference: false,
+    };
+    const result = eligibleCatalog({
+      panels: [],
+      batteries: [],
+      inverters: [],
+      powerStations: [station],
+    });
+    expect(result.powerStations).toEqual([station]);
+    expect(eligibleCatalog({
+      panels: [],
+      batteries: [],
+      inverters: [],
+      powerStations: [{ ...station, inverter: { ...station.inverter, mppt: [] } }],
+    }).powerStations).toEqual([]);
+  });
+});
 
 describe('electricalDemand', () => {
   it('hace obligatoria la prueba de 24 h en el nivel blackout aunque la opción explícita sea false', () => {
