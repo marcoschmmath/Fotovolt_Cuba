@@ -97,4 +97,53 @@ describe('catálogo público', () => {
     });
     expect(SHOWCASE.find((item) => item.id === 'post-inv-felicity-8')).not.toHaveProperty('acVoltages');
   });
+
+  it('muestra una estación todo-en-uno sin desglosarla como batería e inversor sueltos', () => {
+    const station = {
+      id: 'test-station',
+      kind: 'powerStation' as const,
+      brand: 'Marca de prueba',
+      model: 'Modelo integrado',
+      sourceUrl: 'https://example.invalid/datasheet',
+      battery: {
+        id: 'test-station-battery',
+        brand: 'Marca de prueba',
+        model: 'Batería interna',
+        nominalKwh: 2.048,
+        nominalV: 51.2,
+        capacityAh: 40,
+        maxChargeW: 1000,
+        maxDischargeW: 2000,
+        dod: 0.9,
+        chargeEff: 0.95,
+        dischargeEff: 0.95,
+        chemistry: 'LiFePO₄',
+      },
+      inverter: {
+        id: 'test-station-inverter',
+        brand: 'Marca de prueba',
+        model: 'Inversor interno',
+        ratedW: 1800,
+        surgeW: 2700,
+        surgeSeconds: 5,
+        efficiency: 0.9,
+        maxPvInputW: 700,
+        maxPvVoltageV: 60,
+        mppt: [{ minVoltageV: 12, maxVoltageV: 60, maxCurrentA: 11.6, maxPowerW: 700 }],
+        batteryVoltageV: 51.2,
+        maxChargeA: 20,
+        maxPvChargeA: 14,
+        gridChargerA: 10,
+        gridChargerW: 500,
+        maxDischargeA: 40,
+        acVoltages: [110, 220],
+      },
+    };
+    const sheet = datasheet(station);
+    expect(sheet.rows.map(({ label }) => label)).toContain('Capacidad de batería integrada');
+    expect(sheet.rows.map(({ label }) => label)).toContain('Potencia AC continua');
+    expect(sheet.rows.map(({ label }) => label)).toContain('Entrada solar máxima');
+    expect(sheet.missing).toEqual([]);
+  });
+
 });

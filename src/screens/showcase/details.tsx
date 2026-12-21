@@ -45,7 +45,7 @@ export function EquipmentDetail({ item, navigate, explain }: { item: ShowcaseIte
   );
   const related = kits.length > 0 && (
     <section className="block showcase__related">
-      <span className="showcase__eyebrow"><Icon name="layers" size={18} /> Paneles + inversor + batería</span>
+      <span className="showcase__eyebrow"><Icon name="layers" size={18} /> Kits compatibles</span>
       <h2>Kits con este equipo</h2>
       {kits.map((kit) => <CatalogLink className="btn btn--primary" key={kit.id} to={kitPath(kit.id)} navigate={navigate}>Ver el kit: {kit.title} <Icon name="chevron" size={18} /></CatalogLink>)}
     </section>

@@ -16,7 +16,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v7';
+const KEY = 'calculadora-solar-cuba:v9';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -30,7 +30,7 @@ const home: HouseholdProfile = {
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
-const withHome = (): AppState => ({ ...createInitialState(), households: [home], activeHouseholdId: 'h1' });
+const withHome = (): AppState => ({ ...createInitialState(), province: 'camaguey', households: [home], activeHouseholdId: 'h1' });
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;

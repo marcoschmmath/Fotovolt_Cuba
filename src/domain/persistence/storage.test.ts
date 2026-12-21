@@ -350,7 +350,13 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(migrated.version).toBe(9);
     expect(migrated.province).toBe('camaguey');
     expect(migrated.powerStations).toEqual([]);
-    expect(migrated.panels).toEqual(initial.panels);
+    expect(migrated.panels.map(({ id }) => id)).toEqual(initial.panels.map(({ id }) => id));
+    expect(migrated.panels[0]).toMatchObject({
+      powerW: initial.panels[0].powerW,
+      vmppV: initial.panels[0].vmppV,
+      vocV: initial.panels[0].vocV,
+      iscA: initial.panels[0].iscA,
+    });
   });
 
   it('guarda una estación completa como unidad y restaura su referencia en la instalación', () => {

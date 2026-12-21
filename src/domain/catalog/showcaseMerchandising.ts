@@ -44,6 +44,10 @@ export const SHOWCASE_EXPLANATIONS: Record<ShowcaseKind, { description: string; 
     description: 'Guarda energía para usarla cuando no hay suficiente sol o falla la red. Los kWh indican cuánta energía almacena y los kW, cuánta potencia puede entregar a la vez.',
     example: 'Una batería de 5,12 kWh nominales no entrega toda esa energía a los equipos: hay reserva de descarga y pérdidas de conversión.',
   },
+  powerStation: {
+    description: 'Integra en una sola unidad una batería, un inversor y un controlador de carga solar. La capacidad de batería, la potencia de salida AC y los límites de entrada FV describen partes distintas del mismo equipo.',
+    example: 'Una estación de 2 kWh con salida AC de 1,8 kW almacena energía y entrega potencia a la vez: no son magnitudes intercambiables. Sus componentes internos no se separan ni se sustituyen por equipos externos.',
+  },
 };
 
 interface KitDefinition extends Omit<ShowcaseKit, 'panel' | 'inverter' | 'battery'> {

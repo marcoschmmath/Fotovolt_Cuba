@@ -8,16 +8,18 @@
  *   lo que falte se muestra como «Ficha incompleta».
  * - Precios de vendedores: añádelos a OFFERS usando el id del equipo.
  */
-import type { BatterySpec, InverterSpec, PanelSpec } from '../core/types';
+import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../core/types';
 import { CUBAN_PROVINCES, type CubanProvince } from '../geography/provinces';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
+import { VERIFIED_POWER_STATIONS } from './powerStations';
 
-export type ShowcaseKind = 'panel' | 'battery' | 'inverter';
+export type ShowcaseKind = 'panel' | 'battery' | 'inverter' | 'powerStation';
 
 export type ShowcaseItem = (
   | ({ kind: 'panel' } & Pick<PanelSpec, 'id' | 'brand' | 'model'> & Partial<PanelSpec>)
   | ({ kind: 'battery' } & Pick<BatterySpec, 'id' | 'brand' | 'model'> & Partial<BatterySpec>)
   | ({ kind: 'inverter' } & Pick<InverterSpec, 'id' | 'brand' | 'model'> & Partial<InverterSpec>)
+  | ({ kind: 'powerStation' } & PowerStationSpec)
 ) & {
   /** Hay valores añadidos para visualizar/probar; no equivalen a una ficha confirmada. */
   provisionalSpecs?: boolean;
@@ -397,6 +399,9 @@ export const SHOWCASE: ShowcaseItem[] = [
   ...VERIFIED_INVERTERS
     .filter((item) => !item.isDemo && item.acVoltages.includes(110))
     .map((item) => ({ ...item, kind: 'inverter' as const })),
+  ...VERIFIED_POWER_STATIONS
+    .filter((item) => !item.isDemo)
+    .map((item) => ({ ...item, kind: 'powerStation' as const })),
   ...EXTRA_EQUIPMENT,
 ];
 
@@ -446,6 +451,7 @@ const ROWS: Record<ShowcaseKind, Row[]> = {
     ['maxChargeW', 'Potencia de carga indicada', unit('W')],
     ['maxDischargeW', 'Potencia de descarga indicada', unit('W')],
   ],
+  powerStation: [],
   inverter: [
     ['ratedW', 'Potencia continua', unit('W')],
     ['surgeW', 'Potencia de arranque', unit('W')],
@@ -467,6 +473,33 @@ const known = (value: unknown) =>
 
 /** Características para mostrar y lista de lo que falta (incluida la ficha). */
 export function datasheet(item: ShowcaseItem): { rows: Array<{ label: string; value: string }>; missing: string[] } {
+  if (item.kind === 'powerStation') {
+    const { battery, inverter } = item;
+    const number = (value: number) => value.toLocaleString('es-CU');
+    const rows = [
+      { label: 'Capacidad de batería integrada', value: `${number(battery.nominalKwh)} kWh` },
+      { label: 'Química de batería integrada', value: battery.chemistry },
+      { label: 'Tensión nominal de batería', value: `${number(battery.nominalV)} V` },
+      { label: 'Potencia AC continua', value: `${number(inverter.ratedW)} W` },
+      { label: 'Potencia AC de arranque', value: `${number(inverter.surgeW)} W · ${number(inverter.surgeSeconds)} s` },
+      { label: 'Tensiones de salida AC', value: `${inverter.acVoltages.join(' / ')} V` },
+      { label: 'Entrada solar máxima', value: `${number(inverter.maxPvInputW)} W` },
+      { label: 'Tensión FV máxima', value: `${number(inverter.maxPvVoltageV)} V` },
+      { label: 'Entradas MPPT', value: String(inverter.mppt.length) },
+      { label: 'Carga desde red', value: inverter.gridChargerW && inverter.gridChargerW > 0
+        ? `${number(inverter.gridChargerW)} W`
+        : inverter.gridChargerA && inverter.gridChargerA > 0 ? `${number(inverter.gridChargerA)} A` : 'No declarada' },
+    ];
+    const missing: string[] = [];
+    if (!(battery.maxChargeW > 0)) missing.push('Límite de carga del BMS');
+    if (!(battery.maxDischargeW > 0) && !(battery.maxDischargeA && battery.maxDischargeA > 0)) missing.push('Límite de descarga del BMS');
+    if (!(inverter.gridChargerW && inverter.gridChargerW > 0) && !(inverter.gridChargerA && inverter.gridChargerA > 0)) missing.push('Cargador desde red');
+    if (!(inverter.maxPvInputW > 0) || !(inverter.maxPvVoltageV > 0) || inverter.mppt.length === 0) missing.push('Límites de entrada solar y MPPT');
+    if (inverter.acVoltages.length === 0) missing.push('Tensión de salida AC');
+    if (!item.sourceUrl) missing.push('Ficha técnica del fabricante');
+    return { rows, missing };
+  }
+
   const values = item as unknown as Record<string, unknown>;
   const rows: Array<{ label: string; value: string }> = [];
   const missing: string[] = [];

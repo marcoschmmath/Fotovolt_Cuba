@@ -39,7 +39,7 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
       <header className="showcase__intro">
         <span className="showcase__eyebrow"><Icon name="sun" size={18} /> Catálogo solar</span>
         <h1>Equipa tu casa para el próximo apagón</h1>
-        <p>Compara paneles, inversores y baterías. Descubre qué hace cada equipo y cómo se combina con los demás para dar respaldo a tu vivienda.</p>
+        <p>Compara paneles, inversores, baterías y estaciones de energía. Estas últimas integran batería, inversor y controlador solar en un solo equipo.</p>
       </header>
 
       {SHOWCASE_FEATURED.length > 0 && (
@@ -81,7 +81,9 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
           ))}
         </div>}
         {items.length === 0 ? (
-          <p className="field__hint" role="status">No hay equipos que coincidan. Prueba con otra marca o modelo.</p>
+          <p className="field__hint" role="status">{kind === 'powerStation' && !search
+            ? 'Aún no hay estaciones con ficha técnica verificada publicadas. Añadiremos modelos cuando podamos confirmar sus límites de batería, salida AC y entrada solar.'
+            : 'No hay equipos que coincidan. Prueba con otra marca o modelo.'}</p>
         ) : (
           <ul className="showcase__list">
             {items.map((item) => <li key={item.id}><EquipmentCard item={item} navigate={navigate} /></li>)}

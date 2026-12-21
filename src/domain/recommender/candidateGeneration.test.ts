@@ -90,8 +90,16 @@ describe('generación eléctrica por restricciones', () => {
   });
 
   it('mantiene la batería y el inversor internos de cada estación como una pareja cerrada', () => {
-    const base = sampleKits(42, 1)[0];
-    const multiplier = base.batteryCount;
+    const candidate = electricalCandidates(recommenderHouse, recommenderCatalog, params, () => 0)[0]!;
+    const base = candidate.base;
+    const energy = householdEnergySummary(recommenderHouse, params);
+    const inverterEfficiency = base.inverter.efficiency > 0 ? base.inverter.efficiency : params.inverterEfficiency;
+    const dischargeEfficiency = base.battery.dischargeEff > 0 ? base.battery.dischargeEff : params.batteryDischargeEff;
+    const usableFraction = 1 - effectiveMinSoc(params, base.battery);
+    const usefulAcKwh = Math.min(energy.dailyKwh * 0.9, energy.nightKwh * 1.25);
+    const stationBatteryKwh = usefulAcKwh / (usableFraction * dischargeEfficiency * inverterEfficiency);
+    const requiredDcW = electricalDemand(recommenderHouse, params).continuousW /
+      (dischargeEfficiency * inverterEfficiency);
     const station = {
       id: 'test-power-station',
       brand: 'Test',
@@ -99,18 +107,21 @@ describe('generación eléctrica por restricciones', () => {
       battery: {
         ...base.battery,
         id: 'test-power-station-battery',
-        nominalKwh: base.battery.nominalKwh * multiplier,
-        capacityAh: base.battery.capacityAh * multiplier,
-        maxChargeW: base.battery.maxChargeW * multiplier,
-        maxDischargeW: base.battery.maxDischargeW * multiplier,
-        maxDischargeA: (base.battery.maxDischargeA ?? 0) * multiplier,
+        nominalKwh: stationBatteryKwh,
+        capacityAh: stationBatteryKwh * 1000 / base.battery.nominalV,
+        maxChargeW: Math.max(base.battery.maxChargeW * base.batteryCount, requiredDcW),
+        maxDischargeW: Math.max(base.battery.maxDischargeW * base.batteryCount, requiredDcW * 1.2),
+        maxDischargeA: Math.max(
+          (base.battery.maxDischargeA ?? 0) * base.batteryCount,
+          requiredDcW * 1.2 / base.battery.nominalV,
+        ),
         isReference: false,
       },
       inverter: {
         ...base.inverter,
         id: 'test-power-station-inverter',
         mppt: base.inverter.mppt.map((mppt) => ({ ...mppt })),
-        acVoltages: [110, 220] as Array<110 | 220>,
+        acVoltages: [...base.inverter.acVoltages],
         isReference: false,
       },
       isReference: false,
@@ -122,20 +133,19 @@ describe('generación eléctrica por restricciones', () => {
       powerStations: [station],
     };
     const candidates = electricalCandidates(recommenderHouse, catalog, params, () => 0);
-    const stationCandidates = candidates.filter(({ base: candidate }) => candidate.powerStation?.id === station.id);
+    const stationCandidates = candidates.filter(({ base: candidateBase }) => candidateBase.powerStation?.id === station.id);
     expect(stationCandidates.length).toBeGreaterThan(0);
-    expect(stationCandidates.every(({ base: candidate }) => (
-      candidate.battery.id === station.battery.id &&
-      candidate.inverter.id === station.inverter.id &&
-      candidate.batteryCount === 1
+    expect(stationCandidates.every(({ base: candidateBase }) => (
+      candidateBase.battery.id === station.battery.id &&
+      candidateBase.inverter.id === station.inverter.id &&
+      candidateBase.batteryCount === 1
     ))).toBe(true);
-    const ordinaryCandidates = candidates.filter(({ base: candidate }) => !candidate.powerStation);
-    expect(ordinaryCandidates.every(({ base: candidate }) => (
-      candidate.battery.id !== station.battery.id &&
-      candidate.inverter.id !== station.inverter.id
+    const ordinaryCandidates = candidates.filter(({ base: candidateBase }) => !candidateBase.powerStation);
+    expect(ordinaryCandidates.every(({ base: candidateBase }) => (
+      candidateBase.battery.id !== station.battery.id &&
+      candidateBase.inverter.id !== station.inverter.id
     ))).toBe(true);
   });
-
   it('mantiene el límite estricto de potencia del inversor aunque el MPPT acepte por tolerancia', () => {
     const [candidate] = electricalCandidates(recommenderHouse, recommenderCatalog, params, () => 0);
     const { panel, inverter, battery } = candidate.base;
