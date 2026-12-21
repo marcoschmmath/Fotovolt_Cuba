@@ -11,7 +11,7 @@ import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
 import type { CatalogInput } from '../domain/recommender/candidateGeneration';
-import { equipmentIdsWithOffersInProvince } from '../domain/catalog/showcase';
+import { equipmentIdsWithOffersInProvince, SHOWCASE } from '../domain/catalog/showcase';
 import { EquipmentMedia, equipmentPath, KINDS } from './showcase/presentation';
 import './kit-check.css';
 import './recommendations/kits.css';
