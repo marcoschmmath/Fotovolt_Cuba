@@ -4,7 +4,7 @@ import './offer-check.css';
 import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
 import { coveragePercent } from '../ui/coverageText';
 import { useEffect, useMemo, useState } from 'react';
-import type { BatterySpec, InverterSpec, PanelSpec } from '../domain/core/types';
+import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../domain/core/types';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
 import { useApp } from '../app/AppContext';
 import { useOfferEvaluation } from '../app/useCalculation';
@@ -62,10 +62,11 @@ const emptyForm: OfferEquipmentForm = {
   mpptMaxW: 0,
 };
 
-type OfferCatalogKind = 'panels' | 'batteries' | 'inverters';
-type OfferCatalogItem = PanelSpec | BatterySpec | InverterSpec;
+type OfferCatalogKind = 'panels' | 'batteries' | 'inverters' | 'powerStations';
+type OfferCatalogItem = PanelSpec | BatterySpec | InverterSpec | PowerStationSpec;
 type OfferCatalogSelection = Record<OfferCatalogKind, string>;
 type OfferManualModes = Record<OfferCatalogKind, boolean>;
+type OfferEquipmentMode = 'separate' | 'station';
 
 function catalogItemSummary(kind: OfferCatalogKind, item: OfferCatalogItem): string {
   if (kind === 'panels') {
@@ -76,8 +77,12 @@ function catalogItemSummary(kind: OfferCatalogKind, item: OfferCatalogItem): str
     const battery = item as BatterySpec;
     return `${battery.nominalKwh} kWh · ${battery.nominalV || 'tensión no declarada'} V · ${battery.chemistry || 'química no declarada'}`;
   }
-  const inverter = item as InverterSpec;
-  return `${inverter.ratedW} W · PV máx. ${inverter.maxPvInputW || '—'} W · ${inverter.mppt.length} MPPT`;
+  if (kind === 'inverters') {
+    const inverter = item as InverterSpec;
+    return `${inverter.ratedW} W · PV máx. ${inverter.maxPvInputW || '—'} W · ${inverter.mppt.length} MPPT`;
+  }
+  const station = item as PowerStationSpec;
+  return `${station.battery.nominalKwh} kWh integrados · ${station.inverter.ratedW} W AC · PV máx. ${station.inverter.maxPvInputW} W`;
 }
 
 /** Selector buscable de la biblioteca técnica; evita cargar fichas sólo expositivas en los cálculos. */
@@ -106,6 +111,7 @@ function OfferCatalogPicker({
     panels: { singular: 'panel', placeholder: 'Buscar panel por marca o modelo' },
     batteries: { singular: 'batería', placeholder: 'Buscar batería por marca o modelo' },
     inverters: { singular: 'inversor', placeholder: 'Buscar inversor por marca o modelo' },
+    powerStations: { singular: 'estación', placeholder: 'Buscar estación por marca o modelo' },
   };
   const normalized = query.trim().toLocaleLowerCase();
   const matches = items
@@ -174,9 +180,11 @@ function OfferCatalogPicker({
               <p className="field__hint">Escribe una marca o modelo para filtrar los {matches.length} equipos.</p>
             )}
           </div>
-          <Button variant="quiet" icon="plus" onClick={onManual}>
-            No aparece: introducir {labels[kind].singular} manualmente
-          </Button>
+          {kind !== 'powerStations' && (
+            <Button variant="quiet" icon="plus" onClick={onManual}>
+              No aparece: introducir {labels[kind].singular} manualmente
+            </Button>
+          )}
         </>
       )}
     </div>
@@ -216,6 +224,7 @@ type OfferCheckDraft = {
   flowVersion?: 2;
   catalogSelection?: OfferCatalogSelection;
   manualModes?: OfferManualModes;
+  equipmentMode?: OfferEquipmentMode;
 };
 
 /**
@@ -243,7 +252,10 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     ? Math.min(5, Math.max(1, restored.step ?? 1))
     : restored?.step === 2 ? 5 : 1);
   const [catalogSelection, setCatalogSelection] = useState<OfferCatalogSelection>(() =>
-    restored?.catalogSelection ?? { panels: '', batteries: '', inverters: '' },
+    restored?.catalogSelection ?? { panels: '', batteries: '', inverters: '', powerStations: '' },
+  );
+  const [equipmentMode, setEquipmentMode] = useState<OfferEquipmentMode>(() =>
+    restored?.equipmentMode ?? (restored?.form?.powerStationId ? 'station' : 'separate'),
   );
   const [manualModes, setManualModes] = useState<OfferManualModes>(() =>
     restored?.manualModes ?? {
@@ -251,10 +263,11 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
       panels: Boolean(restored?.form),
       batteries: Boolean(restored?.form),
       inverters: Boolean(restored?.form),
+      powerStations: false,
     },
   );
   const [catalogSearch, setCatalogSearch] = useState<OfferCatalogSelection>({
-    panels: '', batteries: '', inverters: '',
+    panels: '', batteries: '', inverters: '', powerStations: '',
   });
   const [run, setRun] = useState(false);
   const [toast, setToast] = useState('');
@@ -262,8 +275,8 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const params = useMemo(() => systemParams(), []);
 
   useEffect(() => {
-    stashDraft('/oferta', { householdId, form, household, step, flowVersion: 2, catalogSelection, manualModes });
-  }, [householdId, form, household, step, catalogSelection, manualModes]);
+    stashDraft('/oferta', { householdId, form, household, step, flowVersion: 2, catalogSelection, manualModes, equipmentMode });
+  }, [householdId, form, household, step, catalogSelection, manualModes, equipmentMode]);
 
   function goToStep(next: number) {
     setStep(next);
@@ -284,15 +297,21 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const panelCatalog = state.panels.filter((item) => !item.isReference);
   const batteryCatalog = state.batteries.filter((item) => !item.isReference);
   const inverterCatalog = state.inverters.filter((item) => !item.isReference);
+  const powerStationCatalog = state.powerStations.filter((item) => !item.isReference);
   const selectedPanel = panelCatalog.find((item) => item.id === catalogSelection.panels) ?? null;
   const selectedBattery = batteryCatalog.find((item) => item.id === catalogSelection.batteries) ?? null;
   const selectedInverter = inverterCatalog.find((item) => item.id === catalogSelection.inverters) ?? null;
-  const canContinueInverter = manualModes.inverters
-    ? form.inverterRatedW > 0 && form.inverterMaxPvInputW > 0 && form.inverterBatteryVoltageV > 0
-    : Boolean(selectedInverter);
-  const canContinueBattery = manualModes.batteries
-    ? form.batteryKwhEach > 0 && form.batteryV > 0
-    : Boolean(selectedBattery);
+  const selectedPowerStation = powerStationCatalog.find((item) => item.id === catalogSelection.powerStations) ?? null;
+  const canContinueInverter = equipmentMode === 'station'
+    ? Boolean(selectedPowerStation)
+    : manualModes.inverters
+      ? form.inverterRatedW > 0 && form.inverterMaxPvInputW > 0 && form.inverterBatteryVoltageV > 0
+      : Boolean(selectedInverter);
+  const canContinueBattery = equipmentMode === 'station'
+    ? Boolean(selectedPowerStation)
+    : manualModes.batteries
+      ? form.batteryKwhEach > 0 && form.batteryV > 0
+      : Boolean(selectedBattery);
   const canContinuePanel = manualModes.panels ? form.panelW > 0 : Boolean(selectedPanel);
   const canContinueOffer = form.panelCount >= 1 && form.batteryCount >= 1 &&
     canContinuePanel && canContinueBattery && canContinueInverter;
