@@ -7,6 +7,7 @@ import type { SystemConfiguration } from '../system/types';
 import { createRecommendationSequence, type Recommendation } from './recommend';
 import { kitCheckRecommendationScope } from './kitCheckScope';
 import type { CatalogInput } from './candidateGeneration';
+import type { CubanProvince } from '../geography/provinces';
 
 export interface KitCheckWorkerRequest {
   household: HouseholdProfile;
@@ -15,6 +16,7 @@ export interface KitCheckWorkerRequest {
   battery: BatterySpec;
   inverter: InverterSpec;
   catalog: CatalogInput;
+  province: CubanProvince | null;
 }
 
 export type KitCheckWorkerResponse =
@@ -95,6 +97,7 @@ workerScope.onmessage = (event) => {
       recommendationScope.tiers,
       blackoutRequired,
       { includeAllSelectedAppliances: recommendationScope.includeAllSelectedAppliances },
+      event.data.province ?? undefined,
     );
     const recommendations: Recommendation[] = [];
     const next = () => {
