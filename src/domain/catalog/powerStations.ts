@@ -1,12 +1,102 @@
 import type { PowerStationSpec } from '../core/types';
 
 /**
- * Estaciones portátiles con ficha técnica suficientemente completa para
- * verificar batería, salida AC y entrada FV. Se añaden aquí sólo modelos
- * contrastados; una cifra desconocida no se sustituye por una estimación.
- *
- * Actualmente no hay un SKU incluido: las fichas públicas consultadas no
- * aportan todavía todos los límites internos que exige el motor (BMS,
- * cargador, MPPT y tensiones AC normalizadas del catálogo).
+ * Modelos de prueba del catálogo técnico. Los valores publicados por EcoFlow
+ * se distinguen expresamente de los proxies necesarios para simular los límites
+ * internos que el fabricante no incluye en las fichas consultadas.
  */
-export const VERIFIED_POWER_STATIONS: PowerStationSpec[] = [];
+export const POWER_STATIONS: PowerStationSpec[] = [
+  {
+    id: 'ecoflow-delta-2-us',
+    brand: 'EcoFlow',
+    model: 'DELTA 2 · variante US 120 V',
+    battery: {
+      id: 'ecoflow-delta-2-us-battery',
+      brand: 'EcoFlow',
+      model: 'Batería interna LFP · 1,024 kWh',
+      nominalKwh: 1.024,
+      nominalV: 51.2,
+      capacityAh: 20,
+      maxChargeW: 500,
+      maxDischargeW: 2000,
+      maxDischargeA: 39.1,
+      dod: 0.8,
+      chargeEff: 0.95,
+      dischargeEff: 0.95,
+      chemistry: 'LiFePO₄',
+      note: 'El manual publica 1,024 Wh, 51,2 V y LFP. DoD, eficiencias y límites internos de carga/descarga son proxies provisionales, no cifras del fabricante.',
+    },
+    inverter: {
+      id: 'ecoflow-delta-2-us-inverter',
+      brand: 'EcoFlow',
+      model: 'Inversor integrado DELTA 2',
+      ratedW: 1800,
+      surgeW: 2700,
+      surgeSeconds: 0,
+      efficiency: 0.9,
+      maxPvInputW: 500,
+      maxPvVoltageV: 60,
+      mppt: [{ minVoltageV: 11, maxVoltageV: 60, maxCurrentA: 15, maxPowerW: 500 }],
+      batteryVoltageV: 51.2,
+      maxChargeA: 24,
+      maxPvChargeA: 10,
+      gridChargerA: 23.4,
+      gridChargerW: 1200,
+      maxDischargeA: 39.1,
+      acVoltages: [110],
+      note: 'El manual publica 1.800 W continuos, pico de 2.700 W (sin duración declarada), 120 V AC US, carga AC máx. 1.200 W y entrada solar 11–60 V / 15 A / 500 W. La eficiencia y corrientes DC internas son proxies provisionales.',
+    },
+    provisionalSpecs: true,
+    sourceUrl: 'https://ecoflow-service-us-prod.oss-us-west-1.aliyuncs.com/cms/manual/1753868387404/DELTA%202%20User%20Manual.pdf',
+    acOutputDescription: '120 V AC nominal (variante US; la app la agrupa en la clase 110 V; confirma que cada carga admita 100–120 V).',
+    note: 'DATOS PARCIALMENTE PROVISIONALES PARA PROBAR EL RECOMENDADOR. Capacidad, química, salida AC y entrada solar proceden del manual EcoFlow. El fabricante no declara aquí la duración del pico ni todos los límites del BMS; tensiones internas, eficiencias y corrientes restantes son hipótesis de integración. No usar para cablear ni instalar sin confirmar el SKU y la ficha completa.',
+  },
+  {
+    id: 'ecoflow-delta-2-max-us',
+    brand: 'EcoFlow',
+    model: 'DELTA 2 Max · variante US 120 V',
+    battery: {
+      id: 'ecoflow-delta-2-max-us-battery',
+      brand: 'EcoFlow',
+      model: 'Batería interna LFP · 2,048 kWh',
+      nominalKwh: 2.048,
+      nominalV: 51.2,
+      capacityAh: 40,
+      maxChargeW: 1000,
+      maxDischargeW: 2667,
+      maxDischargeA: 52.1,
+      dod: 0.8,
+      chargeEff: 0.95,
+      dischargeEff: 0.95,
+      chemistry: 'LiFePO₄',
+      note: 'El manual publica 2.048 Wh y química LFP, pero no publica aquí el bus interno, Ah, DoD, eficiencia ni límites internos BMS. 51,2 V / 40 Ah y los límites son proxies provisionales para la prueba.',
+    },
+    inverter: {
+      id: 'ecoflow-delta-2-max-us-inverter',
+      brand: 'EcoFlow',
+      model: 'Inversor integrado DELTA 2 Max',
+      ratedW: 2400,
+      surgeW: 4800,
+      surgeSeconds: 0,
+      efficiency: 0.9,
+      maxPvInputW: 1000,
+      maxPvVoltageV: 60,
+      mppt: [
+        { minVoltageV: 11, maxVoltageV: 60, maxCurrentA: 15, maxPowerW: 500 },
+        { minVoltageV: 11, maxVoltageV: 60, maxCurrentA: 15, maxPowerW: 500 },
+      ],
+      batteryVoltageV: 51.2,
+      maxChargeA: 35,
+      maxPvChargeA: 20,
+      gridChargerA: 35,
+      gridChargerW: 1800,
+      maxDischargeA: 52.1,
+      acVoltages: [110],
+      note: 'EcoFlow publica 2.400 W continuos, pico de 4.800 W (sin duración declarada), salida US 120 V, carga AC máx. 1.800 W y dos entradas FV de 11–60 V / 15 A / 500 W cada una. Bus interno, eficiencia y corrientes DC son proxies provisionales.',
+    },
+    provisionalSpecs: true,
+    sourceUrl: 'https://us.ecoflow.com/products/delta-2-max-portable-power-station',
+    acOutputDescription: '120 V AC nominal (variante US; la app la agrupa en la clase 110 V; confirma que cada carga admita 100–120 V).',
+    note: 'DATOS PARCIALMENTE PROVISIONALES PARA PROBAR EL RECOMENDADOR. Capacidad, química, salida AC y entrada solar se contrastan con documentación EcoFlow. El fabricante no publica en el manual consultado el bus interno, valores completos del BMS, eficiencias ni duración del pico; esos campos son hipótesis de integración. No usar para cablear ni instalar sin confirmar SKU y ficha completa.',
+  },
+];

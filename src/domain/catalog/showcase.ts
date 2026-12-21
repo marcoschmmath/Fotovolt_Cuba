@@ -11,7 +11,7 @@
 import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../core/types';
 import { CUBAN_PROVINCES, type CubanProvince } from '../geography/provinces';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
-import { VERIFIED_POWER_STATIONS } from './powerStations';
+import { POWER_STATIONS } from './powerStations';
 
 export type ShowcaseKind = 'panel' | 'battery' | 'inverter' | 'powerStation';
 
@@ -31,7 +31,7 @@ export interface Offer {
   /** id del equipo al que corresponde el precio. */
   equipmentId: string;
   seller: string;
-  price: number;
+  price?: number;
   currency: 'USD' | 'CUP';
   /** Fecha en que te dieron el precio, en formato AAAA-MM-DD. */
   date: string;
@@ -41,6 +41,8 @@ export interface Offer {
   phone?: string;
   /** Ejemplo: «Playa, La Habana. Con transporte». */
   details?: string;
+  /** Registro QA para probar el filtro; no demuestra existencia comercial. */
+  isTestData?: boolean;
 }
 
 /**
@@ -354,16 +356,17 @@ const seller = 'Rivaldo Martínez Pérez · Energía Solar Cuba';
 const offerDetails = 'Precio transcrito de la publicación de Facebook del 11-12-2026. Confirmar vigencia, existencia, modelo exacto, accesorios y ficha antes de comprar.';
 const offer = (
   equipmentId: string,
-  price: number,
-  options: Partial<Pick<Offer, 'seller' | 'currency' | 'date' | 'details' | 'provinces'>> = {},
+  price: number | undefined,
+  options: Partial<Pick<Offer, 'seller' | 'currency' | 'date' | 'details' | 'provinces' | 'isTestData'>> = {},
 ): Offer => ({
   equipmentId,
   seller: options.seller ?? seller,
   price,
   currency: options.currency ?? 'USD',
   date: options.date ?? '2026-12-11',
-  details: options.details ?? offerDetails,
-  provinces: options.provinces ?? [],
+  details: options.details ?? `${offerDetails} La provincia asignada es un dato de prueba y no confirma existencias.`,
+  provinces: options.provinces ?? ['la-habana'],
+  isTestData: options.isTestData ?? true,
 });
 
 export const OFFERS: Offer[] = [
@@ -389,6 +392,30 @@ export const OFFERS: Offer[] = [
   offer('post-inv-powmr-10', 1550),
   offer('post-inv-powmr-12', 1800),
   offer('post-inv-must-12', 2250),
+
+  // Disponibilidad QA en La Habana; precio y existencias reales no confirmados.
+  ...[
+    'ver-panel-trina-500', 'ver-panel-ja-550', 'ver-panel-ja-420',
+    'ver-batt-must-5', 'ver-batt-eg4-5', 'ver-batt-fortress-5',
+    'ecoflow-delta-2-us', 'ecoflow-delta-2-max-us',
+  ].map((equipmentId) => offer(equipmentId, undefined, {
+    seller: 'Registro QA · sin precio publicado',
+    date: '2026-12-21',
+    provinces: ['la-habana'],
+    isTestData: true,
+    details: 'Disponibilidad de prueba en La Habana para validar el filtro provincial; no confirma existencias, vendedor ni precio.',
+  })),
+
+  // Única terna aislada en Artemisa: todos los componentes son DEMO.
+  ...[
+    'demo-panel-300', 'demo-batt-2-4', 'demo-inv-1000-enerlab',
+  ].map((equipmentId) => offer(equipmentId, undefined, {
+    seller: 'Registro QA · kit DEMO Artemisa',
+    date: '2026-12-21',
+    provinces: ['artemisa'],
+    isTestData: true,
+    details: 'Componente sintético disponible sólo en Artemisa para comprobar que el recomendador no mezcla provincias.',
+  })),
 ];
 
 export const SHOWCASE: ShowcaseItem[] = [
@@ -399,7 +426,7 @@ export const SHOWCASE: ShowcaseItem[] = [
   ...VERIFIED_INVERTERS
     .filter((item) => !item.isDemo && item.acVoltages.includes(110))
     .map((item) => ({ ...item, kind: 'inverter' as const })),
-  ...VERIFIED_POWER_STATIONS
+  ...POWER_STATIONS
     .filter((item) => !item.isDemo)
     .map((item) => ({ ...item, kind: 'powerStation' as const })),
   ...EXTRA_EQUIPMENT,
@@ -421,6 +448,16 @@ export function equipmentIdsWithOffersInProvince(
 ): Set<string> {
   return new Set(offers
     .filter((entry) => entry.provinces.includes(province))
+    .map((entry) => entry.equipmentId));
+}
+
+/** Equipos cuyos permisos de disponibilidad proceden de filas de QA. */
+export function equipmentIdsWithTestOffersInProvince(
+  province: CubanProvince,
+  offers: readonly Offer[] = OFFERS,
+): Set<string> {
+  return new Set(offers
+    .filter((entry) => entry.isTestData === true && entry.provinces.includes(province))
     .map((entry) => entry.equipmentId));
 }
 
@@ -481,8 +518,9 @@ export function datasheet(item: ShowcaseItem): { rows: Array<{ label: string; va
       { label: 'Química de batería integrada', value: battery.chemistry },
       { label: 'Tensión nominal de batería', value: `${number(battery.nominalV)} V` },
       { label: 'Potencia AC continua', value: `${number(inverter.ratedW)} W` },
-      { label: 'Potencia AC de arranque', value: `${number(inverter.surgeW)} W · ${number(inverter.surgeSeconds)} s` },
-      { label: 'Tensiones de salida AC', value: `${inverter.acVoltages.join(' / ')} V` },
+      { label: 'Potencia AC de arranque', value: `${number(inverter.surgeW)} W` },
+      { label: 'Duración de la sobrecarga', value: inverter.surgeSeconds > 0 ? `${number(inverter.surgeSeconds)} s` : 'No declarada' },
+      { label: 'Tensiones de salida AC', value: item.acOutputDescription ?? `${inverter.acVoltages.join(' / ')} V` },
       { label: 'Entrada solar máxima', value: `${number(inverter.maxPvInputW)} W` },
       { label: 'Tensión FV máxima', value: `${number(inverter.maxPvVoltageV)} V` },
       { label: 'Entradas MPPT', value: String(inverter.mppt.length) },
@@ -492,6 +530,8 @@ export function datasheet(item: ShowcaseItem): { rows: Array<{ label: string; va
     ];
     const missing: string[] = [];
     if (!(battery.maxChargeW > 0)) missing.push('Límite de carga del BMS');
+    if (!(inverter.surgeSeconds > 0)) missing.push('Duración de la sobrecarga del inversor');
+    if (item.provisionalSpecs) missing.push('Límites internos del BMS y eficiencia no confirmados');
     if (!(battery.maxDischargeW > 0) && !(battery.maxDischargeA && battery.maxDischargeA > 0)) missing.push('Límite de descarga del BMS');
     if (!(inverter.gridChargerW && inverter.gridChargerW > 0) && !(inverter.gridChargerA && inverter.gridChargerA > 0)) missing.push('Cargador desde red');
     if (!(inverter.maxPvInputW > 0) || !(inverter.maxPvVoltageV > 0) || inverter.mppt.length === 0) missing.push('Límites de entrada solar y MPPT');

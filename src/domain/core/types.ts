@@ -201,6 +201,10 @@ export interface PowerStationSpec {
   price?: number;
   currency?: 'USD' | 'CUP';
   sourceUrl?: string;
+  /** La ficha mezcla datos publicados con parámetros provisionales de integración. */
+  provisionalSpecs?: boolean;
+  /** Descripción exacta de salida AC cuando no coincide con 110/220 V nominales. */
+  acOutputDescription?: string;
   isDemo?: boolean;
   isReference?: boolean;
   note?: string;

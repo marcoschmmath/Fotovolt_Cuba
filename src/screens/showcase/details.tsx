@@ -7,7 +7,7 @@ import { Button, fmt, Toast, useClipboard } from '../../ui/components';
 import { Icon } from '../../ui/icons';
 import { CatalogLink, ContactLink, equipmentPath, EquipmentMedia, KINDS, kitPath } from './presentation';
 
-export const money = (offer: Offer) => `${offer.price.toLocaleString('es-CU')} ${offer.currency}`;
+export const money = (offer: Offer) => offer.price === undefined ? 'Precio a consultar' : `${offer.price.toLocaleString('es-CU')} ${offer.currency}`;
 const day = (iso: string) => iso.split('-').reverse().join('/');
 
 type Navigate = (path: string) => void;
@@ -93,7 +93,8 @@ function EquipmentOffers({ id, name }: { id: string; name: string }) {
           {offer.provinces.length > 0 && (
             <small>Precio válido para {offer.provinces.map(provinceName).join(', ')}</small>
           )}
-          <small>Precio del {day(offer.date)}</small>
+          {offer.isTestData && <small>Dato de prueba: la provincia asignada no confirma existencias ni disponibilidad real.</small>}
+          <small>{offer.price === undefined ? 'Precio no publicado' : `Precio del ${day(offer.date)}`}</small>
           {offer.phone && <span className="link-row">
             <a className="source-link" href={whatsappHref(offer.phone, `Hola, vi en Fotovolt Cuba el precio de ${name}. ¿Sigue disponible?`)} target="_blank" rel="noreferrer">WhatsApp</a>
             <a className="source-link" href={telHref(offer.phone)}>Llamar</a>

@@ -126,7 +126,8 @@ function EquipmentCard({ item, navigate }: { item: ShowcaseItem; navigate: (path
       <h3>{item.brand} {item.model}</h3>
       <small>{sheet.rows.slice(0, 2).map((row) => row.value).join(' · ')}</small>
       <div className="showcase__meta">
-        {offer ? <b>{money(offer)}</b> : <small>Sin precio publicado</small>}
+        {offer?.price !== undefined ? <b>{money(offer)}</b> : <small>{offer ? 'Precio a consultar' : 'Sin precio publicado'}</small>}
+        {offer?.isTestData && <span className="showcase__flag">Disponibilidad de prueba</span>}
         {item.provisionalSpecs
           ? <span className="showcase__flag">Datos provisionales</span>
           : sheet.missing.length > 0 && <span className="showcase__flag">Ficha incompleta</span>}

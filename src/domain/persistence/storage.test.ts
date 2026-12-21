@@ -349,7 +349,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     const migrated = loadState();
     expect(migrated.version).toBe(9);
     expect(migrated.province).toBe('camaguey');
-    expect(migrated.powerStations).toEqual([]);
+    expect(migrated.powerStations.map(({ id }) => id)).toEqual(['ecoflow-delta-2-us', 'ecoflow-delta-2-max-us']);
     expect(migrated.panels.map(({ id }) => id)).toEqual(initial.panels.map(({ id }) => id));
     expect(migrated.panels[0]).toMatchObject({
       powerW: initial.panels[0].powerW,

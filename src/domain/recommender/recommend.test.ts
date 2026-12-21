@@ -1,6 +1,8 @@
 import { withCatalogEquipment } from '../catalog/equipmentDefaults';
 import { createQuickHouseholdProfile } from '../household/quickProfiles';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
+import { POWER_STATIONS } from '../catalog/powerStations';
+import { equipmentIdsWithOffersInProvince } from '../catalog/showcase';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
@@ -630,5 +632,51 @@ describe('evaluación de kits comerciales cerrados', () => {
     const result = evaluateCommercialKitOffers(household, params, 'essential', [offer], false, 'camaguey');
     expect(result.recommendations).toHaveLength(0);
     expect(result.simulations).toBe(0);
+  });
+});
+
+
+describe('filtro provincial de equipos recomendables', () => {
+  it('genera una estación EcoFlow en La Habana y una combinación DEMO aislada en Artemisa', () => {
+    const lowDemandHouse = house({
+      appliances: [appliance({
+        id: 'nevera',
+        name: 'Nevera pequeña',
+        voltage: 110,
+        powerW: 100,
+        hoursPerDay: 24,
+        schedule: 'both',
+      })],
+      night: { essentialIds: ['nevera'] },
+    });
+    const fullCatalog = {
+      panels: [...DEMO_PANELS, ...VERIFIED_PANELS],
+      batteries: [...DEMO_BATTERIES, ...VERIFIED_BATTERIES],
+      inverters: [...DEMO_INVERTERS, ...VERIFIED_INVERTERS],
+      powerStations: POWER_STATIONS,
+    };
+    const inProvince = (province: 'la-habana' | 'artemisa') => {
+      const allowed = equipmentIdsWithOffersInProvince(province);
+      return {
+        panels: fullCatalog.panels.filter((item) => allowed.has(item.id)),
+        batteries: fullCatalog.batteries.filter((item) => allowed.has(item.id)),
+        inverters: fullCatalog.inverters.filter((item) => allowed.has(item.id)),
+        powerStations: fullCatalog.powerStations.filter((item) => allowed.has(item.id)),
+      };
+    };
+
+    const habana = recommend(lowDemandHouse, inProvince('la-habana'), params, 'essential');
+    expect(habana.kit?.powerStation?.id).toBe('ecoflow-delta-2-max-us');
+    expect(habana.kit?.panel.id).toBe('ver-panel-ja-420');
+    expect(habana.kit?.batteryCount).toBe(1);
+    expect(habana.kit?.status).toBe('partial');
+
+    const artemisa = recommend(lowDemandHouse, inProvince('artemisa'), params, 'essential');
+    expect(artemisa.kit).not.toBeNull();
+    expect(artemisa.kit?.powerStation).toBeUndefined();
+    expect(artemisa.kit?.panel.id).toBe('demo-panel-300');
+    expect(artemisa.kit?.battery.id).toBe('demo-batt-2-4');
+    expect(artemisa.kit?.inverter.id).toBe('demo-inv-1000-enerlab');
+    expect(inProvince('artemisa').powerStations).toEqual([]);
   });
 });

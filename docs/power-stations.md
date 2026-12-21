@@ -2,53 +2,33 @@
 
 ## Modelo del equipo
 
-Una estación portátil se registra como un único producto `PowerStationSpec`. Su ficha contiene, de forma anidada, los datos de la batería interna y del inversor/controlador solar. Esto conserva los límites de BMS, salida AC y MPPT sin convertir los componentes internos en productos que puedan combinarse por separado.
+Una estación portátil se registra como un único producto `PowerStationSpec`. Su ficha contiene, de forma anidada, la batería interna y el inversor/controlador solar. Esto conserva la pareja integrada: el recomendador puede asociar paneles compatibles, pero no añadir baterías externas ni sustituir el inversor interno.
 
-El recomendador admite dos familias de candidatos independientes:
+## EcoFlow para probar la integración
 
-- Equipo convencional: una batería suelta más un inversor suelto.
-- Estación portátil: exclusivamente la batería y el inversor internos de esa misma estación.
+Se han añadido dos modelos en su variante US:
 
-Una estación siempre cuenta como una unidad. No se le añaden baterías externas y no se intercambia su inversor interno por otro. El recomendador sí puede combinarla con paneles que cumplan los límites de entrada FV de la estación.
+- **DELTA 2**: el manual publica 1.024 Wh, 51,2 V, LFP, 1.800 W AC continuos, 2.700 W de pico, salida US 120 V, carga AC máxima de 1.200 W y entrada solar 11–60 V / 15 A / 500 W.
+- **DELTA 2 Max**: EcoFlow publica 2.048 Wh, química LFP, 2.400 W AC continuos, 4.800 W de pico, salida US 120 V, carga AC máxima de 1.800 W y dos entradas FV de 11–60 V / 15 A / 500 W cada una (1.000 W total).
 
-## Datos técnicos necesarios
+Los documentos consultados no publican todos los límites internos del BMS, la eficiencia AC/DC ni la duración del pico. En DELTA 2 Max el manual consultado tampoco identifica el bus interno de batería. Los campos necesarios para simular esos límites se han rellenado con proxies de integración, pero ambas estaciones llevan `provisionalSpecs: true`; por ello el recomendador las presenta como **parciales**, nunca como fichas verificadas. No uses esos kits para definir cableado, protecciones ni una instalación real.
 
-Para que la estación sea candidata al recomendador deben conocerse y validarse:
+La variante US entrega 120 V nominales. La aplicación agrupa 120 V en su clase doméstica 110 V para poder evaluar cargas, pero la ficha conserva el texto 120 V y exige comprobar que cada equipo admita 100–120 V. No se afirma que la etiqueta del fabricante diga 110 V.
 
-- Batería: capacidad y tensión nominales, Ah, límites de carga y descarga del BMS, DoD, eficiencia de carga y descarga y química.
-- Salida AC/inversor: potencia continua y pico, duración del pico, eficiencia, tensión del bus interno, límites de corriente de carga/descarga y tensión AC de salida.
-- Entrada solar: potencia y tensión FV máximas y, para cada MPPT, tensión mínima/máxima, corriente y potencia admitidas.
-- Carga desde red: al menos un límite declarado del cargador AC (W o A).
+Fuentes:
+- DELTA 2: manual oficial de EcoFlow enlazado en `sourceUrl` de su ficha.
+- DELTA 2 Max: página oficial de EcoFlow US enlazada en `sourceUrl`; el manual regional documenta las dos entradas MPPT de 500 W.
 
-No se deben convertir automáticamente 120 V en 110 V ni 230 V en 220 V. En el modelo actual, las tensiones de salida verificables son únicamente las que el sistema representa expresamente (110 V y 220 V).
+## Disponibilidad provincial de prueba
 
-La pantalla Catálogo exige los campos necesarios para una ficha verificable. La persistencia también descarta una estación incompleta; no rellena huecos copiando los valores de una batería o un inversor genéricos. El enlace a la ficha del fabricante debe guardarse en `sourceUrl`.
+Para comprobar el filtro se han asignado ofertas de prueba a **La Habana** para la mayoría de paneles, baterías y para las dos estaciones EcoFlow. Los anuncios existentes también se dejan visibles allí como asignación QA. Estas entradas se marcan «Disponibilidad de prueba», no tienen existencias ni precio inferidos cuando no se publicó precio, y no representan stock confirmado.
 
-## Alta de un modelo verificado
+En **Artemisa** queda sólo una terna aislada de equipos `DEMO`: panel de 300 W, batería de 2,4 kWh e inversor de 1 kW. Se usa para probar que el recomendador arma una combinación dentro de Artemisa y no completa el kit con paneles, baterías o estaciones de La Habana.
 
-1. Confirma el modelo/SKU exacto y obtén la ficha técnica del fabricante.
-2. Registra todos los datos anteriores en Catálogo → Estaciones.
-3. Comprueba que su calidad aparezca como «Ficha completa · verificable».
-4. Inclúyelo en `VERIFIED_POWER_STATIONS` sólo cuando sus datos estén verificados. No introduzcas cifras estimadas para hacer que pase los filtros.
-
-El registro de modelos se mantiene en `src/domain/catalog/powerStations.ts`. Está vacío inicialmente: no se precarga un BLUETTI, EcoFlow u otro modelo sólo con la capacidad de batería y la potencia anunciada, porque esos datos no bastan para verificar MPPT, corrientes del BMS y compatibilidad eléctrica.
-
-## Disponibilidad comercial por provincia
-
-La existencia de una ficha técnica no significa que un vendedor la ofrezca. Para que el recomendador la pueda proponer en una provincia concreta, debe existir una oferta con:
-
-- `equipmentId`: el ID exacto de `PowerStationSpec`.
-- vendedor, precio, moneda y fecha del anuncio;
-- provincia o provincias confirmadas en `provinces`.
-
-Las ofertas se mantienen en `OFFERS` dentro de `src/domain/catalog/showcase.ts`. No se deben asignar provincias por suposición. Si el anuncio no confirma cobertura, deja `provinces: []`; esa oferta no habilita el equipo en el recomendador provincial.
-
-El catálogo técnico personal y el comprobador «Ya tengo una oferta» pueden mostrar una estación registrada aunque aún no exista una oferta comercial para recomendarla. El recomendador de compra sí aplica el filtro de disponibilidad provincial.
+Al finalizar la prueba hay que sustituir los registros QA por provincias y precios realmente confirmados o vaciar sus provincias. El hecho de que una ficha técnica exista no demuestra que un vendedor tenga el equipo.
 
 ## Precio y kits comerciales
 
-El precio de una estación es el precio de la unidad completa. El cálculo del kit suma:
+El precio de una estación es el de toda la unidad. El coste del kit suma el precio de los paneles y el de la estación; no vuelve a sumar sus componentes internos. Las ofertas QA de EcoFlow no publican precio, así que el recomendador deja el precio sin definir.
 
-`precio de los paneles + precio de la estación`
-
-No suma además los precios internos de su batería o inversor. Para un kit comercial cerrado del vendedor se sigue usando el modelo de kit comercial indivisible: no se descompone en estaciones, paneles o componentes sueltos.
+Los kits comerciales completos de un vendedor siguen siendo indivisibles: no se descomponen en estaciones, paneles ni componentes sueltos.

@@ -22,7 +22,7 @@ import type { HouseholdProfile } from '../household/types';
 import { DEFAULT_COOKING, defaultCookingActivities } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 import { systemParams } from '../system/types';
-import { VERIFIED_POWER_STATIONS } from '../catalog/powerStations';
+import { POWER_STATIONS } from '../catalog/powerStations';
 
 /**
  * Resultado guardado: una FOTO INMUTABLE del hogar y de la instalación en el
@@ -236,9 +236,10 @@ function sanitizePowerStation(value: unknown): PowerStationSpec | null {
     ]) ||
     (battery.dod as number) > 1 || (battery.chargeEff as number) > 1 || (battery.dischargeEff as number) > 1 ||
     !positiveFields(inverter, [
-      'ratedW', 'surgeW', 'surgeSeconds', 'efficiency', 'maxPvInputW', 'maxPvVoltageV',
+      'ratedW', 'surgeW', 'efficiency', 'maxPvInputW', 'maxPvVoltageV',
       'batteryVoltageV', 'maxChargeA', 'maxPvChargeA', 'maxDischargeA',
     ]) ||
+    typeof inverter.surgeSeconds !== 'number' || !Number.isFinite(inverter.surgeSeconds) || (inverter.surgeSeconds as number) < 0 ||
     (inverter.efficiency as number) > 1 ||
     !(((inverter.gridChargerW as number | undefined) ?? 0) > 0 ||
       ((inverter.gridChargerA as number | undefined) ?? 0) > 0) ||
@@ -268,6 +269,8 @@ function sanitizePowerStation(value: unknown): PowerStationSpec | null {
     ...(typeof station.sourceUrl === 'string' ? { sourceUrl: station.sourceUrl } : {}),
     isReference: station.id.startsWith('ref-'),
     isDemo: station.isDemo === true,
+    provisionalSpecs: station.provisionalSpecs === true,
+    ...(typeof station.acOutputDescription === 'string' ? { acOutputDescription: limitName(station.acOutputDescription) } : {}),
     ...(typeof station.note === 'string' ? { note: station.note } : {}),
   };
 }
@@ -608,7 +611,7 @@ function baseCatalogs(): { panels: PanelSpec[]; batteries: BatterySpec[]; invert
       ...i,
       mppt: i.mppt.map((m) => ({ ...m })),
     })),
-    powerStations: VERIFIED_POWER_STATIONS.map((station) => ({
+    powerStations: POWER_STATIONS.map((station) => ({
       ...station,
       battery: { ...station.battery },
       inverter: { ...station.inverter, mppt: station.inverter.mppt.map((mppt) => ({ ...mppt })) },

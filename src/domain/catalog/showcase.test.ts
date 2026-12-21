@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableProvincesForItem, datasheet, equipmentIdsWithOffersInProvince, offersFor, OFFERS, SHOWCASE, EXTRA_EQUIPMENT } from './showcase';
+import { availableProvincesForItem, datasheet, equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince, offersFor, OFFERS, SHOWCASE, EXTRA_EQUIPMENT } from './showcase';
 
 describe('catálogo público', () => {
   it('marca lo que falta en una ficha incompleta', () => {
@@ -60,20 +60,26 @@ describe('catálogo público', () => {
 
   it('no tiene ids repetidos ni precios de equipos inexistentes', () => {
     const ids = SHOWCASE.map((item) => item.id);
+    const internalDemoIds = new Set(['demo-panel-300', 'demo-batt-2-4', 'demo-inv-1000-enerlab']);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const offer of OFFERS) expect(ids).toContain(offer.equipmentId);
+    for (const entry of OFFERS) {
+      if (internalDemoIds.has(entry.equipmentId)) continue;
+      expect(ids).toContain(entry.equipmentId);
+    }
   });
 
   it('incorpora los equipos y precios de la publicación, sin inventar fichas completas', () => {
     expect(SHOWCASE.some((item) => item.id === 'post-batt-must-25v-200ah')).toBe(true);
     expect(SHOWCASE.some((item) => item.id === 'post-batt-felicity-23-5')).toBe(true);
     expect(SHOWCASE.some((item) => item.id === 'post-inv-powmr-12')).toBe(true);
-    expect(OFFERS).toHaveLength(22);
-    for (const offer of OFFERS) {
-      expect(offer.seller).toContain('Energía Solar Cuba');
-      expect(offer.currency).toBe('USD');
-      expect(offer.date).toBe('2026-12-11');
-      expect(offer.phone).toBeUndefined();
+    const sellerOffers = OFFERS.filter((entry) => entry.seller.includes('Energía Solar Cuba'));
+    expect(sellerOffers).toHaveLength(22);
+    for (const entry of sellerOffers) {
+      expect(entry.currency).toBe('USD');
+      expect(entry.date).toBe('2026-12-11');
+      expect(entry.provinces).toEqual(['la-habana']);
+      expect(entry.isTestData).toBe(true);
+      expect(entry.phone).toBeUndefined();
     }
 
     const powmr = SHOWCASE.find((item) => item.id === 'post-inv-powmr-8');
@@ -144,6 +150,37 @@ describe('catálogo público', () => {
     expect(sheet.rows.map(({ label }) => label)).toContain('Potencia AC continua');
     expect(sheet.rows.map(({ label }) => label)).toContain('Entrada solar máxima');
     expect(sheet.missing).toEqual([]);
+  });
+
+
+  it('asigna La Habana a la mayoría del catálogo y deja una terna exclusiva en Artemisa', () => {
+    const habana = equipmentIdsWithOffersInProvince('la-habana');
+    const artemisa = equipmentIdsWithOffersInProvince('artemisa');
+    const habanaTest = equipmentIdsWithTestOffersInProvince('la-habana');
+
+    expect(habana.has('ver-panel-ja-420')).toBe(true);
+    expect(habana.has('ver-batt-must-5')).toBe(true);
+    expect(habana.has('ecoflow-delta-2-us')).toBe(true);
+    expect(habana.has('ecoflow-delta-2-max-us')).toBe(true);
+    expect(artemisa).toEqual(new Set(['demo-panel-300', 'demo-batt-2-4', 'demo-inv-1000-enerlab']));
+    expect(artemisa.has('ecoflow-delta-2-max-us')).toBe(false);
+    expect(habanaTest.has('ecoflow-delta-2-max-us')).toBe(true);
+    expect(availableProvincesForItem('ecoflow-delta-2-max-us')).toEqual(['la-habana']);
+  });
+
+  it('incluye DELTA 2 y DELTA 2 Max en estaciones con precio por consultar y datos parciales', () => {
+    const delta2 = SHOWCASE.find((item) => item.id === 'ecoflow-delta-2-us')!;
+    const delta2Max = SHOWCASE.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
+    expect(delta2.kind).toBe('powerStation');
+    expect(delta2.provisionalSpecs).toBe(true);
+    expect(datasheet(delta2).rows).toContainEqual({ label: 'Entrada solar máxima', value: '500 W' });
+    expect(datasheet(delta2).rows.find(({ label }) => label === 'Tensiones de salida AC')?.value).toContain('120 V');
+    expect(datasheet(delta2).missing).toContain('Duración de la sobrecarga del inversor');
+
+    expect(delta2Max.kind).toBe('powerStation');
+    expect(delta2Max.provisionalSpecs).toBe(true);
+    expect(datasheet(delta2Max).rows).toContainEqual({ label: 'Entradas MPPT', value: '2' });
+    expect(datasheet(delta2Max).rows).toContainEqual({ label: 'Entrada solar máxima', value: '1.000 W' });
   });
 
 });

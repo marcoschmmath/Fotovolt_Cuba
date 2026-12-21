@@ -6,7 +6,7 @@ import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../domain/househ
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { groupRecommendations, groupTitle, kitKey, kitModelKey } from '../domain/recommender/groups';
 import { createRecommendationSequence, recommendationKits, type Recommendation } from '../domain/recommender/recommend';
-import { equipmentIdsWithOffersInProvince } from '../domain/catalog/showcase';
+import { equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince } from '../domain/catalog/showcase';
 import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '../domain/recommender/recommend.worker';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
@@ -78,11 +78,16 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const provinceCatalog = useMemo(() => {
     if (!selectedProvince) return { panels: [], batteries: [], inverters: [], powerStations: [] };
     const eligibleIds = equipmentIdsWithOffersInProvince(selectedProvince);
+    const testOnlyIds = equipmentIdsWithTestOffersInProvince(selectedProvince);
+    const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
+      items.filter((item) => eligibleIds.has(item.id)).map((item) =>
+        testOnlyIds.has(item.id) ? { ...item, isDemo: true } : item,
+      );
     return {
-      panels: panels.filter((item) => eligibleIds.has(item.id)),
-      batteries: batteries.filter((item) => eligibleIds.has(item.id)),
-      inverters: inverters.filter((item) => eligibleIds.has(item.id)),
-      powerStations: powerStations.filter((item) => eligibleIds.has(item.id)),
+      panels: selected(panels),
+      batteries: selected(batteries),
+      inverters: selected(inverters),
+      powerStations: selected(powerStations),
     };
   }, [panels, batteries, inverters, powerStations, selectedProvince]);
   const requestedTiers = useMemo<readonly RecommendationTierId[]>(

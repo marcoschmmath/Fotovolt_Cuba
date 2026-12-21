@@ -131,9 +131,9 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
     battery.dod <= 1 && battery.chargeEff <= 1 && battery.dischargeEff <= 1 &&
     Boolean(battery.chemistry?.trim());
 
-  const completeInverter = (inverter: CatalogInput['inverters'][number]) =>
+  const completeInverter = (inverter: CatalogInput['inverters'][number], allowUnknownSurgeDuration = false) =>
     usable(inverter) &&
-    [inverter.ratedW, inverter.surgeW, inverter.surgeSeconds, inverter.efficiency,
+    [inverter.ratedW, inverter.surgeW, ...(allowUnknownSurgeDuration ? [] : [inverter.surgeSeconds]), inverter.efficiency,
       inverter.maxPvInputW, inverter.maxPvVoltageV, inverter.batteryVoltageV,
       inverter.maxChargeA, inverter.maxPvChargeA, inverter.maxDischargeA]
       .every(positive) &&
@@ -152,7 +152,7 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
     usable(station) &&
     Boolean(station.brand?.trim() && station.model?.trim()) &&
     completeBattery(station.battery) &&
-    completeInverter(station.inverter) &&
+    completeInverter(station.inverter, station.provisionalSpecs === true) &&
     mpptComplete(station.inverter) &&
     Array.isArray(station.inverter.acVoltages) && station.inverter.acVoltages.length > 0;
 
@@ -433,7 +433,7 @@ export function evaluateCommercialKitOffers(
     if (powerStatus === 'fails') continue;
 
     const hasSyntheticEquipment = Boolean(
-      kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo,
+      kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo || kit.powerStation?.provisionalSpecs,
     );
     const status: TechnicalVerificationStatus = hasSyntheticEquipment || powerStatus === 'partial'
       ? 'partial'
@@ -691,7 +691,7 @@ function recommendTier(
     // Cualquier ficha sintética se presenta como parcial aunque todos sus campos
     // estén completos: valores inventados para prueba nunca equivalen a una
     // verificación de fabricante.
-    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo);
+    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo || kit.powerStation?.provisionalSpecs);
     const status = hasSyntheticEquipment || powerStatus !== 'verified'
       ? 'partial'
       : technicalStatus;
