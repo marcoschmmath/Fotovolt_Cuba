@@ -122,6 +122,11 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(province.value).toBe('');
     await changeSelect(province, 'camaguey');
     expect(province.value).toBe('camaguey');
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 400));
+    });
+    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v8') ?? '{}');
+    expect(saved.province).toBe('camaguey');
     await mountApp('#/necesidades');
     await act(async () => {
       await vi.dynamicImportSettled();
