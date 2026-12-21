@@ -700,7 +700,8 @@ describe('filtro provincial de equipos recomendables', () => {
       'essential',
     );
 
-    expect(result.kit).not.toBeNull();
+    console.log('QA_HABANA_REASON', result.reason, 'simulations', result.simulations, 'kits', result.compatibleKits?.length);
+    expect(result.kit, result.reason ?? 'No se generó una recomendación aunque la razón fue null').not.toBeNull();
     expect(result.compatibleKits?.length).toBeGreaterThan(0);
     expect(result.compatibleKits?.some((kit) =>
       !kit.powerStation && ['ver-inv-growatt-5', 'ver-inv-srne-10'].includes(kit.inverter.id),
