@@ -12,6 +12,30 @@ import { appliance } from './fixtures';
 /** Pantalla «Kits recomendados»: una tarjeta por kit distinto, nunca el mismo kit repetido. */
 
 const mock = vi.hoisted(() => ({ sameKit: false, normalUnavailable: false }));
+vi.mock('../domain/catalog/showcase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../domain/catalog/showcase')>();
+  const [verified, demo, stations] = await Promise.all([
+    import('../domain/catalog/verifiedEquipment'),
+    import('../domain/catalog/demoEquipment'),
+    import('../domain/catalog/powerStations'),
+  ]);
+  // Las pruebas del recomendador simulan disponibilidad provincial del catálogo
+  // técnico; no agregan ofertas inventadas al escaparate de producción.
+  const availableIds = [
+    ...verified.VERIFIED_PANELS,
+    ...verified.VERIFIED_BATTERIES,
+    ...verified.VERIFIED_INVERTERS,
+    ...demo.DEMO_PANELS,
+    ...demo.DEMO_BATTERIES,
+    ...demo.DEMO_INVERTERS,
+    ...stations.VERIFIED_POWER_STATIONS,
+  ].map(({ id }) => id);
+  return {
+    ...actual,
+    equipmentIdsWithOffersInProvince: () => new Set(availableIds),
+  };
+});
+
 vi.mock('../domain/recommender/recommend', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../domain/recommender/recommend')>();
   return {
