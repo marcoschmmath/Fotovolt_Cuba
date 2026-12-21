@@ -14,6 +14,7 @@ const KEY_V5 = 'calculadora-solar-cuba:v5';
 const KEY_V6 = 'calculadora-solar-cuba:v6';
 const KEY_V7 = 'calculadora-solar-cuba:v7';
 const KEY_V8 = 'calculadora-solar-cuba:v8';
+const KEY_V9 = 'calculadora-solar-cuba:v9';
 const KEY_V1 = 'calculadora-solar-cuba:v1';
 
 class MemoryStorage implements Storage {
@@ -307,14 +308,14 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect('commercial' in state).toBe(false);
 
     saveState(state);
-    const saved = JSON.parse(storage.getItem(KEY_V8) as string);
-    expect(saved.version).toBe(8);
+    const saved = JSON.parse(storage.getItem(KEY_V9) as string);
+    expect(saved.version).toBe(9);
     expect('commercial' in saved).toBe(false);
     expect(storage.getItem(KEY_V3)).toBeNull();
   });
 
 
-  it('migra v7 a v8 sin inventar provincia y conserva los hogares', () => {
+  it('migra v7 a v9 sin inventar provincia y conserva los hogares', () => {
     storage.setItem(KEY_V7, JSON.stringify({
       version: 7,
       households: [{ id: 'h-v7', name: 'Casa v7', appliances: [] }],
@@ -324,7 +325,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
       inverters: [],
     }));
     const state = loadState();
-    expect(state.version).toBe(8);
+    expect(state.version).toBe(9);
     expect(state.province).toBeNull();
     expect(state.households[0].id).toBe('h-v7');
   });
@@ -335,12 +336,125 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(loadState().province).toBe('camaguey');
   });
 
+  it('migra v8 a v9 conservando la provincia y los equipos existentes', () => {
+    const initial = createInitialState();
+    storage.setItem(KEY_V8, JSON.stringify({
+      ...initial,
+      version: 8,
+      province: 'camaguey',
+      powerStations: undefined,
+    }));
+    const migrated = loadState();
+    expect(migrated.version).toBe(9);
+    expect(migrated.province).toBe('camaguey');
+    expect(migrated.powerStations).toEqual([]);
+    expect(migrated.panels).toEqual(initial.panels);
+  });
+
+  it('guarda una estación completa como unidad y restaura su referencia en la instalación', () => {
+    const base = createInitialState();
+    const station = {
+      id: 'station-persisted',
+      brand: 'Demo',
+      model: 'Station 2.4',
+      battery: {
+        id: 'station-persisted-battery',
+        brand: 'Demo',
+        model: 'Station 2.4 · batería integrada',
+        nominalKwh: 2.4,
+        nominalV: 51.2,
+        capacityAh: 46.875,
+        maxChargeW: 1200,
+        maxDischargeW: 2400,
+        maxDischargeA: 47,
+        dod: 0.9,
+        chargeEff: 0.95,
+        dischargeEff: 0.95,
+        chemistry: 'LiFePO4',
+        isReference: false,
+      },
+      inverter: {
+        id: 'station-persisted-inverter',
+        brand: 'Demo',
+        model: 'Station 2.4 · salida AC y MPPT integrados',
+        ratedW: 1800,
+        surgeW: 3600,
+        surgeSeconds: 3,
+        efficiency: 0.9,
+        maxPvInputW: 1200,
+        maxPvVoltageV: 150,
+        mppt: [{ minVoltageV: 12, maxVoltageV: 150, maxCurrentA: 12, maxPowerW: 1200 }],
+        batteryVoltageV: 51.2,
+        maxChargeA: 25,
+        maxPvChargeA: 20,
+        maxDischargeA: 47,
+        gridChargerW: 600,
+        acVoltages: [110, 220],
+        isReference: false,
+      },
+      price: 1100,
+      currency: 'USD',
+      sourceUrl: 'https://example.test/station',
+      isReference: false,
+    };
+    const household = { id: 'home-station', name: 'Casa estación', appliances: [] };
+    const installation = {
+      id: 'install-station',
+      householdProfileId: household.id,
+      name: 'Con estación',
+      panelId: base.panels[0].id,
+      panelCount: 2,
+      batteryId: station.battery.id,
+      batteryCount: 3,
+      inverterId: station.inverter.id,
+      powerStationId: station.id,
+      installationType: 'hybrid' as const,
+      params: DEFAULT_PARAMS,
+      origin: 'user' as const,
+      createdAt: '',
+      updatedAt: '',
+    };
+    expect(saveState({
+      ...base,
+      households: [household as never],
+      installations: [installation],
+      powerStations: [station],
+    })).toBe(true);
+    const restored = loadState();
+    const savedStation = restored.powerStations.find((item) => item.id === station.id);
+    expect(savedStation?.battery.nominalKwh).toBe(2.4);
+    expect(savedStation?.inverter.maxPvInputW).toBe(1200);
+    expect(savedStation?.price).toBe(1100);
+    expect(restored.installations[0]).toMatchObject({
+      powerStationId: station.id,
+      batteryId: station.battery.id,
+      batteryCount: 1,
+      inverterId: station.inverter.id,
+    });
+  });
+
+  it('descarta una estación incompleta en vez de completar los límites con una plantilla', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      powerStations: [{
+        id: 'station-incomplete',
+        brand: 'Demo',
+        model: 'Incomplete',
+        battery: { ...base.batteries[0] },
+        inverter: { ...base.inverters[0], mppt: [] },
+      }],
+    };
+    expect(saveState(state as never)).toBe(true);
+    expect(loadState().powerStations.some((item) => item.id === 'station-incomplete')).toBe(false);
+  });
+
   it('guarda con la versión actual y tolera la cuota agotada', () => {
     storage.failSetItem = true;
     expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
     expect(saveState(createInitialState())).toBe(true);
-    expect(JSON.parse(storage.getItem(KEY_V8) as string).version).toBe(8);
+    expect(JSON.parse(storage.getItem(KEY_V9) as string).version).toBe(9);
   });
 
   it('no rompe con JSON inválido', () => {
