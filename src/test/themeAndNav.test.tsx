@@ -106,6 +106,24 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(host.querySelector('#mobile-menu')).toBeNull();
   });
 
+
+  it('cambia la provincia desde el menú lateral y la conserva al volver al asistente', async () => {
+    await mountApp();
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    const province = host.querySelector<HTMLSelectElement>('#drawer-province')!;
+    expect(province.value).toBe('');
+    await act(async () => {
+      province.value = 'camaguey';
+      province.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(province.value).toBe('camaguey');
+    await mountApp('#/necesidades');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(host.querySelector<HTMLSelectElement>('#needs-province')?.value).toBe('camaguey');
+  });
+
   it('separa los pasos y la revisión de ofertas del catálogo, la guía y el contacto', async () => {
     await mountApp();
     const simulator = host.querySelector('section[aria-labelledby="home-title"]')!;
@@ -149,6 +167,8 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(host.querySelector('.topbar__cta')).toBeNull();
     expect([...document.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
       .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
+    expect(host.textContent).toContain('Antes de buscar kits, selecciona la provincia');
+    expect(host.querySelector('.rec-loading')).toBeNull();
     expect(host.querySelector('.topbar__nav')?.textContent).toContain('Aprender');
     expect(document.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
 
