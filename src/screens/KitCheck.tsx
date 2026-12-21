@@ -10,7 +10,8 @@ import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
-import { SHOWCASE } from '../domain/catalog/showcase';
+import type { CatalogInput } from '../domain/recommender/candidateGeneration';
+import { equipmentIdsWithOffersInProvince } from '../domain/catalog/showcase';
 import { EquipmentMedia, equipmentPath, KINDS } from './showcase/presentation';
 import './kit-check.css';
 import './recommendations/kits.css';
@@ -170,17 +171,20 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       updatedAt: new Date().toISOString(),
     };
     const fullSystem = saveHouseholdAndSystem(fullHousehold);
+    const eligibleIds = state.province ? equipmentIdsWithOffersInProvince(state.province) : new Set<string>();
+    const catalog: CatalogInput = {
+      panels: state.panels.filter((item) => eligibleIds.has(item.id)),
+      batteries: state.batteries.filter((item) => eligibleIds.has(item.id)),
+      inverters: state.inverters.filter((item) => eligibleIds.has(item.id)),
+    };
     const request: KitCheckWorkerRequest = {
       household: fullHousehold,
       system: fullSystem,
       panel: panel!,
       battery: battery!,
       inverter: inverter!,
-      catalog: {
-        panels: state.panels,
-        batteries: state.batteries,
-        inverters: state.inverters,
-      },
+      catalog,
+      province: state.province,
     };
     setCheck({ kind: 'checking' });
 
