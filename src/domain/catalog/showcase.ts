@@ -9,6 +9,7 @@
  * - Precios de vendedores: añádelos a OFFERS usando el id del equipo.
  */
 import type { BatterySpec, InverterSpec, PanelSpec } from '../core/types';
+import { CUBAN_PROVINCES, type CubanProvince } from '../geography/provinces';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
 
 export type ShowcaseKind = 'panel' | 'battery' | 'inverter';
@@ -32,6 +33,8 @@ export interface Offer {
   currency: 'USD' | 'CUP';
   /** Fecha en que te dieron el precio, en formato AAAA-MM-DD. */
   date: string;
+  /** Provincias en las que el vendedor publica esta oferta. Se mantiene vacío si no hay un dato registrado. */
+  provinces: CubanProvince[];
   /** Teléfono con WhatsApp del vendedor. Publícalo solo con su permiso. */
   phone?: string;
   /** Ejemplo: «Playa, La Habana. Con transporte». */
@@ -348,7 +351,7 @@ export const EXTRA_EQUIPMENT: ShowcaseItem[] = EXTRA_EQUIPMENT_BASE.map((item) =
 const seller = 'Rivaldo Martínez Pérez · Energía Solar Cuba';
 const offerDetails = 'Precio transcrito de la publicación de Facebook del 11-12-2026. Confirmar vigencia, existencia, modelo exacto, accesorios y ficha antes de comprar.';
 const offer = (equipmentId: string, price: number): Offer => ({
-  equipmentId, seller, price, currency: 'USD', date: '2026-12-11', details: offerDetails,
+  equipmentId, seller, price, currency: 'USD', date: '2026-12-11', details: offerDetails, provinces: [],
 });
 
 export const OFFERS: Offer[] = [
@@ -386,6 +389,25 @@ export const SHOWCASE: ShowcaseItem[] = [
     .map((item) => ({ ...item, kind: 'inverter' as const })),
   ...EXTRA_EQUIPMENT,
 ];
+
+
+/** Provincias únicas en las que hay al menos una oferta registrada del equipo. */
+export function availableProvincesForItem(id: string, offers: readonly Offer[] = OFFERS): CubanProvince[] {
+  const known = new Set(offers
+    .filter((entry) => entry.equipmentId === id)
+    .flatMap((entry) => entry.provinces));
+  return CUBAN_PROVINCES.filter((province) => known.has(province.id)).map((province) => province.id);
+}
+
+/** IDs de equipos con al menos una oferta registrada en la provincia indicada. */
+export function equipmentIdsWithOffersInProvince(
+  province: CubanProvince,
+  offers: readonly Offer[] = OFFERS,
+): Set<string> {
+  return new Set(offers
+    .filter((entry) => entry.provinces.includes(province))
+    .map((entry) => entry.equipmentId));
+}
 
 type Row = [key: string, label: string, format: (value: never) => string];
 
