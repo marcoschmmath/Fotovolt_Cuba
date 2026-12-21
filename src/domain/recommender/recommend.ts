@@ -148,6 +148,14 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
       mppt.maxVoltageV > mppt.minVoltageV,
     );
 
+  const completePowerStation = (station: NonNullable<CatalogInput['powerStations']>[number]) =>
+    usable(station) &&
+    Boolean(station.brand?.trim() && station.model?.trim()) &&
+    completeBattery(station.battery) &&
+    completeInverter(station.inverter) &&
+    mpptComplete(station.inverter) &&
+    Array.isArray(station.inverter.acVoltages) && station.inverter.acVoltages.length > 0;
+
   return {
     panels: catalog.panels.filter(completePanel),
     batteries: catalog.batteries.filter(completeBattery),
@@ -155,6 +163,7 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
       completeInverter(inverter) && mpptComplete(inverter) &&
       Array.isArray(inverter.acVoltages) && inverter.acVoltages.length > 0,
     ),
+    powerStations: (catalog.powerStations ?? []).filter(completePowerStation),
   };
 }
 
@@ -246,7 +255,11 @@ export function assessBatteryBalance(
  */
 export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
   const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;
-  const maxInverterW = Math.max(...catalog.inverters.map((inverter) => inverter.ratedW), 0);
+  const maxInverterW = Math.max(
+    ...catalog.inverters.map((inverter) => inverter.ratedW),
+    ...(catalog.powerStations ?? []).map((station) => station.inverter.ratedW),
+    0,
+  );
   const batteryCountWeight = RECOMMENDER_LIMITS.maxBatteries + 1;
   const lowerElectricalSpan = (maxInverterW + 1) * batteryCountWeight;
   const panelCountWeight = lowerElectricalSpan + 1;
@@ -270,10 +283,17 @@ export interface KitModuleCounts {
   panels: number;
   batteries: number;
   inverters: number;
+  powerStations: number;
 }
 
 export function kitModuleCounts(kit: Kit): KitModuleCounts {
-  return { panels: kit.panelCount, batteries: kit.batteryCount, inverters: 1 };
+  return {
+    panels: kit.panelCount,
+    // Los componentes internos no se contabilizan como productos separados.
+    batteries: kit.powerStation ? 0 : kit.batteryCount,
+    inverters: kit.powerStation ? 0 : 1,
+    powerStations: kit.powerStation ? 1 : 0,
+  };
 }
 
 /** Magnitudes comparables de la frontera, todas con sentido de minimización. */
@@ -391,8 +411,10 @@ export function evaluateCommercialKitOffers(
     const kit = offer.kit;
     const eligible = eligibleCatalog({
       panels: [kit.panel], batteries: [kit.battery], inverters: [kit.inverter],
+      powerStations: kit.powerStation ? [kit.powerStation] : [],
     });
-    if (!eligible.panels.length || !eligible.batteries.length || !eligible.inverters.length) continue;
+    if (!eligible.panels.length || !eligible.batteries.length || !eligible.inverters.length ||
+        (kit.powerStation && !eligible.powerStations?.length)) continue;
 
     const electrical = checkInverterCompatibility({
       ...kit, ...demand, ...voltageRequirements, params,
@@ -408,7 +430,9 @@ export function evaluateCommercialKitOffers(
     simulations += requirement.stats.simulations - before;
     if (powerStatus === 'fails') continue;
 
-    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
+    const hasSyntheticEquipment = Boolean(
+      kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo,
+    );
     const status: TechnicalVerificationStatus = hasSyntheticEquipment || powerStatus === 'partial'
       ? 'partial'
       : electrical.status;
