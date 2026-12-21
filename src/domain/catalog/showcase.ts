@@ -350,8 +350,18 @@ export const EXTRA_EQUIPMENT: ShowcaseItem[] = EXTRA_EQUIPMENT_BASE.map((item) =
 
 const seller = 'Rivaldo Martínez Pérez · Energía Solar Cuba';
 const offerDetails = 'Precio transcrito de la publicación de Facebook del 11-12-2026. Confirmar vigencia, existencia, modelo exacto, accesorios y ficha antes de comprar.';
-const offer = (equipmentId: string, price: number): Offer => ({
-  equipmentId, seller, price, currency: 'USD', date: '2026-12-11', details: offerDetails, provinces: [],
+const offer = (
+  equipmentId: string,
+  price: number,
+  options: Partial<Pick<Offer, 'seller' | 'currency' | 'date' | 'details' | 'provinces'>> = {},
+): Offer => ({
+  equipmentId,
+  seller: options.seller ?? seller,
+  price,
+  currency: options.currency ?? 'USD',
+  date: options.date ?? '2026-12-11',
+  details: options.details ?? offerDetails,
+  provinces: options.provinces ?? [],
 });
 
 export const OFFERS: Offer[] = [
