@@ -174,6 +174,9 @@ describe('Solar Cell Design — tema y navegación', () => {
 
   it('mantiene el recorrido nuevo separado de las herramientas avanzadas', async () => {
     await mountApp('#/recomendar?perfil=comfort');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(host.querySelector('.topbar__cta')).toBeNull();
     expect([...document.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
       .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
