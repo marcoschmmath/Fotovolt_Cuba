@@ -33,7 +33,7 @@ export interface Offer {
   currency: 'USD' | 'CUP';
   /** Fecha en que te dieron el precio, en formato AAAA-MM-DD. */
   date: string;
-  /** Provincias en las que el vendedor publica esta oferta. Se mantiene vacío si no hay un dato registrado. */
+  /** Provincias para este precio. Repite la oferta si el mismo vendedor cobra distinto según la provincia. */
   provinces: CubanProvince[];
   /** Teléfono con WhatsApp del vendedor. Publícalo solo con su permiso. */
   phone?: string;
