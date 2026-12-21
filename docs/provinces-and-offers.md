@@ -4,22 +4,18 @@ La provincia es una preferencia global de compra, independiente de las viviendas
 
 ## Registrar ofertas
 
-Los datos comerciales viven en src/domain/catalog/showcase.ts. Cada Offer apunta a un único equipmentId y conserva vendedor, precio, moneda, fecha y provincias.
+Los datos comerciales viven en src/domain/catalog/showcase.ts. La función offer(equipmentId, price, options) crea un registro con vendedor, precio, moneda, fecha y provincias.
 
 ```ts
-{
-  equipmentId: 'ver-panel-ja-550',
+offer('ver-panel-ja-550', 180, {
   seller: 'Vendedor A',
-  price: 180,
-  currency: 'USD',
-  date: '2026-12-20',
   provinces: ['camaguey'],
-}
+})
 ```
 
-- Si dos vendedores ofrecen el mismo modelo, añade dos registros Offer con el mismo equipmentId y distinto vendedor. El catálogo técnico mantiene una sola tarjeta para ese equipo.
-- Si el mismo vendedor ofrece el equipo con precios distintos según la provincia, añade registros separados con el mismo vendedor y equipmentId, cada uno con su precio y su grupo de provincias.
-- Una oferta puede incluir varias provincias en provinces cuando el mismo precio y condiciones se aplican a todas ellas.
+- Si dos vendedores ofrecen el mismo modelo, añade dos llamadas offer con el mismo equipmentId y distinto seller. El catálogo técnico mantiene una sola tarjeta para ese equipo.
+- Si el mismo vendedor ofrece el equipo con precios distintos según la provincia, añade llamadas separadas con el mismo seller y equipmentId, cada una con su precio y su grupo de provincias.
+- Una oferta puede incluir varias provincias en provinces cuando el mismo precio y condiciones se aplican a todas ellas. Por ejemplo, para el mismo modelo se pueden crear filas de Camagüey y La Habana con precios distintos.
 - No declares provincias que no estén respaldadas por la información que tienes. Un arreglo vacío significa que la oferta aún no está asociada a una provincia.
 - Para que un equipo pueda entrar en una recomendación provincial, debe existir al menos una oferta del equipo en esa provincia. La ficha técnica por sí sola no acredita una oferta local.
 
