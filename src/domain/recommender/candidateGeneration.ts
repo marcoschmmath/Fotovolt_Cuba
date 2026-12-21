@@ -130,17 +130,12 @@ export function createCandidateGenerator(designParams: DesignParams) {
         : 1;
       const batteryCount = Math.max(1, energyCount, powerCount);
 
-      // HEURÍSTICA COMERCIAL: el banco estándar no almacena más energía AC útil
-      // que el consumo de una jornada; no es una incompatibilidad física.
-      const maximumUsefulCount = Math.min(
-        RECOMMENDER_LIMITS.maxBatteries,
-        maxBatteryCountForDailyConsumption(energy.dailyKwh, battery, inverterEfficiency, params),
-      );
-
       if (powerStation) {
-        // Una estación es una sola unidad: no se añaden baterías externas ni se
-        // separa su inversor. Si sus límites internos no bastan, no es candidata.
-        if (batteryCount !== 1 || maximumUsefulCount < 1) continue;
+        // REGLA DE PRODUCTO: la batería integrada es fija. No se puede quitar
+        // capacidad ni ampliarla con módulos externos, así que la cota comercial
+        // de "máximo una jornada" para bancos modulares no se aplica aquí.
+        // Sí debe bastar UNA estación para cubrir la reserva nocturna calculada.
+        if (batteryCount !== 1) continue;
         const diagnostics = checkInverterBank({
           inverter, battery, batteryCount: 1, ...demand, ...voltageRequirements, params,
         });
@@ -149,6 +144,13 @@ export function createCandidateGenerator(designParams: DesignParams) {
           meetsRecommendedContinuousReserve(inverter, demand.continuousW)
         ) banks.push({ battery, batteryCount: 1, powerStation });
       } else {
+        // HEURÍSTICA COMERCIAL: limitar la capacidad total AC útil del banco
+        // modular a una jornada. No es una restricción física y no se aplica a
+        // una estación todo-en-uno cuya capacidad viene fijada de fábrica.
+        const maximumUsefulCount = Math.min(
+          RECOMMENDER_LIMITS.maxBatteries,
+          maxBatteryCountForDailyConsumption(energy.dailyKwh, battery, inverterEfficiency, params),
+        );
         if (batteryCount > maximumUsefulCount) continue;
         // Las baterías externas siguen formando bancos estándar de hasta 5 módulos.
         for (let count = batteryCount; count <= maximumUsefulCount; count += 1) {

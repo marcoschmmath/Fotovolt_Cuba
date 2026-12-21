@@ -4,6 +4,8 @@
 
 Una estación portátil se registra como un único producto `PowerStationSpec`. Su ficha contiene, de forma anidada, la batería interna y el inversor/controlador solar. Esto conserva la pareja integrada: el recomendador puede asociar paneles compatibles, pero no añadir baterías externas ni sustituir el inversor interno.
 
+La regla comercial de limitar los bancos modulares a una jornada de consumo **no se aplica a la batería fija de una estación**: no se pueden retirar módulos para adecuar su capacidad. Se mantiene el requisito de que una sola estación cubra la reserva nocturna calculada, además de superar los límites eléctricos, MPPT y la simulación temporal. Una estación puede, por tanto, ser válida aunque su capacidad útil sea mayor que el consumo de un día, siempre que el exceso tenga sentido para la reserva y el comportamiento simulado.
+
 ## EcoFlow para probar la integración
 
 Se han añadido dos modelos en su variante US:

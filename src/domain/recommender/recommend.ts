@@ -666,7 +666,7 @@ function recommendTier(
   const candidates = generate(profile, { ...tierCatalog, batteries }, priority);
   if (!candidates.length) {
     return none(
-      'El catálogo no ofrece una combinación estándar que cumpla los requisitos eléctricos y energéticos. El banco recomendado no puede superar una jornada de consumo en energía AC útil; prueba una batería de menor capacidad o configura manualmente una reserva mayor si necesitas más autonomía.',
+      'Con los equipos registrados en esta provincia no se ha encontrado una combinación que supere todas las comprobaciones. Puede faltar reserva de batería para las horas sin sol, potencia AC o un campo de paneles compatible y suficiente para recuperar la batería.',
     );
   }
 
@@ -687,7 +687,7 @@ function recommendTier(
 
   if (!best.length) {
     return none(
-      `Con este catálogo, hasta ${RECOMMENDER_LIMITS.maxPanels} paneles y ${RECOMMENDER_LIMITS.maxBatteries} baterías no alcanzan.`,
+      'Las combinaciones candidatas no superaron las simulaciones con los horarios de consumo y la disponibilidad de red configurados. Revisa las cargas, la autonomía y los equipos disponibles en la provincia.',
       stats.simulations,
     );
   }
