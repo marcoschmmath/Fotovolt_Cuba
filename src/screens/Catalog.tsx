@@ -457,7 +457,7 @@ function CatalogScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const clipboard = useClipboard();
 
-  const items = state[kind] as Array<PanelSpec | BatterySpec | InverterSpec>;
+  const items = state[kind] as Array<PanelSpec | BatterySpec | InverterSpec | PowerStationSpec>;
   // La selección pertenece a la instalación activa: el catálogo sólo la
   // muestra, no la modifica. Sin instalación activa no hay «en uso».
   const activeSystem = state.installations.find((i) => i.id === state.activeInstallationId) ?? null;
@@ -466,7 +466,9 @@ function CatalogScreen() {
       ? activeSystem.panelId
       : kind === 'batteries'
         ? activeSystem.batteryId
-        : activeSystem.inverterId
+        : kind === 'inverters'
+          ? activeSystem.inverterId
+          : activeSystem.powerStationId ?? ''
     : '';
   const isNew = editing !== null && editingId === null;
   const errors = editing ? validateDraft(kind, editing) : [];
@@ -474,38 +476,78 @@ function CatalogScreen() {
   function save() {
     if (!editing || errors.length > 0) return;
     const item = fromDraft(kind, editing, editingId ?? uid(kind));
-    const list = state[kind] as Array<PanelSpec | BatterySpec | InverterSpec>;
+    const list = state[kind] as Array<PanelSpec | BatterySpec | InverterSpec | PowerStationSpec>;
     const next = editingId ? list.map((x) => (x.id === editingId ? item : x)) : [...list, item];
-    // M7: editar un equipo NO seleccionado no cambia la selección activa, y
-    // eliminar sólo la cambia si el eliminado era el seleccionado. Un equipo
-    // nuevo sí se selecciona: es la elección que el usuario acaba de hacer.
-    const affectsSelection = isNew || editingId === selectedId;
-    const selectionPatch = affectsSelection
+    const payload = kind === 'panels'
+      ? { panels: next as PanelSpec[] }
+      : kind === 'batteries'
+        ? { batteries: next as BatterySpec[] }
+        : kind === 'inverters'
+          ? { inverters: next as InverterSpec[] }
+          : { powerStations: next as PowerStationSpec[] };
+
+    // Al crear o editar la selección activa, actualiza la instalación, no
+    // propiedades sueltas del estado global. Una estación sustituye ambas
+    // piezas internas y fija la cantidad en una sola unidad.
+    const affectsSelection = Boolean(activeSystem && (isNew || editingId === selectedId));
+    const installationPatch = affectsSelection
       ? kind === 'panels'
         ? { panelId: item.id }
         : kind === 'batteries'
-          ? { batteryId: item.id }
-          : { inverterId: item.id }
-      : {};
-    const payload = kind === 'panels' ? { panels: next as PanelSpec[] } : kind === 'batteries' ? { batteries: next as BatterySpec[] } : { inverters: next as InverterSpec[] };
-    patch({ ...payload, ...selectionPatch } as Partial<AppState>);
+          ? { batteryId: item.id, batteryCount: 1, powerStationId: undefined }
+          : kind === 'inverters'
+            ? { inverterId: item.id, powerStationId: undefined }
+            : {
+                powerStationId: item.id,
+                batteryId: (item as PowerStationSpec).battery.id,
+                batteryCount: 1,
+                inverterId: (item as PowerStationSpec).inverter.id,
+              }
+      : null;
+    patch({
+      ...payload,
+      ...(installationPatch && activeSystem
+        ? { installations: state.installations.map((installation) =>
+            installation.id === activeSystem.id
+              ? { ...installation, ...installationPatch, updatedAt: new Date().toISOString() }
+              : installation,
+          ) }
+        : {}),
+    } as Partial<AppState>);
     setEditing(null);
     setEditingId(null);
   }
 
   function remove(id: string) {
-    if (items.length <= 1) return;
+    if (kind !== 'powerStations' && items.length <= 1) return;
+    if (kind === 'powerStations' && state.installations.some((installation) => installation.powerStationId === id)) return;
     const next = items.filter((x) => x.id !== id);
-    const payload = kind === 'panels' ? { panels: next as PanelSpec[] } : kind === 'batteries' ? { batteries: next as BatterySpec[] } : { inverters: next as InverterSpec[] };
-    const selectionPatch =
-      id === selectedId
-        ? kind === 'panels'
-          ? { panelId: next[0].id }
-          : kind === 'batteries'
-            ? { batteryId: next[0].id }
-            : { inverterId: next[0].id }
-        : {};
-    patch({ ...payload, ...selectionPatch } as Partial<AppState>);
+    const payload = kind === 'panels'
+      ? { panels: next as PanelSpec[] }
+      : kind === 'batteries'
+        ? { batteries: next as BatterySpec[] }
+        : kind === 'inverters'
+          ? { inverters: next as InverterSpec[] }
+          : { powerStations: next as PowerStationSpec[] };
+    const selectionPatch = id === selectedId
+      ? kind === 'panels'
+        ? { panelId: next[0]?.id ?? '' }
+        : kind === 'batteries'
+          ? { batteryId: next[0]?.id ?? '' }
+          : kind === 'inverters'
+            ? { inverterId: next[0]?.id ?? '' }
+            : { powerStationId: undefined }
+      : null;
+    patch({
+      ...payload,
+      ...(selectionPatch && activeSystem
+        ? { installations: state.installations.map((installation) =>
+            installation.id === activeSystem.id
+              ? { ...installation, ...selectionPatch, updatedAt: new Date().toISOString() }
+              : installation,
+          ) }
+        : {}),
+    } as Partial<AppState>);
   }
 
   return (
@@ -516,7 +558,7 @@ function CatalogScreen() {
       <Toast message={clipboard.message} tone={clipboard.error ? 'error' : 'info'} />
 
       <div className="segmented" role="group" aria-label="Tipo de equipo">
-        {([['panels', 'Paneles'], ['batteries', 'Baterías'], ['inverters', 'Inversores']] as Array<[Kind, string]>).map(([value, label]) => (
+        {([['panels', 'Paneles'], ['batteries', 'Baterías'], ['inverters', 'Inversores'], ['powerStations', 'Estaciones']] as Array<[Kind, string]>).map(([value, label]) => (
           <button key={value} type="button" className={kind === value ? 'is-active' : ''} aria-pressed={kind === value} onClick={() => { setKind(value); setEditing(null); }}>{label}</button>
         ))}
       </div>
@@ -554,7 +596,7 @@ function CatalogScreen() {
                 />
               ))}
             </div>
-            {kind === 'inverters' && (
+            {(kind === 'inverters' || kind === 'powerStations') && (
               <div style={{ marginTop: '.7rem' }}>
                 <span className="field__label">Datos de las entradas MPPT (opcionales)</span>
                 <p className="field__hint">No configures aquí los strings. Puedes guardar sólo los límites que conozcas; SolarAPP comprobará una distribución automática usando las entradas MPPT que tengan todos sus límites declarados.</p>
@@ -586,11 +628,13 @@ function CatalogScreen() {
                 <option value="USD">USD</option><option value="CUP">CUP</option>
               </select>
             </Field>
-            {kind === 'batteries' && <TextField label="Química" value={String(editing.chemistry ?? '')} onChange={(v) => setEditing({ ...editing, chemistry: v })} />}
-            {kind === 'inverters' && (
+            {(kind === 'batteries' || kind === 'powerStations') && <TextField label="Química" value={String(editing.chemistry ?? '')} onChange={(v) => setEditing({ ...editing, chemistry: v })} />}
+            {(kind === 'inverters' || kind === 'powerStations') && (
               <fieldset style={{ border: 0, padding: 0, margin: '.4rem 0 0' }}>
-                <legend className="field__label">Tensiones de salida que admite (opcional)</legend>
-                <p className="field__hint">Déjalo sin marcar si no conoces este dato. La simulación energética podrá continuar, pero no se verificará la salida AC.</p>
+                <legend className="field__label">Tensiones de salida AC que admite {kind === 'powerStations' ? '(necesario para recomendar)' : '(opcional)'}</legend>
+                <p className="field__hint">{kind === 'powerStations'
+                  ? 'Selecciona sólo los valores declarados para la estación. No se equiparan 120 V con 110 V ni 230 V con 220 V.'
+                  : 'Déjalo sin marcar si no conoces este dato. La simulación energética podrá continuar, pero no se verificará la salida AC.'}</p>
                 <div className="row row--wrap" style={{ gap: '1rem' }}>
                   {([110, 220] as const).map((voltage) => {
                     const selected = Array.isArray(editing.acVoltages) && (editing.acVoltages as number[]).includes(voltage);
@@ -623,7 +667,9 @@ function CatalogScreen() {
             </Note>
           )}
           <Note level="info" title="Verifica la ficha técnica">
-            Introduce primero los datos básicos que conozcas. Los campos opcionales pueden quedar vacíos: SolarAPP usará hipótesis explícitas para la simulación energética y dejará sin verificar las comprobaciones eléctricas que necesiten esos datos.
+            {kind === 'powerStations'
+              ? 'Una estación se registra como un solo equipo con su batería, inversor y MPPT internos. Para recomendarla, los límites eléctricos deben proceder de su ficha; no se usarán valores supuestos.'
+              : 'Introduce primero los datos básicos que conozcas. Los campos opcionales pueden quedar vacíos: SolarAPP usará hipótesis explícitas para la simulación energética y dejará sin verificar las comprobaciones eléctricas que necesiten esos datos.'}
           </Note>
           <div className="wizard-actions">
             <Button variant="quiet" onClick={() => setEditing(null)}>Cancelar</Button>
@@ -657,12 +703,14 @@ function CatalogScreen() {
             ? `${(item as PanelSpec).powerW} W · Voc ${(item as PanelSpec).vocV > 0 ? `${(item as PanelSpec).vocV} V` : 'no declarada'} · Isc ${(item as PanelSpec).iscA > 0 ? `${(item as PanelSpec).iscA} A` : 'no declarada'}`
             : kind === 'batteries'
               ? `${(item as BatterySpec).nominalKwh} kWh · ${(item as BatterySpec).nominalV} V · ${(item as BatterySpec).chemistry || 'química no declarada'}`
-              : `${fmtW((item as InverterSpec).ratedW)} · pico ${(item as InverterSpec).surgeW > 0 ? fmtW((item as InverterSpec).surgeW) : 'no declarado'} · ${(item as InverterSpec).mppt.length > 0 ? `${(item as InverterSpec).mppt.length} MPPT con datos` : 'MPPT sin verificar'}`;
+              : kind === 'inverters'
+                ? `${fmtW((item as InverterSpec).ratedW)} · pico ${(item as InverterSpec).surgeW > 0 ? fmtW((item as InverterSpec).surgeW) : 'no declarado'} · ${(item as InverterSpec).mppt.length > 0 ? `${(item as InverterSpec).mppt.length} MPPT con datos` : 'MPPT sin verificar'}`
+                : `${fmtKwh((item as PowerStationSpec).battery.nominalKwh)} integrados · ${fmtW((item as PowerStationSpec).inverter.ratedW)} AC · ${fmtW((item as PowerStationSpec).inverter.maxPvInputW)} FV`;
           const quality = catalogDataQuality(kind, item);
           return (
             <Panel key={item.id} tone="paper">
               <div className="row">
-                <div className="list-row__icon"><Icon name={kind === 'panels' ? 'sun' : kind === 'batteries' ? 'battery' : 'inverter'} size={20} /></div>
+                <div className="list-row__icon"><Icon name={kind === 'panels' ? 'sun' : kind === 'batteries' ? 'battery' : kind === 'powerStations' ? 'layers' : 'inverter'} size={20} /></div>
                 <div className="list-row__main">
                   <strong>{[item.brand, item.model].filter(Boolean).join(' · ')}</strong>
                   <span>{description}</span>
@@ -677,7 +725,10 @@ function CatalogScreen() {
               </div>
               <div className="row" style={{ marginTop: '.7rem' }}>
                 <Button variant="quiet" icon="settings" onClick={() => { setEditingId(item.id); setEditing(toDraft(kind, item)); }}>Editar</Button>
-                <Button variant="danger" icon="trash" onClick={() => remove(item.id)} disabled={items.length <= 1}>Eliminar</Button>
+                <Button variant="danger" icon="trash" onClick={() => remove(item.id)}
+                  disabled={kind === 'powerStations'
+                    ? state.installations.some((installation) => installation.powerStationId === item.id)
+                    : items.length <= 1}>Eliminar</Button>
               </div>
               {item.note && <p style={{ fontSize: '.72rem', color: 'var(--muted)', margin: '.6rem 0 0' }}>{item.note}</p>}
             </Panel>
