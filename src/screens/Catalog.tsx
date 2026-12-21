@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../domain/core/types';
 import { batteryModuleDischargeW } from '../domain/calculator/battery';
+import { eligibleCatalog } from '../domain/recommender/recommend';
 import { CATALOG_SOURCES } from '../domain/catalog/verifiedEquipment';
 import { SPEC_PROMPT } from '../domain/config/prompt';
 import { uid, type AppState } from '../domain/persistence/storage';
@@ -355,10 +356,38 @@ function validateDraft(kind: Kind, draft: Draft): string[] {
     // La tensión AC puede quedar desconocida: en ese caso la simulación
     // energética continúa, pero la compatibilidad de salida no se verifica.
   }
+  if (kind === 'powerStations') {
+    const required = [
+      'nominalKwh', 'nominalV', 'capacityAh', 'maxChargeW', 'maxDischargeW', 'maxDischargeA',
+      'dod', 'chargeEff', 'dischargeEff', 'ratedW', 'surgeW', 'surgeSeconds', 'efficiency',
+      'maxPvInputW', 'maxPvVoltageV', 'batteryVoltageV', 'maxChargeA', 'maxPvChargeA',
+      'maxDischargeA_inverter',
+    ];
+    if (required.some((key) => !(value(key) > 0))) errors.push('Completa todos los límites necesarios de batería, inversor y entrada solar.');
+    if (!(value('dod') <= 1) || !(value('chargeEff') <= 1) ||
+        !(value('dischargeEff') <= 1) || !(value('efficiency') <= 1)) {
+      errors.push('DoD y eficiencias deben estar entre 0 y 1.');
+    }
+    if (!String(draft.chemistry ?? '').trim()) errors.push('Indica la química de la batería integrada.');
+    const mppt = Array.isArray(draft.mppt) ? (draft.mppt as MpptRow[]) : [];
+    if (!mppt.length || mppt.some((m) =>
+      !(rowNum(m, 'maxVoltageV') > rowNum(m, 'minVoltageV')) ||
+      !(rowNum(m, 'minVoltageV') > 0) || !(rowNum(m, 'maxCurrentA') > 0) || !(rowNum(m, 'maxPowerW') > 0),
+    )) {
+      errors.push('Declara al menos un MPPT completo con tensión, corriente y potencia admisibles.');
+    }
+    const voltages = Array.isArray(draft.acVoltages) ? (draft.acVoltages as number[]) : [];
+    if (!voltages.some((voltage) => voltage === 110 || voltage === 220)) {
+      errors.push('Indica si la salida AC admite 110 V o 220 V. No se equiparan automáticamente 120 V o 230 V.');
+    }
+    if (!(value('gridChargerW') > 0) && !(value('gridChargerA') > 0)) {
+      errors.push('Declara al menos un límite del cargador AC (W o A).');
+    }
+  }
   return errors;
 }
 
-function catalogDataQuality(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec): { label: string; tone: 'solar' | 'warning' } {
+function catalogDataQuality(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec | PowerStationSpec): { label: string; tone: 'solar' | 'warning' } {
   if (kind === 'panels') {
     const panel = item as PanelSpec;
     if (!(panel.powerW > 0)) return { label: 'Faltan datos básicos', tone: 'warning' };
@@ -376,6 +405,16 @@ function catalogDataQuality(kind: Kind, item: PanelSpec | BatterySpec | Inverter
     return declaredLimits
       ? { label: 'Simulable · límites declarados', tone: 'solar' }
       : { label: 'Simulable · datos técnicos parciales', tone: 'warning' };
+  }
+
+  if (kind === 'powerStations') {
+    const station = item as PowerStationSpec;
+    const complete = eligibleCatalog({
+      panels: [], batteries: [], inverters: [], powerStations: [station],
+    }).powerStations?.length === 1;
+    return complete
+      ? { label: 'Ficha completa · verificable', tone: 'solar' }
+      : { label: 'Faltan límites para verificar', tone: 'warning' };
   }
 
   const inverter = item as InverterSpec;
