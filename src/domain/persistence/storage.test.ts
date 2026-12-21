@@ -349,7 +349,14 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     const migrated = loadState();
     expect(migrated.version).toBe(9);
     expect(migrated.province).toBe('camaguey');
-    expect(migrated.powerStations.map(({ id }) => id)).toEqual(['ecoflow-delta-2-us', 'ecoflow-delta-2-max-us']);
+    expect(migrated.powerStations.map(({ id }) => id)).toEqual([
+      'ecoflow-delta-2-us',
+      'ecoflow-delta-2-max-us',
+      'bluetti-apex-200-us',
+      'ecoflow-delta-3-ultra-plus-us',
+      'anker-solix-f3000-us',
+      'dabbsson-3000l-us',
+    ]);
     expect(migrated.panels.map(({ id }) => id)).toEqual(initial.panels.map(({ id }) => id));
     expect(migrated.panels[0]).toMatchObject({
       powerW: initial.panels[0].powerW,

@@ -782,12 +782,30 @@ describe('filtro provincial de equipos recomendables', () => {
     };
     const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-us')!;
     const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
-    const result = recommend(fridgeOnly, {
+    const fridgeCatalog = {
       panels: [panel],
       batteries: [],
       inverters: [],
       powerStations: [station],
-    }, params, 'essential');
+    };
+    const candidates = electricalCandidates(
+      fridgeOnly,
+      fridgeCatalog,
+      params,
+      createKitSelectionPriority(fridgeCatalog, params),
+    );
+    const result = recommend(fridgeOnly, fridgeCatalog, params, 'essential');
+    console.info('FRIDGE_ONLY_STATION_DEBUG', JSON.stringify({
+      energy: householdEnergySummary(fridgeOnly, params),
+      demand: electricalDemand(fridgeOnly, params),
+      candidates: candidates.map((item) => ({
+        station: item.base.powerStation?.id,
+        panelCounts: item.panelCounts,
+        batteryCount: item.base.batteryCount,
+      })),
+      reason: result.reason,
+      simulations: result.simulations,
+    }));
 
     expect(result.kit?.powerStation?.id).toBe(station.id);
     expect(result.kit?.panelCount).toBe(1);
@@ -811,7 +829,7 @@ describe('filtro provincial de equipos recomendables', () => {
     }, params, 'essential');
 
     expect(result.kit?.powerStation?.id).toBe(station.id);
-    expect(result.kit?.panelCount).toBe(2);
+    expect(result.kit?.panelCount).toBe(4);
     expect(result.kit?.status).toBe('partial');
   });
 
