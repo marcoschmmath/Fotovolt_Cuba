@@ -1,0 +1,23 @@
+.province-selector {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+}
+.province-selector__label {
+  color: var(--text);
+  font-size: .9rem;
+  font-weight: 700;
+}
+.province-selector select {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: .55rem .75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.province-selector--compact { gap: .35rem; }
+.province-selector--compact .province-selector__label { font-size: .78rem; }
+.province-selector--compact select { min-height: 2.65rem; font-size: .88rem; }
