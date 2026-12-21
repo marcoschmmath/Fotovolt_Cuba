@@ -1,6 +1,6 @@
 /** Espera a que la app se monte y que la carga inicial deje libre la red. */
 export function prepareOfflineFlow() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  if (import.meta.env.MODE === 'android' || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
 
   let timer: number | undefined;
   const register = () => {

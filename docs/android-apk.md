@@ -1,0 +1,104 @@
+# Aplicación Android instalable (APK)
+
+La APK empaqueta la misma aplicación React que se publica en `/app/`, con sus archivos dentro del instalador. No necesita abrir la web ni registrar la PWA para ejecutar el catálogo y el simulador.
+
+## Qué funciona sin Internet
+
+- Catálogo público de paneles, baterías, inversores y kits incluidos en la aplicación.
+- Crear, editar y consultar viviendas.
+- Configurar instalaciones y equipos.
+- Ejecutar simulaciones, revisar resultados y probar escenarios.
+- Guardar los datos en el almacenamiento local del propio teléfono.
+
+Necesitan conexión: descargar o actualizar la aplicación, abrir páginas externas, WhatsApp y compartir simulaciones mediante el servicio de enlaces temporales.
+
+Los datos locales del navegador y los de la APK son almacenamientos separados. La primera instalación de Android no importa automáticamente las viviendas guardadas en Chrome.
+
+## Requisitos
+
+Para compilar y publicar la APK mediante GitHub Actions no necesitas instalar Android Studio ni herramientas Android en tu PC. El runner de GitHub instala Node.js 22, Bun 1.4.5, Java 21 y Android SDK.
+
+Para compilar localmente sí necesitas Node.js 22 o posterior, Bun, Java 21 y Android SDK/Build-Tools. Android Studio es una forma de instalar y administrar el SDK, pero no interviene en el proceso de publicación automatizado.
+
+Se fija Capacitor 8.7.1 y el identificador de Android es `com.fotovolt.cuba`. No cambies ese identificador después de distribuir la primera versión, porque Android lo utiliza para reconocer las actualizaciones de la aplicación.
+
+## Descargar la APK de prueba desde GitHub Actions
+
+El workflow `.github/workflows/verify.yml` (nombre visible en GitHub Actions: **Verify application**) incluye el job **Build downloadable Android APK**. Se ejecuta en las actualizaciones de un PR dirigido a `master`, en los pushes a `master` y cuando se inicia manualmente el workflow. El job Android comienza solamente después de que los tests y las compilaciones web/offline hayan terminado correctamente.
+
+Para descargar la APK:
+
+1. Abre la pestaña **Actions** del repositorio.
+2. Selecciona una ejecución llamada **Verify application** correspondiente a la rama o al commit que quieras probar.
+3. Comprueba que los jobs **Tests and production build** y **Build downloadable Android APK** terminaron con una marca verde.
+4. En la parte inferior de la página, abre **Artifacts** y descarga el archivo `fotovolt-cuba-debug-<commit>`.
+5. Descomprime el ZIP. Dentro encontrarás `app-debug.apk`, que puedes instalar en un teléfono Android.
+
+El artefacto de prueba queda disponible durante 14 días. Esta APK está firmada con la clave de depuración que genera el runner; sirve para instalar y probar desde cero, pero no para actualizar de forma fiable una APK de otra ejecución, porque cada runner puede generar una clave diferente.
+
+## Firma permanente y publicación automática
+
+La publicación definitiva no necesita Android Studio ni una compilación local. El workflow usa dos secretos del repositorio:
+
+- `ANDROID_SIGNING_KEY`: contenido Base64 de la clave privada PEM.
+- `ANDROID_SIGNING_CERT`: contenido Base64 del certificado X.509 PEM.
+
+La clave privada y el certificado se generan una sola vez con OpenSSL y se guardan fuera del repositorio. No subas los archivos originales ni los Base64 al Git, no los adjuntes a los artefactos de Actions y no los compartas. Conserva una copia de respaldo segura: todas las actualizaciones deben usar la misma clave de firma. Si se pierde, no podrás firmar actualizaciones compatibles con la instalación existente.
+
+El workflow realiza estas operaciones al recibir una etiqueta de versión `v*`:
+
+1. Ejecuta tests y compilaciones web/offline.
+2. Genera el proyecto Android con Capacitor y construye la variante release sin firma.
+3. Convierte la clave PEM al formato PKCS#8 DER que requiere `apksigner`.
+4. Comprueba que la clave privada corresponde al certificado.
+5. Alinea, firma y verifica la APK.
+6. Crea una GitHub Release y adjunta el archivo `fotovolt-cuba.apk`.
+
+El número de versión visible se toma de la etiqueta (por ejemplo, `v1.0.0`) y el `versionCode` aumenta usando el número de ejecución de GitHub Actions.
+
+**Publica una versión solamente después de fusionar a `master` los cambios que deseas distribuir.** Desde una copia local actualizada de `master`, crea y sube una etiqueta nueva:
+
+```bash
+git switch master
+git pull --ff-only origin master
+git tag -a v1.0.0 -m "Fotovolt Cuba v1.0.0"
+git push origin v1.0.0
+```
+
+Usa una etiqueta nueva para cada versión (por ejemplo, `v1.0.1`, `v1.1.0`). No reutilices una etiqueta publicada. La ejecución aparecerá en **Actions**; al terminar correctamente, la APK firmada estará en **Releases**.
+
+El landing ya apunta al enlace estable:
+
+```text
+https://github.com/marcoschmmath/Fotovolt_Cuba/releases/latest/download/fotovolt-cuba.apk
+```
+
+Cuando se publique la primera release con ese archivo, el botón **Descargar APK para Android** comenzará a descargarlo sin cambiar el HTML.
+
+## Compilar una APK de prueba localmente (opcional)
+
+La compilación local es opcional; no es necesaria para publicar desde GitHub Actions. Con las herramientas Android configuradas, el comando es:
+
+```bash
+bun run android:debug
+```
+
+El comando genera:
+
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Para instalarla mediante USB con depuración habilitada:
+
+```bash
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Prueba el recorrido completo: abre la APK, activa el modo avión y vuelve a entrar. Comprueba catálogo, fichas, viviendas, edición de equipos, recomendación, simulación y resultados. No basta con abrir la pantalla inicial.
+
+## Qué hace la compilación Android
+
+`bun run build:android` genera `dist-android/` con una sola entrada (la aplicación, no el landing), un `index.html` en la raíz para Capacitor y los recursos locales bajo `app/`. No registra el service worker PWA: los módulos JavaScript, las imágenes, las fuentes y los iconos viajan dentro de la APK.
+
+La compilación web habitual (`bun run build`) mantiene sus entradas y rutas actuales. No se modifican las fórmulas eléctricas ni el recomendador.

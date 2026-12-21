@@ -35,7 +35,7 @@ export function HomeCommercial({ navigate }: { navigate: (path: string) => void 
         ))}
       </div>
       <section className="home-installer" aria-labelledby="home-installer-title">
-        <img src={`${import.meta.env.BASE_URL}images/chavez-mark.webp`} width={256} height={112} alt="" loading="lazy" decoding="async" />
+        <img src="/app/images/chavez-mark.webp" width={256} height={112} alt="" loading="lazy" decoding="async" />
         <div className="home-installer__copy">
           <h3 id="home-installer-title">Instalación y asesoramiento</h3>
           <p>{contact.businessName} · {contact.zones}</p>

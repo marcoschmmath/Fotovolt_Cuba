@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
 const offlineEntries = [
-  'index.html',
+  'app/index.html',
   'src/screens/HouseholdWizard.tsx',
   'src/screens/SystemWizard.tsx',
   'src/screens/Simulation.tsx',
@@ -42,13 +42,24 @@ export function offlineFlow(): Plugin {
       }
       // La hoja global no siempre aparece como dependencia con cssCodeSplit=false.
       for (const file of Object.keys(bundle)) if (file.endsWith('.css')) assets.add(file);
-      const template = await readFile(join(root, 'public/sw.js'), 'utf8');
-      const html = await readFile(join(output, 'index.html'), 'utf8');
-      const list = JSON.stringify([...assets].sort());
-      const version = createHash('sha256').update(template).update(html).update(list).digest('hex').slice(0, 16);
-      await writeFile(join(output, 'sw.js'), template
+      // El worker está limitado a /app; los recursos build viven en /app/assets.
+      const list = [...assets].sort().map((file) => file.startsWith('app/') ? file.slice(4) : file);
+      const template = await readFile(join(root, 'public/app/sw.js'), 'utf8');
+      const html = await readFile(join(output, 'app/index.html'), 'utf8');
+      const jsonAssets = JSON.stringify(list);
+      const version = createHash('sha256').update(template).update(html).update(jsonAssets).digest('hex').slice(0, 16);
+      await mkdir(join(output, 'app'), { recursive: true });
+      // Public resources referenced under /app/ must exist in the built app
+      // directory; local preview and static hosts do not apply Cloudflare redirects.
+      for (const directory of ['fonts', 'icons', 'images']) {
+        await cp(join(root, 'public', directory), join(output, 'app', directory), {
+          recursive: true,
+          force: true,
+        });
+      }
+      await writeFile(join(output, 'app/sw.js'), template
         .replace("'__BUILD_VERSION__'", JSON.stringify(version))
-        .replace("['__BUILD_ASSETS__']", list));
+        .replace("['__BUILD_ASSETS__']", jsonAssets));
     },
   };
 }

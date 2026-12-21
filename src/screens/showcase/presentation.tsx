@@ -44,10 +44,11 @@ export function EquipmentMedia({ item, eager = false }: { item: ShowcaseItem; ea
   const photo = SHOWCASE_PHOTOS[item.id];
   const [failedSrc, setFailedSrc] = useState<string>();
   const showPhoto = photo && failedSrc !== photo.src;
+  const assetBase = import.meta.env.MODE === 'android' ? '/app/' : import.meta.env.BASE_URL;
 
   return <div className={`equipment-media equipment-media--${item.kind} ${showPhoto ? 'equipment-media--photo' : ''}`}>
     {showPhoto ? (
-      <img src={`${import.meta.env.BASE_URL}${photo.src}`} alt={photo.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedSrc(photo.src)} />
+      <img src={`${assetBase}${photo.src}`} alt={photo.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedSrc(photo.src)} />
     ) : (
       <>
         <svg viewBox="0 0 160 114" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

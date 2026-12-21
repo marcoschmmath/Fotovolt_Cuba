@@ -1,6 +1,7 @@
 # Dependencias y compilaciones
 node_modules/
 dist/
+dist-android/
 coverage/
 
 # Credenciales y configuraciones privadas
@@ -26,3 +27,12 @@ coverage/
 Fotovolt_Cuba_actualizado.tar.gz
 Fotovolt_Cuba_trabajo.tar.gz
 .gitignore
+
+# Android / Capacitor local build output and signing secrets
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/
+*.jks
+*.keystore
+key.properties

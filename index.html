@@ -1,166 +1,295 @@
 <!doctype html>
-<html lang="es" data-theme="white">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
-    <meta name="color-scheme" content="light dark" />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem('fotovolt:theme:v1') === 'black' ? 'black' : 'white';
-          document.documentElement.dataset.theme = t;
-          var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.content = t === 'black' ? '#080d15' : '#ffffff';
-        } catch (e) {}
-      })();
-    </script>
-    <style>
-      :root, :root[data-theme="white"] {
-        color-scheme: light;
-        --init-bg: #ffffff;
-        --init-deep: #f5f7fa;
-        --init-surface: #ffffff;
-        --init-border: #cbd5e2;
-        --init-text: #17263c;
-        --init-muted: #4b5e76;
-        --init-primary: #204bb7;
-        --init-primary-ink: #ffffff;
-        --init-glow-one: rgba(32, 75, 183, .065);
-        --init-glow-two: rgba(39, 188, 231, .045);
-        --init-solar: #815013;
-      }
-      :root[data-theme="black"] {
-        color-scheme: dark;
-        --init-bg: #080d15;
-        --init-deep: #05080d;
-        --init-surface: #111d2a;
-        --init-border: #2d4359;
-        --init-text: #f3f6fa;
-        --init-muted: #b2c2d2;
-        --init-primary: #27bce7;
-        --init-primary-ink: #041521;
-        --init-glow-one: rgba(39, 188, 231, .10);
-        --init-glow-two: rgba(255, 200, 87, .055);
-        --init-solar: #ffc857;
-      }
-      html, body {
-        margin: 0;
-        background-color: var(--init-bg);
-        background-image:
-          radial-gradient(54rem 36rem at 0% 0%, var(--init-glow-one), transparent 72%),
-          radial-gradient(42rem 32rem at 100% 4%, var(--init-glow-two), transparent 70%);
-        background-attachment: fixed;
-        color: var(--init-text);
-      }
-      .initial { min-height: 100vh; font: 1rem/1.5 system-ui, sans-serif; }
-      .initial__header {
-        padding-top: env(safe-area-inset-top, 0px);
-        background: var(--init-deep);
-        border-bottom: 1px solid var(--init-border);
-      }
-      .initial__inner {
-        box-sizing: border-box;
-        max-width: 78rem;
-        margin: 0 auto;
-        padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
-      }
-      .initial__brand { display: flex; align-items: center; min-height: 3.5rem; gap: .65rem; }
-      .initial__mark {
-        display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: none;
-        border-radius: 9px; background: var(--init-surface); border: 1px solid var(--init-border); color: var(--init-solar);
-      }
-      .initial__mark svg { display: block; width: 1.25rem; height: 1.25rem; }
-      .initial__brand small { display: block; color: var(--init-muted); font-size: .75rem; }
-      .initial__content {
-        display: grid; justify-items: center; align-content: start; text-align: center;
-        gap: clamp(.55rem, 1.6vh, 1rem); padding-block: clamp(.75rem, 3.5vh, 2.5rem) .25rem;
-        min-height: calc(100vh - 3.5rem - 1px - env(safe-area-inset-top, 0px));
-        min-height: calc(100svh - 3.5rem - 1px - env(safe-area-inset-top, 0px));
-      }
-      .initial__content p { max-width: 48ch; margin: 0; color: var(--init-muted); }
-      .initial__content .initial__eyebrow {
-        font-size: .75rem; font-weight: 700; letter-spacing: .08em;
-        color: var(--init-primary);
-      }
-      .initial__content h1 {
-        max-width: 20ch; margin: 0; color: var(--init-text); text-wrap: balance;
-        font: 700 clamp(1.85rem, 4.2vw, 3.75rem)/1.06 system-ui, sans-serif; letter-spacing: -.04em;
-      }
-      .initial__cta {
-        display: inline-flex; align-items: center; gap: .5rem; box-sizing: border-box;
-        min-height: 3rem; padding: .6rem 1.15rem; border: 1px solid transparent;
-        border-radius: 12px; background: var(--init-primary); color: var(--init-primary-ink);
-        text-decoration: none; font-weight: 600; line-height: 1.25;
-      }
-      @media (min-width: 1024px) {
-        .initial__inner { padding-inline: 2rem; }
-        .initial__brand { min-height: 4rem; }
-        .initial__content {
-          min-height: calc(100vh - 4rem - 1px - env(safe-area-inset-top, 0px));
-          min-height: calc(100svh - 4rem - 1px - env(safe-area-inset-top, 0px));
-          font-size: 1.125rem;
-        }
-        .initial__cta { font-size: 1rem; }
-      }
-    </style>
-    <meta name="description" content="Calcula cuántos paneles solares y baterías necesitas para tu vivienda en Cuba. Simula apagones, compara opciones y contacta con el instalador." />
-    <meta name="google-site-verification" content="U5MumZ5-8vuKi4YRF66vB5VQLmRdEEc2Kllxz7nvJrk" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <title>Fotovolt Cuba | Calculadora de paneles solares pensada para Cuba</title>
+    <meta name="theme-color" content="#f2f8ff" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="Encuentra el sistema fotovoltaico adecuado para tu vivienda en Cuba. Calcula tus necesidades, compara paneles, baterías e inversores y comprueba un kit antes de comprar." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://fotovolt-cuba.pages.dev/" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="preload" as="image" href="/images/solar-home-tropical.webp" fetchpriority="high" />
+    <title>Fotovolt Cuba | Energía solar pensada para tu hogar</title>
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CU" />
     <meta property="og:site_name" content="Fotovolt Cuba" />
-    <meta property="og:title" content="Fotovolt Cuba | Calculadora de paneles solares pensada para Cuba" />
-    <meta property="og:description" content="Calcula paneles, baterías e inversor para tu casa y comprueba si aguantan los apagones." />
+    <meta property="og:title" content="Que los apagones no apaguen tu vida | Fotovolt Cuba" />
+    <meta property="og:description" content="Calcula qué sistema solar necesita tu casa y comprueba si un kit es adecuado para tu consumo." />
     <meta property="og:url" content="https://fotovolt-cuba.pages.dev/" />
-    <meta property="og:image" content="https://fotovolt-cuba.pages.dev/images/solar-home-hero.webp" />
-    <meta property="og:image:width" content="1456" />
-    <meta property="og:image:height" content="720" />
+    <meta property="og:image" content="https://fotovolt-cuba.pages.dev/images/solar-home-tropical.webp" />
+    <meta property="og:image:width" content="800" />
+    <meta property="og:image:height" content="533" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/landing.css" />
+    <script>
+      // Compatibilidad con enlaces históricos que apuntaban a la app en la raíz.
+      (function () {
+        const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        if (standalone && !location.hash) {
+          location.replace('/app/');
+          return;
+        }
+        if (location.hash && /^#\//.test(location.hash)) {
+          location.replace('/app/' + location.search + location.hash);
+        }
+      })();
+    </script>
     <script type="application/ld+json">
       {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Fotovolt Cuba",
-        "url": "https://fotovolt-cuba.pages.dev/",
-        "inLanguage": "es",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Web",
-        "description": "Calculadora de paneles solares, baterías e inversores para viviendas en Cuba.",
-        "provider": { "@type": "Person", "name": "Marcos Chávez Mesa", "jobTitle": "Instalador de sistemas fotovoltaicos", "address": { "@type": "PostalAddress", "addressLocality": "La Habana", "addressCountry": "CU" } }
+        "@context":"https://schema.org",
+        "@type":"WebSite",
+        "name":"Fotovolt Cuba",
+        "url":"https://fotovolt-cuba.pages.dev/",
+        "inLanguage":"es-CU",
+        "description":"Orientación y simulación de sistemas fotovoltaicos residenciales para viviendas en Cuba."
       }
     </script>
   </head>
   <body>
-    <div id="root">
-      <!-- Contenido legible antes de React, también disponible sin JavaScript. -->
-      <div class="initial">
-        <header class="initial__header">
-          <div class="initial__inner initial__brand">
-            <span class="initial__mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19" />
-              </svg>
-            </span>
-            <span><strong>Fotovolt Cuba</strong><small>Simulador fotovoltaico residencial</small></span>
-          </div>
-        </header>
-        <main class="initial__inner initial__content">
-          <p class="initial__eyebrow">SIMULADOR FOTOVOLTAICO RESIDENCIAL EN CUBA</p>
-          <h1>¿Qué sistema solar necesita tu casa?</h1>
-          <p>Calcula la autonomía ante apagones y dimensiona los paneles, las baterías y el inversor para tu vivienda.</p>
-          <a class="initial__cta" href="#/hogar">Comenzar</a>
-          <noscript>Necesitas JavaScript para usar la calculadora de Fotovolt Cuba.</noscript>
-        </main>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="/" aria-label="Fotovolt Cuba, inicio">
+          <span class="brand-mark" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg></span>
+          <span>Fotovolt Cuba<small>Energía para tu hogar</small></span>
+        </a>
+        <nav class="main-nav" id="main-nav" aria-label="Navegación principal">
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#componentes">El sistema solar</a>
+          <a href="#soluciones">Qué puedes comprobar</a>
+          <a href="#preguntas">Preguntas frecuentes</a>
+          <a href="/app/#/contacto">Hablar con un instalador</a>
+        </nav>
+        <div style="display:flex;align-items:center;gap:10px">
+          <a class="header-cta" href="/app/#/necesidades">Entrar al simulador <span aria-hidden="true">↗</span></a>
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="main-nav">☰</button>
+        </div>
       </div>
-    </div>
-    <script type="module" src="/src/main.tsx"></script>
+    </header>
+
+    <main id="contenido">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-grid">
+          <div class="hero-content">
+            <span class="eyebrow">Energía solar pensada para Cuba</span>
+            <h1 id="hero-title">Que los apagones no apaguen <em>tu vida.</em></h1>
+            <p class="hero-copy">Descubre qué sistema fotovoltaico necesita tu casa. Define lo que quieres mantener encendido, compara configuraciones y comprueba un kit antes de tomar una decisión.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="/app/#/necesidades">Calcular mi sistema <span aria-hidden="true">→</span></a>
+              <a class="button button-ghost" href="/app/#/oferta">Ya tengo una oferta <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="hero-proof" aria-label="Ventajas del simulador">
+              <span><b class="check">✓</b> Diseñado para los apagones</span>
+              <span><b class="check">✓</b> Paneles, baterías e inversores</span>
+              <span><b class="check">✓</b> Comprueba antes de comprar</span>
+            </div>
+            <p class="hero-note">Empieza con una estimación y ajusta los datos de tu vivienda cuando los conozcas. ¿Prefieres hablar primero? <a href="/app/#/contacto">Contacta con el instalador</a>.</p>
+          </div>
+          <figure class="hero-media">
+            <img src="/images/solar-home-tropical.webp" alt="Casa tropical iluminada por el sol con paneles fotovoltaicos instalados en el tejado" width="800" height="533" fetchpriority="high" decoding="async" />
+            <figcaption class="hero-media-badge"><span aria-hidden="true">☀</span> Energía solar para tu hogar</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="trust-strip" aria-label="Qué puedes hacer">
+        <div class="wrap trust-inner">
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true">⌂</span><span>Parte de las necesidades de tu hogar</span></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true">◈</span><span>Compara configuraciones de equipos</span></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true">✓</span><span>Revisa la compatibilidad de un kit</span></div>
+        </div>
+      </section>
+
+      <section class="section" id="como-funciona">
+        <div class="wrap">
+          <div class="section-head">
+            <div class="section-kicker">Un proceso más claro</div>
+            <h2>Antes de comprar, entiende qué necesita tu casa.</h2>
+            <p>No tienes que llegar con todos los datos técnicos. Empieza por tus necesidades y avanza paso a paso hacia una configuración que puedas revisar.</p>
+          </div>
+          <div class="steps">
+            <article class="step-card">
+              <span class="step-number">01</span>
+              <h3>Define tus prioridades</h3>
+              <p>Indica qué equipos necesitas mantener funcionando: desde los esenciales hasta una parte mayor de la vivienda.</p>
+            </article>
+            <article class="step-card">
+              <span class="step-number">02</span>
+              <h3>Explora opciones de kits</h3>
+              <p>Consulta alternativas con paneles, baterías e inversores, y revisa cómo se ajustan a las necesidades declaradas.</p>
+            </article>
+            <article class="step-card">
+              <span class="step-number">03</span>
+              <h3>Comprueba antes de decidir</h3>
+              <p>Revisa una configuración concreta, identifica posibles incompatibilidades y comparte los datos con el instalador.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+
+      <section class="section section-photo-showcase" id="componentes" aria-labelledby="componentes-title">
+        <div class="wrap">
+          <div class="section-head">
+            <div class="section-kicker">Cada pieza tiene su función</div>
+            <h2>Una buena instalación trabaja como un conjunto.</h2>
+            <p>Generación, almacenamiento y montaje deben pensarse juntos. Estas son algunas de las piezas que conviene entender antes de elegir un sistema.</p>
+          </div>
+          <div class="photo-grid">
+            <article class="photo-card">
+              <div class="photo-frame"><img src="https://images.unsplash.com/photo-1658298775754-5839ffd434cc?auto=format&fit=crop&w=1200&q=85" alt="Paneles fotovoltaicos alineados sobre una cubierta bajo el cielo" loading="lazy" decoding="async" width="1200" height="800" /></div>
+              <div class="photo-copy"><span>01 · GENERACIÓN</span><h3>Paneles solares</h3><p>Captan la energía del sol y determinan, junto con su orientación y las condiciones del sitio, cuánto puede producir el sistema.</p><small>Imagen ilustrativa · Unsplash</small></div>
+            </article>
+            <article class="photo-card">
+              <div class="photo-frame"><img src="https://images.unsplash.com/photo-1780445392417-68b9dccc45f2?auto=format&fit=crop&w=1200&q=85" alt="Batería doméstica y equipo de almacenamiento de energía solar montados en una pared" loading="lazy" decoding="async" width="1200" height="800" /></div>
+              <div class="photo-copy"><span>02 · RESPALDO Y CONVERSIÓN</span><h3>Batería e inversor</h3><p>La batería almacena energía para usarla más tarde; el inversor convierte la corriente continua en alterna y gestiona su suministro a los equipos de la vivienda.</p><small>Imagen ilustrativa · Unsplash</small></div>
+            </article>
+            <article class="photo-card">
+              <div class="photo-frame"><img src="https://images.unsplash.com/photo-1624397640148-949b1732bb0a?auto=format&fit=crop&w=1200&q=85" alt="Técnico instalando paneles solares en una cubierta bajo un cielo despejado" loading="lazy" decoding="async" width="1200" height="800" /></div>
+              <div class="photo-copy"><span>03 · INSTALACIÓN</span><h3>Montaje profesional</h3><p>Una instalación segura requiere revisar estructura, protecciones, cableado y compatibilidad de todos los componentes.</p><small>Imagen ilustrativa · Unsplash</small></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-soft" id="soluciones">
+        <div class="wrap split">
+          <div class="split-copy">
+            <div class="section-kicker">No todos los hogares son iguales</div>
+            <h2>Tu sistema debe responder a tu forma de vivir.</h2>
+            <p>Una nevera y algunas luces no plantean las mismas necesidades que una vivienda que también quiere usar aire acondicionado, bomba de agua o equipos de cocina.</p>
+            <ul class="feature-list">
+              <li><span class="feature-mark">✓</span><span><b>Empieza por lo importante</b>Selecciona un nivel de cobertura como punto de partida, sin perder la posibilidad de personalizar tus equipos.</span></li>
+              <li><span class="feature-mark">✓</span><span><b>Ten en cuenta el conjunto</b>La batería, el inversor y los paneles cumplen funciones distintas y deben evaluarse en conjunto.</span></li>
+              <li><span class="feature-mark">✓</span><span><b>Revisa los datos reales</b>Las estimaciones iniciales orientan; las fichas y consumos confirmados permiten una comprobación más fiable.</span></li>
+            </ul>
+            <a class="button button-primary" style="background:#2456ce;color:#fff" href="/app/#/necesidades">Empezar mi cálculo <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <div class="section-head">
+            <div class="section-kicker">Empieza por tu nivel de consumo</div>
+            <h2>Desde lo esencial hasta una mayor cobertura.</h2>
+            <p>Elige un perfil inicial que se acerque a tu objetivo. Después podrás revisar y editar los equipos de tu vivienda.</p>
+          </div>
+          <div class="levels">
+            <article class="level-card"><span class="level-tag">Nivel 01</span><h3>Lo esencial</h3><p>Prioriza nevera, ventiladores, iluminación, teléfonos y conexión a internet.</p></article>
+            <article class="level-card"><span class="level-tag">Nivel 02</span><h3>Más comodidad</h3><p>Añade equipos de uso habitual como televisión, ordenador y cocina eléctrica según tus necesidades.</p></article>
+            <article class="level-card"><span class="level-tag">Nivel 03 · Máxima cobertura</span><h3>Más de 24 horas de respaldo y casi toda la casa encendida</h3><p>Una solución de alta capacidad para mantener en marcha gran parte de la vivienda, incluidos climatización, bomba de agua, lavadora y otros equipos, dimensionada según tu consumo.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="offer-band">
+        <div class="wrap offer-inner">
+          <div>
+            <span class="eyebrow">¿Ya estás valorando un kit?</span>
+            <h2>No compres a ciegas.</h2>
+            <p>Introduce los equipos de una oferta y revisa si la configuración encaja con las necesidades que quieres cubrir.</p>
+          </div>
+          <a class="button button-primary" href="/app/#/oferta">Comprobar mi oferta <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="section android-download" id="android" aria-labelledby="android-download-title">
+        <div class="wrap">
+          <div class="android-download-card">
+            <div class="android-download-copy">
+              <div class="section-kicker">Fotovolt Cuba para Android</div>
+              <h2 id="android-download-title">Accede a tu simulador incluso cuando no tengas Internet.</h2>
+              <p>Instala la aplicación en tu teléfono y lleva contigo las herramientas de Fotovolt Cuba. Una vez instalada, podrás consultar el catálogo, configurar viviendas y ejecutar simulaciones sin depender de una conexión.</p>
+              <div class="android-download-features">
+                <span><b aria-hidden="true">✓</b> Consulta el catálogo de paneles, baterías e inversores.</span>
+                <span><b aria-hidden="true">✓</b> Crea viviendas y prueba distintas configuraciones.</span>
+                <span><b aria-hidden="true">✓</b> Ejecuta simulaciones y revisa sus resultados.</span>
+                <span><b aria-hidden="true">✓</b> Conserva tus datos en el propio dispositivo.</span>
+              </div>
+              <div class="android-download-actions">
+                <a class="button button-primary" href="https://github.com/marcoschmmath/Fotovolt_Cuba/releases/latest/download/fotovolt-cuba.apk">
+                  Descargar APK para Android <span aria-hidden="true">↓</span>
+                </a>
+                <small>La descarga directa quedará activa cuando publiquemos la primera versión firmada.</small>
+              </div>
+            </div>
+            <div class="android-download-art" aria-hidden="true">
+              <div class="android-phone">
+                <div class="android-phone-camera"></div>
+                <div class="android-phone-screen">
+                  <div class="android-phone-logo">☼</div>
+                  <strong>Fotovolt Cuba</strong>
+                  <span>Tu energía, bajo control</span>
+                  <div class="android-phone-cards"><i></i><i></i><i></i></div>
+                  <div class="android-phone-nav"><i></i><i></i><i></i></div>
+                </div>
+              </div>
+              <span class="android-offline-chip">● Disponible sin conexión</span>
+            </div>
+          </div>
+          <p class="android-download-note">Necesitarás Internet para descargar o actualizar la APK, abrir enlaces externos, utilizar WhatsApp y compartir simulaciones mediante enlaces temporales. El catálogo y los cálculos del simulador funcionan localmente.</p>
+        </div>
+      </section>
+
+      <section class="section" id="preguntas">
+        <div class="wrap">
+          <div class="section-head">
+            <div class="section-kicker">Resolvemos tus dudas</div>
+            <h2>Preguntas frecuentes</h2>
+            <p>Lo que conviene saber antes de empezar a dimensionar una instalación.</p>
+          </div>
+          <div class="faq-grid">
+            <details><summary>¿Puedo usar el simulador sin Internet?</summary><p>Sí. En la aplicación Android instalada podrás consultar el catálogo incluido, crear y editar viviendas, probar configuraciones y ejecutar simulaciones sin conexión. WhatsApp, enlaces externos y el envío de simulaciones sí requieren Internet.</p></details>
+            <details><summary>¿Necesito conocer el consumo exacto de mi vivienda?</summary><p>No para empezar. Puedes utilizar un perfil orientativo y editar después los equipos que conoces. Cuanto más precisos sean los datos, más útil será la comprobación.</p></details>
+            <details><summary>¿Puedo revisar un kit que ya me ofrecieron?</summary><p>Sí. Entra en «Ya tengo una oferta» para introducir los componentes de una configuración que estás valorando y comprobarla con tus necesidades.</p></details>
+            <details><summary>¿El resultado garantiza que mi instalación funcionará en cualquier situación?</summary><p>No. La simulación es una herramienta de orientación y comprobación basada en los datos introducidos. Antes de comprar o instalar, hay que confirmar las fichas técnicas, las condiciones reales del sitio y el diseño eléctrico con un profesional.</p></details>
+            <details><summary>¿Puedo cambiar los equipos después de obtener una recomendación?</summary><p>Sí. Puedes revisar los equipos de la vivienda y volver a comprobar una configuración con las cargas que hayas seleccionado.</p></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="final-cta">
+        <div class="wrap">
+          <div class="section-kicker">Tu próxima decisión, con más claridad</div>
+          <h2>Empieza por tu casa. Nosotros te ayudamos a ordenar las opciones.</h2>
+          <p>Dedica unos minutos a definir qué necesitas mantener encendido y explora configuraciones antes de comprometer tu inversión.</p>
+          <a class="button button-primary" href="/app/#/necesidades">Calcular mi sistema solar <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <div class="footer-main">
+          <div class="footer-brand">
+            <a class="brand" href="/" aria-label="Fotovolt Cuba, inicio"><span class="brand-mark" aria-hidden="true">☼</span><span>Fotovolt Cuba<small>Energía para tu hogar</small></span></a>
+            <p>Una forma más clara de explorar sistemas fotovoltaicos para viviendas en Cuba. Compara, revisa y pregunta antes de decidir.</p>
+          </div>
+          <div class="footer-links">
+            <div><strong>Explora</strong><a href="/app/#/necesidades">Calcular mi sistema</a><a href="/app/#/oferta">Comprobar una oferta</a><a href="/app/#/equipos">Catálogo de equipos</a></div>
+            <div><strong>Contacto</strong><a href="/app/#/contacto">Hablar con el instalador</a><a href="#android">Aplicación para Android</a><a href="#preguntas">Preguntas frecuentes</a></div>
+          </div>
+        </div>
+        <div class="footer-bottom"><span>© <span id="year">2026</span> Fotovolt Cuba. Todos los derechos reservados.</span><span>La información de la simulación no sustituye una evaluación técnica in situ.</span></div>
+      </div>
+    </footer>
+    <script>
+      const toggle = document.getElementById('menu-toggle');
+      const nav = document.getElementById('main-nav');
+      toggle?.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+        nav?.classList.toggle('is-open', open);
+      });
+      nav?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+        nav.classList.remove('is-open');
+        toggle?.setAttribute('aria-expanded', 'false');
+      }));
+      const year = document.getElementById('year');
+      if (year) year.textContent = String(new Date().getFullYear());
+    </script>
   </body>
 </html>

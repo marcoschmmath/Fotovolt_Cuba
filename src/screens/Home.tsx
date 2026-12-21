@@ -37,7 +37,9 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   return (
     <div className="stack home">
       <section className="home-simulator" aria-labelledby="home-title">
-        <img className="home-hero__image" src="/images/solar-home-hero.webp" alt="Casa equipada con paneles solares en el techo" />
+        {import.meta.env.MODE !== 'android' && (
+          <img className="home-hero__image" src="/app/images/solar-home-hero.webp" alt="Casa equipada con paneles solares en el techo" />
+        )}
         <div className="home-hero">
           <span className="home-hero__badge">
             <Icon name="bolt" size={17} />
