@@ -8,7 +8,7 @@ import { Button } from '../../ui/components';
 import { InfoTip } from '../../ui/InfoTip';
 import { KitCard } from './KitCard';
 
-export function KitAlternatives({ household, panels, batteries, inverters, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
+export function KitAlternatives({ household, panels, batteries, inverters, powerStations, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
   household: HouseholdProfile;
   main: KitChoice;
   omittedKeys: readonly string[];
@@ -22,7 +22,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
   useEffect(() => {
     setAlternatives(null);
     setShowAll(false);
-    const search = alternativeSearch(household, { panels, batteries, inverters }, systemParams(),
+    const search = alternativeSearch(household, { panels, batteries, inverters, powerStations }, systemParams(),
       { kit, tier }, new Set(omittedKeys), new Set(omittedModelKeys));
     let timer = 0;
     const next = () => {
@@ -34,7 +34,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
     };
     next();
     return () => window.clearTimeout(timer);
-  }, [household, panels, batteries, inverters, kit, tier, omittedKeys, omittedModelKeys]);
+  }, [household, panels, batteries, inverters, powerStations, kit, tier, omittedKeys, omittedModelKeys]);
 
   const visible = alternatives?.slice(0, showAll ? undefined : 2) ?? [];
 
