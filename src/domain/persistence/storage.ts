@@ -1,6 +1,7 @@
 import { limitName } from '../core/names';
 import { estimatedApplianceVoltage } from '../core/applianceVoltage';
 import { isTierId } from '../household/tiers';
+import { isCubanProvince, type CubanProvince } from '../geography/provinces';
 import type {
   Appliance,
   BatterySpec,
@@ -62,6 +63,8 @@ export interface SimulationSnapshot {
 export interface AppState {
   /** Versión del esquema persistido (SCHEMA_VERSION al guardar). */
   version: number;
+  /** Provincia de compra seleccionada: preferencia global, no asociada a un hogar. */
+  province: CubanProvince | null;
   /** Hogares guardados: consumo y hábitos, sin nada de instalación. */
   households: HouseholdProfile[];
   /** Instalaciones propuestas, cada una ligada a un hogar. */
@@ -75,9 +78,9 @@ export interface AppState {
   inverters: InverterSpec[];
 }
 
-const KEY = 'calculadora-solar-cuba:v7';
+const KEY = 'calculadora-solar-cuba:v8';
 /** Versión del esquema. Subir aquí obliga a una migración explícita. */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 /** Únicos pasos de simulación admitidos (M1). */
 export const SUPPORTED_STEPS = [5, 10, 15, 30, 60] as const;
@@ -319,6 +322,7 @@ function migrate(state: Record<string, unknown>): Record<string, unknown> {
     version = 7;
   }
   if (version >= 3 && version < 7) version = 7;
+  if (version === 7) version = 8;
   return { ...state, version };
 }
 
@@ -541,6 +545,7 @@ export function createInitialState(): AppState {
   const catalogs = baseCatalogs();
   return {
     version: SCHEMA_VERSION,
+    province: null,
     households: [],
     installations: [],
     simulations: [],
@@ -573,6 +578,7 @@ export function loadState(): AppState {
     // v3 y anteriores para conservar viviendas, instalaciones y simulaciones.
     const raw =
       localStorage.getItem(KEY) ??
+      localStorage.getItem('calculadora-solar-cuba:v7') ??
       localStorage.getItem('calculadora-solar-cuba:v6') ??
       localStorage.getItem('calculadora-solar-cuba:v5') ??
       localStorage.getItem('calculadora-solar-cuba:v4') ??
@@ -705,6 +711,7 @@ export function loadState(): AppState {
 
   return {
     ...base,
+    province: isCubanProvince(parsed.province) ? parsed.province : null,
     households,
     installations,
     simulations,
@@ -729,6 +736,7 @@ export function saveState(state: AppState): boolean {
       'calculadora-solar-cuba:v4',
       'calculadora-solar-cuba:v5',
       'calculadora-solar-cuba:v6',
+      'calculadora-solar-cuba:v7',
     ]) {
       try {
         localStorage.removeItem(legacyKey);
@@ -747,7 +755,7 @@ export function clearState(): void {
   try {
     // La clave cambia de versión: se limpian también las antiguas para no
     // dejar datos obsoletos que puedan confundir.
-    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4', 'calculadora-solar-cuba:v5', 'calculadora-solar-cuba:v6']) {
+    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4', 'calculadora-solar-cuba:v5', 'calculadora-solar-cuba:v6', 'calculadora-solar-cuba:v7']) {
       try {
         localStorage.removeItem(key);
       } catch {
