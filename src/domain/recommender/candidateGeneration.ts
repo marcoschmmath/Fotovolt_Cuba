@@ -80,7 +80,11 @@ export function createCandidateGenerator(designParams: DesignParams) {
     // Pares ordinarios: cualquier batería suelta con cualquier inversor suelto.
     // Pares integrados: sólo la batería y el inversor que pertenecen a ESA estación.
     // Nunca se introducen las partes internas en el producto cartesiano ordinario.
-    const equipmentPairs = [
+    const equipmentPairs: Array<{
+      battery: BatterySpec;
+      inverter: InverterSpec;
+      powerStation?: PowerStationSpec;
+    }> = [
       ...catalog.inverters.flatMap((inverter) =>
         catalog.batteries.map((battery) => ({ battery, inverter })),
       ),

@@ -217,9 +217,11 @@ function sanitizeInverter(value: unknown): InverterSpec {
  */
 function sanitizePowerStation(value: unknown): PowerStationSpec | null {
   if (!isRecord(value) || !isRecord(value.battery) || !isRecord(value.inverter)) return null;
-  const station = value;
-  const battery = station.battery;
-  const inverter = station.inverter;
+  // isRecord comprueba ambos objetos anidados; explicitamos el tipo de
+  // sus propiedades dinámicas para que el saneamiento siga siendo estricto.
+  const station = value as Record<string, unknown>;
+  const battery = station.battery as Record<string, unknown>;
+  const inverter = station.inverter as Record<string, unknown>;
   const positiveFields = (source: Record<string, unknown>, fields: string[]) =>
     fields.every((field) => typeof source[field] === 'number' &&
       Number.isFinite(source[field]) && (source[field] as number) > 0);
