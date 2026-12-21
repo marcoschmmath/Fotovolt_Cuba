@@ -115,6 +115,7 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
       batteryId: kit.battery.id,
       batteryCount: kit.batteryCount,
       inverterId: kit.inverter.id,
+      ...(kit.powerStation ? { powerStationId: kit.powerStation.id } : {}),
       installationType: 'hybrid',
       params,
       origin: 'user',
