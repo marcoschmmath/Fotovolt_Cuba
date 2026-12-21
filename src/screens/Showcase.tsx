@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { datasheet, offersFor, SHOWCASE, type ShowcaseItem, type ShowcaseKind } from '../domain/catalog/showcase';
+import { availableProvincesForItem, datasheet, offersFor, SHOWCASE, type ShowcaseItem, type ShowcaseKind } from '../domain/catalog/showcase';
+import { provinceName } from '../domain/geography/provinces';
 import { SHOWCASE_FEATURED, SHOWCASE_KITS } from '../domain/catalog/showcaseMerchandising';
 import { Icon } from '../ui/icons';
 import { EquipmentDetail, KitDetail, money } from './showcase/details';
@@ -113,7 +114,9 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
 
 function EquipmentCard({ item, navigate }: { item: ShowcaseItem; navigate: (path: string) => void }) {
   const sheet = datasheet(item);
-  const offer = offersFor(item.id)[0];
+  const offers = offersFor(item.id);
+  const offer = offers[0];
+  const availableIn = availableProvincesForItem(item.id).map(provinceName);
   return <CatalogLink className="showcase__card" to={equipmentPath(item.id)} navigate={navigate}>
     <EquipmentMedia item={item} />
     <div className="showcase__card-copy">
@@ -126,6 +129,9 @@ function EquipmentCard({ item, navigate }: { item: ShowcaseItem; navigate: (path
           ? <span className="showcase__flag">Datos provisionales</span>
           : sheet.missing.length > 0 && <span className="showcase__flag">Ficha incompleta</span>}
       </div>
+      {availableIn.length > 0 && (
+        <small className="showcase__availability">Disponible en {availableIn.join(', ')}</small>
+      )}
       <span className="showcase__card-action">Ver equipo <Icon name="chevron" size={16} /></span>
     </div>
   </CatalogLink>;
