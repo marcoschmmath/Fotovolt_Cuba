@@ -12,7 +12,7 @@ export function CommercialKitCard({ offer, status, tierLabel }: { offer: Commerc
   return (
     <article className="commercial-kit-card" data-commercial-kit-id={offer.id}>
       <div className="commercial-kit-card__mark" aria-hidden="true">
-        <Icon name="package" size={28} />
+        <Icon name="layers" size={28} />
       </div>
       <div className="commercial-kit-card__body">
         <div className="commercial-kit-card__heading">
