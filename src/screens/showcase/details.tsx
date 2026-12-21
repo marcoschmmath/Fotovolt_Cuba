@@ -1,4 +1,5 @@
 import { datasheet, offersFor, type Offer, type ShowcaseItem } from '../../domain/catalog/showcase';
+import { provinceName } from '../../domain/geography/provinces';
 import { kitsForEquipment, SHOWCASE_EXPLANATIONS, SHOWCASE_FEATURED, type ShowcaseKit } from '../../domain/catalog/showcaseMerchandising';
 import { telHref, whatsappHref } from '../../domain/config/installerContact';
 import { learnPath } from '../../domain/learn/topics';
@@ -89,6 +90,9 @@ function EquipmentOffers({ id, name }: { id: string; name: string }) {
         {offers.map((offer) => <li key={`${offer.seller}-${offer.date}-${offer.price}`}>
           <strong>{money(offer)}</strong>
           <span>{offer.seller}{offer.details ? `. ${offer.details}` : ''}</span>
+          {offer.provinces.length > 0 && (
+            <small>Precio válido para {offer.provinces.map(provinceName).join(', ')}</small>
+          )}
           <small>Precio del {day(offer.date)}</small>
           {offer.phone && <span className="link-row">
             <a className="source-link" href={whatsappHref(offer.phone, `Hola, vi en Fotovolt Cuba el precio de ${name}. ¿Sigue disponible?`)} target="_blank" rel="noreferrer">WhatsApp</a>
