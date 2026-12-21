@@ -17,6 +17,7 @@
 
 import type { BatterySpec, DesignParams, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
+import type { CubanProvince } from '../geography/provinces';
 import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
@@ -372,6 +373,7 @@ export function evaluateCommercialKitOffers(
   tier: RecommendationTierId,
   offers: readonly CommercialKit[] = COMMERCIAL_KITS,
   includeAllSelectedAppliances = false,
+  province?: CubanProvince,
 ): CommercialKitEvaluation {
   const profile = includeAllSelectedAppliances ? household : householdForTier(household, tier);
   const empty: CommercialKitEvaluation = { recommendations: [], simulations: 0 };
@@ -385,6 +387,7 @@ export function evaluateCommercialKitOffers(
   let simulations = 0;
 
   for (const offer of offers) {
+    if (!province || !offer.provinces.includes(province)) continue;
     const kit = offer.kit;
     const eligible = eligibleCatalog({
       panels: [kit.panel], batteries: [kit.battery], inverters: [kit.inverter],
@@ -709,6 +712,7 @@ export function createRecommendationSequence(
   tiers: readonly RecommendationTierId[] = TIER_IDS,
   requireBlackout = false,
   options: Pick<RecommendOptions, 'includeAllSelectedAppliances'> = {},
+  province?: CubanProvince,
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
   const generate = createCandidateGenerator(params);
@@ -725,7 +729,7 @@ export function createRecommendationSequence(
         generate,
       );
       const commercial = evaluateCommercialKitOffers(
-        household, params, tier, COMMERCIAL_KITS, Boolean(options.includeAllSelectedAppliances),
+        household, params, tier, COMMERCIAL_KITS, Boolean(options.includeAllSelectedAppliances), province,
       );
       const enriched: Recommendation = {
         ...result,
