@@ -8,6 +8,7 @@ describe('catálogo de kits comerciales', () => {
     for (const offer of COMMERCIAL_KITS) {
       expect(offer.type).toBe('commercial-kit');
       expect(offer.status).toBe('sample');
+      expect(offer.provinces).toEqual([]);
       expect(offer.seller).toContain('prueba');
       expect(offer.kit.panelCount).toBeGreaterThan(0);
       expect(offer.kit.batteryCount).toBeGreaterThan(0);
