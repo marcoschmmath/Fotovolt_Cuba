@@ -1,6 +1,7 @@
 import type { AppState } from '../persistence/storage';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from './demoEquipment';
+import { VERIFIED_POWER_STATIONS } from './powerStations';
 
 /**
  * Prepara el catálogo local con fichas verificadas y equipos sintéticos de
@@ -63,6 +64,11 @@ export function withCatalogEquipment(state: AppState): AppState {
     batteries: merge(state.batteries, [...VERIFIED_BATTERIES, ...DEMO_BATTERIES], (battery) => ({ ...battery })),
     inverters: merge(state.inverters, [...VERIFIED_INVERTERS, ...DEMO_INVERTERS], (inverter) => ({
       ...inverter, mppt: inverter.mppt.map((mppt) => ({ ...mppt })),
+    })),
+    powerStations: merge(state.powerStations, VERIFIED_POWER_STATIONS, (station) => ({
+      ...station,
+      battery: { ...station.battery },
+      inverter: { ...station.inverter, mppt: station.inverter.mppt.map((mppt) => ({ ...mppt })) },
     })),
   };
 }
