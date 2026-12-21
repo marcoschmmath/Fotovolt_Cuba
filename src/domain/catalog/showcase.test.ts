@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { datasheet, offersFor, OFFERS, SHOWCASE, EXTRA_EQUIPMENT } from './showcase';
+import { availableProvincesForItem, datasheet, equipmentIdsWithOffersInProvince, offersFor, OFFERS, SHOWCASE, EXTRA_EQUIPMENT } from './showcase';
 
 describe('catálogo público', () => {
   it('marca lo que falta en una ficha incompleta', () => {
@@ -24,8 +24,28 @@ describe('catálogo público', () => {
   });
 
   it('ordena los precios del más reciente al más antiguo', () => {
-    const base = { equipmentId: 'a', seller: 's', price: 1, currency: 'USD' as const };
+    const base = { equipmentId: 'a', seller: 's', price: 1, currency: 'USD' as const, provinces: [] as Array<'camaguey' | 'santiago-de-cuba'> };
     expect(offersFor('a', [{ ...base, date: '2026-01-01' }, { ...base, date: '2026-02-01' }])[0].date).toBe('2026-02-01');
+  });
+
+
+  it('mantiene un único equipo aunque tenga varias ofertas en una misma provincia', () => {
+    const offers = [
+      { equipmentId: 'panel-a', seller: 'Vendedor A', price: 100, currency: 'USD' as const, date: '2026-12-01', provinces: ['camaguey' as const] },
+      { equipmentId: 'panel-a', seller: 'Vendedor B', price: 120, currency: 'USD' as const, date: '2026-12-02', provinces: ['camaguey' as const, 'santiago-de-cuba' as const] },
+    ];
+    expect(availableProvincesForItem('panel-a', offers)).toEqual(['camaguey', 'santiago-de-cuba']);
+    expect(equipmentIdsWithOffersInProvince('camaguey', offers)).toEqual(new Set(['panel-a']));
+  });
+
+  it('no considera elegible en una provincia un equipo ofrecido únicamente en otra', () => {
+    const offers = [
+      { equipmentId: 'panel-a', seller: 'Vendedor A', price: 100, currency: 'USD' as const, date: '2026-12-01', provinces: ['camaguey' as const] },
+      { equipmentId: 'battery-b', seller: 'Vendedor B', price: 400, currency: 'USD' as const, date: '2026-12-02', provinces: ['santiago-de-cuba' as const] },
+    ];
+    const camaguey = equipmentIdsWithOffersInProvince('camaguey', offers);
+    expect(camaguey.has('panel-a')).toBe(true);
+    expect(camaguey.has('battery-b')).toBe(false);
   });
 
   it('no tiene ids repetidos ni precios de equipos inexistentes', () => {
