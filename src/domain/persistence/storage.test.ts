@@ -13,6 +13,7 @@ const KEY_V4 = 'calculadora-solar-cuba:v4';
 const KEY_V5 = 'calculadora-solar-cuba:v5';
 const KEY_V6 = 'calculadora-solar-cuba:v6';
 const KEY_V7 = 'calculadora-solar-cuba:v7';
+const KEY_V8 = 'calculadora-solar-cuba:v8';
 const KEY_V1 = 'calculadora-solar-cuba:v1';
 
 class MemoryStorage implements Storage {
@@ -306,10 +307,32 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect('commercial' in state).toBe(false);
 
     saveState(state);
-    const saved = JSON.parse(storage.getItem(KEY_V7) as string);
-    expect(saved.version).toBe(7);
+    const saved = JSON.parse(storage.getItem(KEY_V8) as string);
+    expect(saved.version).toBe(8);
     expect('commercial' in saved).toBe(false);
     expect(storage.getItem(KEY_V3)).toBeNull();
+  });
+
+
+  it('migra v7 a v8 sin inventar provincia y conserva los hogares', () => {
+    storage.setItem(KEY_V7, JSON.stringify({
+      version: 7,
+      households: [{ id: 'h-v7', name: 'Casa v7', appliances: [] }],
+      installations: [],
+      panels: [],
+      batteries: [],
+      inverters: [],
+    }));
+    const state = loadState();
+    expect(state.version).toBe(8);
+    expect(state.province).toBeNull();
+    expect(state.households[0].id).toBe('h-v7');
+  });
+
+  it('guarda y recupera la provincia como preferencia global', () => {
+    const state = { ...createInitialState(), province: 'camaguey' as const };
+    expect(saveState(state)).toBe(true);
+    expect(loadState().province).toBe('camaguey');
   });
 
   it('guarda con la versión actual y tolera la cuota agotada', () => {
@@ -317,7 +340,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
     expect(saveState(createInitialState())).toBe(true);
-    expect(JSON.parse(storage.getItem(KEY_V7) as string).version).toBe(7);
+    expect(JSON.parse(storage.getItem(KEY_V8) as string).version).toBe(8);
   });
 
   it('no rompe con JSON inválido', () => {
