@@ -771,6 +771,50 @@ describe('filtro provincial de equipos recomendables', () => {
     expect(inProvince('artemisa').powerStations).toEqual([]);
   });
 
+  it('mantiene una recomendación mínima cuando la persona sólo necesita la nevera', () => {
+    const baseHouse = createQuickHouseholdProfile('essential');
+    const fridge = baseHouse.appliances.filter((item) => item.name === 'Nevera');
+    expect(fridge).toHaveLength(1);
+    const fridgeOnly: HouseholdProfile = {
+      ...baseHouse,
+      appliances: fridge,
+      night: { essentialIds: [fridge[0].id] },
+    };
+    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-us')!;
+    const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
+    const result = recommend(fridgeOnly, {
+      panels: [panel],
+      batteries: [],
+      inverters: [],
+      powerStations: [station],
+    }, params, 'essential');
+
+    expect(result.kit?.powerStation?.id).toBe(station.id);
+    expect(result.kit?.panelCount).toBe(1);
+    expect(result.kit?.status).toBe('partial');
+  });
+
+  it('permite el perfil esencial completo con una estación de 2,56 kWh y dos paneles compatibles', () => {
+    const station = POWER_STATIONS.find((item) => item.id === 'bluetti-apex-200-us')!;
+    const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
+    const essentialHouse = createQuickHouseholdProfile('essential');
+    const energy = householdEnergySummary(essentialHouse, params);
+    const pack = batteryPack(station.battery, 1, params);
+    const usefulAcKwh = pack.usableKwh * pack.dischargeEff * station.inverter.efficiency;
+
+    expect(usefulAcKwh).toBeGreaterThan(energy.nightKwh);
+    const result = recommend(essentialHouse, {
+      panels: [panel],
+      batteries: [],
+      inverters: [],
+      powerStations: [station],
+    }, params, 'essential');
+
+    expect(result.kit?.powerStation?.id).toBe(station.id);
+    expect(result.kit?.panelCount).toBe(2);
+    expect(result.kit?.status).toBe('partial');
+  });
+
   it('no deja vacío el nivel esencial habitual en La Habana cuando hay ofertas QA de equipos convencionales', () => {
     const allowed = equipmentIdsWithOffersInProvince('la-habana');
     const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');

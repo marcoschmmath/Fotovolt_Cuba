@@ -21,6 +21,27 @@ Fuentes:
 - DELTA 2: manual oficial de EcoFlow enlazado en `sourceUrl` de su ficha.
 - DELTA 2 Max: página oficial de EcoFlow US enlazada en `sourceUrl`; el manual regional documenta las dos entradas MPPT de 500 W.
 
+## Estaciones de mayor capacidad añadidas para pruebas
+
+Se añadieron cuatro modelos para probar la recomendación de estaciones con mayor reserva. Los valores publicados se separan de los parámetros internos que todavía no están documentados completamente:
+
+| Modelo | Capacidad publicada | Salida AC publicada | Entrada solar publicada |
+|---|---:|---:|---:|
+| BLUETTI Apex 200 | 2,56 kWh LiFePO₄ | 3.200 W continuos en solitario; hasta 3.600 W bajo condiciones compatibles | 2.000 W, 60–280 V/16 A + 1.000 W, 12–60 V/25 A |
+| EcoFlow DELTA 3 Ultra Plus | 3,072 kWh, 51,2 V/60 Ah LFP | 3.600 W; pico 7.200 W | 2 × 800 W, 11–60 V/18 A |
+| Anker SOLIX F3000 | 3,072 kWh, 51,2 V/60 Ah LFP | 3.600 W; pico 7.200 W | 1.600 W, 11–165 V/17 A + 800 W, 11–60 V/17 A |
+| Dabbsson 3000L | 3,072 kWh LiFePO₄ semisólida | 3.000 W; Power Boost 3.600 W; pico 6.000 W | 1.200 W, 12–60 V/25 A |
+
+**Advertencias de datos:** capacidad y potencia de salida proceden de páginas/manuales de los fabricantes. En BLUETTI no se publica en la ficha consultada el bus interno ni la duración de una sobrecarga; en los otros modelos tampoco está completa toda la información de BMS, DoD y eficiencia. Los campos usados para que el recomendador pueda hacer una simulación —tensión interna cuando falta, corrientes de BMS, DoD y eficiencias— están marcados como proxies y hacen que la recomendación sea **parcial**, nunca equivalente a una ficha técnica verificada. En DELTA 3 Ultra Plus, F3000 y 3000L la duración del pico tampoco se ha inferido.
+
+La BLUETTI Apex 200 es el escalón más cercano por capacidad respecto a la DELTA 2 Max, pero deja un margen nocturno limitado para el perfil rápido completo. Las estaciones de 3,072 kWh aportan más reserva. Una recomendación sólo se conserva si una unidad cubre la reserva nocturna, la potencia de las cargas, la configuración MPPT y la simulación temporal. Para una vivienda que sólo respalda la nevera, el recomendador puede utilizar una estación menor si supera esas comprobaciones: no debe forzar una estación de 3 kWh por pertenecer al nivel «Lo esencial».
+
+Fuentes oficiales consultadas:
+- BLUETTI Apex 200: https://www.bluettipower.com/products/apex-200-expandable-power-station (la página indica que pedidos desde el 14-12-2026 se envían desde principios de marzo de 2027).
+- EcoFlow DELTA 3 Ultra Plus: https://manuals.ecoflow.com/product/delta-3-ultra-plus?lang=en_US
+- Anker SOLIX F3000: https://www.ankersolix.com/products/f3000
+- Dabbsson 3000L: https://www.dabbsson.com/products/3000l-portable-power-station
+
 ## Disponibilidad provincial de prueba
 
 Para comprobar el filtro se han asignado ofertas de prueba a **La Habana** para la mayoría de paneles, baterías y para las dos estaciones EcoFlow. Se añadió un panel QA sintético de 500 W y baja corriente para comprobar las dos entradas de 500 W / 15 A de la DELTA 2 Max; el comprobador rechaza correctamente los paneles reales actuales cuyo Isc con margen excede esos 15 A. Los anuncios existentes también se dejan visibles allí como asignación QA. Estas entradas se marcan «Disponibilidad de prueba», no tienen existencias ni precio inferidos cuando no se publicó precio, y no representan stock confirmado.

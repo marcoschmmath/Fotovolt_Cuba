@@ -414,7 +414,7 @@ export default function App() {
         {isHome && <Home navigate={navigate} />}
         {!isHome && (
           <ScreenBoundary key={route.path}>
-            {route.path === '/hogar' && <HouseholdWizard key={route.id ?? 'nueva'} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
+            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.perfil ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} quickProfileId={route.perfil ?? undefined} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}

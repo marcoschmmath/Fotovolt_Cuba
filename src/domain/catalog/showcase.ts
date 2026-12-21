@@ -398,6 +398,8 @@ export const OFFERS: Offer[] = [
     'ver-panel-trina-500', 'ver-panel-ja-550', 'ver-panel-ja-420', 'demo-panel-500-ecoflow',
     'ver-batt-must-5', 'ver-batt-eg4-5', 'ver-batt-fortress-5',
     'ecoflow-delta-2-us', 'ecoflow-delta-2-max-us',
+    'bluetti-apex-200-us', 'ecoflow-delta-3-ultra-plus-us',
+    'anker-solix-f3000-us', 'dabbsson-3000l-us',
   ].map((equipmentId) => offer(equipmentId, undefined, {
     seller: 'Registro QA · sin precio publicado',
     date: '2026-12-21',

@@ -73,6 +73,14 @@ export function NeedsWizard({ navigate, initialProfile }: { navigate: (path: str
         <Button full disabled={!state.province} onClick={() => navigate(`/recomendar?perfil=${selected}`)} icon="chevron" trailing>
           Ver kits recomendados
         </Button>
+        <button
+          type="button"
+          className="linkish"
+          disabled={!state.province}
+          onClick={() => navigate(`/hogar?perfil=${selected}`)}
+        >
+          Personalizar los equipos (por ejemplo, solo la nevera)
+        </button>
       </div>
     </div>
   );

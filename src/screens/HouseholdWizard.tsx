@@ -9,6 +9,7 @@ import { householdEnergySummary } from '../domain/calculator/loads';
 import type { HouseholdProfile } from '../domain/household/types';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
 import { DEFAULT_COOKING, defaultCookingActivities } from '../domain/household/types';
+import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { uid } from '../domain/persistence/storage';
 import { formatHour } from '../ui/charts';
@@ -32,18 +33,25 @@ export function HouseholdWizard({
   navigate,
   householdId,
   initialStep,
+  quickProfileId,
 }: {
   navigate: (path: string) => void;
   householdId?: string;
   initialStep?: number;
+  quickProfileId?: string;
 }) {
   const { state, patch } = useApp();
   // Se fija al entrar: el autoguardado crea el registro y no debe convertir
   // una casa nueva en «edición» a mitad del recorrido.
   const [existing] = useState(() => (householdId ? state.households.find((h) => h.id === householdId) ?? null : null));
+  const [quickProfile] = useState<QuickProfileId | null>(() =>
+    quickProfileId && ['essential', 'comfort', 'whole'].includes(quickProfileId)
+      ? quickProfileId as QuickProfileId
+      : null,
+  );
   const [draft, setDraft] = useState<HouseholdProfile>(
     () =>
-      existing ?? {
+      existing ?? (quickProfile ? createQuickHouseholdProfile(quickProfile) : {
         id: uid('hogar'),
         name: 'Mi vivienda',
         appliances: defaultHouseholdAppliances(),
@@ -52,7 +60,7 @@ export function HouseholdWizard({
         night: { essentialIds: [] },
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      },
+      }),
   );
   const [step, setStep] = useState(() => Math.min(Math.max(initialStep ?? 1, 1), LABELS.length));
   const [saved, setSaved] = useState('');
@@ -96,6 +104,14 @@ export function HouseholdWizard({
     window.scrollTo?.({ top: 0 });
   }
 
+  function finishQuickCustomization() {
+    if (!quickProfile) return;
+    const record = persist(draft);
+    navigate(`/recomendar?hogar=${encodeURIComponent(record.id)}&perfil=${quickProfile}`);
+  }
+
+  const isQuickCustomization = !existing && quickProfile !== null;
+
   const hasSystem = state.installations.some((i) => i.householdProfileId === draft.id);
 
   function finish() {
@@ -132,7 +148,8 @@ export function HouseholdWizard({
             })
           }
           startOpen={!existing}
-          onNext={() => goTo(2)}
+          onNext={() => isQuickCustomization ? finishQuickCustomization() : goTo(2)}
+          nextLabel={isQuickCustomization ? 'Ver kits para estos equipos' : undefined}
           onLearn={learn}
         />
       )}

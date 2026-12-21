@@ -502,6 +502,12 @@ export function StepAppliances({
         </ScreenHeading>
       )}
 
+      {!simpleMode && (
+        <p className="field__hint">
+          Los equipos preseleccionados son sólo un ejemplo. Desmarca lo que no quieras respaldar; puedes dejar únicamente la nevera para buscar un sistema más económico.
+        </p>
+      )}
+
       <div className="household-equipment">
         {simpleMode ? <>{mine}{picker}</> : startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
       </div>
