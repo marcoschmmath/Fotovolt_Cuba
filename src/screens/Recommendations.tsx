@@ -380,7 +380,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
               </section>
             )}
             {main && complete && (
-              <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
+              <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters}
                 main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
             )}
             {otherLevels.length > 0 && (
