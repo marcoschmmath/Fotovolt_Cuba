@@ -136,7 +136,7 @@ describe('catálogo público', () => {
         gridChargerA: 10,
         gridChargerW: 500,
         maxDischargeA: 40,
-        acVoltages: [110, 220],
+        acVoltages: [110, 220] as Array<110 | 220>,
       },
     };
     const sheet = datasheet(station);
