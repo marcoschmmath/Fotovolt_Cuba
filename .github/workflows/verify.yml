@@ -109,6 +109,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Ensure release tag is already merged to master
+        run: |
+          git fetch origin master --prune
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master || {
+            echo "Refusing to publish: this tag does not point to a commit already merged into master."
+            exit 1
+          }
+
       - name: Set up Node for Capacitor CLI
         uses: actions/setup-node@v6
         with:
