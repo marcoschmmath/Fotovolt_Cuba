@@ -128,8 +128,12 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           <p>Detuvimos la simulación porque hay límites eléctricos que no se cumplen. Corrige los equipos indicados antes de evaluar el rendimiento energético.</p>
           <div className="result-blocked__kit">
             <strong>{system.panelCount} × {panel.brand} {panel.model}</strong>
-            <span>{system.batteryCount} × {battery.brand} {battery.model}</span>
-            <span>{inverter.brand} {inverter.model}</span>
+            {active.powerStation
+              ? <span>{active.powerStation.brand} {active.powerStation.model} · batería e inversor integrados</span>
+              : <>
+                  <span>{system.batteryCount} × {battery.brand} {battery.model}</span>
+                  <span>{inverter.brand} {inverter.model}</span>
+                </>}
           </div>
         </section>
 
@@ -252,7 +256,9 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
     outcome: row.evaluation.behaviors[behavior],
     panels: row.system.panelCount,
     panelW: state.panels.find((p) => p.id === row.system.panelId)?.powerW ?? 0,
-    kwh: (state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh ?? 0) * row.system.batteryCount,
+    kwh: ((row.system.powerStationId
+      ? state.powerStations.find((station) => station.id === row.system.powerStationId)?.battery.nominalKwh
+      : state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh) ?? 0) * row.system.batteryCount,
   }));
 
   const verdict = systemVerdict(outcome, technicalCheck?.status ?? 'partial');
@@ -320,7 +326,9 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
         <div className="result-overview__kit">
           <span className="result-overview__kit-label">Sistema evaluado</span>
           <strong>{system.panelCount} × {panel.powerW} W de paneles</strong>
-          <span>{system.batteryCount} × {battery.nominalKwh} kWh de batería · inversor de {fmtW(inverter.ratedW)}</span>
+          <span>{active.powerStation
+              ? `${active.powerStation.brand} ${active.powerStation.model} · ${fmtKwh(battery.nominalKwh)} integrados · salida ${fmtW(inverter.ratedW)}`
+              : `${system.batteryCount} × ${battery.nominalKwh} kWh de batería · inversor de ${fmtW(inverter.ratedW)}`}</span>
         </div>
 
         <dl className="figures result-flow__summary-metrics">
