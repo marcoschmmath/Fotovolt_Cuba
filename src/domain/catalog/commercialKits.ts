@@ -52,6 +52,7 @@ export const COMMERCIAL_KITS: CommercialKit[] = [
     name: 'Kit comercial de respaldo 10 kW',
     seller: 'Vendedor de ejemplo · Oferta de prueba',
     status: 'sample',
+    provinces: [],
     description: 'Paquete cerrado de demostración: 1 inversor, 2 baterías y 10 paneles.',
     kit: {
       inverter: inverter('ver-inv-srne-10'),
