@@ -371,10 +371,12 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   }
 
   function chooseBattery(item: BatterySpec) {
-    setCatalogSelection((current) => ({ ...current, batteries: item.id }));
+    setEquipmentMode('separate');
+    setCatalogSelection((current) => ({ ...current, batteries: item.id, powerStations: '' }));
     setManualModes((current) => ({ ...current, batteries: false }));
     setForm((current) => ({
       ...current,
+      powerStationId: undefined,
       batteryBrand: item.brand, batteryModel: item.model, batteryChemistry: item.chemistry,
       batteryIsDemo: item.isDemo, batteryNote: item.note, batterySourceUrl: item.sourceUrl,
       batteryKwhEach: item.nominalKwh, batteryV: item.nominalV, batteryCapacityAh: item.capacityAh,
@@ -388,10 +390,12 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
 
   function chooseInverter(item: InverterSpec) {
     const firstMppt = item.mppt[0];
-    setCatalogSelection((current) => ({ ...current, inverters: item.id }));
+    setEquipmentMode('separate');
+    setCatalogSelection((current) => ({ ...current, inverters: item.id, powerStations: '' }));
     setManualModes((current) => ({ ...current, inverters: false }));
     setForm((current) => ({
       ...current,
+      powerStationId: undefined,
       inverterBrand: item.brand, inverterModel: item.model,
       inverterIsDemo: item.isDemo, inverterNote: item.note, inverterSourceUrl: item.sourceUrl,
       inverterRatedW: item.ratedW, inverterSurgeW: item.surgeW, inverterSurgeSeconds: item.surgeSeconds,
@@ -411,7 +415,78 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     setSavedId(null);
   }
 
+  function choosePowerStation(item: PowerStationSpec) {
+    const battery = item.battery;
+    const inverter = item.inverter;
+    const firstMppt = inverter.mppt[0];
+    setEquipmentMode('station');
+    setCatalogSelection((current) => ({
+      ...current,
+      powerStations: item.id,
+      batteries: '',
+      inverters: '',
+    }));
+    setManualModes((current) => ({ ...current, batteries: false, inverters: false, powerStations: false }));
+    setForm((current) => ({
+      ...current,
+      powerStationId: item.id,
+      batteryCount: 1,
+      batteryBrand: item.brand,
+      batteryModel: item.model,
+      batteryChemistry: battery.chemistry,
+      batteryIsDemo: item.isDemo,
+      batteryNote: item.note,
+      batterySourceUrl: item.sourceUrl,
+      batteryKwhEach: battery.nominalKwh,
+      batteryV: battery.nominalV,
+      batteryCapacityAh: battery.capacityAh,
+      batteryMaxDischargeW: battery.maxDischargeW,
+      batteryMaxDischargeA: battery.maxDischargeA,
+      batteryMaxChargeW: battery.maxChargeW,
+      batteryDod: battery.dod,
+      batteryChargeEff: battery.chargeEff,
+      batteryDischargeEff: battery.dischargeEff,
+      inverterBrand: item.brand,
+      inverterModel: item.model,
+      inverterIsDemo: item.isDemo,
+      inverterNote: item.note,
+      inverterSourceUrl: item.sourceUrl,
+      inverterRatedW: inverter.ratedW,
+      inverterSurgeW: inverter.surgeW,
+      inverterSurgeSeconds: inverter.surgeSeconds,
+      inverterMaxPvInputW: inverter.maxPvInputW,
+      inverterMaxPvVoltageV: inverter.maxPvVoltageV,
+      inverterEfficiency: inverter.efficiency,
+      inverterMaxChargeA: inverter.maxChargeA,
+      inverterMaxPvChargeA: inverter.maxPvChargeA,
+      inverterGridChargerA: inverter.gridChargerA,
+      inverterMaxDischargeA: inverter.maxDischargeA,
+      inverterBatteryVoltageV: inverter.batteryVoltageV,
+      inverterAcVoltage: inverter.acVoltages.length === 2
+        ? 'both'
+        : inverter.acVoltages[0] ?? 0,
+      inverterGridChargerW: inverter.gridChargerW ?? 0,
+      inverterMppt: inverter.mppt.map((row) => ({ ...row })),
+      mpptMaxV: firstMppt?.maxVoltageV ?? 0,
+      mpptMinV: firstMppt?.minVoltageV ?? 0,
+      mpptMaxA: firstMppt?.maxCurrentA ?? 0,
+      mpptMaxW: firstMppt?.maxPowerW ?? 0,
+    }));
+    setRun(false);
+    setSavedId(null);
+  }
+
+  function useSeparateEquipment() {
+    setEquipmentMode('separate');
+    setCatalogSelection((current) => ({ ...current, powerStations: '' }));
+    setForm((current) => ({ ...current, powerStationId: undefined }));
+    setRun(false);
+    setSavedId(null);
+  }
+
   function useManual(kind: OfferCatalogKind) {
+    if (kind === 'powerStations') return;
+    if (kind === 'inverters' || kind === 'batteries') useSeparateEquipment();
     setCatalogSelection((current) => ({ ...current, [kind]: '' }));
     setManualModes((current) => ({ ...current, [kind]: true }));
     setForm((current) => {
