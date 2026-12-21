@@ -91,10 +91,3 @@
   line-height: 1.16;
   letter-spacing: -.025em;
 }
-.mobile-drawer__province {
-  margin: .25rem .9rem .9rem;
-  padding: .8rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-}
