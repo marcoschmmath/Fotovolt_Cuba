@@ -56,7 +56,7 @@ El workflow realiza estas operaciones al recibir una etiqueta de versión `v*`:
 
 El número de versión visible se toma de la etiqueta (por ejemplo, `v1.0.0`) y el `versionCode` aumenta usando el número de ejecución de GitHub Actions.
 
-**Publica una versión solamente después de fusionar a ``master` los cambios que deseas distribuir.** Desde una copia local actualizada de `master`, crea y sube una etiqueta nueva:
+**Publica una versión solamente después de fusionar a `master` los cambios que deseas distribuir.** Desde una copia local actualizada de `master`, crea y sube una etiqueta nueva:
 
 ```bash
 git switch master
