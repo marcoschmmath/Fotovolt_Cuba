@@ -413,8 +413,10 @@ export function evaluateCommercialKitOffers(
       panels: [kit.panel], batteries: [kit.battery], inverters: [kit.inverter],
       powerStations: kit.powerStation ? [kit.powerStation] : [],
     });
-    if (!eligible.panels.length || !eligible.batteries.length || !eligible.inverters.length ||
-        (kit.powerStation && !eligible.powerStations?.length)) continue;
+    if (!eligible.panels.length ||
+        (kit.powerStation
+          ? !eligible.powerStations?.some((station) => station.id === kit.powerStation?.id)
+          : !eligible.batteries.length || !eligible.inverters.length)) continue;
 
     const electrical = checkInverterCompatibility({
       ...kit, ...demand, ...voltageRequirements, params,
@@ -636,7 +638,9 @@ function recommendTier(
   const eligible = eligibleCatalog(catalog);
   // Los niveles describen cobertura, nunca bandas de potencia.
   const tierCatalog = eligible;
-  if (!tierCatalog.panels.length || !tierCatalog.batteries.length || !tierCatalog.inverters.length) {
+  const hasConventionalPair = tierCatalog.batteries.length > 0 && tierCatalog.inverters.length > 0;
+  const hasPowerStations = Boolean(tierCatalog.powerStations?.length);
+  if (!tierCatalog.panels.length || (!hasConventionalPair && !hasPowerStations)) {
     return none('Faltan equipos con datos completos en el catálogo.');
   }
   const priority = createKitSelectionPriority(tierCatalog, params);
@@ -656,7 +660,7 @@ function recommendTier(
   const { check, stats } = createRequirement(profile, params, recommendationRequiresBlackout(tier, options.requireBlackout));
   const balanceCache = new Map<string, BatteryBalanceAssessment>();
   const balanceOf = (kit: Kit) => {
-    const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+    const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
     const cached = balanceCache.get(key);
     if (cached) return cached;
     const assessment = assessBatteryBalance(profile, params, kit);
