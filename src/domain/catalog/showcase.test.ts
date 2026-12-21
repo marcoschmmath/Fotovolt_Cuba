@@ -182,7 +182,7 @@ describe('catálogo público', () => {
     expect(delta2Max.provisionalSpecs).toBe(true);
     expect(datasheet(delta2Max).rows).toContainEqual({ label: 'Entradas MPPT', value: '2' });
     const maxSolar = datasheet(delta2Max).rows.find(({ label }) => label === 'Entrada solar máxima')?.value ?? '';
-    expect(maxSolar.replace(/\\D/g, '')).toBe('1000');
+    expect(maxSolar.replaceAll(',', '').replaceAll(' ', '').replace('W', '')).toBe('1000');
   });
 
 });
