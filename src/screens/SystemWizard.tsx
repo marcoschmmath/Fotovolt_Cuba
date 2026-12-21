@@ -446,7 +446,9 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
             <li><strong>Batería e inversor independientes:</strong> capacidad, tensión, potencia continua y límites MPPT.</li>
             <li><strong>Estación portátil:</strong> es un único equipo; debe declarar batería, salida AC, cargador y controlador solar internos. Los paneles se seleccionan aparte.</li>
           </ul>
-          <p>Voc, Vmp, corrientes, límites MPPT y DoD son opcionales. Si no los conoces, déjalos vacíos: no se inventan y quedan como pendientes.</p>
+          {powerStation
+            ? <p>Para recomendar una estación deben estar declarados los límites exactos de batería, salida AC, cargador y MPPT. No se completan con hipótesis; si falta un dato, la estación queda fuera de las combinaciones verificables.</p>
+            : <p>Voc, Vmp, corrientes, límites MPPT y DoD pueden quedar pendientes en equipos independientes. No se inventan; las comprobaciones que necesiten esos datos se mostrarán como no verificadas.</p>}
           <button type="button" className="linkish" onClick={() => navigate('/catalogo')}>Gestionar mis equipos</button>
         </details>
 
