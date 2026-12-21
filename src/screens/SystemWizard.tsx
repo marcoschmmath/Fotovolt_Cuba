@@ -13,7 +13,7 @@ import { checkBalancedArrayConfiguration } from '../domain/calculator/pv';
 import { learnPath, type LearnTopicId } from '../domain/learn/topics';
 import { uid } from '../domain/persistence/storage';
 import { systemParams, type SystemConfiguration } from '../domain/system/types';
-import type { BatterySpec, DesignParams, InverterSpec, PanelSpec, PowerStationSpec } from '../domain/core/types';
+import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../domain/core/types';
 import { ManualEquipmentForm } from './system/ManualEquipmentForm';
 import {
   Button,
