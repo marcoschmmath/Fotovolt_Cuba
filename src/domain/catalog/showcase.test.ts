@@ -38,6 +38,16 @@ describe('catálogo público', () => {
     expect(equipmentIdsWithOffersInProvince('camaguey', offers)).toEqual(new Set(['panel-a']));
   });
 
+
+  it('admite precios provinciales distintos del mismo vendedor sin crear otro equipo', () => {
+    const offers = [
+      { equipmentId: 'battery-a', seller: 'Vendedor A', price: 400, currency: 'USD' as const, date: '2026-12-01', provinces: ['camaguey' as const] },
+      { equipmentId: 'battery-a', seller: 'Vendedor A', price: 430, currency: 'USD' as const, date: '2026-12-02', provinces: ['la-habana' as const] },
+    ];
+    expect(availableProvincesForItem('battery-a', offers)).toEqual(['la-habana', 'camaguey']);
+    expect(offersFor('battery-a', offers).map((item) => item.price)).toEqual([430, 400]);
+  });
+
   it('no considera elegible en una provincia un equipo ofrecido únicamente en otra', () => {
     const offers = [
       { equipmentId: 'panel-a', seller: 'Vendedor A', price: 100, currency: 'USD' as const, date: '2026-12-01', provinces: ['camaguey' as const] },
