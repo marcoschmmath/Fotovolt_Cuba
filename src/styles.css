@@ -1510,7 +1510,7 @@ img { max-width: 100%; }
 }
 
 .mobile-drawer__province {
-  margin: .25rem .9rem .9rem;
+  margin: 0;
   padding: .8rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
