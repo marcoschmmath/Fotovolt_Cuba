@@ -687,7 +687,7 @@ function recommendTier(
     // Cualquier ficha sintética se presenta como parcial aunque todos sus campos
     // estén completos: valores inventados para prueba nunca equivalen a una
     // verificación de fabricante.
-    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
+    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo);
     const status = hasSyntheticEquipment || powerStatus !== 'verified'
       ? 'partial'
       : technicalStatus;
