@@ -523,7 +523,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
    * oferta guardada reutilizaba los equipos de la primera.
    */
   function saveAsInstallation(): string | null {
-    if (!household) return null;
+    if (!household || (equipmentMode === 'station' && !selectedPowerStation)) return null;
     if (savedId && state.installations.some((i) => i.id === savedId)) return savedId;
     const built = buildOfferSpecs(form);
     const suffix = uid('of');
