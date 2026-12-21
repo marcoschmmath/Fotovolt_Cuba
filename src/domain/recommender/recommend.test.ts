@@ -717,6 +717,57 @@ describe('filtro provincial de equipos recomendables', () => {
     expect(inProvince('artemisa').powerStations).toEqual([]);
   });
 
+  it('diagnóstico temporal de candidatos EcoFlow para el perfil rápido esencial', () => {
+    const allowed = equipmentIdsWithOffersInProvince('la-habana');
+    const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');
+    const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
+      items.filter((item) => allowed.has(item.id)).map((item) =>
+        testOnly.has(item.id) ? { ...item, isDemo: true } : item,
+      );
+    const habanaCatalog = {
+      panels: selected([...DEMO_PANELS, ...VERIFIED_PANELS]),
+      batteries: selected([...DEMO_BATTERIES, ...VERIFIED_BATTERIES]),
+      inverters: selected([...DEMO_INVERTERS, ...VERIFIED_INVERTERS]),
+      powerStations: selected(POWER_STATIONS),
+    };
+    const household = createQuickHouseholdProfile('essential');
+    const energy = householdEnergySummary(household, params);
+    const demand = electricalDemand(household, params);
+    const eligible = eligibleCatalog(habanaCatalog);
+    const diagnostics = eligible.powerStations?.map((station) => ({
+      id: station.id,
+      stationDemo: station.isDemo,
+      batteryDailyUsefulKwh: station.battery.nominalKwh * 0.8 * station.battery.dischargeEff * station.inverter.efficiency,
+      maxUsefulBatteryCount: maxBatteryCountForDailyConsumption(energy.dailyKwh, station.battery, station.inverter.efficiency, params),
+      requiredNightKwh: energy.nightKwh,
+      demand,
+      panels: eligible.panels.map((panel) => {
+        const maxCount = Math.floor(station.inverter.maxPvInputW / panel.powerW);
+        const arrayCounts = Array.from({ length: maxCount }, (_, index) => index + 1)
+          .map((count) => ({ count, check: checkBalancedArrayConfiguration(panel, station.inverter, count, params).status }));
+        const sizing = pvEnergySizing(energy, panel, station.battery, station.inverter, params,
+          createPvDailyYieldEstimator(panel, station.inverter, params));
+        return { panelId: panel.id, maxCount, arrayCounts, sizing };
+      }),
+    }));
+    const candidates = electricalCandidates(household, eligible, params, createKitSelectionPriority(eligible, params));
+    console.info('ECOFLOW_ESSENTIAL_DIAGNOSTIC', JSON.stringify({
+      energy, demand,
+      provinceEquipment: {
+        panels: eligible.panels.map((item) => item.id),
+        batteries: eligible.batteries.map((item) => item.id),
+        inverters: eligible.inverters.map((item) => item.id),
+        stations: eligible.powerStations?.map((item) => ({ id:item.id, demo:item.isDemo, provisional:item.provisionalSpecs })),
+      },
+      stationDiagnostics: diagnostics,
+      candidateCount: candidates.length,
+      stationCandidates: candidates.filter((item) => item.base.powerStation).map((item) => ({
+        station: item.base.powerStation?.id, panel:item.base.panel.id, counts:item.panelCounts,
+        batteryCount:item.base.batteryCount,
+      })),
+    }, null, 2));
+  });
+
   it('no deja vacío el nivel esencial habitual en La Habana cuando hay ofertas QA de equipos convencionales', () => {
     const allowed = equipmentIdsWithOffersInProvince('la-habana');
     const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');
