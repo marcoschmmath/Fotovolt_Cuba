@@ -183,6 +183,29 @@ export interface BatterySpec {
   note?: string;
 }
 
+
+/**
+ * Estación de energía portátil (equipo todo-en-uno).
+ *
+ * La batería y el inversor/MPPT internos se conservan como una pareja cerrada:
+ * el recomendador puede añadir paneles compatibles, pero nunca combinar estos
+ * componentes internos con baterías o inversores externos.
+ */
+export interface PowerStationSpec {
+  id: string;
+  brand: string;
+  model: string;
+  battery: BatterySpec;
+  inverter: InverterSpec;
+  /** Precio de la estación completa; nunca se suma el precio de sus partes internas. */
+  price?: number;
+  currency?: 'USD' | 'CUP';
+  sourceUrl?: string;
+  isDemo?: boolean;
+  isReference?: boolean;
+  note?: string;
+}
+
 /**
  * Parámetros de diseño, todos configurables. Ningún valor se presenta como
  * dato universal exacto: la interfaz los muestra como hipótesis.
