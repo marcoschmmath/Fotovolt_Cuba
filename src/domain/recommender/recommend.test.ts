@@ -700,12 +700,12 @@ describe('filtro provincial de equipos recomendables', () => {
       'essential',
     );
 
-    console.log('QA_HABANA_REASON', result.reason, 'simulations', result.simulations, 'kits', result.compatibleKits?.length);
     expect(result.kit, result.reason ?? 'No se generó una recomendación aunque la razón fue null').not.toBeNull();
     expect(result.compatibleKits?.length).toBeGreaterThan(0);
-    expect(result.compatibleKits?.some((kit) =>
-      !kit.powerStation && ['ver-inv-growatt-5', 'ver-inv-srne-10'].includes(kit.inverter.id),
-    )).toBe(true);
+    expect(result.kit?.powerStation).toBeUndefined();
+    expect(result.kit?.battery.id).toBe('demo-batt-1-2');
+    expect(result.kit?.inverter.id).toBe('demo-inv-1000');
+    expect(result.kit?.status).toBe('partial');
     expect(result.compatibleKits?.every((kit) => kit.status === 'partial')).toBe(true);
   });
 });

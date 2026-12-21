@@ -407,6 +407,18 @@ export const OFFERS: Offer[] = [
   })),
 
 
+  // Componentes compactos del catálogo DEMO: permiten probar viviendas de bajo consumo
+  // sin forzar una batería de 5 kWh para un perfil cuya demanda es mucho menor.
+  ...[
+    'demo-panel-200', 'demo-batt-1-2', 'demo-inv-1000',
+  ].map((equipmentId) => offer(equipmentId, undefined, {
+    seller: 'Registro QA · kit compacto La Habana',
+    date: '2026-12-21',
+    provinces: ['la-habana'],
+    isTestData: true,
+    details: 'Componente sintético de prueba para validar kits pequeños en La Habana. No representa un producto comercial, existencia ni precio.',
+  })),
+
   // Inversores del catálogo técnico para probar kits convencionales en La Habana.
   // Son ofertas QA sin precio: las fichas siguen marcadas DEMO y no representan stock.
   ...[

@@ -60,7 +60,7 @@ describe('catálogo público', () => {
 
   it('no tiene ids repetidos ni precios de equipos inexistentes', () => {
     const ids = SHOWCASE.map((item) => item.id);
-    const internalDemoIds = new Set(['demo-panel-300', 'demo-panel-500-ecoflow', 'demo-batt-2-4', 'demo-inv-1000-enerlab', 'ver-inv-growatt-5', 'ver-inv-srne-10']);
+    const internalDemoIds = new Set(['demo-panel-200', 'demo-panel-300', 'demo-panel-500-ecoflow', 'demo-batt-1-2', 'demo-batt-2-4', 'demo-inv-1000', 'demo-inv-1000-enerlab', 'ver-inv-growatt-5', 'ver-inv-srne-10']);
     expect(new Set(ids).size).toBe(ids.length);
     for (const entry of OFFERS) {
       if (internalDemoIds.has(entry.equipmentId)) continue;
