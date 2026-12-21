@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOfferSpecs, checkOfferEquipmentCompatibility, type OfferEquipmentForm } from './offerReport';
+import { buildOfferSpecs, checkOfferEquipmentCompatibility, offerToSystem, type OfferEquipmentForm } from './offerReport';
 
 const base: OfferEquipmentForm = {
   panelCount: 8, panelW: 500, panelVocV: 40, panelVmppV: 33, panelIscA: 15, panelImppA: 14,
@@ -34,6 +34,22 @@ describe('construcción de equipos desde una oferta', () => {
       brand: 'Deye', model: 'SUN test', surgeSeconds: 5, maxPvVoltageV: 500,
       mppt: [{ maxVoltageV: 425 }, { maxVoltageV: 425 }],
     });
+  });
+
+  it('guarda una estación ofertada como una unidad con bateríaCount uno', () => {
+    const form = { ...base, powerStationId: 'station-offer-1', batteryCount: 4 };
+    const system = offerToSystem(form, 'house-1', 'Oferta estación', {
+      ...({
+        stepMinutes: 15, nightStart: 22, nightEnd: 6, dayStart: 6, dayEnd: 22,
+        hsp: 4.5, systemEfficiency: 0.75, inverterEfficiency: 0.92, safetyFactor: 1.2,
+        autonomyDays: 1, dod: 0.8, batteryChargeEff: 0.95, batteryDischargeEff: 0.95,
+        chargerEfficiency: 0.9, minSoc: 0.2, minAmbientC: 10, ambientC: 25, noct: 45,
+        tempCoeffVoc: -0.003, tempCoeffPmpp: -0.004, tiltFactor: 1, shading: 0,
+        acEer: 10, cyclicCycleMinutes: 30, gridMaxPowerW: 3000,
+      }),
+    } as never);
+    expect(system.powerStationId).toBe('station-offer-1');
+    expect(system.batteryCount).toBe(1);
   });
 
   it('mantiene compatibilidad con borradores antiguos de un solo MPPT', () => {
