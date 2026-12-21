@@ -130,14 +130,18 @@ function newDraft(kind: Kind): Draft {
   const blankFields = Object.fromEntries(FIELDS[kind].map((field) => [field.key, '']));
   const common: Draft = { brand: '', model: '', currency: 'USD', ...blankFields, price: '' };
   if (kind === 'batteries') common.chemistry = '';
-  if (kind === 'inverters') {
+  if (kind === 'inverters' || kind === 'powerStations') {
     common.mppt = [];
     common.acVoltages = [];
+  }
+  if (kind === 'powerStations') {
+    common.chemistry = '';
+    common.sourceUrl = '';
   }
   return common;
 }
 
-function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec): Draft {
+function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec | PowerStationSpec): Draft {
   const editable = (value: number) => value === 0 ? '' : String(value);
   const base: Draft = {
     brand: item.brand,
@@ -159,7 +163,7 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec): Draf
       maxDischargeW: editable(b.maxDischargeW), dod: editable(b.dod),
       chargeEff: editable(b.chargeEff), dischargeEff: editable(b.dischargeEff), chemistry: b.chemistry, price: b.price ?? '',
     });
-  } else {
+  } else if (kind === 'inverters') {
     const i = item as InverterSpec;
     const mppt: MpptRow[] = i.mppt.map((m) => ({
       maxVoltageV: m.maxVoltageV, minVoltageV: m.minVoltageV, maxCurrentA: m.maxCurrentA, maxPowerW: m.maxPowerW,
@@ -172,6 +176,28 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec): Draf
       gridChargerA: editable(i.gridChargerA ?? 0), maxDischargeA: editable(i.maxDischargeA),
       gridChargerW: editable(i.gridChargerW ?? 0),
       mppt, acVoltages: [...i.acVoltages], price: i.price ?? '',
+    });
+  } else {
+    const station = item as PowerStationSpec;
+    const battery = station.battery;
+    const inverter = station.inverter;
+    const mppt: MpptRow[] = inverter.mppt.map((m) => ({
+      maxVoltageV: m.maxVoltageV, minVoltageV: m.minVoltageV, maxCurrentA: m.maxCurrentA, maxPowerW: m.maxPowerW,
+    }));
+    Object.assign(base, {
+      nominalKwh: editable(battery.nominalKwh), nominalV: editable(battery.nominalV),
+      capacityAh: editable(battery.capacityAh), maxChargeW: editable(battery.maxChargeW),
+      maxDischargeW: editable(battery.maxDischargeW), maxDischargeA: editable(battery.maxDischargeA ?? 0),
+      dod: editable(battery.dod), chargeEff: editable(battery.chargeEff), dischargeEff: editable(battery.dischargeEff),
+      chemistry: battery.chemistry,
+      ratedW: editable(inverter.ratedW), surgeW: editable(inverter.surgeW),
+      surgeSeconds: editable(inverter.surgeSeconds), efficiency: editable(inverter.efficiency),
+      maxPvInputW: editable(inverter.maxPvInputW), maxPvVoltageV: editable(inverter.maxPvVoltageV),
+      batteryVoltageV: editable(inverter.batteryVoltageV), maxChargeA: editable(inverter.maxChargeA),
+      maxPvChargeA: editable(inverter.maxPvChargeA ?? 0), maxDischargeA_inverter: editable(inverter.maxDischargeA),
+      gridChargerW: editable(inverter.gridChargerW ?? 0), gridChargerA: editable(inverter.gridChargerA ?? 0),
+      mppt, acVoltages: [...inverter.acVoltages], price: station.price ?? '',
+      sourceUrl: station.sourceUrl ?? '',
     });
   }
   return base;
@@ -191,7 +217,7 @@ function rowNum(row: MpptRow, key: keyof MpptRow, fallback = 0): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpec | InverterSpec {
+function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpec | InverterSpec | PowerStationSpec {
   const num = (key: string) => draftNum(draft, key, 0);
   const priceRaw = String(draft.price ?? '').trim();
   const optionalPrice = priceRaw === '' ? undefined : Number(priceRaw.replace(',', '.'));
@@ -231,16 +257,64 @@ function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpe
     .filter((m) => m.maxVoltageV > 0 || m.minVoltageV > 0 || m.maxCurrentA > 0 || m.maxPowerW > 0);
   const voltages = Array.isArray(draft.acVoltages) ? (draft.acVoltages as number[]) : [];
   const acVoltages = [...new Set(voltages.filter((v) => v === 110 || v === 220))].sort() as Array<110 | 220>;
+  if (kind === 'inverters') {
+    return {
+      ...common,
+      ratedW: num('ratedW'), surgeW: num('surgeW'), surgeSeconds: num('surgeSeconds'), efficiency: num('efficiency'),
+      maxPvInputW: num('maxPvInputW'), maxPvVoltageV: num('maxPvVoltageV'), batteryVoltageV: num('batteryVoltageV'),
+      maxChargeA: num('maxChargeA'), maxPvChargeA: num('maxPvChargeA') || undefined,
+      gridChargerA: num('gridChargerA') || undefined, maxDischargeA: num('maxDischargeA'),
+      gridChargerW: num('gridChargerW'),
+      mppt,
+      acVoltages,
+    } as InverterSpec;
+  }
+  const internalBattery: BatterySpec = {
+    id: `${id}-battery`,
+    brand: common.brand,
+    model: `${common.model} · batería integrada`,
+    nominalKwh: num('nominalKwh'),
+    nominalV: num('nominalV'),
+    capacityAh: num('capacityAh'),
+    maxChargeW: num('maxChargeW'),
+    maxDischargeW: num('maxDischargeW'),
+    maxDischargeA: num('maxDischargeA'),
+    dod: num('dod'),
+    chargeEff: num('chargeEff'),
+    dischargeEff: num('dischargeEff'),
+    chemistry: String(draft.chemistry ?? '').trim(),
+    currency: common.currency,
+    isReference: false,
+    note: common.note,
+  };
+  const internalInverter: InverterSpec = {
+    id: `${id}-inverter`,
+    brand: common.brand,
+    model: `${common.model} · salida AC y MPPT integrados`,
+    ratedW: num('ratedW'),
+    surgeW: num('surgeW'),
+    surgeSeconds: num('surgeSeconds'),
+    efficiency: num('efficiency'),
+    maxPvInputW: num('maxPvInputW'),
+    maxPvVoltageV: num('maxPvVoltageV'),
+    mppt,
+    batteryVoltageV: num('batteryVoltageV'),
+    maxChargeA: num('maxChargeA'),
+    maxPvChargeA: num('maxPvChargeA'),
+    gridChargerA: num('gridChargerA') || undefined,
+    maxDischargeA: num('maxDischargeA_inverter'),
+    gridChargerW: num('gridChargerW') || undefined,
+    acVoltages,
+    currency: common.currency,
+    isReference: false,
+    note: common.note,
+  };
   return {
     ...common,
-    ratedW: num('ratedW'), surgeW: num('surgeW'), surgeSeconds: num('surgeSeconds'), efficiency: num('efficiency'),
-    maxPvInputW: num('maxPvInputW'), maxPvVoltageV: num('maxPvVoltageV'), batteryVoltageV: num('batteryVoltageV'),
-    maxChargeA: num('maxChargeA'), maxPvChargeA: num('maxPvChargeA') || undefined,
-    gridChargerA: num('gridChargerA') || undefined, maxDischargeA: num('maxDischargeA'),
-    gridChargerW: num('gridChargerW'),
-    mppt,
-    acVoltages,
-  } as InverterSpec;
+    battery: internalBattery,
+    inverter: internalInverter,
+    sourceUrl: String(draft.sourceUrl ?? '').trim() || undefined,
+  } as PowerStationSpec;
 }
 
 /**
