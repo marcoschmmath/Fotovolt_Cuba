@@ -2,7 +2,7 @@ import { applianceVoltageRequirements, checkInverterBank, exceedsPvInputPower, m
 import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyConsumption } from '../calculator/battery';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator, type PvDailyYieldEstimator } from '../calculator/pv';
-import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
+import type { BatterySpec, DesignParams, InverterSpec, PanelSpec, PowerStationSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { Kit } from './meets';
 import { pvEnergySizing } from './pvSizing';
@@ -14,6 +14,8 @@ export interface CatalogInput {
   panels: PanelSpec[];
   batteries: BatterySpec[];
   inverters: InverterSpec[];
+  /** Estaciones todo-en-uno; cada una conserva su batería e inversor como pareja inseparable. */
+  powerStations?: PowerStationSpec[];
 }
 
 export interface Candidate {
@@ -72,59 +74,90 @@ export function createCandidateGenerator(designParams: DesignParams) {
   }
 
   return (household: HouseholdProfile, catalog: CatalogInput, priority: (kit: Kit) => number): Candidate[] => {
-    if (!catalog.panels.length || !catalog.batteries.length || !catalog.inverters.length) return [];
+    const powerStations = catalog.powerStations ?? [];
+    if (!catalog.panels.length) return [];
+
+    // Pares ordinarios: cualquier batería suelta con cualquier inversor suelto.
+    // Pares integrados: sólo la batería y el inversor que pertenecen a ESA estación.
+    // Nunca se introducen las partes internas en el producto cartesiano ordinario.
+    const equipmentPairs = [
+      ...catalog.inverters.flatMap((inverter) =>
+        catalog.batteries.map((battery) => ({ battery, inverter })),
+      ),
+      ...powerStations.map((powerStation) => ({
+        battery: powerStation.battery,
+        inverter: powerStation.inverter,
+        powerStation,
+      })),
+    ];
+    if (!equipmentPairs.length) return [];
+
     const demand = electricalDemand(household, params);
     const energy = householdEnergySummary(household, params);
     const voltageRequirements = applianceVoltageRequirements(household.appliances);
     const byPanel: Candidate[][] = catalog.panels.map(() => []);
-    for (const inverter of catalog.inverters) {
-      const banks: { battery: BatterySpec; batteryCount: number }[] = [];
-      for (const battery of catalog.batteries) {
-        // El mínimo energético usa la noche de diseño, cuando no existe
-        // aporte solar directo. Por separado, el límite superior compara la
-        // capacidad útil AC con el CONSUMO TOTAL diario (no sólo el nocturno).
-        const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
-        const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
-        const usableFraction = Math.max(0, 1 - effectiveMinSoc(params, battery));
-        if (!(battery.nominalKwh > 0 && usableFraction > 0 && inverterEfficiency > 0 && dischargeEfficiency > 0)) continue;
-        // HEURÍSTICA DE DIMENSIONAMIENTO: traduce la autonomía nocturna solicitada
-        // en capacidad de batería. No es un límite físico del módulo.
-        const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
-        const energyCount = requiredNightKwh > 0
-          ? Math.ceil(requiredNightKwh / (usableFraction * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
-          : 1;
 
-        // RESTRICCIÓN FÍSICA: la suma de los límites continuos del BMS debe
-        // soportar la descarga DC exigida; checkInverterBank verifica además el inversor.
-        // En fichas antiguas sin corriente continua explícita se conserva un proxy conservador.
-        const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
-        const requiredDcW = requiredAcW > 0
-          ? requiredAcW / (dischargeEfficiency * inverterEfficiency)
-          : 0;
-        const moduleDischargeW = batteryModuleDischargeW(battery);
-        const powerCount = requiredDcW > 0 && moduleDischargeW > 0
-          ? Math.ceil(requiredDcW / moduleDischargeW - 1e-10)
-          : 1;
-        const batteryCount = Math.max(1, energyCount, powerCount);
-        // HEURÍSTICA COMERCIAL: el banco estándar no almacena más energía AC útil
-        // que el consumo de una jornada; no es una incompatibilidad física.
-        const maximumUsefulCount = Math.min(
-          RECOMMENDER_LIMITS.maxBatteries,
-          maxBatteryCountForDailyConsumption(energy.dailyKwh, battery, inverterEfficiency, params),
-        );
+    for (const { battery, inverter, powerStation } of equipmentPairs) {
+      const banks: Array<{ battery: BatterySpec; batteryCount: number; powerStation?: PowerStationSpec }> = [];
+      // El mínimo energético usa la noche de diseño, cuando no existe
+      // aporte solar directo. Por separado, el límite superior compara la
+      // capacidad útil AC con el CONSUMO TOTAL diario (no sólo el nocturno).
+      const inverterEfficiency = inverter.efficiency > 0 ? inverter.efficiency : params.inverterEfficiency;
+      const dischargeEfficiency = battery.dischargeEff > 0 ? battery.dischargeEff : params.batteryDischargeEff;
+      const usableFraction = Math.max(0, 1 - effectiveMinSoc(params, battery));
+      if (!(battery.nominalKwh > 0 && usableFraction > 0 && inverterEfficiency > 0 && dischargeEfficiency > 0)) continue;
+      // HEURÍSTICA DE DIMENSIONAMIENTO: traduce la autonomía nocturna solicitada
+      // en capacidad de batería. No es un límite físico del módulo.
+      const requiredNightKwh = energy.nightKwh * Math.max(0, params.autonomyDays);
+      const energyCount = requiredNightKwh > 0
+        ? Math.ceil(requiredNightKwh / (usableFraction * dischargeEfficiency * inverterEfficiency * battery.nominalKwh) - 1e-10)
+        : 1;
+
+      // RESTRICCIÓN FÍSICA: la suma de los límites continuos del BMS debe
+      // soportar la descarga DC exigida; checkInverterBank verifica además el inversor.
+      // En fichas antiguas sin corriente continua explícita se conserva un proxy conservador.
+      const requiredAcW = (battery.maxDischargeA ?? 0) > 0 ? demand.continuousW : demand.peakW;
+      const requiredDcW = requiredAcW > 0
+        ? requiredAcW / (dischargeEfficiency * inverterEfficiency)
+        : 0;
+      const moduleDischargeW = batteryModuleDischargeW(battery);
+      const powerCount = requiredDcW > 0 && moduleDischargeW > 0
+        ? Math.ceil(requiredDcW / moduleDischargeW - 1e-10)
+        : 1;
+      const batteryCount = Math.max(1, energyCount, powerCount);
+
+      // HEURÍSTICA COMERCIAL: el banco estándar no almacena más energía AC útil
+      // que el consumo de una jornada; no es una incompatibilidad física.
+      const maximumUsefulCount = Math.min(
+        RECOMMENDER_LIMITS.maxBatteries,
+        maxBatteryCountForDailyConsumption(energy.dailyKwh, battery, inverterEfficiency, params),
+      );
+
+      if (powerStation) {
+        // Una estación es una sola unidad: no se añaden baterías externas ni se
+        // separa su inversor. Si sus límites internos no bastan, no es candidata.
+        if (batteryCount !== 1 || maximumUsefulCount < 1) continue;
+        const diagnostics = checkInverterBank({
+          inverter, battery, batteryCount: 1, ...demand, ...voltageRequirements, params,
+        });
+        if (
+          !diagnostics.some(({ level }) => level === 'error') &&
+          meetsRecommendedContinuousReserve(inverter, demand.continuousW)
+        ) banks.push({ battery, batteryCount: 1, powerStation });
+      } else {
         if (batteryCount > maximumUsefulCount) continue;
-
-        // Explorar sólo bancos cuya energía AC útil no supere un día completo
-        // de consumo. El límite no depende de autonomyDays y no es eléctrico:
-        // las ampliaciones se consideran fuera de la recomendación estándar.
+        // Las baterías externas siguen formando bancos estándar de hasta 5 módulos.
         for (let count = batteryCount; count <= maximumUsefulCount; count += 1) {
-          const diagnostics = checkInverterBank({ inverter, battery, batteryCount: count, ...demand, ...voltageRequirements, params });
+          const diagnostics = checkInverterBank({
+            inverter, battery, batteryCount: count, ...demand, ...voltageRequirements, params,
+          });
           if (
             !diagnostics.some(({ level }) => level === 'error') &&
             meetsRecommendedContinuousReserve(inverter, demand.continuousW)
           ) banks.push({ battery, batteryCount: count });
         }
       }
+
       if (!banks.length) continue;
       catalog.panels.forEach((panel, index) => {
         const electricallyValidCounts = validPanelCounts(inverter, panel);
