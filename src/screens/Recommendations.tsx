@@ -6,6 +6,7 @@ import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../domain/househ
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { groupRecommendations, groupTitle, kitKey, kitModelKey } from '../domain/recommender/groups';
 import { createRecommendationSequence, recommendationKits, type Recommendation } from '../domain/recommender/recommend';
+import { equipmentIdsWithOffersInProvince } from '../domain/catalog/showcase';
 import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '../domain/recommender/recommend.worker';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
@@ -28,8 +29,8 @@ export function clearRecommendationCache(): void {
   recommendationCache.clear();
 }
 
-function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, tiers: readonly RecommendationTierId[]): string {
-  return JSON.stringify({ household, catalog, params, tiers });
+function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, tiers: readonly RecommendationTierId[], province: string): string {
+  return JSON.stringify({ household, catalog, params, tiers, province });
 }
 
 function storeRecommendationCache(key: string, results: Recommendation[]): void {
@@ -73,6 +74,16 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const storedHousehold = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
   const household = householdId ? storedHousehold : quickHousehold ?? storedHousehold;
   const { panels, batteries, inverters } = state;
+  const selectedProvince = state.province;
+  const provinceCatalog = useMemo(() => {
+    if (!selectedProvince) return { panels: [], batteries: [], inverters: [] };
+    const eligibleIds = equipmentIdsWithOffersInProvince(selectedProvince);
+    return {
+      panels: panels.filter((item) => eligibleIds.has(item.id)),
+      batteries: batteries.filter((item) => eligibleIds.has(item.id)),
+      inverters: inverters.filter((item) => eligibleIds.has(item.id)),
+    };
+  }, [panels, batteries, inverters, selectedProvince]);
   const requestedTiers = useMemo<readonly RecommendationTierId[]>(
     () => validQuickProfile ? QUICK_PROFILE_TIERS[validQuickProfile] : TIER_IDS,
     [validQuickProfile],
@@ -86,11 +97,11 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   useEffect(() => {
     setResults([]);
     setCalculationError(null);
-    if (!household) return;
+    if (!household || !selectedProvince) return;
 
-    const catalog = { panels, batteries, inverters };
+    const catalog = provinceCatalog;
     const params = systemParams();
-    const cacheKey = recommendationCacheKey(household, catalog, params, requestedTiers);
+    const cacheKey = recommendationCacheKey(household, catalog, params, requestedTiers, selectedProvince);
     const cached = recommendationCache.get(cacheKey);
     if (cached) {
       setResults(cached);
@@ -102,6 +113,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       catalog,
       params,
       tiers: requestedTiers,
+      province: selectedProvince,
     };
 
     let worker: Worker | undefined;
@@ -111,7 +123,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     const runFallback = () => {
       if (fallbackStarted) return;
       fallbackStarted = true;
-      const sequence = createRecommendationSequence(household, catalog, params, requestedTiers);
+      const sequence = createRecommendationSequence(household, catalog, params, requestedTiers, false, {}, selectedProvince);
       const next = () => {
         timer = window.setTimeout(() => {
           const result = sequence.next();
@@ -156,7 +168,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       worker?.terminate();
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [household, panels, batteries, inverters, requestedTiers]);
+  }, [household, provinceCatalog, requestedTiers, selectedProvince]);
 
   // Cada nivel conserva la frontera no dominada por Wp FV, kWh AC útiles de
   // batería, W nominales del inversor y precio comparable. La prioridad sólo ordena.
@@ -212,6 +224,15 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       <p><strong>Alcance.</strong> La búsqueda explora hasta 30 paneles y 5 baterías por combinación. Son límites prácticos, no máximos eléctricos universales. Los precios incompletos o en monedas distintas no se comparan.</p>
     </>
   );
+
+  if (!selectedProvince) {
+    return (
+      <div className="stack kits-screen">
+        <Note level="info">Antes de buscar kits, selecciona la provincia donde necesitas conseguir los equipos.</Note>
+        <Button onClick={() => navigate('/necesidades')}>Seleccionar provincia</Button>
+      </div>
+    );
+  }
 
   if (!household) {
     return (
@@ -418,7 +439,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
               ))}
             </ul>
           ) : (
-            <p className="commercial-kits-section__empty">Ningún kit comercial de ejemplo supera la simulación y los requisitos eléctricos de este nivel.</p>
+            <p className="commercial-kits-section__empty">No hay paquetes de vendedores registrados en esta provincia que superen las comprobaciones de este nivel.</p>
           )}
         </section>
       )}
