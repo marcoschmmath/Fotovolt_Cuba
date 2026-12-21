@@ -585,7 +585,7 @@ function CatalogScreen() {
             </div>
           </div>
           <details className="catalog-optional-details" style={{ marginTop: '.9rem' }}>
-            <summary><strong>Datos técnicos opcionales</strong><span className="field__hint"> Puedes dejarlos vacíos si el vendedor no los facilita.</span></summary>
+            <summary><strong>{kind === 'powerStations' ? 'Límites internos de la estación' : 'Datos técnicos opcionales'}</strong><span className="field__hint"> {kind === 'powerStations' ? 'Necesarios para comprobar los paneles y la salida AC.' : 'Puedes dejarlos vacíos si el vendedor no los facilita.'}</span></summary>
             <div className="field-grid" style={{ marginTop: '.65rem' }}>
               {FIELDS[kind].filter((field) => !field.required).map((field) => (
                 <CatalogNumberField
@@ -598,8 +598,10 @@ function CatalogScreen() {
             </div>
             {(kind === 'inverters' || kind === 'powerStations') && (
               <div style={{ marginTop: '.7rem' }}>
-                <span className="field__label">Datos de las entradas MPPT (opcionales)</span>
-                <p className="field__hint">No configures aquí los strings. Puedes guardar sólo los límites que conozcas; SolarAPP comprobará una distribución automática usando las entradas MPPT que tengan todos sus límites declarados.</p>
+                <span className="field__label">Datos de las entradas MPPT {kind === 'powerStations' ? '(obligatorios)' : '(opcionales)'}</span>
+                <p className="field__hint">{kind === 'powerStations'
+                  ? 'Registra cada entrada MPPT con sus límites exactos de tensión, corriente y potencia. Si falta algún límite, la estación no será candidata.'
+                  : 'No configures aquí los strings. Puedes guardar sólo los límites que conozcas; SolarAPP comprobará una distribución automática usando las entradas MPPT que tengan todos sus límites declarados.'}</p>
                 {(() => {
                   const rows = Array.isArray(editing.mppt) ? (editing.mppt as MpptRow[]) : [];
                   return (
@@ -629,6 +631,7 @@ function CatalogScreen() {
               </select>
             </Field>
             {(kind === 'batteries' || kind === 'powerStations') && <TextField label="Química" value={String(editing.chemistry ?? '')} onChange={(v) => setEditing({ ...editing, chemistry: v })} />}
+            {kind === 'powerStations' && <TextField label="Enlace a la ficha técnica del fabricante" value={String(editing.sourceUrl ?? '')} onChange={(v) => setEditing({ ...editing, sourceUrl: v })} placeholder="https://..." />}
             {(kind === 'inverters' || kind === 'powerStations') && (
               <fieldset style={{ border: 0, padding: 0, margin: '.4rem 0 0' }}>
                 <legend className="field__label">Tensiones de salida AC que admite {kind === 'powerStations' ? '(necesario para recomendar)' : '(opcional)'}</legend>
