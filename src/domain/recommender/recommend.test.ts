@@ -512,6 +512,7 @@ describe('evaluación de kits comerciales cerrados', () => {
       seller: 'Vendedor de prueba',
       status: 'sample',
       description: 'Fixture de test',
+      provinces: ['camaguey'],
       kit,
     });
     const larger = {
@@ -523,12 +524,26 @@ describe('evaluación de kits comerciales cerrados', () => {
     const result = evaluateCommercialKitOffers(
       household, params, 'essential',
       [offer('commercial-base', base!), offer('commercial-dominated', larger)],
+      false,
+      'camaguey',
     );
     expect(result.simulations).toBeGreaterThan(0);
     expect(result.recommendations.length).toBeGreaterThan(0);
     expect(result.recommendations.every(({ tier }) => tier === 'essential')).toBe(true);
     expect(result.recommendations.map(({ offer: item }) => item.id)).toContain('commercial-base');
     expect(result.recommendations.map(({ offer: item }) => item.id)).not.toContain('commercial-dominated');
+  });
+
+
+  it('no recomienda paquetes cerrados sin provincia coincidente', () => {
+    const household = createQuickHouseholdProfile('essential');
+    const base = recommend(household, catalog, params, 'essential').kit!;
+    const offer: CommercialKit = {
+      id: 'commercial-santiago', type: 'commercial-kit', name: 'Oferta Santiago',
+      seller: 'Vendedor de prueba', status: 'sample', description: 'Fixture',
+      provinces: ['santiago-de-cuba'], kit: base,
+    };
+    expect(evaluateCommercialKitOffers(household, params, 'essential', [offer], false, 'camaguey').recommendations).toHaveLength(0);
   });
 
   it('no acepta ofertas con un campo FV eléctricamente incompatible', () => {
@@ -540,10 +555,10 @@ describe('evaluación de kits comerciales cerrados', () => {
     };
     const offer: CommercialKit = {
       id: 'commercial-invalid-pv', type: 'commercial-kit', name: 'Inválido',
-      seller: 'Vendedor de prueba', status: 'sample', description: 'Fixture',
+      seller: 'Vendedor de prueba', status: 'sample', description: 'Fixture', provinces: ['camaguey'],
       kit: invalid,
     };
-    const result = evaluateCommercialKitOffers(household, params, 'essential', [offer]);
+    const result = evaluateCommercialKitOffers(household, params, 'essential', [offer], false, 'camaguey');
     expect(result.recommendations).toHaveLength(0);
     expect(result.simulations).toBe(0);
   });
