@@ -2,7 +2,7 @@ import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
-import type { BatterySpec, InverterSpec, PanelSpec } from '../domain/core/types';
+import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../domain/core/types';
 import { batteryModuleDischargeW } from '../domain/calculator/battery';
 import { CATALOG_SOURCES } from '../domain/catalog/verifiedEquipment';
 import { SPEC_PROMPT } from '../domain/config/prompt';
@@ -10,7 +10,7 @@ import { uid, type AppState } from '../domain/persistence/storage';
 import { Badge, Button, Field, Note, NumberField, Panel, TextField, Toast, useClipboard, fmtKwh, fmtMoney, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
 
-type Kind = 'panels' | 'batteries' | 'inverters';
+type Kind = 'panels' | 'batteries' | 'inverters' | 'powerStations';
 type Draft = Record<string, string | number | MpptRow[] | number[]>;
 
 interface MpptRow { maxVoltageV: number; minVoltageV: number; maxCurrentA: number; maxPowerW: number }
@@ -65,6 +65,30 @@ const FIELDS: Record<Kind, FieldDef[]> = {
     { key: 'maxDischargeA', label: 'Corriente máxima de descarga de batería', unit: 'A', step: 1, min: 0, hint: 'Si no se declara, la simulación no cuenta con descarga desde la batería.' },
     { key: 'gridChargerW', label: 'Potencia de entrada AC del cargador desde red', unit: 'W', step: 100, min: 0, hint: 'Límite de entrada AC opcional; se combina con la corriente DC si ambos datos están disponibles.' },
     { key: 'price', label: 'Precio de referencia', unit: 'USD/CUP', step: 1, min: 0, hint: 'Opcional: precio observado o anunciado.' },
+  ],
+  powerStations: [
+    { key: 'nominalKwh', label: 'Capacidad integrada', unit: 'kWh', step: 0.1, min: 0.1, required: true, hint: 'Capacidad nominal de la batería interna.' },
+    { key: 'nominalV', label: 'Tensión nominal de batería interna', unit: 'V', min: 1, required: true },
+    { key: 'capacityAh', label: 'Capacidad interna', unit: 'Ah', min: 1, required: true },
+    { key: 'maxChargeW', label: 'Potencia máxima de carga de batería', unit: 'W', step: 10, min: 1, required: true },
+    { key: 'maxDischargeW', label: 'Potencia máxima continua del BMS', unit: 'W', step: 10, min: 1, required: true },
+    { key: 'maxDischargeA', label: 'Corriente máxima continua del BMS', unit: 'A', step: 1, min: 1, required: true },
+    { key: 'dod', label: 'Profundidad de descarga (DoD)', step: 0.01, min: 0.05, max: 1, required: true },
+    { key: 'chargeEff', label: 'Eficiencia de carga de batería', step: 0.01, min: 0.5, max: 1, required: true },
+    { key: 'dischargeEff', label: 'Eficiencia de descarga de batería', step: 0.01, min: 0.5, max: 1, required: true },
+    { key: 'ratedW', label: 'Potencia continua de salida AC', unit: 'W', step: 10, min: 1, required: true },
+    { key: 'surgeW', label: 'Potencia pico de salida AC', unit: 'W', step: 10, min: 1, required: true },
+    { key: 'surgeSeconds', label: 'Duración de la potencia pico', unit: 's', min: 0.1, required: true },
+    { key: 'efficiency', label: 'Eficiencia del inversor', step: 0.01, min: 0.5, max: 1, required: true },
+    { key: 'maxPvInputW', label: 'Potencia solar máxima de entrada', unit: 'W', step: 10, min: 1, required: true },
+    { key: 'maxPvVoltageV', label: 'Tensión FV máxima absoluta', unit: 'V', min: 1, required: true },
+    { key: 'batteryVoltageV', label: 'Tensión del bus interno', unit: 'V', min: 1, required: true },
+    { key: 'maxChargeA', label: 'Corriente combinada máxima de carga', unit: 'A', step: 1, min: 1, required: true },
+    { key: 'maxPvChargeA', label: 'Corriente máxima de carga desde paneles', unit: 'A', step: 1, min: 1, required: true },
+    { key: 'maxDischargeA_inverter', label: 'Corriente máxima de descarga del inversor', unit: 'A', step: 1, min: 1, required: true },
+    { key: 'gridChargerW', label: 'Potencia del cargador AC', unit: 'W', step: 10, min: 0, hint: 'Al menos un límite de carga desde red (W o A) debe estar declarado.' },
+    { key: 'gridChargerA', label: 'Corriente del cargador AC', unit: 'A', step: 1, min: 0, hint: 'Al menos un límite de carga desde red (W o A) debe estar declarado.' },
+    { key: 'price', label: 'Precio de la estación completa', unit: 'USD/CUP', step: 1, min: 0, hint: 'No introduzcas aquí los precios separados de su batería ni de su inversor.' },
   ],
 };
 
