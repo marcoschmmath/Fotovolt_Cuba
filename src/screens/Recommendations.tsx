@@ -73,17 +73,18 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   );
   const storedHousehold = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
   const household = householdId ? storedHousehold : quickHousehold ?? storedHousehold;
-  const { panels, batteries, inverters } = state;
+  const { panels, batteries, inverters, powerStations } = state;
   const selectedProvince = state.province;
   const provinceCatalog = useMemo(() => {
-    if (!selectedProvince) return { panels: [], batteries: [], inverters: [] };
+    if (!selectedProvince) return { panels: [], batteries: [], inverters: [], powerStations: [] };
     const eligibleIds = equipmentIdsWithOffersInProvince(selectedProvince);
     return {
       panels: panels.filter((item) => eligibleIds.has(item.id)),
       batteries: batteries.filter((item) => eligibleIds.has(item.id)),
       inverters: inverters.filter((item) => eligibleIds.has(item.id)),
+      powerStations: powerStations.filter((item) => eligibleIds.has(item.id)),
     };
-  }, [panels, batteries, inverters, selectedProvince]);
+  }, [panels, batteries, inverters, powerStations, selectedProvince]);
   const requestedTiers = useMemo<readonly RecommendationTierId[]>(
     () => validQuickProfile ? QUICK_PROFILE_TIERS[validQuickProfile] : TIER_IDS,
     [validQuickProfile],
@@ -249,7 +250,8 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     const existing = state.installations.find((i) =>
       i.householdProfileId === household.id && i.recommendationTier === tier &&
       i.panelId === kit.panel.id && i.panelCount === kit.panelCount &&
-      i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id);
+      i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id &&
+      i.powerStationId === kit.powerStation?.id);
     // Una vez guardada la selección rápida, conservar también el ID de
     // la vivienda para no generar otro perfil al volver desde la comprobación.
     const returnPath = validQuickProfile
@@ -286,6 +288,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           batteryId: kit.battery.id,
           batteryCount: kit.batteryCount,
           inverterId: kit.inverter.id,
+          ...(kit.powerStation ? { powerStationId: kit.powerStation.id } : {}),
           installationType: 'hybrid' as const,
           params: systemParams(),
           origin: 'user' as const,
@@ -380,7 +383,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
               </section>
             )}
             {main && complete && (
-              <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters}
+              <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters} powerStations={provinceCatalog.powerStations}
                 main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
             )}
             {otherLevels.length > 0 && (
