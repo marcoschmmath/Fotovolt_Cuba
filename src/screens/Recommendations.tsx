@@ -224,7 +224,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     <>
       <p><strong>Compatibilidad eléctrica.</strong> Descartamos combinaciones que incumplen tensiones, límites de potencia, sobrecarga o restricciones MPPT declaradas.</p>
       <p><strong>Funcionamiento.</strong> Simulamos las cargas a lo largo del día y los escenarios de disponibilidad de red. La estimación diaria FV es un filtro de dimensionamiento, no sustituye la simulación temporal.</p>
-      <p><strong>Comparación.</strong> Conservamos alternativas no dominadas por potencia FV, energía AC útil de batería, potencia continua del inversor y coste cuando los precios son comparables. La primera tarjeta no tiene por qué ser la más barata.</p>
+      <p><strong>Comparación.</strong> Conservamos alternativas no dominadas dentro de cada tipo de solución. Así una estación de energía puede aparecer junto a kits modulares cuando ambas opciones cumplen, sin obligar a que la estación sea la primera. El precio sólo se compara cuando está disponible en la misma moneda.</p>
       <p><strong>Orden y heurísticas.</strong> La primera opción prioriza menos batería útil y menos potencia FV; después, menos paneles, menor inversor y menos baterías. El banco mínimo se estima con el consumo nocturno y la autonomía solicitada; su tamaño estándar se limita a una jornada de consumo total. El 80 % de carga continua es una reserva recomendada, no un límite físico.</p>
       <p><strong>Dimensionamiento FV.</strong> El mínimo de paneles se estima con HSP y el modelo conservador de producción del simulador; la simulación temporal sigue siendo la comprobación final.</p>
       <p><strong>Alcance.</strong> La búsqueda explora hasta 30 paneles y 5 baterías por combinación. Son límites prácticos, no máximos eléctricos universales. Los precios incompletos o en monedas distintas no se comparan.</p>
@@ -365,48 +365,45 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
 
       {(sameLevelOptions.length > 0 || (main && complete) || otherLevels.length > 0) && (
-        <details className="rec-kit-more" open>
-          <summary><Icon name="layers" size={16} /> Otras recomendaciones</summary>
-          <div className="rec-kit-more__content">
-            {sameLevelOptions.length > 0 && (
-              <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
-                <header className="rec-kit-section__header">
-                  <div className="rec-kit-section__title">
-                    <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
-                    <InfoTip label="Más información sobre estas configuraciones">
-                      <p>Todas cumplen los requisitos. Cada una representa un equilibrio distinto entre potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.</p>
-                    </InfoTip>
-                  </div>
-                </header>
-                <ul className="rec-kit-list">
-                  {sameLevelOptions.map(({ choice }) => (
-                    <li key={kitKey(choice.kit)}>
-                      <KitCard kit={choice.kit} title={titleFor(main!.tiers)} onSelect={() => select(choice)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {main && complete && (
-              <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters} powerStations={provinceCatalog.powerStations}
-                main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
-            )}
-            {otherLevels.length > 0 && (
-              <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
-                <header className="rec-kit-section__header">
-                  <div><h2 id="rec-kit-other-title">{main ? 'Otros niveles de respaldo' : 'Niveles inferiores disponibles'}</h2></div>
-                </header>
-                <ul className="rec-kit-list">
-                  {otherLevels.map(({ tiers, choice }) => (
-                    <li key={kitKey(choice.kit)}>
-                      <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        </details>
+        <>
+          {sameLevelOptions.length > 0 && (
+            <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
+              <header className="rec-kit-section__header">
+                <div className="rec-kit-section__title">
+                  <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
+                  <InfoTip label="Más información sobre estas configuraciones">
+                    <p>Todas cumplen los requisitos. Cada una representa un equilibrio distinto entre potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.</p>
+                  </InfoTip>
+                </div>
+              </header>
+              <ul className="rec-kit-list">
+                {sameLevelOptions.map(({ choice }) => (
+                  <li key={kitKey(choice.kit)}>
+                    <KitCard kit={choice.kit} title={titleFor(main!.tiers)} onSelect={() => select(choice)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {main && complete && (
+            <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters} powerStations={provinceCatalog.powerStations}
+              main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
+          )}
+          {otherLevels.length > 0 && (
+            <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
+              <header className="rec-kit-section__header">
+                <div><h2 id="rec-kit-other-title">{main ? 'Otros niveles de respaldo' : 'Niveles inferiores disponibles'}</h2></div>
+              </header>
+              <ul className="rec-kit-list">
+                {otherLevels.map(({ tiers, choice }) => (
+                  <li key={kitKey(choice.kit)}>
+                    <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
 
       {!main && complete && (

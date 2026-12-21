@@ -43,7 +43,7 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
   const { inverter, battery, batteryCount, panel, panelCount, price, powerStation } = kit;
   const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo || powerStation?.isDemo);
   const productName = powerStation
-    ? 'Estación ' + powerStation.brand + ' ' + powerStation.model
+    ? 'Estación de energía ' + powerStation.brand + ' ' + powerStation.model
     : 'Kit ' + inverter.brand + ' ' + inverter.model;
   const subtitle = shortTierName(title) + ' · ' + (
     demo
@@ -67,18 +67,28 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
 
   return (
     <article
-      className={'rec-kit' + (feature ? ' rec-kit--featured' : '')}
+      className={'rec-kit' + (feature ? ' rec-kit--featured' : '') + (powerStation ? ' rec-kit--power-station' : '')}
       aria-labelledby={heading}
+      data-kit-type={powerStation ? 'power-station' : 'solar-kit'}
       data-kit-key={[panel.id, panelCount, battery.id, batteryCount, inverter.id, powerStation?.id ?? ''].join('|')}
       data-model-key={[panel.id, battery.id, inverter.id, powerStation?.id ?? ''].join('|')}
     >
-      <div className="rec-kit__visual" aria-hidden="true">
-        <Icon name="solar-panel" size={36} className="rec-kit__visual-panel" />
-        <div className="rec-kit__visual-parts">
-          {powerStation
-            ? <Icon name="layers" size={26} />
-            : <><Icon name="battery" size={25} /><Icon name="inverter" size={25} /></>}
-        </div>
+      <div className={'rec-kit__visual' + (powerStation ? ' rec-kit__visual--station' : '')} aria-hidden="true">
+        {powerStation ? (
+          <>
+            <Icon name="power-station" size={39} className="rec-kit__visual-power-station" data-icon="power-station" />
+            <div className="rec-kit__visual-parts">
+              <Icon name="solar-panel" size={19} data-icon="solar-panel" />
+            </div>
+          </>
+        ) : (
+          <>
+            <Icon name="solar-panel" size={36} className="rec-kit__visual-panel" />
+            <div className="rec-kit__visual-parts">
+              <Icon name="battery" size={25} /><Icon name="inverter" size={25} />
+            </div>
+          </>
+        )}
       </div>
 
       <div className="rec-kit__main">

@@ -110,6 +110,43 @@ describe('estaciones de energía portátiles', () => {
       powerStations: [{ ...station, inverter: { ...station.inverter, mppt: [] } }],
     }).powerStations).toEqual([]);
   });
+  it('conserva una estación compatible aunque un kit modular la domine en potencia nominal', () => {
+    const household = house();
+    const base = recommend(household, catalog, params, 'normal').kit!;
+    const station = {
+      id: 'station-visible-alternative',
+      brand: 'Test',
+      model: 'Portable unit',
+      battery: {
+        ...base.battery,
+        id: 'station-visible-battery',
+        nominalKwh: base.battery.nominalKwh * base.batteryCount,
+        capacityAh: base.battery.capacityAh * base.batteryCount,
+        maxChargeW: base.battery.maxChargeW * base.batteryCount,
+        maxDischargeW: base.battery.maxDischargeW * base.batteryCount,
+        maxDischargeA: (base.battery.maxDischargeA ?? 0) * base.batteryCount,
+        isReference: false,
+      },
+      inverter: {
+        ...base.inverter,
+        id: 'station-visible-inverter',
+        ratedW: base.inverter.ratedW + 1000,
+        surgeW: base.inverter.surgeW + 2000,
+        mppt: base.inverter.mppt.map((mppt) => ({ ...mppt })),
+        isReference: false,
+      },
+      isReference: false,
+    };
+    const result = recommend(household, { ...catalog, powerStations: [station] }, params, 'normal');
+    const stationKit = result.compatibleKits?.find((kit) => kit.powerStation?.id === station.id);
+
+    expect(result.kit?.powerStation).toBeUndefined();
+    expect(stationKit).toBeDefined();
+    expect(dominatesKitParetoMetrics(
+      kitParetoMetrics(base, params),
+      kitParetoMetrics(stationKit!, params),
+    )).toBe(true);
+  });
 });
 
 describe('electricalDemand', () => {
@@ -707,5 +744,30 @@ describe('filtro provincial de equipos recomendables', () => {
     expect(result.kit?.inverter.id).toBe('demo-inv-1000');
     expect(result.kit?.status).toBe('partial');
     expect(result.compatibleKits?.every((kit) => kit.status === 'partial')).toBe(true);
+  });
+
+  it('incluye la EcoFlow compatible entre las opciones del perfil rápido «Lo esencial»', () => {
+    const allowed = equipmentIdsWithOffersInProvince('la-habana');
+    const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');
+    const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
+      items.filter((item) => allowed.has(item.id)).map((item) =>
+        testOnly.has(item.id) ? { ...item, isDemo: true } : item,
+      );
+    const habanaCatalog = {
+      panels: selected([...DEMO_PANELS, ...VERIFIED_PANELS]),
+      batteries: selected([...DEMO_BATTERIES, ...VERIFIED_BATTERIES]),
+      inverters: selected([...DEMO_INVERTERS, ...VERIFIED_INVERTERS]),
+      powerStations: selected(POWER_STATIONS),
+    };
+    const result = recommend(
+      createQuickHouseholdProfile('essential'),
+      habanaCatalog,
+      params,
+      'essential',
+    );
+
+    expect(result.compatibleKits?.some((kit) =>
+      kit.powerStation?.id === 'ecoflow-delta-2-max-us',
+    )).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import type { ReactElement, SVGProps } from 'react';
 
 export type IconName =
   | 'home' | 'calculator' | 'layers' | 'catalog' | 'contact' | 'shopping-cart' | 'sun' | 'battery'
-  | 'inverter' | 'house' | 'solar-panel' | 'check-circle' | 'grid' | 'fridge' | 'ac' | 'tv' | 'router' | 'bulb'
+  | 'inverter' | 'power-station' | 'house' | 'solar-panel' | 'check-circle' | 'grid' | 'fridge' | 'ac' | 'tv' | 'router' | 'bulb'
   | 'microwave' | 'stove' | 'rice' | 'pump' | 'fan' | 'washer' | 'plug'
   | 'bolt' | 'clock' | 'shield' | 'check' | 'plus' | 'minus' | 'trash'
   | 'chevron' | 'info' | 'warning' | 'phone' | 'whatsapp' | 'doc' | 'settings'
@@ -20,6 +20,7 @@ const paths: Record<IconName, ReactElement> = {
   'check-circle': <><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.5 2.5 5.5-6" /></>,
   battery: <><rect x="3" y="6.5" width="17" height="11" rx="2.5" /><path d="M20 10v4" /><path d="m10.5 9-2 3.5h3l-1.5 3.5" /></>,
   inverter: <><rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M7.5 8h5m-5 4h9m-9 4h5" /><circle cx="17" cy="8" r="1" /></>,
+  'power-station': <><rect x="3" y="6" width="18" height="15" rx="2.5" /><path d="M9 6V4h6v2" /><rect x="7.5" y="9" width="9" height="4.5" rx="1" /><path d="M9 17h.01M12 17h.01M15 17h.01" /></>,
   house: <><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-5h4v5" /></>,
   grid: <><path d="M4 20V8m5 12V4m6 16V9m5 11V6" /><path d="M2.5 20h19" /></>,
   fridge: <><rect x="6" y="2.5" width="12" height="19" rx="2" /><path d="M6 9h12" /><path d="M9 6v1.5M9 12v3" /></>,

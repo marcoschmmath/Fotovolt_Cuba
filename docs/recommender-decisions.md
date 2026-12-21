@@ -273,6 +273,8 @@ Cada kit se representa mediante cuatro magnitudes que se desean minimizar:
 
 Un kit A domina a B cuando no necesita más capacidad FV, energía útil de batería ni potencia continua nominal y, si ambos costes son comparables, tampoco cuesta más; además debe ser estrictamente mejor en al menos una magnitud. Cuando existe un intercambio real —por ejemplo, menos batería a cambio de un precio mayor— se conservan ambas opciones.
 
+**Diversidad de arquitectura:** la frontera se calcula por separado para kits modulares y estaciones de energía. Una estación compatible no se elimina sólo porque un kit modular la domine en capacidad o potencia nominal, y viceversa. Las opciones de cada arquitectura sí se comparan entre ellas con los mismos criterios físicos y económicos. Así la interfaz puede presentar ambas topologías sin favorecer automáticamente ninguna; la compatibilidad y la simulación temporal siguen siendo obligatorias.
+
 **Reglas para los precios:**
 
 - El precio se calcula por kit, no por catálogo completo: todos los componentes de ese kit deben tener un precio positivo conocido y compartir moneda.
@@ -316,7 +318,7 @@ Son reglas prudentes para orientar kits estándar; no describen límites univers
 
 - maxPanels = 30 y maxBatteries = 5 limitan el espacio de búsqueda estándar. No son límites eléctricos universales del inversor o de la batería.
 - La búsqueda actual considera un inversor por kit. No afirma que los sistemas en paralelo sean físicamente imposibles.
-- La frontera presentada contiene los kits no dominados dentro del catálogo y de esos límites; no garantiza que no exista una solución mejor fuera del catálogo.
+- La frontera presentada contiene las opciones no dominadas dentro de cada arquitectura (modular o estación), del catálogo y de esos límites; no garantiza que no exista una solución mejor fuera del catálogo.
 
 ### Hipótesis algorítmicas
 

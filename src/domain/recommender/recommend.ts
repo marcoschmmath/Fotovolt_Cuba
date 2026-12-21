@@ -82,7 +82,7 @@ export interface Recommendation {
   tier: RecommendationTierId;
   /** Primera opción compatible, conservada por compatibilidad con consumidores existentes. */
   kit: RecommendedKit | null;
-  /** Frontera no dominada por capacidad FV, batería útil, inversor y precio comparable. */
+  /** Frontera no dominada por arquitectura: conserva opciones modulares y estaciones compatibles. */
   compatibleKits?: RecommendedKit[];
   /** Motivo cuando no hay kit. */
   reason: string | null;
@@ -507,13 +507,20 @@ export function isLargerKit(kit: KitSize, floor: KitSize, step: number = MIN_SIZ
 
 
 /**
- * Encuentra la frontera de Pareto de las configuraciones que cumplen.
+ * Encuentra la frontera de Pareto por arquitectura entre las configuraciones que cumplen.
+ * Las estaciones y los kits modulares se conservan como alternativas distintas:
+ * una topología no desaparece sólo porque la otra sea menor en una magnitud.
+ * Dentro de cada arquitectura sí se aplica la dominancia habitual.
  *
  * Para cada combinación de modelos se busca por bisección su menor número
  * de paneles válido. Cualquier cantidad mayor del mismo conjunto de equipos
  * queda dominada. Se conservan ambos kits cuando uno ahorra paneles y el otro
  * baterías (o cuando las cantidades empatan pero los modelos son distintos).
  */
+function sameRecommendationArchitecture(a: Kit, b: Kit): boolean {
+  return Boolean(a.powerStation) === Boolean(b.powerStation);
+}
+
 function bestByCapacity(
   candidates: Candidate[],
   priority: (kit: Kit) => number,
@@ -536,7 +543,8 @@ function bestByCapacity(
     // Poda segura: en esta familia sólo crecen Wp y coste FV al añadir paneles;
     // batería e inversor permanecen iguales. Si ya está dominado el menor panel
     // posible, ningún panel-count mayor puede volver a la frontera.
-    if (frontier.some(({ metrics }) =>
+    if (frontier.some(({ kit: existingKit, metrics }) =>
+      sameRecommendationArchitecture(existingKit, lowerBoundKit) &&
       dominatesKitParetoMetrics(metrics, lowerBoundMetrics),
     )) continue;
 
@@ -555,7 +563,8 @@ function bestByCapacity(
     const metrics = kitParetoMetrics(kit, params);
 
     // Un punto idéntico en capacidad y precio no aporta una alternativa nueva.
-    const equivalentIndex = frontier.findIndex(({ metrics: existing }) =>
+    const equivalentIndex = frontier.findIndex(({ kit: existingKit, metrics: existing }) =>
+      sameRecommendationArchitecture(existingKit, kit) &&
       sameParetoPoint(existing, metrics),
     );
     if (equivalentIndex >= 0) {
@@ -565,12 +574,16 @@ function bestByCapacity(
       frontier.splice(equivalentIndex, 1);
     }
 
-    if (frontier.some(({ metrics: existing }) =>
+    if (frontier.some(({ kit: existingKit, metrics: existing }) =>
+      sameRecommendationArchitecture(existingKit, kit) &&
       dominatesKitParetoMetrics(existing, metrics),
     )) continue;
 
     for (let index = frontier.length - 1; index >= 0; index -= 1) {
-      if (dominatesKitParetoMetrics(metrics, frontier[index].metrics)) {
+      if (
+        sameRecommendationArchitecture(frontier[index].kit, kit) &&
+        dominatesKitParetoMetrics(metrics, frontier[index].metrics)
+      ) {
         frontier.splice(index, 1);
       }
     }

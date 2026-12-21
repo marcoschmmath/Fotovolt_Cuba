@@ -65,6 +65,9 @@
 
 .rec-kit__visual-panel { flex: none; color: var(--primary); }
 .rec-kit__visual-parts { display: flex; align-items: center; gap: .48rem; color: var(--muted); }
+.rec-kit__visual--station { gap: .25rem; }
+.rec-kit__visual-power-station { flex: none; color: var(--primary); }
+.rec-kit__visual--station .rec-kit__visual-parts { gap: 0; }
 
 .rec-kit__main {
   display: grid;
@@ -226,13 +229,11 @@
   line-height: 1.35;
 }
 
-.rec-kit-more,
 .rec-kit-unavailable {
   border: 1px solid var(--border);
   border-radius: 11px;
   background: var(--surface-raised);
 }
-.rec-kit-more > summary,
 .rec-kit-unavailable > summary {
   padding: .7rem .85rem;
   cursor: pointer;
@@ -240,12 +241,6 @@
   font-size: .8rem;
   font-weight: 700;
 }
-.rec-kit-more[open] { padding: 0 .6rem .6rem; }
-.rec-kit-more[open] > summary {
-  margin-inline: -.6rem;
-  border-bottom: 1px solid var(--border);
-}
-.rec-kit-more .rec-kit-section { padding-top: .6rem; }
 .rec-kit-unavailable p {
   margin: 0;
   padding: 0 .85rem .75rem;
@@ -310,4 +305,3 @@
   .rec-loading__track span { width: 100%; opacity: .65; }
 }
 
-.rec-kit-more__content { display: grid; gap: 1rem; margin-top: .75rem; }

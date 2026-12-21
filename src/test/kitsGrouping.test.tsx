@@ -5,6 +5,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { clearRecommendationCache } from '../screens/Recommendations';
 import { AppProvider } from '../app/AppContext';
+import { KitCard } from '../screens/recommendations/KitCard';
+import { POWER_STATIONS } from '../domain/catalog/powerStations';
+import type { RecommendedKit } from '../domain/recommender/recommend';
 import { createInitialState, type AppState } from '../domain/persistence/storage';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../domain/household/types';
 import { appliance } from './fixtures';
@@ -130,7 +133,7 @@ describe('tarjetas de kits recomendados', () => {
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     expect(titles().length).toBeGreaterThanOrEqual(1);
-    expect(titles().every((title) => title.startsWith('Kit '))).toBe(true);
+    expect(titles().every((title) => title.startsWith('Kit ') || title.startsWith('Estación de energía '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
     expect(statuses.some((status) => status?.includes('24 horas sin red'))).toBe(true);
     const feature = host.querySelector('.rec-kit--featured')!;
@@ -357,17 +360,15 @@ describe('tarjetas de kits recomendados', () => {
     expect(window.location.hash).toBe(`#/comprobar?id=${installationId}`);
   }, 45_000);
 
-  it('muestra las recomendaciones adicionales desplegadas y al menos tres kits distintos cuando hay alternativas', async () => {
+  it('muestra las recomendaciones adicionales seguidas, sin un acordeón exterior', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
-    await waitFor(() => {
-      const more = host.querySelector<HTMLDetailsElement>('.rec-kit-more');
-      return Boolean(more?.open && host.querySelectorAll('.rec-kit').length >= 3);
-    }, 45_000);
+    await waitFor(() => host.querySelectorAll('.rec-kit').length >= 3, 45_000);
 
     const cards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
     const keys = cards.map((card) => card.dataset.kitKey);
     expect(new Set(keys).size).toBeGreaterThanOrEqual(3);
-    expect(host.querySelector<HTMLDetailsElement>('.rec-kit-more')?.open).toBe(true);
+    expect(host.querySelector('.rec-kit-more')).toBeNull();
+    expect(host.textContent).not.toContain('Otras recomendaciones');
     expect(host.textContent).toContain('Otros modelos');
   }, 45_000);
 
@@ -388,13 +389,42 @@ describe('tarjetas de kits recomendados', () => {
     expect(host.querySelector('.needs-page')).toBeNull();
   }, 45_000);
 
+  it('presenta una estación con título e icono propios, sin fingir que son piezas sueltas', async () => {
+    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
+    const initial = createInitialState();
+    const kit: RecommendedKit = {
+      panel: initial.panels[0],
+      panelCount: 2,
+      battery: station.battery,
+      batteryCount: 1,
+      inverter: station.inverter,
+      powerStation: station,
+      status: 'partial',
+      equivalentBatteries: [],
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(KitCard, { kit, title: 'Lo esencial', onSelect: () => {} }));
+    });
+
+    const card = host.querySelector<HTMLElement>('.rec-kit--power-station')!;
+    expect(card.dataset.kitType).toBe('power-station');
+    expect(card.querySelector('h3')?.textContent).toContain('Estación de energía EcoFlow');
+    expect(card.querySelector('[data-icon="power-station"]')).not.toBeNull();
+    expect(card.querySelector('[data-icon="solar-panel"]')).not.toBeNull();
+    expect(card.querySelector('[data-icon="battery"]')).toBeNull();
+    expect(card.querySelector('[data-icon="inverter"]')).toBeNull();
+    expect(card.textContent).toContain('Capacidad integrada');
+  });
+
   it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
     const essential = host.querySelector('.rec-kit--featured')!;
     expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
-    expect(essential.textContent).toContain('Inversor');
-    expect(essential.textContent).toContain('Inversores · 1');
+    expect(essential.textContent).toMatch(/Salida AC|Inversores · 1/);
   }, 30_000);
 
   it('el nivel «24 horas sin red» mantiene obligatoria la comprobación al abrir el kit', async () => {
