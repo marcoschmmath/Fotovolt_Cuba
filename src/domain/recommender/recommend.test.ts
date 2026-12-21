@@ -11,10 +11,13 @@ import { DEFAULT_COOKING, cookingActivities, defaultCookingActivities, type Hous
 import { householdForTier } from '../household/tiers';
 import { createInitialState, loadState, saveState } from '../persistence/storage';
 import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
-import { electricalDemand } from '../calculator/loads';
+import { electricalDemand, householdEnergySummary } from '../calculator/loads';
+import { maxBatteryCountForDailyConsumption } from '../calculator/battery';
+import { checkBalancedArrayConfiguration } from '../calculator/pv';
 import { appliance } from '../../test/fixtures';
 import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, eligibleCatalog, evaluateCommercialKitOffers, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
+import { pvEnergySizing } from './pvSizing';
 import { createRequirement, type Kit } from './meets';
 import type { CommercialKit } from '../catalog/commercialKits';
 
