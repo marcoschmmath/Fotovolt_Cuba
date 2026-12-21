@@ -173,7 +173,9 @@ function OfferCatalogPicker({
               </button>
             )) : (
               <p className="field__hint" role="status">
-                No encontramos ese modelo en la biblioteca técnica. Puedes introducirlo manualmente.
+                {kind === 'powerStations'
+                  ? 'No hay estaciones registradas en la biblioteca técnica. Añade una ficha completa desde Catálogo antes de comprobarla.'
+                  : 'No encontramos ese modelo en la biblioteca técnica. Puedes introducirlo manualmente.'}
               </p>
             )}
             {!normalized && matches.length > visible.length && (
@@ -616,7 +618,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
                 onManual={() => useManual('inverters')} onBack={() => useCatalog('inverters')}
               />
             )}
-            {manualModes.inverters && (
+            {equipmentMode === 'separate' && manualModes.inverters && (
               <>
                 <div className="field-grid">
                   <TextField label="Marca del inversor" value={form.inverterBrand ?? ''} onChange={(v) => set('inverterBrand', v)} placeholder="Ej.: Deye" />
@@ -668,8 +670,10 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
 
       {step === 2 && (
         <>
-          <ScreenHeading label="Comprobación de oferta · 2/5" icon="battery" title="¿Qué batería incluye?">
-            Selecciona el modelo y cuántas unidades forman el banco. La tensión debe ser compatible con el inversor elegido.
+          <ScreenHeading label="Comprobación de oferta · 2/5" icon="battery" title={equipmentMode === 'station' ? 'Batería integrada' : '¿Qué batería incluye?'}>
+            {equipmentMode === 'station'
+              ? 'La capacidad forma parte de la estación seleccionada y no se puede reemplazar por módulos externos.'
+              : 'Selecciona el modelo y cuántas unidades forman el banco. La tensión debe ser compatible con el inversor elegido.'}
           </ScreenHeading>
           {equipmentMode === 'station' ? (
             <Panel tone="paper" className="offer-equipment-review">
@@ -685,7 +689,8 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
               )}
             </Panel>
           ) : (
-                      <section className="slot offer-equipment-section">
+            <>
+              <section className="slot offer-equipment-section">
                         <OfferCatalogPicker
                           kind="batteries" items={batteryCatalog} selectedId={catalogSelection.batteries}
                           query={catalogSearch.batteries} manual={manualModes.batteries}
@@ -717,8 +722,9 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
                             </details>
                           </>
                         )}
-                      </section>
-                      {!canContinueBattery && <p className="field__hint" role="status">Selecciona una batería o una estación integrada en el paso anterior.</p>}
+              </section>
+              {!canContinueBattery && <p className="field__hint" role="status">Selecciona una batería o una estación integrada en el paso anterior.</p>}
+            </>
           )}
           <div className="action-bar"><div className="action-bar__buttons">
             <Button variant="quiet" onClick={() => goToStep(1)}>Volver al inversor</Button>
