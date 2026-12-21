@@ -188,13 +188,23 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(nav?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Instalador');
   });
 
-  it('usa el check solo para el perfil seleccionado y reserva la información para InfoTip', async () => {
+  it('exige provincia antes de mostrar los niveles y conserva el check del perfil elegido', async () => {
     await mountApp('#/necesidades');
-    // NeedsWizard se carga con React.lazy; espera a que termine la importación
-    // antes de inspeccionar sus opciones, igual que en los recorridos de UI.
+    // NeedsWizard se carga con React.lazy; espera a que termine la importación.
     await act(async () => {
       await vi.dynamicImportSettled();
     });
+    const continueButton = host.querySelector<HTMLButtonElement>('.needs-page__footer button')!;
+    expect(continueButton.disabled).toBe(true);
+    expect(host.querySelectorAll('.needs-option')).toHaveLength(0);
+
+    const province = host.querySelector<HTMLSelectElement>('#needs-province')!;
+    await act(async () => {
+      province.value = 'camaguey';
+      province.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(continueButton.disabled).toBe(false);
+
     let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
     expect(options).toHaveLength(3);
     expect(options[0].getAttribute('aria-pressed')).toBe('true');
