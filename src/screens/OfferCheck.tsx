@@ -528,8 +528,9 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     const built = buildOfferSpecs(form);
     const suffix = uid('of');
     const panel = { ...built.panel, id: `${built.panel.id}-${suffix}` };
-    const battery = { ...built.battery, id: `${built.battery.id}-${suffix}` };
-    const inverter = { ...built.inverter, id: `${built.inverter.id}-${suffix}` };
+    const powerStation = equipmentMode === 'station' ? selectedPowerStation : null;
+    const battery = powerStation ? powerStation.battery : { ...built.battery, id: `${built.battery.id}-${suffix}` };
+    const inverter = powerStation ? powerStation.inverter : { ...built.inverter, id: `${built.inverter.id}-${suffix}` };
     const now = new Date().toISOString();
     const savedHousehold: HouseholdProfile = {
       ...household,
@@ -550,15 +551,17 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
       id: uid('inst'),
       panelId: panel.id,
       batteryId: battery.id,
+      batteryCount: powerStation ? 1 : Math.max(1, form.batteryCount),
       inverterId: inverter.id,
+      ...(powerStation ? { powerStationId: powerStation.id } : {}),
       createdAt: now,
       updatedAt: now,
     };
     patch((current) => ({
       households: [...current.households, savedHousehold],
       panels: [...current.panels, panel],
-      batteries: [...current.batteries, battery],
-      inverters: [...current.inverters, inverter],
+      batteries: powerStation ? current.batteries : [...current.batteries, battery],
+      inverters: powerStation ? current.inverters : [...current.inverters, inverter],
       installations: [...current.installations, record],
       activeHouseholdId: savedHousehold.id,
       activeInstallationId: record.id,
@@ -771,7 +774,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
           </section>
           {!canContinuePanel && <p className="field__hint" role="status">Selecciona un panel o introduce su potencia nominal.</p>}
           <div className="action-bar"><div className="action-bar__buttons">
-            <Button variant="quiet" onClick={() => goToStep(2)}>Volver a batería</Button>
+            <Button variant="quiet" onClick={() => goToStep(2)}>Volver a batería / estación</Button>
             <Button icon="chevron" trailing disabled={!canContinuePanel || !canContinueOffer} onClick={() => goToStep(4)}>Revisar compatibilidad</Button>
           </div></div>
         </>
@@ -780,21 +783,32 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
       {step === 4 && (
         <>
           <ScreenHeading label="Comprobación de oferta · 4/5" icon="shield" title="Revisemos los equipos">
-            Antes de preguntarte qué tienes en casa, comprobamos las conexiones eléctricas entre el inversor, la batería y los paneles.
+            Antes de preguntarte qué tienes en casa, comprobamos la conexión de los paneles con el inversor o controlador solar integrado.
           </ScreenHeading>
           <div className="offer-equipment-review">
-            <Panel tone="paper">
-              <span className="field__hint">INVERSOR</span>
-              <strong>{form.inverterBrand || 'Inversor'} · {form.inverterModel || 'Modelo manual'}</strong>
-              <span>{fmtW(form.inverterRatedW)} · banco {form.inverterBatteryVoltageV || '—'} V · 1 unidad</span>
-              <Button variant="quiet" onClick={() => goToStep(1)}>Cambiar inversor</Button>
-            </Panel>
-            <Panel tone="paper">
-              <span className="field__hint">BATERÍA</span>
-              <strong>{form.batteryBrand || 'Batería'} · {form.batteryModel || 'Modelo manual'}</strong>
-              <span>{form.batteryCount} × {fmtKwh(form.batteryKwhEach)} · {form.batteryV || '—'} V por módulo</span>
-              <Button variant="quiet" onClick={() => goToStep(2)}>Cambiar batería</Button>
-            </Panel>
+            {equipmentMode === 'station' && selectedPowerStation ? (
+              <Panel tone="paper">
+                <span className="field__hint">ESTACIÓN DE ENERGÍA · UNIDAD INTEGRADA</span>
+                <strong>{selectedPowerStation.brand} · {selectedPowerStation.model}</strong>
+                <span>{fmtKwh(selectedPowerStation.battery.nominalKwh)} · salida {fmtW(selectedPowerStation.inverter.ratedW)} · entrada FV {fmtW(selectedPowerStation.inverter.maxPvInputW)}</span>
+                <Button variant="quiet" onClick={() => goToStep(1)}>Cambiar estación</Button>
+              </Panel>
+            ) : (
+              <>
+                <Panel tone="paper">
+                  <span className="field__hint">INVERSOR</span>
+                  <strong>{form.inverterBrand || 'Inversor'} · {form.inverterModel || 'Modelo manual'}</strong>
+                  <span>{fmtW(form.inverterRatedW)} · banco {form.inverterBatteryVoltageV || '—'} V · 1 unidad</span>
+                  <Button variant="quiet" onClick={() => goToStep(1)}>Cambiar inversor</Button>
+                </Panel>
+                <Panel tone="paper">
+                  <span className="field__hint">BATERÍA</span>
+                  <strong>{form.batteryBrand || 'Batería'} · {form.batteryModel || 'Modelo manual'}</strong>
+                  <span>{form.batteryCount} × {fmtKwh(form.batteryKwhEach)} · {form.batteryV || '—'} V por módulo</span>
+                  <Button variant="quiet" onClick={() => goToStep(2)}>Cambiar batería</Button>
+                </Panel>
+              </>
+            )}
             <Panel tone="paper">
               <span className="field__hint">PANELES</span>
               <strong>{form.panelBrand || 'Panel'} · {form.panelModel || 'Modelo manual'}</strong>
