@@ -123,8 +123,13 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
     ? state.households.find((item) => item.id === system.householdProfileId) ?? null
     : null;
   const panel = system ? state.panels.find((item) => item.id === system.panelId) ?? null : null;
-  const battery = system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null;
-  const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
+  const powerStation = system?.powerStationId
+    ? state.powerStations.find((item) => item.id === system.powerStationId) ?? null
+    : null;
+  const battery = powerStation?.battery ??
+    (system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null);
+  const inverter = powerStation?.inverter ??
+    (system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null);
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
   const [activities, setActivities] = useState(() => household?.activities ?? []);
   const [requireBlackout, setRequireBlackout] = useState(() =>
