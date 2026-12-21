@@ -17,6 +17,8 @@ export interface SystemConfiguration {
   batteryId: string;
   batteryCount: number;
   inverterId: string;
+  /** Estación todo-en-uno; cuando existe, sus componentes internos sustituyen batería e inversor independientes. */
+  powerStationId?: string;
   installationType: 'hybrid' | 'offgrid';
   /** Hipótesis de cálculo propias de la instalación (sol, eficiencias, DoD…). */
   params: DesignParams;
