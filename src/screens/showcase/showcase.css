@@ -123,3 +123,9 @@
   .showcase__product { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .showcase__product .equipment-media { aspect-ratio: auto; }
 }
+
+.showcase__availability {
+  color: var(--muted);
+  font-size: .78rem;
+  line-height: 1.35;
+}
