@@ -23,6 +23,7 @@ export function* alternativeSearch(
   reference: KitChoice,
   omitted: ReadonlySet<string> = new Set(),
   omittedModels: ReadonlySet<string> = new Set(),
+  requireBlackout = false,
 ): Generator<void, KitChoice[]> {
   const { tier, kit: main } = reference;
   const profile = household;
@@ -48,7 +49,7 @@ export function* alternativeSearch(
     });
   }).sort((a, b) => Number(b.balance.preferred) - Number(a.balance.preferred) || a.kit.batteryCount - b.kit.batteryCount || a.distance - b.distance || a.kit.inverter.ratedW - b.kit.inverter.ratedW);
 
-  const { check } = createRequirement(profile, params, false);
+  const { check } = createRequirement(profile, params, requireBlackout);
   const demand = electricalDemand(profile, params);
   const voltage = applianceVoltageRequirements(profile.appliances);
   const seen = new Set(omitted);
