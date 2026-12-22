@@ -50,8 +50,19 @@ En **Artemisa** queda sólo una terna aislada de equipos `DEMO`: panel de 300 W,
 
 Al finalizar la prueba hay que sustituir los registros QA por provincias y precios realmente confirmados o vaciar sus provincias. El hecho de que una ficha técnica exista no demuestra que un vendedor tenga el equipo.
 
-## Precio y kits comerciales
+## Separación técnica y comercial
 
-El precio de una estación es el de toda la unidad. El coste del kit suma el precio de los paneles y el de la estación; no vuelve a sumar sus componentes internos. Las ofertas QA de EcoFlow no publican precio, así que el recomendador deja el precio sin definir.
+La estación es un único `PowerStationSpec`: su ficha contiene la batería y el inversor/controlador solar integrados. La ficha técnica de la estación y las fichas internas no deben almacenar precios ni moneda. El precio se asocia al ID de la estación mediante una oferta `Offer` independiente.
 
-Los kits comerciales completos de un vendedor siguen siendo indivisibles: no se descomponen en estaciones, paneles ni componentes sueltos.
+En un kit con estación, `kitPrices()` calcula el total usando:
+
+- cantidad de paneles × mejor oferta del panel;
+- una oferta de la estación completa.
+
+No vuelve a sumar la batería ni el inversor internos. Si no existe precio para la estación o para los paneles en una moneda, no se publica un total completo en esa moneda.
+
+Las ofertas se definen en `src/domain/catalog/offers.ts` o se registran localmente en `AppState.offers`. La provincia elegida filtra cuáles entran en la recomendación. Una oferta de estación puede tener precio pendiente de consultar y una fecha opcional.
+
+Los kits comerciales completos de un vendedor son una entidad distinta (`CommercialKit`): se comprueban como paquete cerrado, usan el total declarado por ese vendedor y no se descomponen en estaciones, paneles ni componentes sueltos.
+
+La política actual selecciona la oferta más barata disponible por componente y moneda; la fecha se usa sólo para desempatar. No existe todavía caducidad automática de cotizaciones. Confirma el importe y la disponibilidad antes de comprar.
