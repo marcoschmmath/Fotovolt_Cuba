@@ -160,8 +160,7 @@ function KitCheckResultView({
           installationType: 'hybrid' as const,
           params: system!.params,
           origin: 'user' as const,
-          recommendationTier: recommendation.tier,
-          requireBlackout: system!.requireBlackout ?? system!.recommendationTier === 'blackout',
+          requireBlackout: system!.requireBlackout === true,
           createdAt: now,
           updatedAt: now,
         },
@@ -194,7 +193,7 @@ function KitCheckResultView({
   const description = kitCheckResult.kind === 'passed'
     ? 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
     : kitCheckResult.kind === 'failed'
-      ? 'La configuración seleccionada no cubre todas las necesidades del nivel elegido.'
+      ? 'La configuración seleccionada no cubre todos los equipos que marcaste.'
       : 'Se produjo un problema durante el cálculo.';
 
   return (
@@ -216,7 +215,7 @@ function KitCheckResultView({
             <div>
               <div className="kit-check-result__headline-row">
                 <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
-                  ? '¡Tu hogar puede contar con 24 horas de respaldo!'
+                  ? '¡Superó la prueba de 24 horas continuas sin red!'
                   : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
                 <InfoTip label="Más información sobre este resultado" align="end">
                   {!kitCheckResult.blackoutPassed && (

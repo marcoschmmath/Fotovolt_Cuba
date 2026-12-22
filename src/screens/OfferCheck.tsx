@@ -12,8 +12,7 @@ import { systemVerdict } from '../app/verdict';
 import { hasUnservedEnergy, POWER_ESTIMATE_UNVERIFIED, type ScenarioOutcome } from '../domain/simulator/scenarioGrid';
 import { buildOfferSpecs, checkOfferCompatibility, checkOfferEquipmentCompatibility, offerToSystem, type OfferEquipmentForm } from '../domain/simulator/offerReport';
 import { systemParams } from '../domain/system/types';
-import { householdForTier } from '../domain/household/tiers';
-import { createQuickHouseholdProfile } from '../domain/household/quickProfiles';
+import { createEssentialHouseholdProfile } from '../domain/household/quickProfiles';
 import type { HouseholdProfile } from '../domain/household/types';
 import { uid } from '../domain/persistence/storage';
 import { householdEnergySummary } from '../domain/calculator/loads';
@@ -198,8 +197,7 @@ function OfferCatalogPicker({
  * principal. La selección se clona para no modificar la vivienda guardada.
  */
 function initialOfferHousehold(source: HouseholdProfile | null): HouseholdProfile {
-  const essential = source ? householdForTier(source, 'essential') : createQuickHouseholdProfile('essential');
-  const selected = essential.appliances.length > 0 ? essential : createQuickHouseholdProfile('essential');
+  const selected = source?.appliances.length ? source : createEssentialHouseholdProfile();
   return {
     ...selected,
     id: source?.id ?? selected.id,
@@ -882,7 +880,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
                   ))}
                 </select>
               </Field>
-              <p className="field__hint">La selección inicial conserva los equipos del nivel «Lo imprescindible». Tu vivienda guardada no se modifica.</p>
+              <p className="field__hint">Partimos de los equipos de esta vivienda para comprobar la oferta. Tu vivienda guardada no se modifica.</p>
             </Panel>
           )}
           <div className="offer-check__household-summary">

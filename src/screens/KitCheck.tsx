@@ -143,9 +143,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
     (system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null);
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
   const [activities, setActivities] = useState(() => household?.activities ?? []);
-  const [requireBlackout, setRequireBlackout] = useState(() =>
-    system?.recommendationTier === 'blackout' || system?.requireBlackout === true,
-  );
+  const [requireBlackout, setRequireBlackout] = useState(() => system?.requireBlackout === true);
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
   const workerRef = useRef<Worker | null>(null);
 
@@ -160,14 +158,13 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
         <Note level="warning" title="No encontramos el kit o la vivienda">
           Vuelve a las recomendaciones y selecciona un kit para continuar.
         </Note>
-        <Button full onClick={() => navigate('/necesidades')}>Buscar un kit</Button>
+        <Button full onClick={() => navigate('/hogar?nuevo=kit')}>Buscar un kit</Button>
       </div>
     );
   }
 
   const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter, ...(powerStation ? { powerStation } : {}) };
-  const blackoutTier = system.recommendationTier === 'blackout';
-  const blackoutRequired = blackoutTier || requireBlackout;
+  const blackoutRequired = requireBlackout;
 
   function saveHouseholdAndSystem(fullHousehold: HouseholdProfile) {
     const fullSystem = { ...system!, requireBlackout: blackoutRequired, updatedAt: new Date().toISOString() };
@@ -292,18 +289,16 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       <section className="kit-check-autonomy">
         <label>
           <input type="checkbox" checked={blackoutRequired}
-            disabled={blackoutTier || check.kind === 'checking' || check.kind === 'searching'}
+            disabled={check.kind === 'checking' || check.kind === 'searching'}
             onChange={(event) => {
               setRequireBlackout(event.currentTarget.checked);
               setKitCheckResult(null);
               setCheck({ kind: 'idle' });
             }} />
-          <strong>{blackoutTier ? 'Este nivel exige 24 horas sin red' : 'Exigir 24 horas continuas sin red'}</strong>
+          <strong>Exigir una prueba de 24 horas continuas sin red</strong>
         </label>
         <InfoTip label="Más información sobre las 24 horas sin red" align="end">
-          <p>{blackoutTier
-            ? 'Este nivel solo es válido si mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
-            : 'Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.'}</p>
+          <p>Desactivada por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívala para comprobar si el kit mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.</p>
         </InfoTip>
       </section>
 
