@@ -19,6 +19,8 @@ export interface SystemConfiguration {
   inverterId: string;
   /** Estación todo-en-uno; cuando existe, sus componentes internos sustituyen batería e inversor independientes. */
   powerStationId?: string;
+  /** Oferta de kit comercial cerrado seleccionada; no se descompone al generar alternativas. */
+  commercialKitOfferId?: string;
   installationType: 'hybrid' | 'offgrid';
   /** Hipótesis de cálculo propias de la instalación (sol, eficiencias, DoD…). */
   params: DesignParams;

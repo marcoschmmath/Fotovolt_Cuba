@@ -548,6 +548,9 @@ function sanitizeSystem(value: unknown, households: HouseholdProfile[], catalogs
     batteryCount: powerStation ? 1 : Math.round(numIn(value.batteryCount, 1, 0, 100)),
     inverterId: powerStation?.inverter.id ?? pick(catalogs.inverters, value.inverterId, catalogs.inverters[0]).id,
     ...(powerStation ? { powerStationId: powerStation.id } : {}),
+    ...(typeof value.commercialKitOfferId === 'string' && value.commercialKitOfferId.trim()
+      ? { commercialKitOfferId: value.commercialKitOfferId.slice(0, 128) }
+      : {}),
     installationType: value.installationType === 'offgrid' ? 'offgrid' : 'hybrid',
     params,
     origin: value.origin === 'offer' ? 'offer' : 'user',

@@ -1,5 +1,6 @@
 import type { CommercialKit } from '../../domain/catalog/commercialKits';
-import { fmt, fmtW } from '../../ui/components';
+import { provinceName } from '../../domain/geography/provinces';
+import { Button, fmt, fmtW } from '../../ui/components';
 import { Icon } from '../../ui/icons';
 
 function power(value: number): string {
@@ -7,7 +8,12 @@ function power(value: number): string {
 }
 
 /** Tarjeta visualmente separada: muestra el paquete cerrado, no ofrece desmontarlo. */
-export function CommercialKitCard({ offer, status, tierLabel }: { offer: CommercialKit; status: 'verified' | 'partial' | 'incompatible'; tierLabel: string }) {
+export function CommercialKitCard({ offer, status, tierLabel, onSelect }: {
+  offer: CommercialKit;
+  status: 'verified' | 'partial' | 'incompatible';
+  tierLabel: string;
+  onSelect: () => void;
+}) {
   const { kit } = offer;
   return (
     <article className="commercial-kit-card" data-commercial-kit-id={offer.id}>
@@ -24,6 +30,15 @@ export function CommercialKitCard({ offer, status, tierLabel }: { offer: Commerc
         </div>
         <p className="commercial-kit-card__seller">{offer.seller}</p>
         <p className="commercial-kit-card__description">{offer.description}</p>
+        <div className="commercial-kit-card__price">
+          <span>Precio total del paquete</span>
+          <strong>{offer.price
+            ? `${offer.price.currency} ${fmt(offer.price.amount, Number.isInteger(offer.price.amount) ? 0 : 2)}`
+            : 'Precio a consultar'}</strong>
+        </div>
+        {offer.provinces.length > 0 && (
+          <p className="commercial-kit-card__province">Oferta para {offer.provinces.map(provinceName).join(', ')}</p>
+        )}
         <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · {tierLabel}</p>
         <dl className="commercial-kit-card__parts">
           <div><dt>Inversor</dt><dd>{kit.inverter.brand} {kit.inverter.ratedW / 1000} kW · 1</dd></div>
@@ -33,7 +48,8 @@ export function CommercialKitCard({ offer, status, tierLabel }: { offer: Commerc
         <p className="commercial-kit-card__notice">
           <Icon name="lock" size={14} /> La oferta completa fue comprobada como una sola configuración; sus piezas no se combinan con otros kits.
         </p>
-        <span className="commercial-kit-card__sample">Ejemplo de catálogo · No es una oferta vigente</span>
+        {offer.status === 'sample' && <span className="commercial-kit-card__sample">Muestra de catálogo</span>}
+        <Button full onClick={onSelect}>Comprobar paquete completo</Button>
       </div>
     </article>
   );

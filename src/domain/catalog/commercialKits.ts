@@ -12,7 +12,8 @@ export interface CommercialKit {
   type: 'commercial-kit';
   name: string;
   seller: string;
-  status: 'sample';
+  /** sample = plantilla interna; published = oferta publicada por el vendedor. */
+  status: 'sample' | 'published';
   description: string;
   /** Provincias declaradas para la oferta completa; las muestras no tienen ubicación comercial. */
   provinces: CubanProvince[];
