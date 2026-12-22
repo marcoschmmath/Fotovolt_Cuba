@@ -1,61 +1,27 @@
-# Memoria para bichi
+# Nota de contexto para bichi — Fotovolt Cuba
 
-- Rediseño de la sección de recomendación de kits solares
+Este archivo conserva una referencia histórica del rediseño visual del área de kits. El trabajo descrito originalmente (recomendación principal, alternativas, información de capacidad y selección) ya evolucionó y la implementación actual debe tomarse como referencia, no el HTML de aquella propuesta.
 
-Quiero que implementes el rediseño visual y funcional de la **sección de recomendación de kits solares de Fotovolt Cuba**, tomando como referencia el archivo:
+## Fuentes vigentes
 
-`GUIAMOSTRARRECOMENDACION.htlm`
+Antes de modificar la sección de recomendación, leer:
 
-Antes de modificar nada, inspecciona el repositorio actual, el archivo de referencia y la implementación vigente del recomendador.
+- `README.md`: estado funcional y rutas principales.
+- `DESIGN.md`: navegación, jerarquía visual, temas y comportamiento responsive.
+- `docs/recommender-decisions.md`: contrato del motor, niveles de cobertura, dimensionamiento, Pareto, precios y provincias.
+- `docs/provinces-and-offers.md`: separación de ficha técnica y oferta comercial.
+- `src/screens/Recommendations.tsx` y `src/screens/recommendations/`: interfaz actual.
+- `src/domain/recommender/`: fuente de verdad del cálculo y de las alternativas.
 
-El propósito es conseguir que el usuario pueda descubrir directamente los kits solares compatibles con su vivienda, empezando por una recomendación principal y explorando mediante desplazamiento horizontal otras alternativas compatibles de capacidades similares.
+## Contratos que no deben perderse
 
-**El alcance de esta tarea es exclusivamente la sección de recomendación de kits. No quiero que rediseñes toda la tienda ni el catálogo de equipos individuales.**
+- Los niveles representan coberturas de cargas, no potencias mínimas de inversor.
+- La provincia debe seleccionarse antes de recomendar.
+- Una recomendación se apoya en las fichas técnicas y en ofertas filtradas por provincia.
+- Los precios no son atributos técnicos. El coste se calcula desde ofertas comerciales y USD/CUP permanecen separados.
+- Las estaciones portátiles son unidades integradas.
+- Los paquetes comerciales cerrados no se descomponen.
+- La búsqueda complementaria «Otros modelos» no sustituye la frontera Pareto.
+- La primera opción no debe etiquetarse como la más barata cuando el coste no es comparable.
 
-## 1. Referencia visual: GUIAMOSTRARRECOMENDACION.htlm
-
-Localiza y examina `GUIAMOSTRARRECOMENDACION.htlm`.
-
-Este archivo es una guía visual de cómo quiero presentar las recomendaciones. Debes estudiar especialmente:
-
-- La distribución de las tarjetas.
-- La jerarquía visual de los kits.
-- Cómo se muestran las capacidades.
-- Cómo se presentan las distintas alternativas.
-- La forma de navegar entre ellas.
-- La información que destaca en cada tarjeta.
-
-Reproduce el efecto visual y la experiencia de interacción de la referencia, adaptándolos a los componentes, estilos y datos reales de Fotovolt Cuba.
-
-**El archivo es exclusivamente una referencia de interfaz. No debes copiar su algoritmo, sus datos de ejemplo ni sus supuestos técnicos.** La lógica de recomendación debe seguir perteneciendo al dominio actual de la aplicación.
-
-No renombres ni modifiques el archivo de referencia.
-
-## 2. Experiencia que quiero conseguir
-
-Al entrar en la sección de recomendación, el usuario debe encontrar directamente una propuesta de kit solar compatible con su vivienda.
-
-La presentación debe tener dos niveles visuales:
-
-### A. Primera recomendación destacada
-
-La primera recomendación debe tener mayor protagonismo visual.
-
-Quiero que se entienda de inmediato que es una configuración calculada teniendo en cuenta las necesidades de esa vivienda.
-
-La tarjeta debe presentar, cuando los datos estén disponibles:
-
-- Nombre o clasificación comprensible del kit.
-- Modelo del inversor y su potencia nominal.
-- Batería o conjunto de baterías, con capacidad total en kWh.
-- Paneles solares, con cantidad y potencia total en kWp.
-- Composición completa de la instalación.
-- Precio total, únicamente si puede calcularse correctamente.
-- Una descripción breve de las características del sistema.
-- Una acción para consultar o seleccionar ese kit.
-
-No inventes autonomías, horas de respaldo, prestaciones ni compatibilidades que no estén respaldadas por los cálculos del proyecto.
-
-### B. Alternativas compatibles mediante desplazamiento horizontal
-
-Debajo de la recomendación principal debe existir una sección de alternativas que el usuario
+El alcance de un cambio de interfaz debe limitarse a la experiencia solicitada. No se debe copiar el algoritmo ni los datos de una maqueta histórica ni modificar el motor eléctrico sin una justificación y pruebas de dominio.

@@ -4,15 +4,16 @@ La APK empaqueta la misma aplicación React que se publica en `/app/`, con sus a
 
 ## Qué funciona sin Internet
 
-- Catálogo público de paneles, baterías, inversores y kits incluidos en la aplicación.
-- Crear, editar y consultar viviendas.
-- Configurar instalaciones y equipos.
-- Ejecutar simulaciones, revisar resultados y probar escenarios.
-- Guardar los datos en el almacenamiento local del propio teléfono.
+- Catálogo público y fichas de paneles, baterías, inversores y estaciones integradas.
+- Seleccionar provincia y ejecutar el recomendador de kits con el catálogo y las ofertas incluidos en la APK.
+- Consultar importes por moneda y el vendedor asociado a cada componente cuando exista una cesta completa.
+- Crear, editar y consultar viviendas; comprobar kits y revisar resultados.
+- Configurar instalaciones avanzadas, ejecutar simulaciones y probar escenarios.
+- Registrar ofertas locales en Mis equipos y guardarlas en el almacenamiento local del propio teléfono.
 
 Necesitan conexión: descargar o actualizar la aplicación, abrir páginas externas, WhatsApp y compartir simulaciones mediante el servicio de enlaces temporales.
 
-Los datos locales del navegador y los de la APK son almacenamientos separados. La primera instalación de Android no importa automáticamente las viviendas guardadas en Chrome.
+Las ofertas publicadas en `src/domain/catalog/offers.ts` viajan con la versión instalada. Las ofertas añadidas manualmente, viviendas, instalaciones e historial quedan en el almacenamiento local del dispositivo. No existe sincronización automática entre el almacenamiento de Chrome y el de la APK ni entre dos teléfonos. La primera instalación de Android no importa automáticamente las viviendas guardadas en Chrome.
 
 ## Requisitos
 
@@ -101,4 +102,4 @@ Prueba el recorrido completo: abre la APK, activa el modo avión y vuelve a entr
 
 `bun run build:android` genera `dist-android/` con una sola entrada (la aplicación, no el landing), un `index.html` en la raíz para Capacitor y los recursos locales bajo `app/`. No registra el service worker PWA: los módulos JavaScript, las imágenes, las fuentes y los iconos viajan dentro de la APK.
 
-La compilación web habitual (`bun run build`) mantiene sus entradas y rutas actuales. No se modifican las fórmulas eléctricas ni el recomendador.
+La compilación web habitual (`bun run build`) mantiene sus entradas y rutas actuales. La compilación Android incluye los módulos del recomendador, el catálogo técnico y las ofertas versionadas dentro de los recursos locales. No necesita descargar un servicio remoto para realizar la búsqueda; los enlaces externos, WhatsApp y la API de compartir simulaciones sí necesitan conexión.
