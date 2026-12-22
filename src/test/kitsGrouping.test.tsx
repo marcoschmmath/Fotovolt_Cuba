@@ -16,7 +16,7 @@ import { appliance } from './fixtures';
 
 /** Pantalla «Kits recomendados»: una tarjeta por kit distinto, nunca el mismo kit repetido. */
 
-const mock = vi.hoisted(() => ({ sameKit: false, normalUnavailable: false, commercialOffer: false }));
+const mock = vi.hoisted(() => ({ sameKit: false, noKit: false, commercialOffer: false }));
 vi.mock('../domain/catalog/showcase', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../domain/catalog/showcase')>();
   const [verified, demo, stations] = await Promise.all([
@@ -46,7 +46,7 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
   const commercialCatalog = await import('../domain/catalog/commercialKits');
   return {
     ...actual,
-    // Con `sameKit`, todos los niveles devuelven el kit del primero (catálogo sin margen para crecer).
+    // Con `sameKit`, la búsqueda única devuelve siempre la misma configuración.
     createRecommendationSequence: (...args: Parameters<typeof actual.createRecommendationSequence>) => {
       const [household, catalog, params, requestedTiers] = args;
       const tiers = requestedTiers ?? ['essential', 'normal', 'blackout'] as const;
@@ -70,8 +70,8 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
                 }],
               }
             : result;
-          return mock.normalUnavailable && tier === 'normal'
-            ? { ...withCommercialOffer, kit: null, compatibleKits: [], reason: 'No existe un kit compatible con esta cobertura en el catálogo.' }
+          return mock.noKit
+            ? { ...withCommercialOffer, kit: null, compatibleKits: [], reason: 'No existe un kit compatible con los equipos seleccionados en el catálogo.' }
             : withCommercialOffer;
         },
       };
@@ -106,7 +106,7 @@ beforeAll(() => {
 beforeEach(() => {
   clearRecommendationCache();
   mock.sameKit = false;
-  mock.normalUnavailable = false;
+  mock.noKit = false;
   mock.commercialOffer = false;
   window.localStorage.clear();
   window.location.hash = '#/';
@@ -142,21 +142,21 @@ const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
 describe('tarjetas de kits recomendados', () => {
-  it('muestra el nivel de 24 horas sin red para la cobertura más amplia', async () => {
+  it('muestra kits para los equipos seleccionados sin etiquetas de niveles', async () => {
     await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     expect(titles().length).toBeGreaterThanOrEqual(1);
     expect(titles().every((title) => title.startsWith('Kit ') || title.startsWith('Estación de energía '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
-    expect(statuses.some((status) => status?.includes('24 horas sin red'))).toBe(true);
+    expect(statuses.every((status) => !status?.includes('Lo esencial') && !status?.includes('Más comodidad'))).toBe(true);
     const feature = host.querySelector('.rec-kit--featured')!;
     expect(feature.textContent).toContain(
       host.querySelector('#rec-kit-compatible-title') ? 'Opción' : 'Recomendado',
     );
     expect(feature.textContent).toContain('Equipo de prueba');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
-    expect(feature.textContent).not.toContain('Prueba de 24 h');
+    expect(feature.textContent).not.toContain('Más comodidad');
     expect(feature.textContent).not.toContain('Equilibrio energético');
     expect(feature.querySelector('details')).toBeNull();
     expect(feature.querySelector('.rec-kit__spec:nth-child(2) strong')?.textContent)
@@ -172,12 +172,12 @@ describe('tarjetas de kits recomendados', () => {
   }, 30_000);
 
 
-  it('«Más comodidad» destaca la cobertura elegida sin forzar un kit físicamente mayor', async () => {
+  it('ignora parámetros de perfiles antiguos y guarda el kit sin nivel de consumo', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     const comfort = host.querySelector<HTMLElement>('.rec-kit--featured')!;
-    expect(comfort.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
+    expect(comfort.querySelector('.rec-kit__subtitle')?.textContent).toBe('Equipo de prueba');
     const cards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
     expect(cards.length).toBeGreaterThanOrEqual(1);
     expect(cards.every((card) => card.dataset.kitKey)).toBe(true);
@@ -185,22 +185,18 @@ describe('tarjetas de kits recomendados', () => {
     act(() => comfort.querySelector<HTMLElement>('button')!.click());
     await wait(450);
     const [installation] = stored().installations;
-    expect(installation.recommendationTier).toBe('normal');
+    expect(installation.recommendationTier).toBeUndefined();
     expect(stored().installations).toHaveLength(1);
   }, 30_000);
 
-  it('no presenta el kit esencial como si cubriera «Más comodidad» cuando ese nivel no tiene solución', async () => {
-    mock.normalUnavailable = true;
-    await start(withHome(), '#/recomendar?perfil=comfort');
-    await waitFor(() => host.textContent?.includes('No encontramos un kit para más comodidad') ?? false);
+  it('explica cuando el catálogo no tiene una configuración para la selección actual', async () => {
+    mock.noKit = true;
+    await start(withHome(), '#/recomendar?hogar=h1');
+    await waitFor(() => host.textContent?.includes('No encontramos una configuración para los equipos seleccionados') ?? false);
 
     expect(host.querySelector('.rec-kit--featured')).toBeNull();
-    expect(host.textContent).toContain('No encontramos un kit para más comodidad');
-    expect(host.textContent).toContain('Niveles inferiores disponibles');
-    const essential = [...host.querySelectorAll<HTMLElement>('.rec-kit')]
-      .find((card) => card.querySelector('.rec-kit__subtitle')?.textContent?.includes('Lo esencial'));
-    expect(essential).toBeDefined();
-    expect(essential!.querySelector('.rec-kit__recommended')).toBeNull();
+    expect(host.textContent).toContain('No existe un kit compatible con los equipos seleccionados');
+    expect(host.textContent).not.toContain('Niveles inferiores disponibles');
   }, 30_000);
 
   it('al terminar la comprobación abre automáticamente una pantalla de resultado', async () => {
@@ -208,7 +204,7 @@ describe('tarjetas de kits recomendados', () => {
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
-    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
+    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toBe('Equipo de prueba');
     act(() => main.querySelector<HTMLButtonElement>('button')!.click());
     await wait(450);
     expect(window.location.hash).toMatch(/^#\/comprobar\?id=/);
@@ -345,7 +341,7 @@ describe('tarjetas de kits recomendados', () => {
       act(() => checkButton!.click());
       await wait(100);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
-      expect(host.textContent).toContain('La configuración seleccionada no cubre todas las necesidades del nivel elegido.');
+      expect(host.textContent).toContain('La configuración seleccionada no cubre todos los equipos que marcaste.');
       expect(host.textContent).toContain('potencia simultánea supera');
       expect(host.querySelector('.kit-check')).toBeNull();
     } finally {
@@ -358,7 +354,7 @@ describe('tarjetas de kits recomendados', () => {
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
-    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toContain('Más comodidad');
+    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toBe('Equipo de prueba');
     act(() => main.querySelector<HTMLButtonElement>('button')!.click());
     await wait(450);
     const [, query = ''] = window.location.hash.split('?');
@@ -386,21 +382,12 @@ describe('tarjetas de kits recomendados', () => {
     expect(host.textContent).toContain('Otros modelos');
   }, 45_000);
 
-  it('al cambiar a Más comodidad abre directamente sus recomendaciones', async () => {
-    await start(withHome(), '#/recomendar?perfil=essential');
+  it('no muestra controles para cambiar entre perfiles de consumo', async () => {
+    await start(withHome(), '#/recomendar?hogar=h1');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
-
-    const change = [...host.querySelectorAll<HTMLButtonElement>('.rec-change-level button')]
-      .find((button) => button.textContent?.includes('Cambiar a Más comodidad'));
-    expect(change).toBeDefined();
-    act(() => change!.click());
-
-    expect(window.location.hash).toBe('#/recomendar?perfil=comfort');
-    await waitFor(() =>
-      host.querySelector('.rec-kit--featured .rec-kit__subtitle')?.textContent?.includes('Más comodidad') ?? false,
-      45_000,
-    );
-    expect(host.querySelector('.needs-page')).toBeNull();
+    expect(host.querySelector('.rec-change-level')).toBeNull();
+    expect(host.textContent).not.toContain('Más comodidad');
+    expect(host.textContent).not.toContain('Lo esencial');
   }, 45_000);
 
   it('presenta una estación con título e icono propios, sin fingir que son piezas sueltas', async () => {
@@ -420,7 +407,7 @@ describe('tarjetas de kits recomendados', () => {
     document.body.appendChild(host);
     root = createRoot(host);
     await act(async () => {
-      root!.render(createElement(KitCard, { kit, title: 'Lo esencial', onSelect: () => {} }));
+      root!.render(createElement(KitCard, { kit, onSelect: () => {} }));
     });
 
     const card = host.querySelector<HTMLElement>('.rec-kit--power-station')!;
@@ -464,7 +451,6 @@ describe('tarjetas de kits recomendados', () => {
       root!.render(createElement(CommercialKitCard, {
         offer,
         status: 'verified',
-        tierLabel: 'Lo esencial',
         onSelect: () => { selected = true; },
       }));
     });
@@ -507,15 +493,15 @@ describe('tarjetas de kits recomendados', () => {
     expect(parts.textContent).toContain('Paneles');
   });
 
-  it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
-    await start(withHome(), '#/recomendar?perfil=essential');
+  it('muestra una tarjeta calculada para todos los equipos guardados en la vivienda', async () => {
+    await start(withHome(), '#/recomendar?hogar=h1');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
-    const essential = host.querySelector('.rec-kit--featured')!;
-    expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
-    expect(essential.textContent).toMatch(/Salida AC|Inversores · 1/);
+    const featured = host.querySelector('.rec-kit--featured')!;
+    expect(featured.querySelector('.rec-kit__subtitle')?.textContent).toBe('Equipo de prueba');
+    expect(featured.textContent).toMatch(/Salida AC|Inversores · 1/);
   }, 30_000);
 
-  it('el nivel «24 horas sin red» mantiene obligatoria la comprobación al abrir el kit', async () => {
+  it('la prueba de 24 horas es opcional y no se hereda de parámetros antiguos', async () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
@@ -524,21 +510,21 @@ describe('tarjetas de kits recomendados', () => {
     await wait(450);
 
     const checkbox = host.querySelector<HTMLInputElement>('.kit-check-autonomy input');
-    expect(checkbox?.checked).toBe(true);
-    expect(checkbox?.disabled).toBe(true);
-    expect(host.textContent).toContain('Este nivel exige 24 horas sin red');
-    expect(stored().installations[0].requireBlackout).toBe(true);
+    expect(checkbox?.checked).toBe(false);
+    expect(checkbox?.disabled).toBe(false);
+    expect(host.textContent).toContain('Exigir una prueba de 24 horas continuas sin red');
+    expect(stored().installations[0].requireBlackout).toBe(false);
   }, 30_000);
 
   it('al volver desde Aprender conserva el perfil rápido', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
     await act(() => host.querySelector<HTMLButtonElement>('.rec-kit-learn-link')!.click());
     expect(window.location.hash).toBe(
-      '#/aprender?tema=sistema&desde=%2Frecomendar%3Fperfil%3Dessential',
+      '#/aprender?tema=sistema&desde=%2Frecomendar%3Fhogar%3Dh1',
     );
   }, 30_000);
 
-  it('si todos los niveles eligen el mismo kit, muestra una sola recomendación', async () => {
+  it('muestra una sola tarjeta destacada y certifica la autonomía sin duplicarla', async () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
@@ -546,16 +532,18 @@ describe('tarjetas de kits recomendados', () => {
     
     const buttons = [...host.querySelectorAll('.rec-kit--featured button')];
     expect(buttons).toHaveLength(1);
+    expect(host.querySelectorAll('.rec-kit--featured')).toHaveLength(1);
+    expect(host.querySelector('.rec-kit-certification__list')).not.toBeNull();
   }, 30_000);
 
-  it('si un kit cubre todos los niveles, se guarda con la cobertura más completa', async () => {
+  it('una instalación nueva no guarda un nivel de consumo heredado', async () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
     act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
     await wait(450);
     const [installation] = stored().installations;
-    expect(installation.recommendationTier).toBe('blackout');
-    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1%26perfil%3Dwhole`);
+    expect(installation.recommendationTier).toBeUndefined();
+    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
   }, 30_000);
 });

@@ -358,16 +358,21 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
               <p>Estas opciones mantuvieron todos los equipos seleccionados durante una simulación continua de 24 horas sin conexión a la red. Es una comprobación del escenario modelado, no una garantía para cualquier condición real.</p>
             </div>
           </header>
-          <ul className="rec-kit-list">
+          <ul className="rec-kit-certification__list">
             {certifiedKits.map((kit) => (
               <li key={'cert-' + kitKey(kit)}>
-                <KitCard kit={kit} feature featureLabel="24 h superadas" onSelect={() => select({ kit })} />
+                <Icon name="check-circle" size={17} />
+                <span>{kit.powerStation
+                  ? `Estación de energía ${kit.powerStation.brand} ${kit.powerStation.model}`
+                  : `Kit ${kit.inverter.brand} ${kit.inverter.model}`}</span>
+                <strong>Al menos 24 h</strong>
               </li>
             ))}
-            {certifiedCommercialKits.map(({ offer, kit }) => (
+            {certifiedCommercialKits.map(({ offer }) => (
               <li key={'cert-' + offer.id}>
-                <CommercialKitCard offer={offer} status={kit.status} blackoutPassed
-                  onSelect={() => select({ kit }, offer.id)} />
+                <Icon name="check-circle" size={17} />
+                <span>{offer.name}</span>
+                <strong>Al menos 24 h</strong>
               </li>
             ))}
           </ul>
