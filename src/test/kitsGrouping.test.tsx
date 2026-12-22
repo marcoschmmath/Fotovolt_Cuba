@@ -57,8 +57,15 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
           const tier = tiers[index++];
           if (!tier) return undefined;
           if (mock.sameKit && !single) single = actual.recommend(household, catalog, params, 'essential');
+          const certifiedKit = single!.kit ? {
+            ...single!.kit,
+            blackoutAssessment: {
+              passed: true, coverage: 1, unservedKwh: 0, cookingMealsUnmet: 0,
+              balanceValid: true, initialSoc: 1, finalSoc: 1, minSoc: 0.2,
+            },
+          } : null;
           const result = mock.sameKit
-            ? { ...single!, tier, compatibleKits: single!.kit ? [single!.kit] : [] }
+            ? { ...single!, tier, kit: certifiedKit, compatibleKits: certifiedKit ? [certifiedKit] : [] }
             : actual.recommend(household, catalog, params, tier);
           const withCommercialOffer = mock.commercialOffer && tier === 'essential' && result.kit
             ? {
