@@ -42,7 +42,7 @@ export interface RecommendedKit extends Kit {
   equivalentBatteries: BatterySpec[];
   /** Diagnóstico orientativo de equilibrio; nunca sustituye la simulación obligatoria. */
   batteryBalance?: BatteryBalanceAssessment;
-  /** Prueba independiente de 24 h continuas sin red, siempre calculada. */
+  /** Resultado de la prueba opcional de 24 h continuas sin red. */
   blackoutAssessment?: BlackoutAssessment;
 }
 
@@ -734,8 +734,7 @@ function recommendTier(
   const demand = electricalDemand(profile, params);
   const compatibleKits: RecommendedKit[] = best.map(({ kit, powerStatus }) => {
     const batteryBalance = balanceOf(kit);
-    // La prueba de 24 h sin red se calcula para cada opción que llega a la interfaz.
-    // Sólo el nivel blackout la usa como condición obligatoria de selección.
+    // Se informa si la opción supera la prueba de 24 h sin red.
     const blackoutAssessment = assessBlackout(profile, params, kit);
     const { status: technicalStatus } = checkInverterCompatibility({
       ...kit, ...demand, ...voltageRequirements, params,
@@ -824,7 +823,7 @@ export function createRecommendationSequence(
   };
 }
 
-/** Calcula los tres niveles de cobertura sin imponer diferencias de tamaño entre kits. */
+/** Calcula las recomendaciones para los equipos seleccionados. */
 export function recommendAll(
   household: HouseholdProfile,
   catalog: CatalogInput,
