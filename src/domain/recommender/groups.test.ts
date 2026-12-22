@@ -110,7 +110,7 @@ describe('textos de cada grupo', () => {
   it('dos niveles juntos nombran a los dos', () => {
     expect(groupTitle(['essential', 'normal'])).toBe('Equipos seleccionados');
     expect(groupTitle(['normal', 'blackout'])).toBe('Equipos seleccionados');
-    expect(groupDescription(['normal', 'blackout'])).toContain('La prueba de 24 horas es independiente');
+    expect(groupDescription(['normal', 'blackout'])).toContain('todos los equipos seleccionados');
     expect(groupDescription(['normal', 'blackout'])).toContain(TIER_INFO.blackout.description);
   });
 });

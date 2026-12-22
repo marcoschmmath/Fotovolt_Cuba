@@ -1,15 +1,15 @@
 /**
- * Agrupa los niveles que acaban en el mismo resultado para mostrarlo una sola
- * vez: tres tarjetas idénticas no ayudan a decidir nada.
+ * Agrupa resultados internos equivalentes. El identificador heredado no se
+ * presenta como una categoría de consumo en la interfaz.
  */
 import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../household/tiers';
 import type { Kit } from './meets';
 import { recommendationKits, type Recommendation } from './recommend';
 
 export interface RecommendationGroup {
-  /** Niveles que comparten este resultado, del más pequeño al más grande. */
+  /** Identificadores internos de compatibilidad que comparten este resultado. */
   tiers: RecommendationTierId[];
-  /** Resultado del nivel MÁS GRANDE del grupo: es el que cubre a todos. */
+  /** Resultado calculado para la vivienda completa. */
   result: Recommendation;
 }
 
@@ -30,7 +30,7 @@ function sameOutcome(a: Recommendation, b: Recommendation): boolean {
   return false;
 }
 
-/** Fusiona niveles consecutivos con el mismo kit (o con el mismo motivo de no haber kit). */
+/** Fusiona resultados internos consecutivos con el mismo kit. */
 export function groupRecommendations(results: Recommendation[]): RecommendationGroup[] {
   const groups: RecommendationGroup[] = [];
   for (const result of results) {

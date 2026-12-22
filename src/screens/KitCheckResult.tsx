@@ -1,7 +1,7 @@
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useApp } from '../app/AppContext';
 import type { Recommendation } from '../domain/recommender/recommend';
-import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
+import { groupRecommendations, kitKey } from '../domain/recommender/groups';
 import { uid } from '../domain/persistence/storage';
 import type { Kit } from '../domain/recommender/meets';
 import { COMMERCIAL_KITS, type CommercialKit } from '../domain/catalog/commercialKits';
@@ -264,7 +264,6 @@ function KitCheckResultView({
               <KitCard
                 feature
                 kit={featuredAlternative.result.kit}
-                title={groupTitle(featuredAlternative.tiers)}
                 onSelect={() => chooseAlternative(featuredAlternative.result)}
               />
             </section>
@@ -274,11 +273,10 @@ function KitCheckResultView({
             <details className="kit-check-result__more">
               <summary>Ver otras alternativas ({otherAlternatives.length})</summary>
               <ul className="rec-kit-list">
-                {otherAlternatives.map(({ tiers, result }) => result.kit && (
+                {otherAlternatives.map(({ result }) => result.kit && (
                   <li key={kitKey(result.kit)}>
                     <KitCard
                       kit={result.kit}
-                      title={groupTitle(tiers)}
                       onSelect={() => chooseAlternative(result)}
                     />
                   </li>
