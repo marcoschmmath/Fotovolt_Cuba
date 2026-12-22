@@ -97,7 +97,7 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
           </div>
           <p className="rec-kit__subtitle" title={subtitle}>{subtitle}</p>
           {kit.blackoutAssessment?.passed && (
-            <span className="rec-kit__autonomy"><Icon name="check-circle" size={14} /> Prueba de 48 h sin red superada</span>
+            <span className="rec-kit__autonomy"><Icon name="check-circle" size={14} /> Prueba de 24 h sin red superada</span>
           )}
         </header>
 
