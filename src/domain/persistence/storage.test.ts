@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PARAMS } from '../core/defaults';
 import type { PowerStationSpec } from '../core/types';
 import type { AppState } from './storage';
+import { createQuickHouseholdProfile } from '../household/quickProfiles';
 import { createInitialState, isSupportedStep, loadState, saveState } from './storage';
 
 /**
@@ -85,14 +86,9 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
   it('conserva la identidad de la oferta cerrada al guardar y cargar una instalación', () => {
     const initial = createInitialState();
     const household = {
+      ...createQuickHouseholdProfile('essential'),
       id: 'house-commercial',
       name: 'Casa con kit comercial',
-      appliances: [appliance('commercial-fridge')],
-      cooking: {},
-      activities: [],
-      night: { essentialIds: ['commercial-fridge'] },
-      createdAt: '2026-12-21T00:00:00.000Z',
-      updatedAt: '2026-12-21T00:00:00.000Z',
     };
     const installation = {
       id: 'installation-commercial',
@@ -113,7 +109,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
 
     expect(saveState({
       ...initial,
-      households: [household as AppState['households'][number]],
+      households: [household],
       installations: [installation as AppState['installations'][number]],
       activeHouseholdId: household.id,
       activeInstallationId: installation.id,
