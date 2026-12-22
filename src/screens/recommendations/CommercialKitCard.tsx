@@ -40,7 +40,7 @@ export function CommercialKitCard({ offer, status, blackoutPassed = false, onSel
           <p className="commercial-kit-card__province">Oferta para {offer.provinces.map(provinceName).join(', ')}</p>
         )}
         <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · equipos seleccionados</p>
-        {blackoutPassed && <p className="commercial-kit-card__evaluation commercial-kit-card__evaluation--blackout">✓ Prueba de 48 h sin red superada</p>}
+        {blackoutPassed && <p className="commercial-kit-card__evaluation commercial-kit-card__evaluation--blackout">✓ Prueba de 24 h sin red superada</p>}
         <dl className="commercial-kit-card__parts">
           {kit.powerStation ? (
             <div>
