@@ -6,7 +6,7 @@ import { systemParams } from '../system/types';
 import { alternativeSearch } from './alternatives';
 import { kitKey } from './groups';
 import { createRequirement } from './meets';
-import { kitSize, recommend } from './recommend';
+import { kitSize, recommend, type CatalogInput } from './recommend';
 
 const params = systemParams();
 const relativeDifferenceForTest = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
@@ -23,8 +23,8 @@ const catalog = {
   batteries: [main.battery],
   inverters: [main.inverter],
 };
-const search = (equipment = catalog, omitted?: ReadonlySet<string>) => {
-  const iterator = alternativeSearch(recommenderHouse, equipment, params, { tier: reference.tier, kit: main }, omitted);
+const search = (equipment = catalog, omitted?: ReadonlySet<string>, offers: CatalogInput['offers'] = []) => {
+  const iterator = alternativeSearch(recommenderHouse, { ...equipment, offers }, params, { tier: reference.tier, kit: main }, omitted);
   let result = iterator.next();
   while (!result.done) result = iterator.next();
   return result.value;
@@ -114,12 +114,20 @@ describe('alternativas de un kit', () => {
 
   it('calcula el total del kit, no el del catálogo, y omite importes en monedas distintas', () => {
     const priced = {
-      panels: [main.panel, { ...alternativePanel, price: 123.5, currency: 'USD' as const }],
-      batteries: [{ ...main.battery, price: 1000, currency: 'USD' as const }],
-      inverters: [{ ...main.inverter, price: 1500, currency: 'USD' as const }],
+      panels: [main.panel, alternativePanel],
+      batteries: [main.battery],
+      inverters: [main.inverter],
     };
-    const [{ kit }] = search(priced);
+    const offers = [
+      { equipmentId: alternativePanel.id, seller: 'Paneles A', price: 123.5, currency: 'USD' as const, date: '2026-12-01', provinces: [] },
+      { equipmentId: main.battery.id, seller: 'Baterías A', price: 1000, currency: 'USD' as const, date: '2026-12-01', provinces: [] },
+      { equipmentId: main.inverter.id, seller: 'Inversores A', price: 1500, currency: 'USD' as const, date: '2026-12-01', provinces: [] },
+    ];
+    const [{ kit }] = search(priced, undefined, offers);
     expect(kit.price).toEqual({ amount: kit.panelCount * 123.5 + kit.batteryCount * 1000 + 1500, currency: 'USD' });
-    expect(search({ ...priced, inverters: [{ ...priced.inverters[0], currency: 'CUP' }] })[0].kit.price).toBeUndefined();
+    const mixedCurrencyOffers = offers.map((offer) =>
+      offer.equipmentId === main.inverter.id ? { ...offer, currency: 'CUP' as const } : offer,
+    );
+    expect(search(priced, undefined, mixedCurrencyOffers)[0].kit.price).toBeUndefined();
   });
 });

@@ -469,7 +469,7 @@ export function evaluateCommercialKitOffers(
       blackoutAssessment: assessBlackout(profile, params, kit),
     };
     const recommendation = { offer, kit: recommended, tier };
-    const metrics = { ...metricsFor(kit), price: offer.price };
+    const metrics = { ...kitParetoMetrics(kit, params), price: offer.price };
     accepted.push({ recommendation, metrics });
   }
 

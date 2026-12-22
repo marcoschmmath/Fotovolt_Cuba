@@ -392,7 +392,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
             </section>
           )}
           {main && complete && (
-            <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters} powerStations={provinceCatalog.powerStations}
+            <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters} powerStations={provinceCatalog.powerStations} offers={provinceCatalog.offers}
               main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
           )}
           {otherLevels.length > 0 && (

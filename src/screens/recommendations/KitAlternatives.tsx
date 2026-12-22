@@ -19,7 +19,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, power
 
   useEffect(() => {
     setAlternatives(null);
-    const search = alternativeSearch(household, { panels, batteries, inverters, powerStations }, systemParams(),
+    const search = alternativeSearch(household, { panels, batteries, inverters, powerStations, offers }, systemParams(),
       { kit, tier }, new Set(omittedKeys), new Set(omittedModelKeys));
     let timer = 0;
     const next = () => {
@@ -31,7 +31,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, power
     };
     next();
     return () => window.clearTimeout(timer);
-  }, [household, panels, batteries, inverters, powerStations, kit, tier, omittedKeys, omittedModelKeys]);
+  }, [household, panels, batteries, inverters, powerStations, offers, kit, tier, omittedKeys, omittedModelKeys]);
 
   const visible = alternatives ?? [];
 

@@ -475,8 +475,6 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
         acVoltages: [110, 220],
         isReference: false,
       },
-      price: 1100,
-      currency: 'USD',
       sourceUrl: 'https://example.test/station',
       isReference: false,
     };
@@ -502,12 +500,27 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
       households: [household as never],
       installations: [installation as AppState['installations'][number]],
       powerStations: [station],
+      offers: [{
+        id: 'station-commercial-offer',
+        equipmentId: station.id,
+        seller: 'Vendedor de estaciones',
+        price: 1100,
+        currency: 'USD',
+        date: '2026-12-21',
+        provinces: ['camaguey'],
+      }],
     })).toBe(true);
     const restored = loadState();
     const savedStation = restored.powerStations.find((item) => item.id === station.id);
     expect(savedStation?.battery.nominalKwh).toBe(2.4);
     expect(savedStation?.inverter.maxPvInputW).toBe(1200);
-    expect(savedStation?.price).toBe(1100);
+    expect(savedStation && 'price' in savedStation).toBe(false);
+    expect(restored.offers).toContainEqual(expect.objectContaining({
+      equipmentId: station.id,
+      seller: 'Vendedor de estaciones',
+      price: 1100,
+      currency: 'USD',
+    }));
     expect(restored.installations[0]).toMatchObject({
       powerStationId: station.id,
       batteryId: station.battery.id,
