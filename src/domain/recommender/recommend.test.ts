@@ -797,6 +797,30 @@ describe('evaluación de kits comerciales cerrados', () => {
   });
 
 
+  it('mantiene ofertas idénticas de vendedores distintos para que se puedan comparar', () => {
+    const household = createQuickHouseholdProfile('essential');
+    const base = recommend(household, catalog, params, 'essential').kit!;
+    const makeOffer = (id: string, seller: string): CommercialKit => ({
+      id,
+      type: 'commercial-kit',
+      name: 'Mismo paquete',
+      seller,
+      status: 'sample',
+      description: 'Fixture',
+      provinces: ['camaguey'],
+      kit: base,
+    });
+    const result = evaluateCommercialKitOffers(
+      household,
+      params,
+      'essential',
+      [makeOffer('same-package-a', 'Vendedor A'), makeOffer('same-package-b', 'Vendedor B')],
+      false,
+      'camaguey',
+    );
+    expect(result.recommendations.map(({ offer }) => offer.seller).sort()).toEqual(['Vendedor A', 'Vendedor B']);
+  });
+
   it('no recomienda paquetes cerrados sin provincia coincidente', () => {
     const household = createQuickHouseholdProfile('essential');
     const base = recommend(household, catalog, params, 'essential').kit!;

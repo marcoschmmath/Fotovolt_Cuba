@@ -457,7 +457,10 @@ export function evaluateCommercialKitOffers(
   // no hay búsqueda de cantidades ni producto cartesiano de componentes.
   const unique: typeof accepted = [];
   for (const candidate of accepted) {
-    if (unique.some((item) => sameParetoPoint(item.metrics, candidate.metrics))) continue;
+    if (unique.some((item) =>
+      item.recommendation.offer.seller === candidate.recommendation.offer.seller &&
+      sameParetoPoint(item.metrics, candidate.metrics),
+    )) continue;
     unique.push(candidate);
   }
   const frontier = unique.filter((candidate, index) => !unique.some((other, otherIndex) =>

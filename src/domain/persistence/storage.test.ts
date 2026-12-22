@@ -82,6 +82,45 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(state.panels.length).toBeGreaterThan(0);
   });
 
+  it('conserva la identidad de la oferta cerrada al guardar y cargar una instalación', () => {
+    const initial = createInitialState();
+    const household = {
+      id: 'house-commercial',
+      name: 'Casa con kit comercial',
+      appliances: [appliance('commercial-fridge')],
+      cooking: {},
+      activities: [],
+      night: { essentialIds: ['commercial-fridge'] },
+      createdAt: '2026-12-21T00:00:00.000Z',
+      updatedAt: '2026-12-21T00:00:00.000Z',
+    };
+    const installation = {
+      id: 'installation-commercial',
+      householdProfileId: household.id,
+      name: 'Kit cerrado del vendedor',
+      panelId: initial.panels[0].id,
+      panelCount: 2,
+      batteryId: initial.batteries[0].id,
+      batteryCount: 1,
+      inverterId: initial.inverters[0].id,
+      installationType: 'hybrid' as const,
+      params: DEFAULT_PARAMS,
+      origin: 'user' as const,
+      commercialKitOfferId: 'vendor-package-offer-42',
+      createdAt: '2026-12-21T00:00:00.000Z',
+      updatedAt: '2026-12-21T00:00:00.000Z',
+    };
+
+    expect(saveState({
+      ...initial,
+      households: [household as AppState['households'][number]],
+      installations: [installation as AppState['installations'][number]],
+      activeHouseholdId: household.id,
+      activeInstallationId: installation.id,
+    })).toBe(true);
+    expect(loadState().installations[0].commercialKitOfferId).toBe('vendor-package-offer-42');
+  });
+
   it('conserva los A por módulo sin inventar una tensión o potencia de descarga', () => {
     const state = createInitialState();
     const currentOnly = { ...state.batteries[0], id: 'battery-current', nominalV: 51.2, maxDischargeW: 0, maxDischargeA: 100 };
