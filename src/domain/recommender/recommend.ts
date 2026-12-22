@@ -414,7 +414,7 @@ export function evaluateCommercialKitOffers(
   includeAllSelectedAppliances = false,
   province?: CubanProvince,
 ): CommercialKitEvaluation {
-  const profile = includeAllSelectedAppliances ? household : householdForTier(household, tier);
+  const profile = household;
   const empty: CommercialKitEvaluation = { recommendations: [], simulations: 0 };
   if (applianceVoltageRequirements(profile.appliances).unassignedVoltageCount > 0 ||
       !(householdEnergySummary(profile, params).dailyKwh > 0)) return empty;
@@ -645,9 +645,9 @@ export interface RecommendOptions {
   includeAllSelectedAppliances?: boolean;
 }
 
-/** El nivel `blackout` siempre exige 24 h sin red; la opción sólo puede añadirla. */
-export function recommendationRequiresBlackout(tier: RecommendationTierId, requested = false): boolean {
-  return tier === 'blackout' || requested;
+/** La prueba de 24 h sólo es obligatoria cuando la persona la solicita expresamente. */
+export function recommendationRequiresBlackout(_tier: RecommendationTierId, requested = false): boolean {
+  return requested;
 }
 
 export function recommend(
@@ -668,9 +668,8 @@ function recommendTier(
   options: RecommendOptions,
   generate: ReturnType<typeof createCandidateGenerator>,
 ): Recommendation {
-  const profile = options.includeAllSelectedAppliances
-    ? household
-    : householdForTier(household, tier);
+  // Cada recomendación se calcula con todos los equipos que la persona dejó seleccionados.
+  const profile = household;
   const included = new Set(profile.appliances.map((a) => a.id));
   const excluded = household.appliances.filter((a) => !included.has(a.id)).map((a) => a.name);
   const none = (reason: string, simulations = 0): Recommendation => ({ tier, kit: null, reason, excluded, simulations });

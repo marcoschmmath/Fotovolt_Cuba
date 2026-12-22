@@ -1,7 +1,6 @@
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
 import { electricalDemand } from '../calculator/loads';
 import type { DesignParams } from '../core/types';
-import { householdForTier } from '../household/tiers';
 import type { HouseholdProfile } from '../household/types';
 import { kitKey, kitModelKey } from './groups';
 import { kitPrices } from './kitPrice';
@@ -26,7 +25,7 @@ export function* alternativeSearch(
   omittedModels: ReadonlySet<string> = new Set(),
 ): Generator<void, KitChoice[]> {
   const { tier, kit: main } = reference;
-  const profile = householdForTier(household, tier);
+  const profile = household;
   const size = kitSize(main);
   const eligible = eligibleCatalog(catalog);
   // La alternativa no debe limitarse a equipos ±25 % del kit fallido:
@@ -49,7 +48,7 @@ export function* alternativeSearch(
     });
   }).sort((a, b) => Number(b.balance.preferred) - Number(a.balance.preferred) || a.kit.batteryCount - b.kit.batteryCount || a.distance - b.distance || a.kit.inverter.ratedW - b.kit.inverter.ratedW);
 
-  const { check } = createRequirement(profile, params, tier === 'blackout');
+  const { check } = createRequirement(profile, params, false);
   const demand = electricalDemand(profile, params);
   const voltage = applianceVoltageRequirements(profile.appliances);
   const seen = new Set(omitted);

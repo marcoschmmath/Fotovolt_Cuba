@@ -2,25 +2,24 @@ import type { RecommendationTierId } from '../household/tiers';
 import type { SystemConfiguration } from '../system/types';
 
 export interface KitCheckRecommendationScope {
-  /** Solo se buscan configuraciones para el nivel que eligió el cliente. */
+  /** Identificador interno retenido por compatibilidad con el motor. */
   tiers: readonly [RecommendationTierId];
+  /** La prueba de 24 h sólo se añade si la persona la solicita expresamente. */
   requireBlackout: boolean;
-  /** Los equipos editados en /comprobar son la demanda exacta que hay que cubrir. */
+  /** Todos los equipos editados en /comprobar forman la demanda a cubrir. */
   includeAllSelectedAppliances: true;
 }
 
 /**
- * Después de editar un kit, las alternativas deben conservar tanto el nivel
- * elegido como todos los aparatos que la persona confirmó en la comprobación.
+ * Compatibilidad con instalaciones antiguas: recommendationTier ya no define
+ * qué equipos entran en el cálculo ni fuerza una prueba de apagón.
  */
 export function kitCheckRecommendationScope(
   system: Pick<SystemConfiguration, 'recommendationTier' | 'requireBlackout'>,
 ): KitCheckRecommendationScope {
-  const requireBlackout = system.recommendationTier === 'blackout' || system.requireBlackout === true;
-  const tier = system.recommendationTier ?? (requireBlackout ? 'blackout' : 'normal');
   return {
-    tiers: [tier],
-    requireBlackout,
+    tiers: ['essential'],
+    requireBlackout: system.requireBlackout === true,
     includeAllSelectedAppliances: true,
   };
 }
