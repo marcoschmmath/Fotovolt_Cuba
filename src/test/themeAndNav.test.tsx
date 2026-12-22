@@ -243,7 +243,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(equipmentStep).toBeDefined();
     expect(equipmentStep?.disabled).toBe(false);
     await click(equipmentStep!);
-    expect(window.location.hash).toBe('#/hogar?nuevo=kit');
+    expect(window.location.hash).toBe('#/hogar?id=h1&nuevo=kit');
 
     await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');
     expect(host.querySelector('.workflow-progress')).toBeNull();

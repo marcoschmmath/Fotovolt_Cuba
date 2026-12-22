@@ -174,6 +174,15 @@ export default function App() {
   };
   const flowStep = route.path === '/hogar' && route.nuevo === 'kit' ? 2 : flowRoutes[route.path];
   const showWorkflowProgress = flowStep !== undefined;
+  const flowHouseholdId = route.hogar
+    ?? state.installations.find((item) => item.id === route.id)?.householdProfileId
+    ?? selection.household?.id;
+  const equipmentStepTarget = flowHouseholdId
+    ? `/hogar?id=${encodeURIComponent(flowHouseholdId)}&nuevo=kit`
+    : '/hogar?nuevo=kit';
+  const recommendationStepTarget = flowHouseholdId
+    ? `/recomendar?hogar=${encodeURIComponent(flowHouseholdId)}`
+    : '/recomendar';
   const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path)
     || (route.path === '/hogar' && route.nuevo === 'kit');
   const secondaryLinks = [
@@ -365,7 +374,7 @@ export default function App() {
           </div>
           <div className="workflow-progress__track" aria-label="Etapas completadas">
             {([1, 2, 3, 4, 5] as const).map((step) => {
-              const target = ['/necesidades', '/hogar?nuevo=kit', '/recomendar', '/comprobar', '/resultado-kit'][step - 1];
+              const target = ['/necesidades', equipmentStepTarget, recommendationStepTarget, '/comprobar', '/resultado-kit'][step - 1];
               const labels = ['Provincia', 'Equipos', 'Kits', 'Comprobar', 'Resultado'];
               const canReturn = step < flowStep;
               return (
@@ -385,8 +394,8 @@ export default function App() {
             {([
               { label: 'Inicio', target: '/' },
               { label: 'Provincia', target: '/necesidades', step: 1 },
-              { label: 'Equipos', target: '/hogar?nuevo=kit', step: 2 },
-              { label: 'Kits', target: '/recomendar', step: 3 },
+              { label: 'Equipos', target: equipmentStepTarget, step: 2 },
+              { label: 'Kits', target: recommendationStepTarget, step: 3 },
               { label: 'Comprobar', target: '/comprobar', step: 4 },
               { label: 'Resultado', target: '/resultado-kit', step: 5 },
             ] as Array<{ label: string; target: string; step?: number }>).map((item) => {
