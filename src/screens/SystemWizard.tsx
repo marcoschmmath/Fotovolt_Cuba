@@ -200,6 +200,7 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
     const now = new Date().toISOString();
     const record: SystemConfiguration = {
       ...draft,
+      commercialKitOfferId: undefined,
       id: draft.id || uid('inst'),
       householdProfileId: householdId,
       updatedAt: now,

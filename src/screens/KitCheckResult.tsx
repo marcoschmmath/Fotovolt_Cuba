@@ -4,6 +4,8 @@ import type { Recommendation } from '../domain/recommender/recommend';
 import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
 import { uid } from '../domain/persistence/storage';
 import type { Kit } from '../domain/recommender/meets';
+import { COMMERCIAL_KITS, type CommercialKit } from '../domain/catalog/commercialKits';
+import { CommercialKitSummary } from './recommendations/CommercialKitSummary';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { InfoTip } from '../ui/InfoTip';
@@ -13,9 +15,10 @@ import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref } from '../domain/co
 import './kit-check.css';
 import './recommendations/kits.css';
 
-function SelectedKit({ kit }: { kit: Kit }) {
+function SelectedKit({ kit, commercialOffer }: { kit: Kit; commercialOffer: CommercialKit | null }) {
   return (
-    <section className="kit-check-selected" aria-label="Equipos de tu kit">
+    <section className="kit-check-selected" aria-label={commercialOffer ? 'Contenido del paquete comercial' : 'Equipos de tu kit'}>
+      <CommercialKitSummary offer={commercialOffer} />
       <div className="kit-check-selected__head">
         <span className="eyebrow">Equipos de tu kit</span>
         <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
@@ -89,6 +92,9 @@ function KitCheckResultView({
 }) {
   const { state, kitCheckResult, patch, setKitCheckResult } = useApp();
   const system = state.installations.find((item) => item.id === installationId) ?? null;
+  const commercialOffer = system?.commercialKitOfferId
+    ? COMMERCIAL_KITS.find((offer) => offer.id === system.commercialKitOfferId) ?? null
+    : null;
   const household = system
     ? state.households.find((item) => item.id === system.householdProfileId) ?? null
     : null;
@@ -201,7 +207,7 @@ function KitCheckResultView({
         info={<p>{description}</p>}
       />
 
-      <SelectedKit kit={kit} />
+      <SelectedKit kit={kit} commercialOffer={commercialOffer} />
 
       {kitCheckResult.kind === 'passed' && (
         <section className="kit-check-result kit-check-result--passed" aria-live="polite">

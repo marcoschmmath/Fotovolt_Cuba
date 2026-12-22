@@ -11,6 +11,8 @@ import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
 import type { PowerStationSpec } from '../domain/core/types';
+import { COMMERCIAL_KITS, type CommercialKit } from '../domain/catalog/commercialKits';
+import { CommercialKitSummary } from './recommendations/CommercialKitSummary';
 import type { CatalogInput } from '../domain/recommender/candidateGeneration';
 import { equipmentIdsWithOffersInProvince, SHOWCASE } from '../domain/catalog/showcase';
 import { EquipmentMedia, equipmentPath, KINDS } from './showcase/presentation';
@@ -22,7 +24,11 @@ type CheckState =
   | { kind: 'checking' }
   | { kind: 'searching'; reason: string };
 
-function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => void }) {
+function SelectedKit({ kit, navigate, commercialOffer }: {
+  kit: Kit;
+  navigate: (path: string) => void;
+  commercialOffer: CommercialKit | null;
+}) {
   type DetailKind = 'inverter' | 'battery' | 'panel' | 'powerStation';
   type DetailSpec = Kit['inverter'] | Kit['battery'] | Kit['panel'] | PowerStationSpec;
   const [detail, setDetail] = useState<{ spec: DetailSpec; kind: DetailKind; count: string } | null>(null);
@@ -83,7 +89,8 @@ function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => 
     );
   }
   return (
-    <section className="kit-check-selected" aria-label="Kit que vas a comprobar">
+    <section className="kit-check-selected" aria-label={commercialOffer ? 'Paquete comercial que vas a comprobar' : 'Kit que vas a comprobar'}>
+      <CommercialKitSummary offer={commercialOffer} />
       <div className="kit-check-selected__head">
         <span className="eyebrow">Kit que vas a comprobar</span>
         <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
@@ -120,6 +127,9 @@ function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => 
 function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (path: string) => void; installationId?: string; returnPath?: string }) {
   const { state, patch, setKitCheckResult } = useApp();
   const system = state.installations.find((item) => item.id === installationId) ?? null;
+  const commercialOffer = system?.commercialKitOfferId
+    ? COMMERCIAL_KITS.find((offer) => offer.id === system.commercialKitOfferId) ?? null
+    : null;
   const household = system
     ? state.households.find((item) => item.id === system.householdProfileId) ?? null
     : null;
@@ -277,7 +287,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
         )}
       />
 
-      <SelectedKit kit={selectedKit} navigate={navigate} />
+      <SelectedKit kit={selectedKit} navigate={navigate} commercialOffer={commercialOffer} />
 
       <section className="kit-check-autonomy">
         <label>

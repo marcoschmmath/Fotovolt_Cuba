@@ -249,14 +249,15 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     );
   }
 
-  const select = ({ kit, tier }: Pick<Recommendation, 'kit' | 'tier'>) => {
+  const select = ({ kit, tier }: Pick<Recommendation, 'kit' | 'tier'>, commercialKitOfferId?: string) => {
     if (!kit) return;
     // El mismo kit ya guardado se abre; no se duplica.
     const existing = state.installations.find((i) =>
       i.householdProfileId === household.id && i.recommendationTier === tier &&
       i.panelId === kit.panel.id && i.panelCount === kit.panelCount &&
       i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id &&
-      i.powerStationId === kit.powerStation?.id);
+      i.powerStationId === kit.powerStation?.id &&
+      i.commercialKitOfferId === commercialKitOfferId);
     // Una vez guardada la selección rápida, conservar también el ID de
     // la vivienda para no generar otro perfil al volver desde la comprobación.
     const returnPath = validQuickProfile
@@ -287,13 +288,16 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         {
           id,
           householdProfileId: household.id,
-          name: 'Kit: ' + TIER_INFO[tier].label,
+          name: commercialKitOfferId
+            ? 'Kit comercial: ' + (preferredCommercialKits.find(({ offer }) => offer.id === commercialKitOfferId)?.offer.name ?? 'paquete cerrado')
+            : 'Kit: ' + TIER_INFO[tier].label,
           panelId: kit.panel.id,
           panelCount: kit.panelCount,
           batteryId: kit.battery.id,
           batteryCount: kit.batteryCount,
           inverterId: kit.inverter.id,
           ...(kit.powerStation ? { powerStationId: kit.powerStation.id } : {}),
+          ...(commercialKitOfferId ? { commercialKitOfferId } : {}),
           installationType: 'hybrid' as const,
           params: systemParams(),
           origin: 'user' as const,
@@ -440,7 +444,14 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           {preferredCommercialKits.length > 0 ? (
             <ul className="commercial-kits-list">
               {preferredCommercialKits.map(({ offer, kit }) => (
-                <li key={offer.id}><CommercialKitCard offer={offer} status={kit.status} tierLabel={titleFor([preferredTier])} /></li>
+                <li key={offer.id}>
+                  <CommercialKitCard
+                    offer={offer}
+                    status={kit.status}
+                    tierLabel={titleFor([preferredTier])}
+                    onSelect={() => select({ kit, tier }, offer.id)}
+                  />
+                </li>
               ))}
             </ul>
           ) : (
@@ -452,8 +463,9 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       {complete && (
         <>
           <p className="kits-screen__catalog-note">
-            Los precios mostrados corresponden sólo a los equipos; no incluyen estructura, cableado,
-            protecciones ni montaje. Confirma existencias y presupuesto con el instalador.
+            En las configuraciones calculadas, los precios corresponden a los equipos y no incluyen estructura,
+            cableado, protecciones ni montaje. En un kit comercial, el importe corresponde al paquete completo;
+            confirma con el vendedor qué accesorios y servicios incluye.
           </p>
           <Button variant="quiet" full icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
         </>
