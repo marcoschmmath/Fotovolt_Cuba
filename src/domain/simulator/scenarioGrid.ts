@@ -212,9 +212,15 @@ function evaluationSetup(input: EvaluationInput) {
   };
 }
 
-function runScenario(input: EvaluationInput, scenario: GridReturnScenario, mode: CookingMode, setup: ReturnType<typeof evaluationSetup>): SimulationResult {
+function runScenario(
+  input: EvaluationInput,
+  scenario: GridReturnScenario,
+  mode: CookingMode,
+  setup: ReturnType<typeof evaluationSetup>,
+  days = 1,
+): SimulationResult {
   const bridge: BridgeInput = { ...input, gridAvailable: scenario.available };
-  return simulate(buildEnergySystemConfig(bridge), { ...setup, cooking: { ...setup.cooking, mode } });
+  return simulate(buildEnergySystemConfig(bridge), { ...setup, days, cooking: { ...setup.cooking, mode } });
 }
 
 /**
@@ -229,6 +235,9 @@ export function createScenarioEvaluator(input: EvaluationInput) {
     initialSoc: setup.startSoc,
     simulate: (scenario: GridReturnScenario, mode: CookingMode = 'usual') =>
       runScenario(input, scenario, mode, setup),
+    /** Repite el mismo escenario diario durante varios días consecutivos. */
+    simulateDays: (scenario: GridReturnScenario, days: number, mode: CookingMode = 'usual') =>
+      runScenario(input, scenario, mode, setup, Math.max(1, Math.floor(days))),
   };
 }
 

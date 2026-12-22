@@ -25,7 +25,7 @@ const kitKey = (kit: Kit) =>
   [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
 
 
-/** Resultado explícito de la prueba de autonomía continua sin red durante 24 h. */
+/** Resultado explícito de la prueba de autonomía continua sin red durante 48 h. */
 export interface BlackoutAssessment {
   passed: boolean;
   coverage: number;
@@ -40,7 +40,7 @@ export interface BlackoutAssessment {
 /**
  * Todos los kits que se muestran al usuario reciben esta evaluación,
  * independientemente del nivel que los haya generado. No exige recuperar el
- * SOC inicial: durante un apagón de 24 h no existe una fuente externa para ello.
+ * SOC inicial: durante un apagón de 48 h no existe una fuente externa para ello.
  */
 export function assessBlackout(
   household: HouseholdProfile,
@@ -64,7 +64,9 @@ export function assessBlackout(
     updatedAt: '',
   };
   const evaluator = createScenarioEvaluator({ household, system, ...kit });
-  const result = evaluator.simulate(blackoutScenario(params), 'usual');
+  // Dos ciclos diarios completos prueban que el kit mantiene las cargas
+  // durante más de un día, sin depender sólo de la energía inicial del primer día.
+  const result = evaluator.simulateDays(blackoutScenario(params), 2, 'usual');
   const { totals, valid } = result;
   const passed = valid && totals.demandKwh > 0 &&
     !hasUnservedEnergy(totals.unservedKwh) && totals.cookingMealsUnmet === 0;
@@ -92,9 +94,8 @@ export function assessBlackout(
  */
 export function createRequirement(household: HouseholdProfile, params: DesignParams, requireBlackout: boolean) {
   const returnScenarios = gridReturnScenarios(params);
-  // Los 24 horarios de retorno son siempre el criterio base. Sólo el nivel
-  // más amplio exige además superar el apagón total; los kits de los otros
-  // niveles reciben esa evaluación por separado para informar al usuario.
+  // Los 24 horarios de retorno son siempre el criterio base. La prueba
+  // continua de 24 h sólo se añade aquí cuando se solicita expresamente.
   const order: GridReturnScenario[] = requireBlackout
     ? [...returnScenarios, blackoutScenario(params)]
     : [...returnScenarios];
@@ -135,7 +136,7 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
       const covered = totals.demandKwh > 0 &&
         !hasUnservedEnergy(totals.unservedKwh) &&
         totals.cookingMealsUnmet === 0;
-      // Un apagón total exige cubrir el día; no se exige recuperar el SOC sin red.
+      // Un apagón total exige cubrir la demanda; no se exige recuperar el SOC sin red.
       const sustainable = scenario.id === BLACKOUT_SCENARIO_ID ||
         recoversInitialSoc(totals.finalSoc, evaluator.initialSoc);
 

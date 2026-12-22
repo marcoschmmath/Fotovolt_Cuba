@@ -354,8 +354,8 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
         <section className="rec-kit-section rec-kit-certification" aria-labelledby="rec-kit-certification-title">
           <header className="rec-kit-section__header">
             <div className="rec-kit-section__title">
-              <h2 id="rec-kit-certification-title">Kits que superaron la prueba de 24 horas</h2>
-              <p>Estas opciones mantuvieron todos los equipos seleccionados durante una simulación continua de 24 horas sin conexión a la red. Es una comprobación del escenario modelado, no una garantía para cualquier condición real.</p>
+              <h2 id="rec-kit-certification-title">Kits con más de 24 horas de autonomía simulada</h2>
+              <p>Estas opciones mantuvieron todos los equipos seleccionados durante 48 horas continuas sin conexión a la red, con la batería inicialmente cargada y sin aporte solar. Es una comprobación del escenario modelado, no una garantía para cualquier condición real.</p>
             </div>
           </header>
           <ul className="rec-kit-certification__list">
@@ -365,7 +365,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
                 <span>{kit.powerStation
                   ? `Estación de energía ${kit.powerStation.brand} ${kit.powerStation.model}`
                   : `Kit ${kit.inverter.brand} ${kit.inverter.model}`}</span>
-                <strong>Prueba de 24 h superada</strong>
+                <strong>Prueba de 48 h superada</strong>
               </li>
             ))}
             {certifiedCommercialKits.map(({ offer }) => (
