@@ -217,19 +217,10 @@ function runScenario(
   scenario: GridReturnScenario,
   mode: CookingMode,
   setup: ReturnType<typeof evaluationSetup>,
-  options: { days?: number; withoutSolar?: boolean; startSoc?: number } = {},
 ): SimulationResult {
   const bridge: BridgeInput = { ...input, gridAvailable: scenario.available };
   const config = buildEnergySystemConfig(bridge);
-  const isolatedConfig = options.withoutSolar
-    ? { ...config, solar: { ...config.solar, hsp: 0 } }
-    : config;
-  return simulate(isolatedConfig, {
-    ...setup,
-    days: options.days,
-    startSoc: options.startSoc ?? setup.startSoc,
-    cooking: { ...setup.cooking, mode },
-  });
+  return simulate(config, { ...setup, cooking: { ...setup.cooking, mode } });
 }
 
 /**
@@ -244,17 +235,6 @@ export function createScenarioEvaluator(input: EvaluationInput) {
     initialSoc: setup.startSoc,
     simulate: (scenario: GridReturnScenario, mode: CookingMode = 'usual') =>
       runScenario(input, scenario, mode, setup),
-    /** Repite el mismo escenario diario durante varios días consecutivos. */
-    simulateDays: (
-      scenario: GridReturnScenario,
-      days: number,
-      mode: CookingMode = 'usual',
-      options: { withoutSolar?: boolean; startSoc?: number } = {},
-    ) => runScenario(input, scenario, mode, setup, {
-      days: Math.max(1, Math.floor(days)),
-      withoutSolar: options.withoutSolar,
-      startSoc: options.startSoc,
-    }),
   };
 }
 
