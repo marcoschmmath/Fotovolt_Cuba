@@ -18,6 +18,7 @@ const KEY_V6 = 'calculadora-solar-cuba:v6';
 const KEY_V7 = 'calculadora-solar-cuba:v7';
 const KEY_V8 = 'calculadora-solar-cuba:v8';
 const KEY_V9 = 'calculadora-solar-cuba:v9';
+const KEY_V10 = 'calculadora-solar-cuba:v10';
 const KEY_V1 = 'calculadora-solar-cuba:v1';
 
 class MemoryStorage implements Storage {
@@ -377,8 +378,8 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
     expect('commercial' in state).toBe(false);
 
     saveState(state);
-    const saved = JSON.parse(storage.getItem(KEY_V9) as string);
-    expect(saved.version).toBe(9);
+    const saved = JSON.parse(storage.getItem(KEY_V10) as string);
+    expect(saved.version).toBe(10);
     expect('commercial' in saved).toBe(false);
     expect(storage.getItem(KEY_V3)).toBeNull();
   });
@@ -394,7 +395,7 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
       inverters: [],
     }));
     const state = loadState();
-    expect(state.version).toBe(9);
+    expect(state.version).toBe(10);
     expect(state.province).toBeNull();
     expect(state.households[0].id).toBe('h-v7');
   });
@@ -414,7 +415,7 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
       powerStations: undefined,
     }));
     const migrated = loadState();
-    expect(migrated.version).toBe(9);
+    expect(migrated.version).toBe(10);
     expect(migrated.province).toBe('camaguey');
     expect(migrated.powerStations.map(({ id }) => id)).toEqual([
       'ecoflow-delta-2-us',
@@ -536,7 +537,7 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
     expect(saveState(createInitialState())).toBe(false);
     storage.failSetItem = false;
     expect(saveState(createInitialState())).toBe(true);
-    expect(JSON.parse(storage.getItem(KEY_V9) as string).version).toBe(9);
+    expect(JSON.parse(storage.getItem(KEY_V10) as string).version).toBe(10);
   });
 
   it('no rompe con JSON inválido', () => {
