@@ -28,8 +28,8 @@ export function clearRecommendationCache(): void {
   recommendationCache.clear();
 }
 
-function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, province: string): string {
-  return JSON.stringify({ household, catalog, params, province });
+function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, province: string, requireBlackout: boolean): string {
+  return JSON.stringify({ household, catalog, params, province, requireBlackout });
 }
 
 function storeRecommendationCache(key: string, results: Recommendation[]): void {
@@ -64,6 +64,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
     };
   }, [panels, batteries, inverters, powerStations, selectedProvince, state.offers]);
   const [results, setResults] = useState<Recommendation[]>([]);
+  const [requireBlackout, setRequireBlackout] = useState(false);
   const [calculationError, setCalculationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -73,7 +74,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
 
     const catalog = provinceCatalog;
     const params = systemParams();
-    const cacheKey = recommendationCacheKey(household, catalog, params, selectedProvince);
+    const cacheKey = recommendationCacheKey(household, catalog, params, selectedProvince, requireBlackout);
     const cached = recommendationCache.get(cacheKey);
     if (cached) {
       setResults(cached);
@@ -86,6 +87,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       params,
       tiers: REQUESTED_TIERS,
       province: selectedProvince,
+      requireBlackout,
     };
 
     let worker: Worker | undefined;
@@ -96,7 +98,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       if (fallbackStarted) return;
       fallbackStarted = true;
       const sequence = createRecommendationSequence(
-        household, catalog, params, REQUESTED_TIERS, false,
+        household, catalog, params, REQUESTED_TIERS, requireBlackout,
         { includeAllSelectedAppliances: true }, selectedProvince,
       );
       const next = () => {
@@ -143,7 +145,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       worker?.terminate();
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [household, provinceCatalog, selectedProvince]);
+  }, [household, provinceCatalog, selectedProvince, requireBlackout]);
 
   const recommendation = results[0];
   const recommendedKits = recommendation ? recommendationKits(recommendation) : [];
@@ -154,9 +156,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
     tiers: REQUESTED_TIERS,
     choice: { kit, tier: 'essential' as const },
   }));
-  const commercialKits = recommendation?.commercialKits ?? [];
-  const certifiedKits = recommendedKits.filter((kit) => kit.blackoutAssessment?.passed);
-  const certifiedCommercialKits = commercialKits.filter(({ kit }) => kit.blackoutAssessment?.passed);
+  const commercialKits = (recommendation?.commercialKits ?? []).filter(({ kit }) => !requireBlackout || kit.blackoutAssessment?.passed);
   const omittedKeys = useMemo(
     () => recommendedKits.map((kit) => kitKey(kit)),
     [results],
@@ -209,7 +209,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
     if (existing) {
       patch((current) => ({
         installations: current.installations.map((item) => item.id === existing.id
-          ? { ...item, recommendationTier: undefined, updatedAt: new Date().toISOString() }
+          ? { ...item, recommendationTier: undefined, requireBlackout, updatedAt: new Date().toISOString() }
           : item),
         activeHouseholdId: household.id,
         activeInstallationId: existing.id,
@@ -241,7 +241,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
           installationType: 'hybrid' as const,
           params: systemParams(),
           origin: 'user' as const,
-          requireBlackout: false,
+          requireBlackout,
           createdAt: now,
           updatedAt: now,
         },
@@ -263,6 +263,10 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       >
         Opciones orientativas calculadas para los equipos que seleccionaste en {household.name}.
       </ScreenHeading>
+      <label className="rec-kit-blackout-option">
+        <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
+        <span><strong>Exigir 24 horas continuas sin red</strong><small>Solo se mostrarán kits que superen la simulación de un día completo sin conexión a la red.</small></span>
+      </label>
       <Button
         variant="quiet"
         icon="doc"
@@ -318,7 +322,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
           )}
           {main && complete && (
             <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters} powerStations={provinceCatalog.powerStations} offers={provinceCatalog.offers}
-              main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
+              main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} requireBlackout={requireBlackout} onSelect={select} />
           )}
         </>
       )}
@@ -344,35 +348,6 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
                   blackoutPassed={Boolean(kit.blackoutAssessment?.passed)}
                   onSelect={() => select({ kit }, offer.id)}
                 />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {complete && (certifiedKits.length > 0 || certifiedCommercialKits.length > 0) && (
-        <section className="rec-kit-section rec-kit-certification" aria-labelledby="rec-kit-certification-title">
-          <header className="rec-kit-section__header">
-            <div className="rec-kit-section__title">
-              <h2 id="rec-kit-certification-title">Kits con más de 24 horas de autonomía simulada</h2>
-              <p>Estas opciones mantuvieron todos los equipos seleccionados durante 48 horas continuas sin conexión a la red, con la batería inicialmente cargada y sin aporte solar. Es una comprobación del escenario modelado, no una garantía para cualquier condición real.</p>
-            </div>
-          </header>
-          <ul className="rec-kit-certification__list">
-            {certifiedKits.map((kit) => (
-              <li key={'cert-' + kitKey(kit)}>
-                <Icon name="check-circle" size={17} />
-                <span>{kit.powerStation
-                  ? `Estación de energía ${kit.powerStation.brand} ${kit.powerStation.model}`
-                  : `Kit ${kit.inverter.brand} ${kit.inverter.model}`}</span>
-                <strong>Prueba de 48 h superada</strong>
-              </li>
-            ))}
-            {certifiedCommercialKits.map(({ offer }) => (
-              <li key={'cert-' + offer.id}>
-                <Icon name="check-circle" size={17} />
-                <span>{offer.name}</span>
-                <strong>Prueba de 48 h superada</strong>
               </li>
             ))}
           </ul>
