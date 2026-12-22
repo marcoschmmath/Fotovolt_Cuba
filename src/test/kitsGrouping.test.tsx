@@ -487,7 +487,6 @@ describe('tarjetas de kits recomendados', () => {
       root!.render(createElement(CommercialKitCard, {
         offer,
         status: 'partial',
-        tierLabel: 'Lo esencial',
         onSelect: () => {},
       }));
     });
