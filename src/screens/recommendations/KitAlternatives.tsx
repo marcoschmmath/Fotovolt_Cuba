@@ -7,11 +7,12 @@ import { systemParams } from '../../domain/system/types';
 import { InfoTip } from '../../ui/InfoTip';
 import { KitCard } from './KitCard';
 
-export function KitAlternatives({ household, panels, batteries, inverters, powerStations, offers, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
+export function KitAlternatives({ household, panels, batteries, inverters, powerStations, offers, main, omittedKeys, omittedModelKeys, requireBlackout = false, onSelect }: CatalogInput & {
   household: HouseholdProfile;
   main: KitChoice;
   omittedKeys: readonly string[];
   omittedModelKeys: readonly string[];
+  requireBlackout?: boolean;
   onSelect: (choice: KitChoice) => void;
 }) {
   const [alternatives, setAlternatives] = useState<KitChoice[] | null>(null);
@@ -20,7 +21,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, power
   useEffect(() => {
     setAlternatives(null);
     const search = alternativeSearch(household, { panels, batteries, inverters, powerStations, offers }, systemParams(),
-      { kit, tier }, new Set(omittedKeys), new Set(omittedModelKeys));
+      { kit, tier }, new Set(omittedKeys), new Set(omittedModelKeys), requireBlackout);
     let timer = 0;
     const next = () => {
       timer = window.setTimeout(() => {
@@ -31,7 +32,7 @@ export function KitAlternatives({ household, panels, batteries, inverters, power
     };
     next();
     return () => window.clearTimeout(timer);
-  }, [household, panels, batteries, inverters, powerStations, offers, kit, tier, omittedKeys, omittedModelKeys]);
+  }, [household, panels, batteries, inverters, powerStations, offers, kit, tier, omittedKeys, omittedModelKeys, requireBlackout]);
 
   const visible = alternatives ?? [];
 
