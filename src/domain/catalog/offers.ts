@@ -8,7 +8,6 @@ export interface Offer {
   seller: string;
   price?: number;
   currency: 'USD' | 'CUP';
-  /** Fecha en que te dieron el precio, en formato AAAA-MM-DD. */
   /** Fecha de la cotización, cuando se conoce. */
   date?: string;
   /** Provincias para este precio. Repite la oferta si el mismo vendedor cobra distinto según la provincia. */

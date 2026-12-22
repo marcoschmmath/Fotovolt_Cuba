@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Offer } from '../catalog/offers';
 import { buildComparison, computeSizing, requiredPvWatts } from './sizing';
 import { analyzeEnergy } from './energy';
 import { appliance, battery, grid, inverter, panel, params } from '../../test/fixtures';
@@ -113,6 +114,33 @@ describe('motor de dimensionamiento', () => {
     expect(results[2]).toBeGreaterThanOrEqual(results[0]);
     const autonomies = options.map((o) => (o.config ? testedAutonomyHours(o.config) : 0));
     expect(autonomies[2]).toBeGreaterThan(autonomies[0]);
+  });
+
+  it('calcula los costes de cada opción desde ofertas independientes y separa USD/CUP', () => {
+    const base = sizingInput();
+    const [selectedInverter] = base.inverters;
+    const offers: Offer[] = [];
+    for (const currency of ['USD', 'CUP'] as const) {
+      const factor = currency === 'USD' ? 1 : 500;
+      offers.push(
+        { equipmentId: base.panel.id, seller: 'Vendedor de paneles', price: 100 * factor, currency, date: '2026-12-21', provinces: [] },
+        { equipmentId: base.battery.id, seller: 'Vendedor de baterías', price: 250 * factor, currency, date: '2026-12-21', provinces: [] },
+        { equipmentId: selectedInverter.id, seller: 'Vendedor de inversores', price: 200 * factor, currency, date: '2026-12-21', provinces: [] },
+      );
+    }
+    const input = sizingInput({ offers });
+    const options = buildComparison(input, computeSizing(input));
+    expect(options).toHaveLength(3);
+    for (const option of options) {
+      expect(option.prices?.map(({ currency }) => currency)).toEqual(['USD', 'CUP']);
+      expect(option.prices?.[0].amount).toBe(
+        option.panelCount * 100 + option.batteryCount * 250 + 200,
+      );
+      expect(option.prices?.[1].amount).toBe(option.prices![0].amount * 500);
+      expect(option.prices?.[0].sellers).toEqual([
+        'Vendedor de paneles', 'Vendedor de baterías', 'Vendedor de inversores',
+      ]);
+    }
   });
 
   it('marca potencia instantánea desconocida sin inventar un pico a partir de la etiqueta', () => {

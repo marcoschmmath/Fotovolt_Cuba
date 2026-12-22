@@ -2,6 +2,7 @@ import { withCatalogEquipment } from '../catalog/equipmentDefaults';
 import { createQuickHouseholdProfile } from '../household/quickProfiles';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { POWER_STATIONS } from '../catalog/powerStations';
+import type { Offer } from '../catalog/offers';
 import { equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince } from '../catalog/showcase';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
@@ -389,10 +390,10 @@ describe('frontera de Pareto física y económica', () => {
       inverter: { ...base.inverter, id: `pareto-inverter-${suffix}`, ratedW: options.inverterW },
     };
     const date = '2026-12-21';
-    const offers = [
-      { equipmentId: kit.panel.id, seller: 'Paneles', price: options.panelPrice, currency: 'USD' as const, date, provinces: [] },
-      { equipmentId: kit.battery.id, seller: 'Baterías', price: options.batteryPrice, currency: 'USD' as const, date, provinces: [] },
-      { equipmentId: kit.inverter.id, seller: 'Inversores', price: options.inverterPrice, currency: 'USD' as const, date, provinces: [] },
+    const offers: Offer[] = [
+      { equipmentId: kit.panel.id, seller: 'Paneles', price: options.panelPrice, currency: 'USD', date, provinces: [] },
+      { equipmentId: kit.battery.id, seller: 'Baterías', price: options.batteryPrice, currency: 'USD', date, provinces: [] },
+      { equipmentId: kit.inverter.id, seller: 'Inversores', price: options.inverterPrice, currency: 'USD', date, provinces: [] },
     ];
     return { kit, offers };
   }
@@ -713,7 +714,7 @@ describe('recommend', () => {
     const found = result.compatibleKits ?? (result.kit ? [result.kit] : []);
     const metricKeys = (kits: Kit[]) => kits
       .map((kit) => {
-        const metrics = kitParetoMetrics(kit, params, kit.prices?.length === 1 ? kit.prices[0] : undefined);
+        const metrics = kitParetoMetrics(kit, params);
         return [
           metrics.pvWp.toFixed(6),
           metrics.usableBatteryAcKwh.toFixed(6),
@@ -728,12 +729,12 @@ describe('recommend', () => {
     expect(metricKeys(found)).toEqual(metricKeys(expected));
   }, 60_000);
 
-  it('prioriza el menor almacenamiento utilizable aunque el banco grande sea mucho más barato', () => {
+  it('prioriza el menor almacenamiento utilizable por criterios físicos, sin precio en la ficha', () => {
     const [panel] = VERIFIED_PANELS;
     const [inverter] = VERIFIED_INVERTERS;
     const [base] = VERIFIED_BATTERIES;
-    const smallBattery = { ...base, id: 'test-small-battery', nominalKwh: 5.12, price: 5000, currency: 'USD' as const };
-    const largeBattery = { ...base, id: 'test-large-battery', nominalKwh: 10.24, price: 1, currency: 'USD' as const };
+    const smallBattery = { ...base, id: 'test-small-battery', nominalKwh: 5.12 };
+    const largeBattery = { ...base, id: 'test-large-battery', nominalKwh: 10.24 };
     const priority = createKitSelectionPriority({ panels: [panel], batteries: [smallBattery, largeBattery], inverters: [inverter] }, params);
     const smallKit: Kit = { panel, panelCount: 5, battery: smallBattery, batteryCount: 1, inverter };
     const largeKit: Kit = { ...smallKit, battery: largeBattery };
