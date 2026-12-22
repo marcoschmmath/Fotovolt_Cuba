@@ -6,7 +6,6 @@ import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
 import { createEssentialHouseholdProfile } from '../domain/household/quickProfiles';
 import { householdEnergySummary } from '../domain/calculator/loads';
-import type { HouseholdProfile } from '../domain/household/types';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import { nightEssentialKwh } from '../domain/simulator/bridge';

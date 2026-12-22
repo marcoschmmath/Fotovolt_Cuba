@@ -7,7 +7,6 @@ import { clearDraft, peekDraft, stashDraft } from '../app/draftStash';
 import { DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W } from '../domain/core/defaults';
 import { batteryPack } from '../domain/calculator/battery';
 import { electricalDemand } from '../domain/calculator/loads';
-import { householdForTier } from '../domain/household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { checkBalancedArrayConfiguration } from '../domain/calculator/pv';
 import { learnPath, type LearnTopicId } from '../domain/learn/topics';
@@ -156,7 +155,7 @@ function SystemWizardScreen({ navigate, installationId, initialHouseholdId }: { 
   const arrayCheck = panel && inverter && draft.panelCount > 0
     ? checkBalancedArrayConfiguration(panel, inverter, draft.panelCount, draft.params)
     : null;
-  const profile = householdForTier(household, draft.recommendationTier);
+  const profile = household;
   const voltageRequirements = applianceVoltageRequirements(profile.appliances);
   const missingApplianceVoltage = voltageRequirements.unassignedVoltageCount > 0;
   const technicalCheck = panel && battery && inverter && draft.panelCount > 0 && draft.batteryCount > 0

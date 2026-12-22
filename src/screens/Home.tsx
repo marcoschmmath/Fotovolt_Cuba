@@ -18,7 +18,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const households = state.households;
   const current = currentSelection(state);
   const home = current.household;
-  const selectedKit = current.installation?.recommendationTier
+  const selectedKit = current.installation && current.installation.panelCount > 0 && current.installation.batteryCount > 0
     ? current.installation
     : null;
 
@@ -26,12 +26,12 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     ? `/comprobar?id=${selectedKit.id}`
     : home
       ? `/recomendar?hogar=${home.id}`
-      : '/necesidades';
+      : state.province ? '/hogar?nuevo=kit' : '/necesidades';
   const primaryLabel = selectedKit
     ? 'Comprobar mi kit'
     : home
       ? 'Ver kits para esta vivienda'
-      : 'Encontrar mi kit';
+      : state.province ? 'Seleccionar equipos' : 'Encontrar mi kit';
 
 
   return (

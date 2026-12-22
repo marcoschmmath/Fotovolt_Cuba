@@ -41,7 +41,9 @@ const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (st
     activePaths: ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'],
     to: (state) => state.province && currentSelection(state).household
       ? `/recomendar?hogar=${currentSelection(state).household!.id}`
-      : '/necesidades',
+      : state.province
+        ? '/hogar?nuevo=kit'
+        : '/necesidades',
   },
   { label: 'Equipos', icon: 'catalog', activePaths: ['/equipos'], to: () => '/equipos' },
   { label: 'Aprender', icon: 'spark', activePaths: ['/aprender'], to: () => '/aprender' },
@@ -132,13 +134,14 @@ function headerTitle(path: string, analysis?: string | null): string {
 }
 
 /** La flecha vuelve al paso anterior del mismo recorrido, no al flujo legado. */
-function backTarget({ path, id, desde, kit, hogar, perfil, analisis }: ReturnType<typeof parse>): string {
+function backTarget({ path, id, desde, kit, hogar, perfil, analisis, nuevo }: ReturnType<typeof parse>): string {
   if (path === '/resultado' && analisis) return `/resultado${id ? `?id=${id}` : ''}`;
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
   if (path === '/resultado-kit') return id ? `/comprobar?id=${id}&desde=${encodeURIComponent(desde ?? '/necesidades')}` : '/necesidades';
   if (path === '/necesidades') return '/';
-  if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? '/' : '/necesidades';
+  if (path === '/hogar' && nuevo === 'kit') return '/necesidades';
+  if (path === '/recomendar') return hogar ? `/hogar?id=${hogar}&nuevo=kit` : '/hogar?nuevo=kit';
   if (path === '/comprobar') {
     if (desde) return safeReturnPath(desde) ?? '/necesidades';
     if (kit) return `/recomendar?kit=${kit}`;
@@ -164,13 +167,15 @@ export default function App() {
   // El progreso acompaña solo las pantallas de configuración; Inicio y Resultados
   // conservan su propio diseño y navegación, sin duplicar indicadores.
   const flowRoutes: Record<string, number> = {
-    '/necesidades': 1, '/hogar': 1,
-    '/recomendar': 2, '/instalacion': 2,
-    '/comprobar': 3, '/simulacion': 3,
+    '/necesidades': 1,
+    '/hogar': 2,
+    '/recomendar': 3,
+    '/comprobar': 4,
+    '/resultado-kit': 5,
   };
   const flowStep = flowRoutes[route.path];
   const showWorkflowProgress = flowStep !== undefined;
-  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path);
+  const isKitFlow = ['/necesidades', '/hogar', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path);
   const secondaryLinks = [
     { label: 'Revisar una oferta', desc: 'Comprueba un kit que ya estás valorando', icon: 'shield' as IconName, to: '/oferta' },
     { label: 'Mis equipos', desc: 'Equipos guardados y fichas manuales', icon: 'layers' as IconName, to: '/catalogo' },
@@ -267,13 +272,13 @@ export default function App() {
                 className="btn btn--primary topbar__cta"
                 onClick={() => navigate(!state.province
                   ? '/necesidades'
-                  : isHome && selection.installation?.recommendationTier
+                  : isHome && selection.installation
                     ? `/comprobar?id=${selection.installation.id}`
                     : isHome && selection.household
                       ? `/recomendar?hogar=${selection.household.id}`
-                      : '/necesidades')}
+                      : '/hogar?nuevo=kit')}
               >
-                {isHome ? (selection.installation?.recommendationTier ? 'Comprobar mi kit' : 'Encontrar mi kit') : 'Nuevo kit'}
+                {isHome ? (selection.installation ? 'Comprobar mi kit' : 'Encontrar mi kit') : 'Nuevo kit'}
               </button>
             )}
 
@@ -356,12 +361,12 @@ export default function App() {
         <nav className="workflow-progress" aria-label="Progreso del sistema solar">
           <div className="workflow-progress__meta">
             <strong>Tu sistema solar</strong>
-            <span>Etapa {flowStep} de 4</span>
+            <span>Etapa {flowStep} de 5</span>
           </div>
           <div className="workflow-progress__track" aria-label="Etapas completadas">
-            {([1, 2, 3, 4] as const).map((step) => {
-              const target = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'][step - 1];
-              const labels = ['Necesidades', 'Kits', 'Comprobar', 'Resultado'];
+            {([1, 2, 3, 4, 5] as const).map((step) => {
+              const target = ['/necesidades', '/hogar?nuevo=kit', '/recomendar', '/comprobar', '/resultado-kit'][step - 1];
+              const labels = ['Provincia', 'Equipos', 'Kits', 'Comprobar', 'Resultado'];
               const canReturn = step < flowStep;
               return (
                 <button
@@ -379,10 +384,11 @@ export default function App() {
           <div className="workflow-progress__labels">
             {([
               { label: 'Inicio', target: '/' },
-              { label: 'Necesidades', target: '/necesidades', step: 1 },
-              { label: 'Kits', target: '/recomendar', step: 2 },
-              { label: 'Comprobar', target: '/comprobar', step: 3 },
-              { label: 'Resultado', target: '/resultado-kit', step: 4 },
+              { label: 'Provincia', target: '/necesidades', step: 1 },
+              { label: 'Equipos', target: '/hogar?nuevo=kit', step: 2 },
+              { label: 'Kits', target: '/recomendar', step: 3 },
+              { label: 'Comprobar', target: '/comprobar', step: 4 },
+              { label: 'Resultado', target: '/resultado-kit', step: 5 },
             ] as Array<{ label: string; target: string; step?: number }>).map((item) => {
               const canReturn = item.step === undefined || item.step < flowStep;
               const isCurrent = item.step === flowStep;
@@ -414,12 +420,12 @@ export default function App() {
         {isHome && <Home navigate={navigate} />}
         {!isHome && (
           <ScreenBoundary key={route.path}>
-            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.perfil ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} quickProfileId={route.perfil ?? undefined} />}
+            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.nuevo ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} recommendAfterAppliances={route.nuevo === 'kit'} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}
-            {route.path === '/necesidades' && <NeedsWizard navigate={navigate} initialProfile={route.perfil ?? undefined} />}
-            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? route.perfil ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} quickProfileId={route.perfil ?? undefined} />}
+            {route.path === '/necesidades' && <NeedsWizard navigate={navigate} />}
+            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? 'actual'} navigate={navigate} householdId={route.hogar ?? undefined} />}
             {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} returnPath={safeReturnPath(route.desde) ?? undefined} />}
             {route.path === '/resultado-kit' && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
             {route.path === '/oferta' && <EquipmentBoundary><OfferCheck navigate={navigate} /></EquipmentBoundary>}

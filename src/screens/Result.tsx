@@ -83,10 +83,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
   const { evaluation } = useEvaluation(state, installationId, gridHours, !technicalIncompatibility);
   const comparison = useHouseholdComparison(state, household?.id ?? '', gridHours, !technicalIncompatibility);
   const outcome: BehaviorOutcome | null = evaluation ? evaluation.behaviors[behavior] : null;
-  const fullHousehold = system
-    ? state.households.find((candidate) => candidate.id === system.householdProfileId) ?? household
-    : household;
-
   if (active.requestedInstallationMissing) {
     return (
       <div className="stack wizard-page">
@@ -364,7 +360,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
         <div className="result-scope-card__badges">
           {mealsMandatory && <span className="result-scope-card__badge">Comidas eléctricas incluidas</span>}
           <span className="result-scope-card__badge">Se incluyen todos los equipos seleccionados</span>
-        }
         </div>
         <details className="result-scope-card__details">
           <summary>Ver equipos evaluados ({household.appliances.length})</summary>
