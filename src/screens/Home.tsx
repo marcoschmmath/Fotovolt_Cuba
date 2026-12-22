@@ -25,12 +25,12 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const primaryPath = selectedKit
     ? `/comprobar?id=${selectedKit.id}`
     : home
-      ? `/recomendar?hogar=${home.id}`
+      ? `/hogar?id=${home.id}&nuevo=kit`
       : state.province ? '/hogar?nuevo=kit' : '/necesidades';
   const primaryLabel = selectedKit
     ? 'Comprobar mi kit'
     : home
-      ? 'Ver kits para esta vivienda'
+      ? 'Revisar equipos de esta vivienda'
       : state.province ? 'Seleccionar equipos' : 'Encontrar mi kit';
 
 

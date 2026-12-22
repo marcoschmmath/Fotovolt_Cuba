@@ -29,7 +29,7 @@ const KitCheckResultScreen = lazy(() => import('./screens/KitCheckResult').then(
 
 /**
  * Navegación principal del recorrido comercial nuevo:
- * Inicio → Kits → Equipos / Aprender / Instalador.
+ * Inicio → provincia → equipos → kits / Aprender / Instalador.
  * El editor de vivienda, el diseño manual y la simulación detallada siguen
  * disponibles como herramientas avanzadas en el menú secundario.
  */
@@ -40,7 +40,7 @@ const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (st
     icon: 'calculator',
     activePaths: ['/necesidades', '/hogar', '/recomendar', '/comprobar', '/resultado-kit'],
     to: (state) => state.province && currentSelection(state).household
-      ? `/recomendar?hogar=${currentSelection(state).household!.id}`
+      ? `/hogar?id=${currentSelection(state).household!.id}&nuevo=kit`
       : state.province
         ? '/hogar?nuevo=kit'
         : '/necesidades',

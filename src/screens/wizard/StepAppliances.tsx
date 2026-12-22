@@ -233,11 +233,11 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
               <NumberField label="Ciclo de trabajo" value={appliance.dutyCycle} min={0} max={1} step={0.05} onChange={(v) => onChange({ dutyCycle: v })} hint="1 = siempre encendido" />
             </div>
             <div style={{ marginTop: '.6rem' }}>
-              <span className="field__label">Perfil de consumo</span>
+              <span className="field__label">Comportamiento del consumo</span>
               <Segmented
                 value={appliance.profile}
                 options={[{ value: 'constant', label: 'Constante' }, { value: 'cyclic', label: 'Cíclico' }, { value: 'modulated', label: 'Variable' }]}
-                label="Perfil de consumo"
+                label="Comportamiento del consumo"
                 onChange={(v) => onChange({ profile: v })}
               />
             </div>
@@ -504,7 +504,7 @@ export function StepAppliances({
 
       {!simpleMode && (
         <p className="field__hint">
-          Los equipos preseleccionados son sólo un ejemplo. Desmarca lo que no quieras respaldar; puedes dejar únicamente la nevera para buscar un sistema más económico.
+          Empezamos con nevera, ventilador, bombillas LED, móviles y router seleccionados. Añade o quita cualquier equipo según lo que quieras respaldar; una selección más pequeña puede reducir el tamaño del sistema.
         </p>
       )}
 
