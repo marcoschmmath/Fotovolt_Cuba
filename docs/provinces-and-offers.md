@@ -1,30 +1,33 @@
 # Provincias y ofertas del catálogo
 
-La provincia es una preferencia global de compra, independiente de las viviendas y de los niveles de consumo. Se guarda en el estado de la aplicación (province, esquema v8).
+La provincia es una preferencia global de compra, independiente de las viviendas y de los niveles de consumo. Se guarda como parte del estado de la aplicación.
 
-## Registrar ofertas
+## Dos entidades distintas
 
-Los datos comerciales viven en src/domain/catalog/showcase.ts. La función offer(equipmentId, price, options) crea un registro con vendedor, precio, moneda, fecha y provincias.
+La ficha técnica identifica el equipo mediante un único `equipmentId` y contiene sólo características eléctricas y documentación del fabricante. No almacena precio, moneda ni vendedor.
 
-```ts
-offer('ver-panel-ja-550', 180, {
-  seller: 'Vendedor A',
-  provinces: ['camaguey'],
-})
-```
+Las ofertas comerciales se registran de forma independiente en `src/domain/catalog/offers.ts` (ofertas publicadas en el catálogo) o en la colección local `AppState.offers` (ofertas añadidas desde este dispositivo). Cada oferta tiene vendedor, precio opcional, moneda, fecha y provincias. Varias ofertas pueden referirse al mismo equipo sin duplicar su ficha técnica.
 
-- Si dos vendedores ofrecen el mismo modelo, añade dos llamadas offer con el mismo equipmentId y distinto seller. El catálogo técnico mantiene una sola tarjeta para ese equipo.
-- Si el mismo vendedor ofrece el equipo con precios distintos según la provincia, añade llamadas separadas con el mismo seller y equipmentId, cada una con su precio y su grupo de provincias.
-- Una oferta puede incluir varias provincias en provinces cuando el mismo precio y condiciones se aplican a todas ellas. Por ejemplo, para el mismo modelo se pueden crear filas de Camagüey y La Habana con precios distintos.
-- No declares provincias que no estén respaldadas por la información que tienes. Un arreglo vacío significa que la oferta aún no está asociada a una provincia.
-- Para que un equipo pueda entrar en una recomendación provincial, debe existir al menos una oferta del equipo en esa provincia. La ficha técnica por sí sola no acredita una oferta local.
+## Registrar ofertas locales
 
-## Recomendaciones
+Desde **Equipos**, registra una oferta en la sección **Precios y vendedores**. El precio puede quedar vacío cuando sólo se conoce la disponibilidad o se debe consultar. La provincia es obligatoria para que la oferta habilite el recomendador.
 
-Cada componente de un kit generado debe tener al menos una oferta registrada en la provincia elegida. Los componentes pueden pertenecer a vendedores distintos, pero la provincia debe coincidir para todos.
+Un mismo equipo puede tener, por ejemplo, estas ofertas:
 
-Los paquetes completos de vendedores se registran en src/domain/catalog/commercialKits.ts. Su propiedad provinces corresponde al paquete completo; sus componentes no se separan ni se combinan con otros vendedores.
+- Vendedor A, 180 USD, Camagüey.
+- Vendedor B, 195 USD, Camagüey.
+- Vendedor A, 205 USD, La Habana.
 
-## Estado de los datos actuales
+Son tres ofertas comerciales del mismo equipo, no tres productos.
 
-Las ofertas que ya estaban en el catálogo no incluían provincia y se conservan con provinces: []; no se les atribuye una ubicación por inferencia. Tampoco se añadieron ofertas de paneles sin datos de vendedor. Por eso el filtro provincial puede dejar el recomendador sin equipos elegibles hasta que se completen esas ofertas. La implementación no inventa ubicaciones ni precios.
+## Recomendaciones y costes
+
+Cada componente del kit debe tener al menos una oferta en la provincia seleccionada. El coste se calcula de forma independiente en USD y CUP, eligiendo para cada componente la oferta de menor precio en esa moneda. Un kit puede combinar vendedores distintos y conserva el origen de cada importe.
+
+Nunca se suman monedas distintas ni se deduce una tasa de cambio. Si hay un único total comparable, puede participar en la ordenación económica de Pareto. Si hay precios en ambas monedas, se muestran ambos totales, pero no se comparan entre sí.
+
+Las estaciones portátiles son una sola entidad comercial: se utiliza la oferta de la estación completa, sin volver a sumar su batería ni su inversor internos. Los kits completos de vendedores también permanecen indivisibles y conservan el precio total publicado para el paquete.
+
+## Ofertas antiguas
+
+Al actualizar desde el esquema anterior, los precios guardados dentro de fichas técnicas se migran a ofertas locales con vendedor por confirmar y sin provincia asignada. No se les inventa una ubicación ni se usan para recomendar hasta completar su información comercial.

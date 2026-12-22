@@ -3,6 +3,7 @@ import { batteryModuleDischargeW, effectiveMinSoc, maxBatteryCountForDailyConsum
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator, type PvDailyYieldEstimator } from '../calculator/pv';
 import type { BatterySpec, DesignParams, InverterSpec, PanelSpec, PowerStationSpec } from '../core/types';
+import type { Offer } from '../catalog/offers';
 import type { HouseholdProfile } from '../household/types';
 import type { Kit } from './meets';
 import { pvEnergySizing } from './pvSizing';
@@ -16,6 +17,8 @@ export interface CatalogInput {
   inverters: InverterSpec[];
   /** Estaciones todo-en-uno; cada una conserva su batería e inversor como pareja inseparable. */
   powerStations?: PowerStationSpec[];
+  /** Ofertas comerciales correspondientes a la provincia elegida. */
+  offers?: Offer[];
 }
 
 export interface Candidate {

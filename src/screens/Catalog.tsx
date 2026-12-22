@@ -8,13 +8,16 @@ import { eligibleCatalog } from '../domain/recommender/recommend';
 import { CATALOG_SOURCES } from '../domain/catalog/verifiedEquipment';
 import { SPEC_PROMPT } from '../domain/config/prompt';
 import { uid, type AppState } from '../domain/persistence/storage';
-import { Badge, Button, Field, Note, NumberField, Panel, TextField, Toast, useClipboard, fmtKwh, fmtMoney, fmtW } from '../ui/components';
+import { CUBAN_PROVINCES, isCubanProvince, provinceName, type CubanProvince } from '../domain/geography/provinces';
+import { OFFERS, offersFor } from '../domain/catalog/showcase';
+import { Badge, Button, Field, Note, NumberField, Panel, TextField, Toast, useClipboard, fmtKwh, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
 
 type Kind = 'panels' | 'batteries' | 'inverters' | 'powerStations';
 type Draft = Record<string, string | number | MpptRow[] | number[]>;
 
 interface MpptRow { maxVoltageV: number; minVoltageV: number; maxCurrentA: number; maxPowerW: number }
+interface OfferDraft { equipmentId: string; seller: string; price: string; currency: 'USD' | 'CUP'; province: string; date: string; details: string }
 
 interface FieldDef {
   key: string;
@@ -38,7 +41,6 @@ const FIELDS: Record<Kind, FieldDef[]> = {
     { key: 'tempCoeffVoc', label: 'Coef. temperatura Voc', step: 0.0001, min: -0.01, max: 0, hint: 'Opcional: por °C, normalmente negativo (p. ej. −0,0028).' },
     { key: 'tempCoeffPmpp', label: 'Coef. temperatura potencia', step: 0.0001, min: -0.01, max: 0, hint: 'Opcional: por °C, normalmente negativo (p. ej. −0,0035).' },
     { key: 'noct', label: 'NOCT', unit: '°C', min: 20, max: 80, hint: 'Opcional: si falta, se usa la hipótesis térmica general de SolarAPP.' },
-    { key: 'price', label: 'Precio de referencia', unit: 'USD/CUP', step: 1, min: 0, hint: 'Opcional: precio observado o anunciado.' },
   ],
   batteries: [
     { key: 'nominalKwh', label: 'Capacidad nominal', unit: 'kWh', step: 0.1, min: 0.1, required: true, hint: 'Dato básico: energía nominal anunciada de la batería.' },
@@ -50,7 +52,6 @@ const FIELDS: Record<Kind, FieldDef[]> = {
     { key: 'dod', label: 'Profundidad de descarga (DoD)', step: 0.05, min: 0.05, max: 1, hint: 'Opcional: si no se conoce se utiliza la hipótesis de DoD de la instalación.' },
     { key: 'chargeEff', label: 'Eficiencia de carga', step: 0.01, min: 0.5, max: 1, hint: 'Opcional: si falta se utiliza la hipótesis general del sistema.' },
     { key: 'dischargeEff', label: 'Eficiencia de descarga', step: 0.01, min: 0.5, max: 1, hint: 'Opcional: si falta se utiliza la hipótesis general del sistema.' },
-    { key: 'price', label: 'Precio de referencia', unit: 'USD/CUP', step: 1, min: 0, hint: 'Opcional: precio observado o anunciado.' },
   ],
   inverters: [
     { key: 'ratedW', label: 'Potencia continua', unit: 'W', step: 100, min: 1, required: true, hint: 'Dato básico: potencia nominal de salida del inversor.' },
@@ -65,7 +66,6 @@ const FIELDS: Record<Kind, FieldDef[]> = {
     { key: 'gridChargerA', label: 'Corriente máxima de carga desde red', unit: 'A', step: 1, min: 0, hint: 'Opcional: salida DC del cargador AC hacia el banco.' },
     { key: 'maxDischargeA', label: 'Corriente máxima de descarga de batería', unit: 'A', step: 1, min: 0, hint: 'Si no se declara, la simulación no cuenta con descarga desde la batería.' },
     { key: 'gridChargerW', label: 'Potencia de entrada AC del cargador desde red', unit: 'W', step: 100, min: 0, hint: 'Límite de entrada AC opcional; se combina con la corriente DC si ambos datos están disponibles.' },
-    { key: 'price', label: 'Precio de referencia', unit: 'USD/CUP', step: 1, min: 0, hint: 'Opcional: precio observado o anunciado.' },
   ],
   powerStations: [
     { key: 'nominalKwh', label: 'Capacidad integrada', unit: 'kWh', step: 0.1, min: 0.1, required: true, hint: 'Capacidad nominal de la batería interna.' },
@@ -89,7 +89,6 @@ const FIELDS: Record<Kind, FieldDef[]> = {
     { key: 'maxDischargeA_inverter', label: 'Corriente máxima de descarga del inversor', unit: 'A', step: 1, min: 1, required: true },
     { key: 'gridChargerW', label: 'Potencia del cargador AC', unit: 'W', step: 10, min: 0, hint: 'Al menos un límite de carga desde red (W o A) debe estar declarado.' },
     { key: 'gridChargerA', label: 'Corriente del cargador AC', unit: 'A', step: 1, min: 0, hint: 'Al menos un límite de carga desde red (W o A) debe estar declarado.' },
-    { key: 'price', label: 'Precio de la estación completa', unit: 'USD/CUP', step: 1, min: 0, hint: 'No introduzcas aquí los precios separados de su batería ni de su inversor.' },
   ],
 };
 
@@ -129,7 +128,7 @@ function CatalogNumberField({
 
 function newDraft(kind: Kind): Draft {
   const blankFields = Object.fromEntries(FIELDS[kind].map((field) => [field.key, '']));
-  const common: Draft = { brand: '', model: '', currency: 'USD', ...blankFields, price: '' };
+  const common: Draft = { brand: '', model: '', ...blankFields };
   if (kind === 'batteries') common.chemistry = '';
   if (kind === 'inverters' || kind === 'powerStations') {
     common.mppt = [];
@@ -147,14 +146,13 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec | Powe
   const base: Draft = {
     brand: item.brand,
     model: item.model,
-    currency: item.currency ?? 'USD',
   };
   if (kind === 'panels') {
     const p = item as PanelSpec;
     Object.assign(base, {
       powerW: editable(p.powerW), vmppV: editable(p.vmppV), imppA: editable(p.imppA),
       vocV: editable(p.vocV), iscA: editable(p.iscA), tempCoeffVoc: editable(p.tempCoeffVoc),
-      tempCoeffPmpp: editable(p.tempCoeffPmpp), noct: editable(p.noct), price: p.price ?? '',
+      tempCoeffPmpp: editable(p.tempCoeffPmpp), noct: editable(p.noct),
     });
   } else if (kind === 'batteries') {
     const b = item as BatterySpec;
@@ -162,7 +160,7 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec | Powe
       nominalKwh: editable(b.nominalKwh), nominalV: editable(b.nominalV), capacityAh: editable(b.capacityAh),
       maxChargeW: editable(b.maxChargeW), maxDischargeA: editable(b.maxDischargeA ?? 0),
       maxDischargeW: editable(b.maxDischargeW), dod: editable(b.dod),
-      chargeEff: editable(b.chargeEff), dischargeEff: editable(b.dischargeEff), chemistry: b.chemistry, price: b.price ?? '',
+      chargeEff: editable(b.chargeEff), dischargeEff: editable(b.dischargeEff), chemistry: b.chemistry,
     });
   } else if (kind === 'inverters') {
     const i = item as InverterSpec;
@@ -176,7 +174,7 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec | Powe
       maxChargeA: editable(i.maxChargeA), maxPvChargeA: editable(i.maxPvChargeA ?? 0),
       gridChargerA: editable(i.gridChargerA ?? 0), maxDischargeA: editable(i.maxDischargeA),
       gridChargerW: editable(i.gridChargerW ?? 0),
-      mppt, acVoltages: [...i.acVoltages], price: i.price ?? '',
+      mppt, acVoltages: [...i.acVoltages],
     });
   } else {
     const station = item as PowerStationSpec;
@@ -197,7 +195,7 @@ function toDraft(kind: Kind, item: PanelSpec | BatterySpec | InverterSpec | Powe
       batteryVoltageV: editable(inverter.batteryVoltageV), maxChargeA: editable(inverter.maxChargeA),
       maxPvChargeA: editable(inverter.maxPvChargeA ?? 0), maxDischargeA_inverter: editable(inverter.maxDischargeA),
       gridChargerW: editable(inverter.gridChargerW ?? 0), gridChargerA: editable(inverter.gridChargerA ?? 0),
-      mppt, acVoltages: [...inverter.acVoltages], price: station.price ?? '',
+      mppt, acVoltages: [...inverter.acVoltages],
       sourceUrl: station.sourceUrl ?? '',
     });
   }
@@ -220,14 +218,10 @@ function rowNum(row: MpptRow, key: keyof MpptRow, fallback = 0): number {
 
 function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpec | InverterSpec | PowerStationSpec {
   const num = (key: string) => draftNum(draft, key, 0);
-  const priceRaw = String(draft.price ?? '').trim();
-  const optionalPrice = priceRaw === '' ? undefined : Number(priceRaw.replace(',', '.'));
   const common = {
     id,
     brand: String(draft.brand ?? '').trim(),
     model: String(draft.model ?? 'Equipo sin nombre').trim(),
-    price: Number.isFinite(optionalPrice) ? Math.max(0, optionalPrice as number) : undefined,
-    currency: (draft.currency === 'CUP' ? 'CUP' : 'USD') as 'USD' | 'CUP',
     isReference: false,
     note: 'Datos introducidos por el usuario. Los campos opcionales vacíos permanecen como desconocidos; SolarAPP aplica hipótesis sólo a los parámetros energéticos que lo permiten.',
   };
@@ -284,7 +278,6 @@ function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpe
     chargeEff: num('chargeEff'),
     dischargeEff: num('dischargeEff'),
     chemistry: String(draft.chemistry ?? '').trim(),
-    currency: common.currency,
     isReference: false,
     note: common.note,
   };
@@ -306,7 +299,6 @@ function fromDraft(kind: Kind, draft: Draft, id: string): PanelSpec | BatterySpe
     maxDischargeA: num('maxDischargeA_inverter'),
     gridChargerW: num('gridChargerW') || undefined,
     acVoltages,
-    currency: common.currency,
     isReference: false,
     note: common.note,
   };
@@ -455,6 +447,7 @@ function CatalogScreen() {
   const [kind, setKind] = useState<Kind>('panels');
   const [editing, setEditing] = useState<Draft | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
   const clipboard = useClipboard();
 
   const items = state[kind] as Array<PanelSpec | BatterySpec | InverterSpec | PowerStationSpec>;
@@ -472,6 +465,45 @@ function CatalogScreen() {
     : '';
   const isNew = editing !== null && editingId === null;
   const errors = editing ? validateDraft(kind, editing) : [];
+  const offerEquipment = [
+    ...state.panels.map((item) => ({ id: item.id, label: `Panel · ${item.brand} ${item.model}` })),
+    ...state.batteries.map((item) => ({ id: item.id, label: `Batería · ${item.brand} ${item.model}` })),
+    ...state.inverters.map((item) => ({ id: item.id, label: `Inversor · ${item.brand} ${item.model}` })),
+    ...state.powerStations.map((item) => ({ id: item.id, label: `Estación · ${item.brand} ${item.model}` })),
+  ];
+  const rawOfferPrice = offerDraft?.price.trim() ?? '';
+  const parsedOfferPrice = rawOfferPrice === '' ? undefined : Number(rawOfferPrice.replace(',', '.'));
+  const validOfferDraft = Boolean(offerDraft &&
+    offerEquipment.some((item) => item.id === offerDraft.equipmentId) &&
+    offerDraft.seller.trim() && isCubanProvince(offerDraft.province) && offerDraft.date &&
+    (rawOfferPrice === '' || (Number.isFinite(parsedOfferPrice) && parsedOfferPrice! > 0)));
+
+  function beginOffer() {
+    setOfferDraft({
+      equipmentId: offerEquipment[0]?.id ?? '', seller: '', price: '', currency: 'USD',
+      province: state.province ?? '', date: new Date().toISOString().slice(0, 10), details: '',
+    });
+  }
+
+  function saveOffer() {
+    if (!offerDraft || !validOfferDraft || !isCubanProvince(offerDraft.province)) return;
+    patch({ offers: [...state.offers, {
+      id: uid('offer'),
+      equipmentId: offerDraft.equipmentId,
+      seller: offerDraft.seller.trim(),
+      ...(parsedOfferPrice !== undefined ? { price: parsedOfferPrice } : {}),
+      currency: offerDraft.currency,
+      date: offerDraft.date,
+      provinces: [offerDraft.province as CubanProvince],
+      ...(offerDraft.details.trim() ? { details: offerDraft.details.trim() } : {}),
+    }] });
+    setOfferDraft(null);
+  }
+
+  function removeOffer(id?: string) {
+    if (!id) return;
+    patch({ offers: state.offers.filter((offer) => offer.id !== id) });
+  }
 
   function save() {
     if (!editing || errors.length > 0) return;
@@ -540,6 +572,7 @@ function CatalogScreen() {
       : null;
     patch({
       ...payload,
+      offers: state.offers.filter((offer) => offer.equipmentId !== id),
       ...(selectionPatch && activeSystem
         ? { installations: state.installations.map((installation) =>
             installation.id === activeSystem.id
@@ -625,11 +658,6 @@ function CatalogScreen() {
             )}
           </details>
           <div style={{ marginTop: '.6rem' }}>
-            <Field label="Moneda del precio" htmlFor="currency">
-              <select id="currency" value={String(editing.currency ?? 'USD')} onChange={(e) => setEditing({ ...editing, currency: e.target.value })}>
-                <option value="USD">USD</option><option value="CUP">CUP</option>
-              </select>
-            </Field>
             {(kind === 'batteries' || kind === 'powerStations') && <TextField label="Química" value={String(editing.chemistry ?? '')} onChange={(v) => setEditing({ ...editing, chemistry: v })} />}
             {kind === 'powerStations' && <TextField label="Enlace a la ficha técnica del fabricante" value={String(editing.sourceUrl ?? '')} onChange={(v) => setEditing({ ...editing, sourceUrl: v })} placeholder="https://..." />}
             {(kind === 'inverters' || kind === 'powerStations') && (
@@ -722,7 +750,10 @@ function CatalogScreen() {
                     {selected && <Badge tone="solar">En uso</Badge>}
                     {item.isReference && <Badge tone="warning">Plantilla genérica</Badge>}
                     {item.sourceUrl && <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Ficha técnica ↗</a>}
-                    {item.price !== undefined && <Badge>{fmtMoney(item.price, item.currency)}</Badge>}
+                    {(() => {
+                      const itemOffers = offersFor(item.id, [...OFFERS, ...state.offers]);
+                      return itemOffers.length > 0 ? <Badge>{itemOffers.length} ofertas</Badge> : null;
+                    })()}
                   </div>
                 </div>
               </div>
@@ -738,6 +769,60 @@ function CatalogScreen() {
           );
         })}
       </div>
+      <section className="block" aria-labelledby="catalog-offers-title">
+        <h3 id="catalog-offers-title">Precios y vendedores</h3>
+        <p className="field__hint">Los precios se registran por separado de las características técnicas. Un mismo equipo puede tener varias ofertas, vendedores, monedas y precios por provincia.</p>
+        {!offerDraft ? (
+          <Button full icon="plus" onClick={beginOffer}>Registrar precio de un equipo</Button>
+        ) : (
+          <Panel tone="paper">
+            <div className="field-grid">
+              <Field label="Equipo">
+                <select value={offerDraft.equipmentId} onChange={(event) => setOfferDraft({ ...offerDraft, equipmentId: event.target.value })}>
+                  <option value="">Selecciona un equipo</option>
+                  {offerEquipment.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </Field>
+              <TextField label="Vendedor" value={offerDraft.seller} onChange={(value) => setOfferDraft({ ...offerDraft, seller: value })} placeholder="Nombre del vendedor" />
+              <TextField label="Precio (vacío = consultar)" value={offerDraft.price} onChange={(value) => setOfferDraft({ ...offerDraft, price: value })} placeholder="Ej.: 180" />
+              <Field label="Moneda">
+                <select value={offerDraft.currency} onChange={(event) => setOfferDraft({ ...offerDraft, currency: event.target.value as 'USD' | 'CUP' })}>
+                  <option value="USD">USD</option><option value="CUP">CUP</option>
+                </select>
+              </Field>
+              <Field label="Provincia">
+                <select value={offerDraft.province} onChange={(event) => setOfferDraft({ ...offerDraft, province: event.target.value })}>
+                  <option value="">Selecciona una provincia</option>
+                  {CUBAN_PROVINCES.map((province) => <option key={province.id} value={province.id}>{province.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Fecha del precio">
+                <input type="date" value={offerDraft.date} onChange={(event) => setOfferDraft({ ...offerDraft, date: event.target.value })} />
+              </Field>
+            </div>
+            <TextField label="Detalles (opcional)" value={offerDraft.details} onChange={(value) => setOfferDraft({ ...offerDraft, details: value })} placeholder="Existencias, transporte, condiciones..." />
+            <div className="wizard-actions">
+              <Button variant="quiet" onClick={() => setOfferDraft(null)}>Cancelar</Button>
+              <Button icon="check" onClick={saveOffer} disabled={!validOfferDraft}>Guardar oferta</Button>
+            </div>
+          </Panel>
+        )}
+        {state.offers.length > 0 && (
+          <div className="catalog-list">
+            {state.offers.map((offer) => {
+              const item = offerEquipment.find((candidate) => candidate.id === offer.equipmentId);
+              return (
+                <Panel key={offer.id ?? offer.equipmentId} tone="paper">
+                  <strong>{item?.label ?? offer.equipmentId}</strong>
+                  <span>{offer.seller} · {offer.price === undefined ? 'Precio a consultar' : `${offer.currency} ${offer.price.toLocaleString('es-CU')}`}</span>
+                  <small>{offer.provinces.map(provinceName).join(', ')} · {offer.date}</small>
+                  <div className="row"><Button variant="danger" icon="trash" onClick={() => removeOffer(offer.id)}>Eliminar oferta</Button></div>
+                </Panel>
+              );
+            })}
+          </div>
+        )}
+      </section>
       {kind === 'batteries' && <Note level="info">Capacidad nominal de la plantilla de referencia: {fmtKwh(state.batteries[0].nominalKwh)}. Sustitúyela por tu modelo real.</Note>}
     </>
   );

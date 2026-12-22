@@ -12,7 +12,7 @@ const day = (iso: string) => iso.split('-').reverse().join('/');
 
 type Navigate = (path: string) => void;
 
-export function EquipmentDetail({ item, navigate, explain }: { item: ShowcaseItem; navigate: Navigate; explain?: boolean }) {
+export function EquipmentDetail({ item, offers, navigate, explain }: { item: ShowcaseItem; offers: readonly Offer[]; navigate: Navigate; explain?: boolean }) {
   const clipboard = useClipboard();
   const { rows, missing } = datasheet(item);
   const name = `${item.brand} ${item.model}`;
@@ -74,15 +74,15 @@ export function EquipmentDetail({ item, navigate, explain }: { item: ShowcaseIte
         {item.sourceUrl && <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Ver ficha técnica del fabricante</a>}
         {item.note && <p className="field__hint">{item.note}</p>}
       </section>
-      <EquipmentOffers id={item.id} name={name} />
+      <EquipmentOffers id={item.id} name={name} offers={offers} />
       <Button icon="share" variant="quiet" onClick={() => clipboard.copy(window.location.href)}>Copiar enlace de este equipo</Button>
       <Toast message={clipboard.message} tone={clipboard.error ? 'error' : 'info'} />
     </>}
   </div>;
 }
 
-function EquipmentOffers({ id, name }: { id: string; name: string }) {
-  const offers = offersFor(id);
+function EquipmentOffers({ id, name, offers: commercialOffers }: { id: string; name: string; offers: readonly Offer[] }) {
+  const offers = offersFor(id, [...commercialOffers]);
   return <section className="block">
     <h2>Precios</h2>
     {offers.length === 0 ? <p className="field__hint">Ningún vendedor ha publicado precio todavía.</p> : <>

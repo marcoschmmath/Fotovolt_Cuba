@@ -69,7 +69,7 @@ function appliance(id: string, over: Record<string, unknown> = {}) {
   };
 }
 
-describe('persistencia (esquema v4: hogares e instalaciones sin configuración comercial)', () => {
+describe('persistencia del estado y ofertas comerciales (v10)', () => {
   beforeEach(() => {
     storage = new MemoryStorage();
     vi.stubGlobal('localStorage', storage);
@@ -81,6 +81,7 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
     expect(state.installations).toEqual([]);
     expect(state.activeHouseholdId).toBe('');
     expect(state.panels.length).toBeGreaterThan(0);
+    expect(state.offers).toEqual([]);
   });
 
   it('conserva la identidad de la oferta cerrada al guardar y cargar una instalación', () => {
@@ -115,6 +116,37 @@ describe('persistencia (esquema v4: hogares e instalaciones sin configuración c
       activeInstallationId: installation.id,
     })).toBe(true);
     expect(loadState().installations[0].commercialKitOfferId).toBe('vendor-package-offer-42');
+  });
+
+  it('guarda ofertas sin añadir precios a las fichas técnicas', () => {
+    const initial = createInitialState();
+    const panel = initial.panels[0];
+    const offer = {
+      id: 'offer-panel-camaguey', equipmentId: panel.id, seller: 'Vendedor Camagüey',
+      price: 175, currency: 'USD' as const, date: '2026-12-21', provinces: ['camaguey' as const],
+    };
+    expect(saveState({ ...initial, offers: [offer] })).toBe(true);
+    const loaded = loadState();
+    expect(loaded.offers).toEqual([expect.objectContaining(offer)]);
+    const loadedPanel = loaded.panels.find(({ id }) => id === panel.id)!;
+    expect('price' in loadedPanel).toBe(false);
+    expect('currency' in loadedPanel).toBe(false);
+  });
+
+  it('migra los precios v9 a ofertas sin inventar vendedor ni provincia', () => {
+    storage.setItem(KEY_V9, JSON.stringify({
+      version: 9, households: [], installations: [],
+      panels: [{ id: 'legacy-priced-panel', brand: 'Panel', model: 'Legacy 500', powerW: 500, price: 145, currency: 'USD' }],
+      batteries: [], inverters: [], powerStations: [],
+    }));
+    const loaded = loadState();
+    expect(loaded.offers).toContainEqual(expect.objectContaining({
+      equipmentId: 'legacy-priced-panel', seller: 'Vendedor por confirmar',
+      price: 145, currency: 'USD', provinces: [],
+    }));
+    const panel = loaded.panels.find(({ id }) => id === 'legacy-priced-panel')!;
+    expect('price' in panel).toBe(false);
+    expect('currency' in panel).toBe(false);
   });
 
   it('conserva los A por módulo sin inventar una tensión o potencia de descarga', () => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { availableProvincesForItem, datasheet, offersFor, SHOWCASE, type ShowcaseItem, type ShowcaseKind } from '../domain/catalog/showcase';
+import { useApp } from '../app/AppContext';
+import { availableProvincesForItem, datasheet, offersFor, SHOWCASE, OFFERS, type Offer, type ShowcaseItem, type ShowcaseKind } from '../domain/catalog/showcase';
 import { provinceName } from '../domain/geography/provinces';
 import { SHOWCASE_FEATURED, SHOWCASE_KITS } from '../domain/catalog/showcaseMerchandising';
 import { Icon } from '../ui/icons';
@@ -14,6 +15,8 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
   kitId?: string;
   explain?: boolean;
 }) {
+  const { state } = useApp();
+  const commercialOffers = [...OFFERS, ...state.offers];
   const [kind, setKind] = useState<ShowcaseKind | 'all'>('all');
   const [query, setQuery] = useState('');
 
@@ -21,7 +24,7 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
     const kit = SHOWCASE_KITS.find((entry) => entry.id === kitId);
     const item = SHOWCASE.find((entry) => entry.id === itemId);
     if (kit) return <KitDetail kit={kit} navigate={navigate} />;
-    if (item && kitId === undefined) return <EquipmentDetail key={`${item.id}-${explain}`} item={item} navigate={navigate} explain={explain} />;
+    if (item && kitId === undefined) return <EquipmentDetail key={`${item.id}-${explain}`} item={item} offers={commercialOffers} navigate={navigate} explain={explain} />;
     return <section className="stack showcase-detail">
       <h1>No encontramos {kitId === undefined ? 'el equipo' : 'el kit'}</h1>
       <p>Puede que el enlace haya cambiado. Consulta el catálogo para ver los modelos actuales.</p>
@@ -86,7 +89,7 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
             : 'No hay equipos que coincidan. Prueba con otra marca o modelo.'}</p>
         ) : (
           <ul className="showcase__list">
-            {items.map((item) => <li key={item.id}><EquipmentCard item={item} navigate={navigate} /></li>)}
+            {items.map((item) => <li key={item.id}><EquipmentCard item={item} offers={commercialOffers} navigate={navigate} /></li>)}
           </ul>
         )}
       </section>
@@ -114,11 +117,11 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
   );
 }
 
-function EquipmentCard({ item, navigate }: { item: ShowcaseItem; navigate: (path: string) => void }) {
+function EquipmentCard({ item, offers: commercialOffers, navigate }: { item: ShowcaseItem; offers: readonly Offer[]; navigate: (path: string) => void }) {
   const sheet = datasheet(item);
-  const offers = offersFor(item.id);
+  const offers = offersFor(item.id, [...commercialOffers]);
   const offer = offers[0];
-  const availableIn = availableProvincesForItem(item.id).map(provinceName);
+  const availableIn = availableProvincesForItem(item.id, commercialOffers).map(provinceName);
   return <CatalogLink className="showcase__card" to={equipmentPath(item.id)} navigate={navigate}>
     <EquipmentMedia item={item} />
     <div className="showcase__card-copy">

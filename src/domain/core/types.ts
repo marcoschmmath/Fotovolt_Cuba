@@ -105,9 +105,6 @@ export interface PanelSpec {
   tempCoeffVoc: number;
   tempCoeffPmpp: number;
   noct: number;
-  /** Precio opcional. Undefined = no configurado, nunca se inventa. */
-  price?: number;
-  currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
   /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
@@ -148,8 +145,6 @@ export interface InverterSpec {
    */
   gridChargerW?: number;
   acVoltages: Array<110 | 220>;
-  price?: number;
-  currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
   /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
@@ -173,8 +168,6 @@ export interface BatterySpec {
   chargeEff: number;
   dischargeEff: number;
   chemistry: string;
-  price?: number;
-  currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
   /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
@@ -197,9 +190,6 @@ export interface PowerStationSpec {
   model: string;
   battery: BatterySpec;
   inverter: InverterSpec;
-  /** Precio de la estación completa; nunca se suma el precio de sus partes internas. */
-  price?: number;
-  currency?: 'USD' | 'CUP';
   sourceUrl?: string;
   /** La ficha mezcla datos publicados con parámetros provisionales de integración. */
   provisionalSpecs?: boolean;

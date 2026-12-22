@@ -6,7 +6,7 @@ import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../domain/househ
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { groupRecommendations, groupTitle, kitKey, kitModelKey } from '../domain/recommender/groups';
 import { createRecommendationSequence, recommendationKits, type Recommendation } from '../domain/recommender/recommend';
-import { equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince } from '../domain/catalog/showcase';
+import { equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince, OFFERS } from '../domain/catalog/showcase';
 import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '../domain/recommender/recommend.worker';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
@@ -76,9 +76,10 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   const { panels, batteries, inverters, powerStations } = state;
   const selectedProvince = state.province;
   const provinceCatalog = useMemo(() => {
-    if (!selectedProvince) return { panels: [], batteries: [], inverters: [], powerStations: [] };
-    const eligibleIds = equipmentIdsWithOffersInProvince(selectedProvince);
-    const testOnlyIds = equipmentIdsWithTestOffersInProvince(selectedProvince);
+    const allOffers = [...OFFERS, ...state.offers];
+    if (!selectedProvince) return { panels: [], batteries: [], inverters: [], powerStations: [], offers: [] };
+    const eligibleIds = equipmentIdsWithOffersInProvince(selectedProvince, allOffers);
+    const testOnlyIds = equipmentIdsWithTestOffersInProvince(selectedProvince, allOffers);
     const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
       items.filter((item) => eligibleIds.has(item.id)).map((item) =>
         testOnlyIds.has(item.id) ? { ...item, isDemo: true } : item,
@@ -88,8 +89,9 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       batteries: selected(batteries),
       inverters: selected(inverters),
       powerStations: selected(powerStations),
+      offers: allOffers.filter((offer) => offer.provinces.includes(selectedProvince)),
     };
-  }, [panels, batteries, inverters, powerStations, selectedProvince]);
+  }, [panels, batteries, inverters, powerStations, selectedProvince, state.offers]);
   const requestedTiers = useMemo<readonly RecommendationTierId[]>(
     () => validQuickProfile ? QUICK_PROFILE_TIERS[validQuickProfile] : TIER_IDS,
     [validQuickProfile],

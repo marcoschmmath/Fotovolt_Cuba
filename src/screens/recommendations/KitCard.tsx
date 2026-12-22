@@ -53,6 +53,9 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
         : 'Configuración orientativa'
   );
 
+  const prices = kit.prices ?? (price ? [{ amount: price.amount, currency: price.currency, components: [], sellers: [] }] : []);
+  const priceSellers = [...new Set(prices.flatMap((option) => option.sellers))];
+
   const specs = powerStation
     ? [
         { key: 'battery', label: 'Capacidad integrada', value: fmt(battery.nominalKwh, 2) + ' kWh' },
@@ -110,7 +113,12 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
         </dl>
 
         <footer className="rec-kit__footer">
-          {price && <p>{price.currency} {fmt(price.amount, Number.isInteger(price.amount) ? 0 : 2)}</p>}
+          {prices.length > 0 && (
+            <div className="rec-kit__price">
+              <p>{prices.map((option) => `${option.currency} ${fmt(option.amount, Number.isInteger(option.amount) ? 0 : 2)}`).join(' · ')}</p>
+              {priceSellers.length > 0 && <small>Ofertas de: {priceSellers.join(', ')}</small>}
+            </div>
+          )}
           <Button
             variant="primary"
             onClick={onSelect}

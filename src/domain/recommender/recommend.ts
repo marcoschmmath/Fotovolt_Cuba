@@ -29,14 +29,16 @@ import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
 import { pvEnergySizing } from './pvSizing';
 import { assessBlackout, createRequirement, type BlackoutAssessment, type Kit } from './meets';
-import { kitPrice } from './kitPrice';
+import { kitPrices, type KitPriceOption } from './kitPrice';
 
 export { electricalCandidates, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
 
 export interface RecommendedKit extends Kit {
   status: TechnicalVerificationStatus;
-  /** Precio total de los equipos cuando todos tienen precio en la misma moneda. */
+  /** Precio único usado para Pareto sólo cuando hay una moneda comparable. */
   price?: { amount: number; currency: 'USD' | 'CUP' };
+  /** Totales independientes por moneda, derivados de ofertas comerciales. */
+  prices?: KitPriceOption[];
   /** Baterías con los mismos datos eléctricos, intercambiables en este kit. */
   equivalentBatteries: BatterySpec[];
   /** Diagnóstico orientativo de equilibrio; nunca sustituye la simulación obligatoria. */
@@ -444,6 +446,7 @@ export function evaluateCommercialKitOffers(
       // En un kit comercial el precio de la oferta sustituye al coste calculado
       // sumando piezas. Si el vendedor no lo declara, no se inventa ni se infiere.
       price: offer.price,
+      prices: offer.price ? [{ ...offer.price, components: [], sellers: [offer.seller] }] : [],
       equivalentBatteries: [],
       batteryBalance: assessBatteryBalance(profile, params, kit),
       blackoutAssessment: assessBlackout(profile, params, kit),
@@ -711,10 +714,12 @@ function recommendTier(
     const status = hasSyntheticEquipment || powerStatus !== 'verified'
       ? 'partial'
       : technicalStatus;
+    const prices = kitPrices(kit, catalog.offers ?? []);
     return {
       ...kit,
       status,
-      price: kitPrice(kit),
+      price: prices.length === 1 ? { amount: prices[0].amount, currency: prices[0].currency } : undefined,
+      prices,
       equivalentBatteries: (groups.get(batterySignature(kit.battery)) ?? []).slice(1),
       batteryBalance,
       blackoutAssessment,
