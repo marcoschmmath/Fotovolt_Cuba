@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
-import { TIER_INFO, type RecommendationTierId } from '../household/tiers';
+import type { RecommendationTierId } from '../household/tiers';
 import { groupDescription, groupRecommendations, groupTitle, kitKey } from './groups';
 import type { Recommendation, RecommendedKit } from './recommend';
 
@@ -94,23 +94,15 @@ describe('groupRecommendations', () => {
   });
 });
 
-describe('textos de cada grupo', () => {
-  it('las agrupaciones heredadas describen la misma selección de equipos', () => {
-    expect(groupTitle(['normal'])).toBe('Equipos seleccionados');
-    expect(groupDescription(['normal'])).toBe(TIER_INFO.normal.description);
-  });
-
-  it('los tres niveles juntos se presentan como «Tu kit recomendado»', () => {
-    const tiers: RecommendationTierId[] = ['essential', 'normal', 'blackout'];
-    expect(groupTitle(tiers)).toBe('Tu kit recomendado');
-    expect(groupDescription(tiers)).toContain('todos los equipos seleccionados');
-    expect(groupDescription(tiers)).toContain(TIER_INFO.blackout.description);
-  });
-
-  it('dos niveles juntos nombran a los dos', () => {
-    expect(groupTitle(['essential', 'normal'])).toBe('Equipos seleccionados');
-    expect(groupTitle(['normal', 'blackout'])).toBe('Equipos seleccionados');
-    expect(groupDescription(['normal', 'blackout'])).toContain('todos los equipos seleccionados');
-    expect(groupDescription(['normal', 'blackout'])).toContain(TIER_INFO.blackout.description);
+describe('textos de los resultados', () => {
+  it('usa una descripción neutral para una sola selección, varias o datos antiguos', () => {
+    const expectedTitle = 'Equipos seleccionados';
+    const expectedDescription = 'Configuración evaluada para todos los equipos seleccionados en la vivienda.';
+    expect(groupTitle(['normal'])).toBe(expectedTitle);
+    expect(groupTitle(['essential', 'normal'])).toBe(expectedTitle);
+    expect(groupTitle(['essential', 'normal', 'blackout'])).toBe(expectedTitle);
+    expect(groupDescription(['normal'])).toBe(expectedDescription);
+    expect(groupDescription(['normal', 'blackout'])).toBe(expectedDescription);
+    expect(groupDescription(['essential', 'normal', 'blackout'])).toBe(expectedDescription);
   });
 });

@@ -237,12 +237,12 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(5);
     expect(progress?.querySelector<HTMLButtonElement>('.workflow-progress__labels button')?.disabled).toBe(false);
 
-    await mountApp('#/recomendar?perfil=comfort');
+    await mountApp('#/recomendar?hogar=h1');
     progress = host.querySelector<HTMLElement>('.workflow-progress');
-    const previousStep = progress?.querySelector<HTMLButtonElement>('.workflow-progress__segment');
-    expect(previousStep).not.toBeNull();
-    expect(previousStep?.disabled).toBe(false);
-    await click(previousStep!);
+    const equipmentStep = progress?.querySelectorAll<HTMLButtonElement>('.workflow-progress__segment')[1];
+    expect(equipmentStep).toBeDefined();
+    expect(equipmentStep?.disabled).toBe(false);
+    await click(equipmentStep!);
     expect(window.location.hash).toBe('#/hogar?nuevo=kit');
 
     await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');

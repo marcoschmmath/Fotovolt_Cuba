@@ -56,7 +56,7 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
         next: () => {
           const tier = tiers[index++];
           if (!tier) return undefined;
-          if (mock.sameKit && !single) single = actual.recommend(household, catalog, params, 'essential');
+          if (!single) single = actual.recommend(household, catalog, params, 'essential');
           const certifiedKit = single!.kit ? {
             ...single!.kit,
             blackoutAssessment: {
@@ -150,7 +150,7 @@ const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
 
 describe('tarjetas de kits recomendados', () => {
   it('muestra kits para los equipos seleccionados sin etiquetas de niveles', async () => {
-    await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
+    await start(withHome(), '#/recomendar?hogar=h1');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     expect(titles().length).toBeGreaterThanOrEqual(1);
@@ -523,8 +523,8 @@ describe('tarjetas de kits recomendados', () => {
     expect(stored().installations[0].requireBlackout).toBe(false);
   }, 30_000);
 
-  it('al volver desde Aprender conserva el perfil rápido', async () => {
-    await start(withHome(), '#/recomendar?perfil=essential');
+  it('al volver desde Aprender conserva la vivienda seleccionada', async () => {
+    await start(withHome(), '#/recomendar?hogar=h1');
     await act(() => host.querySelector<HTMLButtonElement>('.rec-kit-learn-link')!.click());
     expect(window.location.hash).toBe(
       '#/aprender?tema=sistema&desde=%2Frecomendar%3Fhogar%3Dh1',

@@ -12,7 +12,8 @@ import { systemParams } from '../system/types';
 import { DEFAULT_COOKING, cookingActivities, defaultCookingActivities, type HouseholdProfile } from '../household/types';
 import { householdForTier } from '../household/tiers';
 import { createInitialState, loadState, saveState } from '../persistence/storage';
-import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
+import { createScenarioEvaluator, evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
+import { blackoutScenario } from '../simulator/gridScenarios';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
@@ -511,24 +512,33 @@ describe('recommend', () => {
     const { kit } = recommend(house(), catalog, params, 'normal');
     expect(kit).not.toBeNull();
     const household = householdForTier(house(), 'normal');
+    const system = {
+      id: 's', householdProfileId: 'h', name: '', panelId: kit!.panel.id, panelCount: kit!.panelCount,
+      batteryId: kit!.battery.id, batteryCount: kit!.batteryCount, inverterId: kit!.inverter.id,
+      installationType: 'hybrid' as const, params, origin: 'user' as const, createdAt: '', updatedAt: '',
+    };
     const evaluation = evaluateSystem({
       household,
-      system: {
-        id: 's', householdProfileId: 'h', name: '', panelId: kit!.panel.id, panelCount: kit!.panelCount,
-        batteryId: kit!.battery.id, batteryCount: kit!.batteryCount, inverterId: kit!.inverter.id,
-        installationType: 'hybrid', params, origin: 'user', createdAt: '', updatedAt: '',
-      },
+      system,
       panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
     });
     const usual = evaluation.behaviors.usual;
-    const blackout = usual.blackout;
+    const blackoutEvaluator = createScenarioEvaluator({
+      household, system, panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
+    });
+    const blackoutResult = blackoutEvaluator.simulateDays(blackoutScenario(params), 2, 'usual', {
+      withoutSolar: true,
+      startSoc: 1,
+    });
+    const blackout = blackoutResult.totals;
     expect(kit!.blackoutAssessment).toBeDefined();
     expect(kit!.blackoutAssessment).toMatchObject({
-      passed: blackout.balanceValid && !hasUnservedEnergy(blackout.unservedKwh) && blackout.cookingMealsUnmet === 0,
+      passed: blackoutResult.valid && !hasUnservedEnergy(blackout.unservedKwh) && blackout.cookingMealsUnmet === 0,
       coverage: blackout.coverage,
       unservedKwh: blackout.unservedKwh,
       cookingMealsUnmet: blackout.cookingMealsUnmet,
-      balanceValid: blackout.balanceValid,
+      balanceValid: blackoutResult.valid,
+      initialSoc: 1,
     });
     expect(hasUnservedEnergy(usual.unservedKwhWorst)).toBe(false);
     expect(usual.balanceValid).toBe(true);
