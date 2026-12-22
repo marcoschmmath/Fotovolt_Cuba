@@ -3,38 +3,33 @@ import { appliance } from '../../test/fixtures';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from './types';
 import { householdForTier } from './tiers';
 
-function household(cooking = { ...DEFAULT_COOKING }): HouseholdProfile {
+function household(): HouseholdProfile {
   return {
-    id: 'house-meals',
+    id: 'house-selection',
     name: 'Casa',
-    appliances: [appliance({ id: 'cocina', category: 'Cocina' })],
-    cooking,
+    appliances: [
+      appliance({ id: 'cocina', category: 'Cocina' }),
+      appliance({ id: 'nevera', name: 'Nevera', priority: 'critical' }),
+      appliance({ id: 'aire', name: 'Aire acondicionado', priority: 'discretionary' }),
+    ],
+    cooking: { ...DEFAULT_COOKING },
     activities: defaultCookingActivities(),
-    night: { essentialIds: [] },
+    night: { essentialIds: ['nevera'] },
     createdAt: '',
     updatedAt: '',
   };
 }
 
-describe('comidas al reducir el hogar por nivel', () => {
-  it('conserva todas las comidas obligatorias en «Lo imprescindible» si no hay alternativa', () => {
-    const profile = household({ ...DEFAULT_COOKING, hasAlternativeFuel: false });
-    const essential = householdForTier(profile, 'essential');
-    expect(essential.activities.map(({ id }) => id)).toEqual(['breakfast', 'lunch', 'dinner']);
-  });
-
-  it('conserva todas las comidas cuando la familia nunca acepta sustituir la cocina eléctrica', () => {
-    const profile = household({ ...DEFAULT_COOKING, hasAlternativeFuel: true, substitution: 'never' });
-    const essential = householdForTier(profile, 'essential');
-    expect(essential.activities.map(({ id }) => id)).toEqual(['breakfast', 'lunch', 'dinner']);
-  });
-
-  it.each(['electric-first', 'fuel-first'] as const)(
-    'puede reducir las comidas no imprescindibles si hay alternativa y se permite sustituir (%s)',
-    (substitution) => {
-      const profile = household({ ...DEFAULT_COOKING, hasAlternativeFuel: true, substitution });
-      const essential = householdForTier(profile, 'essential');
-      expect(essential.activities.map(({ id }) => id)).toEqual(['lunch', 'dinner']);
+describe('compatibilidad de identificadores históricos', () => {
+  it.each(['essential', 'normal', 'blackout'] as const)(
+    'no cambia equipos ni comidas para el identificador %s',
+    (tier) => {
+      const profile = household();
+      expect(householdForTier(profile, tier)).toBe(profile);
+      expect(householdForTier(profile, tier).appliances.map(({ id }) => id))
+        .toEqual(profile.appliances.map(({ id }) => id));
+      expect(householdForTier(profile, tier).activities.map(({ id }) => id))
+        .toEqual(profile.activities.map(({ id }) => id));
     },
   );
 });

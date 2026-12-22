@@ -7,9 +7,9 @@ import type { HouseholdProfile } from './types';
 export type RecommendationTierId = 'essential' | 'normal' | 'blackout';
 
 export const TIER_INFO: Record<RecommendationTierId, { label: string; description: string }> = {
-  essential: { label: 'Selección heredada', description: 'Identificador histórico; se evalúan todos los equipos seleccionados.' },
-  normal: { label: 'Selección heredada', description: 'Identificador histórico; se evalúan todos los equipos seleccionados.' },
-  blackout: { label: 'Selección heredada', description: 'Identificador histórico; la prueba de 24 h es independiente.' },
+  essential: { label: 'Equipos seleccionados', description: 'Se evalúan todos los equipos seleccionados en la vivienda.' },
+  normal: { label: 'Equipos seleccionados', description: 'Se evalúan todos los equipos seleccionados en la vivienda.' },
+  blackout: { label: 'Equipos seleccionados', description: 'La prueba de 24 horas es independiente de la selección de equipos.' },
 };
 
 export const TIER_IDS: RecommendationTierId[] = ['essential', 'normal', 'blackout'];

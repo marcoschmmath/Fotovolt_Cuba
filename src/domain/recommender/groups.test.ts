@@ -95,22 +95,22 @@ describe('groupRecommendations', () => {
 });
 
 describe('textos de cada grupo', () => {
-  it('un nivel usa su nombre y su descripción', () => {
-    expect(groupTitle(['normal'])).toBe('Rutina diaria');
+  it('las agrupaciones heredadas describen la misma selección de equipos', () => {
+    expect(groupTitle(['normal'])).toBe('Equipos seleccionados');
     expect(groupDescription(['normal'])).toBe(TIER_INFO.normal.description);
   });
 
   it('los tres niveles juntos se presentan como «Tu kit recomendado»', () => {
     const tiers: RecommendationTierId[] = ['essential', 'normal', 'blackout'];
     expect(groupTitle(tiers)).toBe('Tu kit recomendado');
-    expect(groupDescription(tiers)).toContain('los tres niveles');
+    expect(groupDescription(tiers)).toContain('todos los equipos seleccionados');
     expect(groupDescription(tiers)).toContain(TIER_INFO.blackout.description);
   });
 
   it('dos niveles juntos nombran a los dos', () => {
-    expect(groupTitle(['essential', 'normal'])).toBe('Lo imprescindible y rutina diaria');
-    expect(groupTitle(['normal', 'blackout'])).toBe('Rutina diaria y 24 horas sin red');
-    expect(groupDescription(['normal', 'blackout'])).toContain('rutina diaria y 24 horas sin red');
+    expect(groupTitle(['essential', 'normal'])).toBe('Equipos seleccionados');
+    expect(groupTitle(['normal', 'blackout'])).toBe('Equipos seleccionados');
+    expect(groupDescription(['normal', 'blackout'])).toContain('La prueba de 24 horas es independiente');
     expect(groupDescription(['normal', 'blackout'])).toContain(TIER_INFO.blackout.description);
   });
 });

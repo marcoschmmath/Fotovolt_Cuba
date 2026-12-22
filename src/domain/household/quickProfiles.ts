@@ -36,3 +36,13 @@ export function createEssentialHouseholdProfile(): HouseholdProfile {
     updatedAt: now,
   };
 }
+
+/**
+ * @deprecated Adaptador para datos y pruebas históricas. La interfaz ya no
+ * ofrece perfiles rápidos: cualquier vivienda nueva usa createEssentialHouseholdProfile.
+ */
+export type QuickProfileId = 'essential' | 'comfort' | 'whole';
+
+export function createQuickHouseholdProfile(_profileId: QuickProfileId): HouseholdProfile {
+  return createEssentialHouseholdProfile();
+}

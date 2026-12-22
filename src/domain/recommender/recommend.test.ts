@@ -306,8 +306,8 @@ describe('alternativas de compatibilidad eléctrica', () => {
 });
 
 describe('electricalDemand', () => {
-  it('hace obligatoria la prueba de 24 h en el nivel blackout aunque la opción explícita sea false', () => {
-    expect(recommendationRequiresBlackout('blackout', false)).toBe(true);
+  it('la prueba de 24 h solo es obligatoria cuando se solicita explícitamente', () => {
+    expect(recommendationRequiresBlackout('blackout', false)).toBe(false);
     expect(recommendationRequiresBlackout('normal', false)).toBe(false);
     expect(recommendationRequiresBlackout('essential', true)).toBe(true);
   });
@@ -580,8 +580,10 @@ describe('recommend', () => {
     expect(reloadedKit!.inverter.isDemo).toBe(true);
   });
 
-  it('indica qué equipos deja fuera cada nivel', () => {
-    expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
+  it('evalúa todos los equipos seleccionados independientemente del identificador histórico', () => {
+    for (const tier of ['essential', 'normal', 'blackout'] as const) {
+      expect(recommend(house(), catalog, params, tier).excluded).toEqual([]);
+    }
   });
 
   it('la búsqueda de ajustes conserva todos los equipos seleccionados en la comprobación', () => {
@@ -602,7 +604,7 @@ describe('recommend', () => {
       includeAllSelectedAppliances: true,
     });
 
-    expect(regularTier.excluded).toEqual(['Aire acondicionado 1', 'Aire acondicionado 2', 'Aire acondicionado 3']);
+    expect(regularTier.excluded).toEqual([]);
     expect(exactCheck.excluded).toEqual([]);
 
     const sequence = createRecommendationSequence(
