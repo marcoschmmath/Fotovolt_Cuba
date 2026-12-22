@@ -8,10 +8,10 @@ function power(value: number): string {
 }
 
 /** Tarjeta visualmente separada: muestra el paquete cerrado, no ofrece desmontarlo. */
-export function CommercialKitCard({ offer, status, tierLabel, onSelect }: {
+export function CommercialKitCard({ offer, status, blackoutPassed = false, onSelect }: {
   offer: CommercialKit;
   status: 'verified' | 'partial' | 'incompatible';
-  tierLabel: string;
+  blackoutPassed?: boolean;
   onSelect: () => void;
 }) {
   const { kit } = offer;
@@ -39,7 +39,8 @@ export function CommercialKitCard({ offer, status, tierLabel, onSelect }: {
         {offer.provinces.length > 0 && (
           <p className="commercial-kit-card__province">Oferta para {offer.provinces.map(provinceName).join(', ')}</p>
         )}
-        <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · {tierLabel}</p>
+        <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · equipos seleccionados</p>
+        {blackoutPassed && <p className="commercial-kit-card__evaluation commercial-kit-card__evaluation--blackout">✓ Prueba de 24 h sin red superada</p>}
         <dl className="commercial-kit-card__parts">
           {kit.powerStation ? (
             <div>

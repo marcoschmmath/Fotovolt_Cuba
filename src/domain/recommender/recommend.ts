@@ -9,16 +9,15 @@
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
  * simulado y cumple, se cumpla o no esa suposición.
  *
- * Los niveles representan coberturas de cargas distintas. Cada uno se calcula
- * de forma independiente: un mismo kit puede cubrir varios niveles si supera
- * sus simulaciones. La autonomía sin red es una condición adicional opcional,
- * no una propiedad del nivel de cobertura.
+ * Todas las recomendaciones se calculan con los equipos que la persona
+ * seleccionó en la vivienda. La prueba de 24 h sin red es una evaluación
+ * adicional e independiente, nunca una categoría de consumo.
  */
 
 import type { BatterySpec, DesignParams, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { CubanProvince } from '../geography/provinces';
-import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
+import { TIER_IDS, type RecommendationTierId } from '../household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
@@ -411,7 +410,7 @@ export function evaluateCommercialKitOffers(
   params: DesignParams,
   tier: RecommendationTierId,
   offers: readonly CommercialKit[] = COMMERCIAL_KITS,
-  includeAllSelectedAppliances = false,
+  _includeAllSelectedAppliances = false,
   province?: CubanProvince,
 ): CommercialKitEvaluation {
   const profile = household;

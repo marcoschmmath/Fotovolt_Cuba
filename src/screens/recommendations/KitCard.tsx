@@ -5,7 +5,6 @@ import { Icon } from '../../ui/icons';
 
 interface KitCardProps {
   kit: RecommendedKit;
-  title: string;
   feature?: boolean;
   featureLabel?: string;
   onSelect: () => void;
@@ -23,35 +22,19 @@ function solarCapacity(watts: number): string {
     : fmt(watts, 0) + ' W';
 }
 
-function shortTierName(title: string): string {
-  const normalized = title.toLocaleLowerCase('es');
-  if (normalized.includes('24 horas sin red')) return '24 horas sin red';
-  if (normalized.includes('casi toda la casa')) return 'Casi toda la casa';
-  if (normalized.includes('cobertura completa') || normalized.includes('todo') || normalized.includes('corriente')) return 'Cobertura completa';
-  // Cuando un kit cubre varios niveles, conserva primero la etiqueta del
-  // nivel más pequeño elegido; no lo rebautices como «Rutina diaria».
-  if (normalized.includes('lo esencial') || normalized.includes('imprescindible')) return 'Lo esencial';
-  if (normalized.includes('más comodidad') || normalized.includes('mas comodidad')) return 'Más comodidad';
-  if (normalized.includes('rutina diaria') || normalized.includes('normal')) return 'Rutina diaria';
-  if (normalized.includes('recomendado')) return 'Recomendado';
-  return 'Kit orientativo';
-}
-
 /** Una tarjeta de catálogo: modelo, estado, tres datos y acceso a la ficha. */
-export function KitCard({ kit, title, feature = false, featureLabel = 'Recomendado', onSelect }: KitCardProps) {
+export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', onSelect }: KitCardProps)
   const heading = useId();
   const { inverter, battery, batteryCount, panel, panelCount, price, powerStation } = kit;
   const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo || powerStation?.isDemo);
   const productName = powerStation
     ? 'Estación de energía ' + powerStation.brand + ' ' + powerStation.model
     : 'Kit ' + inverter.brand + ' ' + inverter.model;
-  const subtitle = shortTierName(title) + ' · ' + (
-    demo
-      ? 'Equipo de prueba'
-      : kit.status === 'verified'
-        ? 'Datos revisados'
-        : 'Configuración orientativa'
-  );
+  const subtitle = demo
+    ? 'Equipo de prueba'
+    : kit.status === 'verified'
+      ? 'Datos revisados'
+      : 'Configuración orientativa';
 
   const prices = kit.prices ?? (price ? [{ amount: price.amount, currency: price.currency, components: [], sellers: [] }] : []);
   const priceSourceSummary = (option: typeof prices[number]) => {
@@ -113,6 +96,9 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
             {feature && <span className="rec-kit__recommended">{featureLabel}</span>}
           </div>
           <p className="rec-kit__subtitle" title={subtitle}>{subtitle}</p>
+          {kit.blackoutAssessment?.passed && (
+            <span className="rec-kit__autonomy"><Icon name="check-circle" size={14} /> Prueba de 24 h sin red superada</span>
+          )}
         </header>
 
         <dl className="rec-kit__specs">
