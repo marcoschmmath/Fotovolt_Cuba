@@ -122,7 +122,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     household.id = 'household-to-delete';
     household.name = 'Casa que voy a eliminar';
     const initial = createInitialState();
-    window.localStorage.setItem('calculadora-solar-cuba:v9', JSON.stringify({
+    window.localStorage.setItem('calculadora-solar-cuba:v10', JSON.stringify({
       ...initial,
       households: [household],
       activeHouseholdId: household.id,
@@ -148,7 +148,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 400));
     });
-    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v9') ?? '{}');
+    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v10') ?? '{}');
     expect(saved.households).toHaveLength(0);
   });
 
@@ -162,7 +162,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 400));
     });
-    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v9') ?? '{}');
+    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v10') ?? '{}');
     expect(saved.province).toBe('camaguey');
     await mountApp('#/necesidades');
     await act(async () => {
