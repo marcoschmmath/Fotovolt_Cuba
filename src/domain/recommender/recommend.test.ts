@@ -375,13 +375,18 @@ describe('frontera de Pareto física y económica', () => {
     batteryKwh: number; batteryCount: number; batteryPrice: number;
     inverterW: number; inverterPrice: number;
   }) {
+    const suffix = [
+      options.panelW, options.panelCount, options.panelPrice,
+      options.batteryKwh, options.batteryCount, options.batteryPrice,
+      options.inverterW, options.inverterPrice,
+    ].join('-');
     const kit: Kit = {
       ...base,
-      panel: { ...base.panel, powerW: options.panelW },
+      panel: { ...base.panel, id: `pareto-panel-${suffix}`, powerW: options.panelW },
       panelCount: options.panelCount,
-      battery: { ...base.battery, nominalKwh: options.batteryKwh },
+      battery: { ...base.battery, id: `pareto-battery-${suffix}`, nominalKwh: options.batteryKwh },
       batteryCount: options.batteryCount,
-      inverter: { ...base.inverter, ratedW: options.inverterW },
+      inverter: { ...base.inverter, id: `pareto-inverter-${suffix}`, ratedW: options.inverterW },
     };
     const date = '2026-12-21';
     const offers = [
@@ -446,10 +451,11 @@ describe('frontera de Pareto física y económica', () => {
       batteryKwh: 5.12, batteryCount: 1, batteryPrice: 400,
       inverterW: 5000, inverterPrice: 500,
     });
-    const expensive = {
-      ...cheap,
-      offers: cheap.offers.map((offer) => ({ ...offer, price: offer.price! + 150 })),
-    };
+    const expensive = pricedKit(base, {
+      panelW: 450, panelCount: 4, panelPrice: 150,
+      batteryKwh: 5.12, batteryCount: 1, batteryPrice: 550,
+      inverterW: 5000, inverterPrice: 650,
+    });
     expect(dominatesKitParetoMetrics(
       metricsFor(cheap),
       metricsFor(expensive),
