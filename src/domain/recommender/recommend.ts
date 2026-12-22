@@ -17,24 +17,28 @@
 
 import type { BatterySpec, DesignParams, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
+import type { CubanProvince } from '../geography/provinces';
 import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
-import { createPvDailyYieldEstimator } from '../calculator/pv';
+import { COMMERCIAL_KITS, type CommercialKit } from '../catalog/commercialKits';
+import { checkBalancedArrayConfiguration, createPvDailyYieldEstimator } from '../calculator/pv';
 import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
 import { pvEnergySizing } from './pvSizing';
 import { assessBlackout, createRequirement, type BlackoutAssessment, type Kit } from './meets';
-import { kitPrice } from './kitPrice';
+import { kitPrices, type KitPriceOption } from './kitPrice';
 
 export { electricalCandidates, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
 
 export interface RecommendedKit extends Kit {
   status: TechnicalVerificationStatus;
-  /** Precio total de los equipos cuando todos tienen precio en la misma moneda. */
+  /** Precio único usado para Pareto sólo cuando hay una moneda comparable. */
   price?: { amount: number; currency: 'USD' | 'CUP' };
+  /** Totales independientes por moneda, derivados de ofertas comerciales. */
+  prices?: KitPriceOption[];
   /** Baterías con los mismos datos eléctricos, intercambiables en este kit. */
   equivalentBatteries: BatterySpec[];
   /** Diagnóstico orientativo de equilibrio; nunca sustituye la simulación obligatoria. */
@@ -80,12 +84,25 @@ export interface Recommendation {
   tier: RecommendationTierId;
   /** Primera opción compatible, conservada por compatibilidad con consumidores existentes. */
   kit: RecommendedKit | null;
-  /** Frontera no dominada por capacidad FV, batería útil, inversor y precio comparable. */
+  /** Frontera no dominada por arquitectura: conserva opciones modulares y estaciones compatibles. */
   compatibleKits?: RecommendedKit[];
   /** Motivo cuando no hay kit. */
   reason: string | null;
   /** Equipos de la casa que este nivel no incluye. */
   excluded: string[];
+  simulations: number;
+  /** Ofertas comerciales completas que superaron simulación y frontera de Pareto para este nivel. */
+  commercialKits?: CommercialKitRecommendation[];
+}
+
+export interface CommercialKitRecommendation {
+  offer: CommercialKit;
+  kit: RecommendedKit;
+  tier: RecommendationTierId;
+}
+
+export interface CommercialKitEvaluation {
+  recommendations: CommercialKitRecommendation[];
   simulations: number;
 }
 
@@ -116,9 +133,9 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
     battery.dod <= 1 && battery.chargeEff <= 1 && battery.dischargeEff <= 1 &&
     Boolean(battery.chemistry?.trim());
 
-  const completeInverter = (inverter: CatalogInput['inverters'][number]) =>
+  const completeInverter = (inverter: CatalogInput['inverters'][number], allowUnknownSurgeDuration = false) =>
     usable(inverter) &&
-    [inverter.ratedW, inverter.surgeW, inverter.surgeSeconds, inverter.efficiency,
+    [inverter.ratedW, inverter.surgeW, ...(allowUnknownSurgeDuration ? [] : [inverter.surgeSeconds]), inverter.efficiency,
       inverter.maxPvInputW, inverter.maxPvVoltageV, inverter.batteryVoltageV,
       inverter.maxChargeA, inverter.maxPvChargeA, inverter.maxDischargeA]
       .every(positive) &&
@@ -133,6 +150,14 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
       mppt.maxVoltageV > mppt.minVoltageV,
     );
 
+  const completePowerStation = (station: NonNullable<CatalogInput['powerStations']>[number]) =>
+    usable(station) &&
+    Boolean(station.brand?.trim() && station.model?.trim()) &&
+    completeBattery(station.battery) &&
+    completeInverter(station.inverter, station.provisionalSpecs === true) &&
+    mpptComplete(station.inverter) &&
+    Array.isArray(station.inverter.acVoltages) && station.inverter.acVoltages.length > 0;
+
   return {
     panels: catalog.panels.filter(completePanel),
     batteries: catalog.batteries.filter(completeBattery),
@@ -140,6 +165,7 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
       completeInverter(inverter) && mpptComplete(inverter) &&
       Array.isArray(inverter.acVoltages) && inverter.acVoltages.length > 0,
     ),
+    powerStations: (catalog.powerStations ?? []).filter(completePowerStation),
   };
 }
 
@@ -231,7 +257,11 @@ export function assessBatteryBalance(
  */
 export function createKitSelectionPriority(catalog: CatalogInput, params: DesignParams): (kit: Kit) => number {
   const maxPvW = Math.max(...catalog.panels.map((panel) => panel.powerW), 0) * RECOMMENDER_LIMITS.maxPanels;
-  const maxInverterW = Math.max(...catalog.inverters.map((inverter) => inverter.ratedW), 0);
+  const maxInverterW = Math.max(
+    ...catalog.inverters.map((inverter) => inverter.ratedW),
+    ...(catalog.powerStations ?? []).map((station) => station.inverter.ratedW),
+    0,
+  );
   const batteryCountWeight = RECOMMENDER_LIMITS.maxBatteries + 1;
   const lowerElectricalSpan = (maxInverterW + 1) * batteryCountWeight;
   const panelCountWeight = lowerElectricalSpan + 1;
@@ -255,10 +285,17 @@ export interface KitModuleCounts {
   panels: number;
   batteries: number;
   inverters: number;
+  powerStations: number;
 }
 
 export function kitModuleCounts(kit: Kit): KitModuleCounts {
-  return { panels: kit.panelCount, batteries: kit.batteryCount, inverters: 1 };
+  return {
+    panels: kit.panelCount,
+    // Los componentes internos no se contabilizan como productos separados.
+    batteries: kit.powerStation ? 0 : kit.batteryCount,
+    inverters: kit.powerStation ? 0 : 1,
+    powerStations: kit.powerStation ? 1 : 0,
+  };
 }
 
 /** Magnitudes comparables de la frontera, todas con sentido de minimización. */
@@ -273,15 +310,28 @@ export interface KitParetoMetrics {
   price?: { amount: number; currency: 'USD' | 'CUP' };
 }
 
-export function kitParetoMetrics(kit: Kit, params: DesignParams): KitParetoMetrics {
+export function kitParetoMetrics(
+  kit: Kit,
+  params: DesignParams,
+  price?: { amount: number; currency: 'USD' | 'CUP' },
+): KitParetoMetrics {
   const pack = batteryPack(kit.battery, kit.batteryCount, params);
   return {
     pvWp: kit.panelCount * kit.panel.powerW,
     usableBatteryAcKwh: pack.usableKwh * pack.dischargeEff *
       effectiveInverterEfficiency(kit.inverter, params),
     inverterContinuousW: kit.inverter.ratedW,
-    price: kitPrice(kit),
+    ...(price ? { price } : {}),
   };
+}
+
+function comparableOfferPrice(kit: Kit, offers: CatalogInput['offers'] = []) {
+  const options = kitPrices(kit, offers ?? []);
+  // Más de una moneda está disponible, pero ninguna tasa permite elegir
+  // una como equivalente: se muestran ambas y no se comparan entre sí.
+  return options.length === 1
+    ? { amount: options[0].amount, currency: options[0].currency }
+    : undefined;
 }
 
 const PARETO_EPSILON = 1e-8;
@@ -333,10 +383,14 @@ export function dominatesKit(a: Kit, b: Kit, params: DesignParams): boolean {
 }
 
 /** Conserva opciones no dominadas en dimensiones físicas y en coste comparable. */
-export function paretoKitFrontier<T extends Kit>(kits: T[], params: DesignParams): T[] {
+export function paretoKitFrontier<T extends Kit>(
+  kits: T[],
+  params: DesignParams,
+  offers: CatalogInput['offers'] = [],
+): T[] {
   const values: Array<{ kit: T; metrics: KitParetoMetrics }> = [];
   for (const kit of kits) {
-    const metrics = kitParetoMetrics(kit, params);
+    const metrics = kitParetoMetrics(kit, params, comparableOfferPrice(kit, offers));
     if (values.some((entry) => sameParetoPoint(entry.metrics, metrics))) continue;
     values.push({ kit, metrics });
   }
@@ -347,6 +401,94 @@ export function paretoKitFrontier<T extends Kit>(kits: T[], params: DesignParams
     .map(({ kit }) => kit);
 }
 
+/**
+ * Evalúa ofertas cerradas una por una. No genera bancos, strings ni
+ * combinaciones entre tipos de equipos: cada oferta ya contiene un Kit completo.
+ * Sólo pasan las ofertas con compatibilidad eléctrica y simulación válida.
+ */
+export function evaluateCommercialKitOffers(
+  household: HouseholdProfile,
+  params: DesignParams,
+  tier: RecommendationTierId,
+  offers: readonly CommercialKit[] = COMMERCIAL_KITS,
+  includeAllSelectedAppliances = false,
+  province?: CubanProvince,
+): CommercialKitEvaluation {
+  const profile = includeAllSelectedAppliances ? household : householdForTier(household, tier);
+  const empty: CommercialKitEvaluation = { recommendations: [], simulations: 0 };
+  if (applianceVoltageRequirements(profile.appliances).unassignedVoltageCount > 0 ||
+      !(householdEnergySummary(profile, params).dailyKwh > 0)) return empty;
+
+  const voltageRequirements = applianceVoltageRequirements(profile.appliances);
+  const demand = electricalDemand(profile, params);
+  const requirement = createRequirement(profile, params, recommendationRequiresBlackout(tier));
+  const accepted: Array<{ recommendation: CommercialKitRecommendation; metrics: KitParetoMetrics }> = [];
+  let simulations = 0;
+
+  for (const offer of offers) {
+    if (!province || !offer.provinces.includes(province)) continue;
+    const kit = offer.kit;
+    const eligible = eligibleCatalog({
+      panels: [kit.panel], batteries: [kit.battery], inverters: [kit.inverter],
+      powerStations: kit.powerStation ? [kit.powerStation] : [],
+    });
+    if (!eligible.panels.length ||
+        (kit.powerStation
+          ? !eligible.powerStations?.some((station) => station.id === kit.powerStation?.id)
+          : !eligible.batteries.length || !eligible.inverters.length)) continue;
+
+    const electrical = checkInverterCompatibility({
+      ...kit, ...demand, ...voltageRequirements, params,
+    });
+    if (!electrical.compatible) continue;
+
+    // Una oferta comercial también debe tener strings verificables: no basta
+    // con que la potencia FV total quepa en el límite declarado.
+    if (checkBalancedArrayConfiguration(kit.panel, kit.inverter, kit.panelCount, params).status !== 'verified') continue;
+
+    const before = requirement.stats.simulations;
+    const powerStatus = requirement.check(kit);
+    simulations += requirement.stats.simulations - before;
+    if (powerStatus === 'fails') continue;
+
+    const hasSyntheticEquipment = Boolean(
+      kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo || kit.powerStation?.provisionalSpecs,
+    );
+    const status: TechnicalVerificationStatus = hasSyntheticEquipment || powerStatus === 'partial'
+      ? 'partial'
+      : electrical.status;
+    const recommended: RecommendedKit = {
+      ...kit,
+      status,
+      // En un kit comercial el precio de la oferta sustituye al coste calculado
+      // sumando piezas. Si el vendedor no lo declara, no se inventa ni se infiere.
+      price: offer.price,
+      prices: offer.price ? [{ ...offer.price, components: [], sellers: [offer.seller] }] : [],
+      equivalentBatteries: [],
+      batteryBalance: assessBatteryBalance(profile, params, kit),
+      blackoutAssessment: assessBlackout(profile, params, kit),
+    };
+    const recommendation = { offer, kit: recommended, tier };
+    const metrics = { ...kitParetoMetrics(kit, params), price: offer.price };
+    accepted.push({ recommendation, metrics });
+  }
+
+  // Pareto O(n²) sobre el pequeño conjunto de ofertas completas ya evaluadas;
+  // no hay búsqueda de cantidades ni producto cartesiano de componentes.
+  const unique: typeof accepted = [];
+  for (const candidate of accepted) {
+    if (unique.some((item) =>
+      item.recommendation.offer.seller === candidate.recommendation.offer.seller &&
+      sameParetoPoint(item.metrics, candidate.metrics),
+    )) continue;
+    unique.push(candidate);
+  }
+  const frontier = unique.filter((candidate, index) => !unique.some((other, otherIndex) =>
+    index !== otherIndex && dominatesKitParetoMetrics(other.metrics, candidate.metrics),
+  ));
+  return { recommendations: frontier.map(({ recommendation }) => recommendation), simulations };
+}
+
 export function recommendationKits(recommendation: Recommendation): RecommendedKit[] {
   if (!recommendation.kit) return [];
   return recommendation.compatibleKits?.length
@@ -354,9 +496,19 @@ export function recommendationKits(recommendation: Recommendation): RecommendedK
     : [recommendation.kit];
 }
 
-const batterySignature = (b: BatterySpec) =>
-  [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW,
-    b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, b.currency ?? '', b.price ?? ''].join('|');
+const batterySignature = (b: BatterySpec, offers: CatalogInput['offers'] = []) => {
+  const bestPrices = (['USD', 'CUP'] as const).map((currency) => {
+    const values = (offers ?? [])
+      .filter((offer) => offer.equipmentId === b.id && offer.currency === currency &&
+        typeof offer.price === 'number' && Number.isFinite(offer.price) && offer.price > 0)
+      .map((offer) => offer.price!);
+    return values.length ? Math.min(...values) : '';
+  });
+  return [
+    b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW,
+    b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, ...bestPrices,
+  ].join('|');
+};
 
 /**
  * Helpers de compatibilidad para comparar tamaños físicos fuera del recomendador.
@@ -388,20 +540,29 @@ export function isLargerKit(kit: KitSize, floor: KitSize, step: number = MIN_SIZ
 
 
 /**
- * Encuentra la frontera de Pareto de las configuraciones que cumplen.
+ * Encuentra la frontera de Pareto por arquitectura entre las configuraciones que cumplen.
+ * Las estaciones y los kits modulares se conservan como alternativas distintas:
+ * una topología no desaparece sólo porque la otra sea menor en una magnitud.
+ * Dentro de cada arquitectura sí se aplica la dominancia habitual.
  *
  * Para cada combinación de modelos se busca por bisección su menor número
  * de paneles válido. Cualquier cantidad mayor del mismo conjunto de equipos
  * queda dominada. Se conservan ambos kits cuando uno ahorra paneles y el otro
  * baterías (o cuando las cantidades empatan pero los modelos son distintos).
  */
+function sameRecommendationArchitecture(a: Kit, b: Kit): boolean {
+  return Boolean(a.powerStation) === Boolean(b.powerStation);
+}
+
 function bestByCapacity(
   candidates: Candidate[],
   priority: (kit: Kit) => number,
   check: ReturnType<typeof createRequirement>['check'],
   params: DesignParams,
+  offers: CatalogInput['offers'] = [],
 ): Array<{ kit: Kit; powerStatus: 'verified' | 'partial' }> {
   const frontier: Array<{ kit: Kit; powerStatus: 'verified' | 'partial'; metrics: KitParetoMetrics }> = [];
+  const metricsFor = (kit: Kit) => kitParetoMetrics(kit, params, comparableOfferPrice(kit, offers));
   const ordered = [...candidates].sort((a, b) =>
     a.panelCounts[0] - b.panelCounts[0] ||
     a.base.batteryCount - b.base.batteryCount ||
@@ -412,12 +573,13 @@ function bestByCapacity(
     const { base, panelCounts } = candidate;
     const counts = panelCounts;
     const lowerBoundKit = { ...base, panelCount: counts[0] };
-    const lowerBoundMetrics = kitParetoMetrics(lowerBoundKit, params);
+    const lowerBoundMetrics = metricsFor(lowerBoundKit);
 
     // Poda segura: en esta familia sólo crecen Wp y coste FV al añadir paneles;
     // batería e inversor permanecen iguales. Si ya está dominado el menor panel
     // posible, ningún panel-count mayor puede volver a la frontera.
-    if (frontier.some(({ metrics }) =>
+    if (frontier.some(({ kit: existingKit, metrics }) =>
+      sameRecommendationArchitecture(existingKit, lowerBoundKit) &&
       dominatesKitParetoMetrics(metrics, lowerBoundMetrics),
     )) continue;
 
@@ -433,10 +595,11 @@ function bestByCapacity(
     const kit = { ...base, panelCount: counts[low] };
     const powerStatus = check(kit);
     if (powerStatus === 'fails') continue;
-    const metrics = kitParetoMetrics(kit, params);
+    const metrics = metricsFor(kit);
 
     // Un punto idéntico en capacidad y precio no aporta una alternativa nueva.
-    const equivalentIndex = frontier.findIndex(({ metrics: existing }) =>
+    const equivalentIndex = frontier.findIndex(({ kit: existingKit, metrics: existing }) =>
+      sameRecommendationArchitecture(existingKit, kit) &&
       sameParetoPoint(existing, metrics),
     );
     if (equivalentIndex >= 0) {
@@ -446,12 +609,16 @@ function bestByCapacity(
       frontier.splice(equivalentIndex, 1);
     }
 
-    if (frontier.some(({ metrics: existing }) =>
+    if (frontier.some(({ kit: existingKit, metrics: existing }) =>
+      sameRecommendationArchitecture(existingKit, kit) &&
       dominatesKitParetoMetrics(existing, metrics),
     )) continue;
 
     for (let index = frontier.length - 1; index >= 0; index -= 1) {
-      if (dominatesKitParetoMetrics(metrics, frontier[index].metrics)) {
+      if (
+        sameRecommendationArchitecture(frontier[index].kit, kit) &&
+        dominatesKitParetoMetrics(metrics, frontier[index].metrics)
+      ) {
         frontier.splice(index, 1);
       }
     }
@@ -519,27 +686,29 @@ function recommendTier(
   const eligible = eligibleCatalog(catalog);
   // Los niveles describen cobertura, nunca bandas de potencia.
   const tierCatalog = eligible;
-  if (!tierCatalog.panels.length || !tierCatalog.batteries.length || !tierCatalog.inverters.length) {
+  const hasConventionalPair = tierCatalog.batteries.length > 0 && tierCatalog.inverters.length > 0;
+  const hasPowerStations = Boolean(tierCatalog.powerStations?.length);
+  if (!tierCatalog.panels.length || (!hasConventionalPair && !hasPowerStations)) {
     return none('Faltan equipos con datos completos en el catálogo.');
   }
   const priority = createKitSelectionPriority(tierCatalog, params);
   const groups = new Map<string, BatterySpec[]>();
   for (const battery of eligible.batteries) {
-    const key = batterySignature(battery);
+    const key = batterySignature(battery, catalog.offers ?? []);
     groups.set(key, [...(groups.get(key) ?? []), battery]);
   }
   const batteries = [...groups.values()].map((group) => group[0]);
   const candidates = generate(profile, { ...tierCatalog, batteries }, priority);
   if (!candidates.length) {
     return none(
-      'El catálogo no ofrece una combinación estándar que cumpla los requisitos eléctricos y energéticos. El banco recomendado no puede superar una jornada de consumo en energía AC útil; prueba una batería de menor capacidad o configura manualmente una reserva mayor si necesitas más autonomía.',
+      'Con los equipos registrados en esta provincia no se ha encontrado una combinación que supere todas las comprobaciones. Puede faltar reserva de batería para las horas sin sol, potencia AC o un campo de paneles compatible y suficiente para recuperar la batería.',
     );
   }
 
   const { check, stats } = createRequirement(profile, params, recommendationRequiresBlackout(tier, options.requireBlackout));
   const balanceCache = new Map<string, BatteryBalanceAssessment>();
   const balanceOf = (kit: Kit) => {
-    const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+    const key = [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
     const cached = balanceCache.get(key);
     if (cached) return cached;
     const assessment = assessBatteryBalance(profile, params, kit);
@@ -549,11 +718,11 @@ function recommendTier(
   // El banco y el suelo energético FV ya se filtran antes de simular.
   // Este balance aporta trazabilidad; la simulación temporal decide la
   // factibilidad final de cada escenario.
-  const best = bestByCapacity(candidates, priority, check, params);
+  const best = bestByCapacity(candidates, priority, check, params, catalog.offers ?? []);
 
   if (!best.length) {
     return none(
-      `Con este catálogo, hasta ${RECOMMENDER_LIMITS.maxPanels} paneles y ${RECOMMENDER_LIMITS.maxBatteries} baterías no alcanzan.`,
+      'Las combinaciones candidatas no superaron las simulaciones con los horarios de consumo y la disponibilidad de red configurados. Revisa las cargas, la autonomía y los equipos disponibles en la provincia.',
       stats.simulations,
     );
   }
@@ -570,15 +739,17 @@ function recommendTier(
     // Cualquier ficha sintética se presenta como parcial aunque todos sus campos
     // estén completos: valores inventados para prueba nunca equivalen a una
     // verificación de fabricante.
-    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo);
+    const hasSyntheticEquipment = Boolean(kit.panel.isDemo || kit.battery.isDemo || kit.inverter.isDemo || kit.powerStation?.isDemo || kit.powerStation?.provisionalSpecs);
     const status = hasSyntheticEquipment || powerStatus !== 'verified'
       ? 'partial'
       : technicalStatus;
+    const prices = kitPrices(kit, catalog.offers ?? []);
     return {
       ...kit,
       status,
-      price: kitPrice(kit),
-      equivalentBatteries: (groups.get(batterySignature(kit.battery)) ?? []).slice(1),
+      price: prices.length === 1 ? { amount: prices[0].amount, currency: prices[0].currency } : undefined,
+      prices,
+      equivalentBatteries: (groups.get(batterySignature(kit.battery, catalog.offers ?? [])) ?? []).slice(1),
       batteryBalance,
       blackoutAssessment,
     };
@@ -619,6 +790,7 @@ export function createRecommendationSequence(
   tiers: readonly RecommendationTierId[] = TIER_IDS,
   requireBlackout = false,
   options: Pick<RecommendOptions, 'includeAllSelectedAppliances'> = {},
+  province?: CubanProvince,
 ): { next: () => Recommendation | undefined } {
   const results: Recommendation[] = [];
   const generate = createCandidateGenerator(params);
@@ -634,8 +806,16 @@ export function createRecommendationSequence(
         { requireBlackout, ...options },
         generate,
       );
-      results.push(result);
-      return result;
+      const commercial = evaluateCommercialKitOffers(
+        household, params, tier, COMMERCIAL_KITS, Boolean(options.includeAllSelectedAppliances), province,
+      );
+      const enriched: Recommendation = {
+        ...result,
+        commercialKits: commercial.recommendations,
+        simulations: result.simulations + commercial.simulations,
+      };
+      results.push(enriched);
+      return enriched;
     },
   };
 }

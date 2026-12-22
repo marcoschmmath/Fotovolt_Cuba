@@ -43,7 +43,7 @@ export function sampleKits(seed: number, count: number): Kit[] {
   const temperatures = panels.map(({ noct }) => noct);
   const depths = batteries.map(({ dod }) => dod);
   const efficiencies = inverters.map(({ efficiency }) => efficiency);
-  const fictitious = { brand: 'Prueba', model: 'Sintético', sourceUrl: undefined, note: undefined, price: undefined, currency: undefined };
+  const fictitious = { brand: 'Prueba', model: 'Sintético', sourceUrl: undefined, note: undefined };
   return Array.from({ length: count }, (_, i) => ({
     panel: { ...panels[pick(panels.length)], ...fictitious, id: `test-panel-${i}`, noct: between(temperatures) },
     battery: { ...batteries[pick(batteries.length)], ...fictitious, id: `test-battery-${i}`, dod: between(depths) },

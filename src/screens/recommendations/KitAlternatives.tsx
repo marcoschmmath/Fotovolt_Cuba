@@ -4,11 +4,10 @@ import { kitKey } from '../../domain/recommender/groups';
 import type { CatalogInput } from '../../domain/recommender/recommend';
 import type { HouseholdProfile } from '../../domain/household/types';
 import { systemParams } from '../../domain/system/types';
-import { Button } from '../../ui/components';
 import { InfoTip } from '../../ui/InfoTip';
 import { KitCard } from './KitCard';
 
-export function KitAlternatives({ household, panels, batteries, inverters, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
+export function KitAlternatives({ household, panels, batteries, inverters, powerStations, offers, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
   household: HouseholdProfile;
   main: KitChoice;
   omittedKeys: readonly string[];
@@ -16,13 +15,11 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
   onSelect: (choice: KitChoice) => void;
 }) {
   const [alternatives, setAlternatives] = useState<KitChoice[] | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const { kit, tier } = main;
 
   useEffect(() => {
     setAlternatives(null);
-    setShowAll(false);
-    const search = alternativeSearch(household, { panels, batteries, inverters }, systemParams(),
+    const search = alternativeSearch(household, { panels, batteries, inverters, powerStations, offers }, systemParams(),
       { kit, tier }, new Set(omittedKeys), new Set(omittedModelKeys));
     let timer = 0;
     const next = () => {
@@ -34,9 +31,9 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
     };
     next();
     return () => window.clearTimeout(timer);
-  }, [household, panels, batteries, inverters, kit, tier, omittedKeys, omittedModelKeys]);
+  }, [household, panels, batteries, inverters, powerStations, offers, kit, tier, omittedKeys, omittedModelKeys]);
 
-  const visible = alternatives?.slice(0, showAll ? undefined : 2) ?? [];
+  const visible = alternatives ?? [];
 
   return (
     <>
@@ -62,11 +59,6 @@ export function KitAlternatives({ household, panels, batteries, inverters, main,
               </li>
             ))}
           </ul>
-        )}
-        {alternatives && alternatives.length > 2 && (
-          <Button variant="outline" full onClick={() => setShowAll((current) => !current)}>
-            {showAll ? 'Ver menos kits' : 'Ver más kits'}
-          </Button>
         )}
       </section>
     </>

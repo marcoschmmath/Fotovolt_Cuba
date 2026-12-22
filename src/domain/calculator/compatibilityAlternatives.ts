@@ -1,10 +1,10 @@
 import { applianceVoltageRequirements, checkInverterCompatibility } from './inverter';
 import { electricalDemand } from './loads';
-import type { BatterySpec, DesignParams, InverterSpec, PanelSpec } from '../core/types';
+import type { BatterySpec, DesignParams, InverterSpec, PanelSpec, PowerStationSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 
-export type ElectricalChangeKind = 'panel-count' | 'panel' | 'battery' | 'inverter';
+export type ElectricalChangeKind = 'panel-count' | 'panel' | 'powerStation' | 'battery' | 'inverter';
 
 export interface ElectricalAlternative {
   key: string;
@@ -12,7 +12,7 @@ export interface ElectricalAlternative {
   title: string;
   detail: string;
   provisional: boolean;
-  changes: Pick<SystemConfiguration, 'panelId' | 'panelCount' | 'batteryId' | 'batteryCount' | 'inverterId'>;
+  changes: Pick<SystemConfiguration, 'panelId' | 'panelCount' | 'batteryId' | 'batteryCount' | 'inverterId' | 'powerStationId'>;
 }
 
 export interface ElectricalAlternativeInput {
@@ -24,6 +24,8 @@ export interface ElectricalAlternativeInput {
   panels: readonly PanelSpec[];
   batteries: readonly BatterySpec[];
   inverters: readonly InverterSpec[];
+  /** Estaciones completas disponibles en la provincia seleccionada. */
+  powerStations?: readonly PowerStationSpec[];
   params: DesignParams;
   maxPanels?: number;
 }
@@ -35,7 +37,7 @@ function isSelectableCatalogItem(item: { isDemo?: boolean; isReference?: boolean
 }
 
 function keyOf(changes: ElectricalAlternative['changes']): string {
-  return [changes.panelId, changes.panelCount, changes.batteryId, changes.batteryCount, changes.inverterId].join('|');
+  return [changes.panelId, changes.panelCount, changes.batteryId, changes.batteryCount, changes.inverterId, changes.powerStationId ?? ''].join('|');
 }
 
 /**
@@ -46,11 +48,18 @@ function keyOf(changes: ElectricalAlternative['changes']): string {
 export function findElectricalAlternatives(input: ElectricalAlternativeInput): ElectricalAlternative[] {
   const {
     household, system, panel, battery, inverter, panels, batteries, inverters, params,
+    powerStations = [],
     maxPanels = 30,
   } = input;
   const demand = electricalDemand(household, params);
   const voltage = applianceVoltageRequirements(household.appliances);
-  const provisionalCurrent = [panel, battery, inverter].some((item) => item.isDemo || item.isReference);
+  const panelIds = new Set(panels.map((item) => item.id));
+  const batteryIds = new Set(batteries.map((item) => item.id));
+  const inverterIds = new Set(inverters.map((item) => item.id));
+  const powerStationIds = new Set(powerStations.map((item) => item.id));
+  const currentPowerStation = powerStations.find((item) => item.id === system.powerStationId);
+  const provisionalCurrent = [panel, battery, inverter].some((item) => item.isDemo || item.isReference) ||
+    currentPowerStation?.provisionalSpecs === true;
   const found = new Map<string, ElectricalAlternative>();
 
   const add = (
@@ -61,12 +70,20 @@ export function findElectricalAlternatives(input: ElectricalAlternativeInput): E
     nextBatteryCount: number,
     nextInverter: InverterSpec,
   ) => {
+    // Todas las piezas que permanecen en la sustitución deben tener oferta
+    // en la provincia seleccionada. Una estación se valida como producto único.
+    const supportingEquipmentIsLocal = system.powerStationId
+      ? powerStationIds.has(system.powerStationId)
+      : batteryIds.has(nextBattery.id) && inverterIds.has(nextInverter.id);
+    if (!panelIds.has(nextPanel.id) || !supportingEquipmentIsLocal) return;
+
     const changes = {
       panelId: nextPanel.id,
       panelCount: nextPanelCount,
       batteryId: nextBattery.id,
       batteryCount: nextBatteryCount,
       inverterId: nextInverter.id,
+      powerStationId: system.powerStationId,
     };
     const key = keyOf(changes);
     if (key === keyOf({
@@ -75,6 +92,7 @@ export function findElectricalAlternatives(input: ElectricalAlternativeInput): E
       batteryId: system.batteryId,
       batteryCount: system.batteryCount,
       inverterId: system.inverterId,
+      powerStationId: system.powerStationId,
     }) || found.has(key)) return;
     const check = checkInverterCompatibility({
       panel: nextPanel,
@@ -142,23 +160,76 @@ export function findElectricalAlternatives(input: ElectricalAlternativeInput): E
     for (const count of counts) add('panel', candidate, count, battery, system.batteryCount, inverter);
   }
 
-  // Replace the inverter or battery without silently changing the other parts.
-  for (const candidate of inverters) {
-    if (candidate.id === inverter.id || !isSelectableCatalogItem(candidate)) continue;
-    add('inverter', panel, system.panelCount, battery, system.batteryCount, candidate);
+  // Una estación se propone como unidad completa: no se pueden reemplazar
+  // por separado ni su batería ni su inversor/controlador solar.
+  if (panelIds.has(panel.id)) {
+    for (const candidate of powerStations) {
+      if (candidate.id === system.powerStationId || !isSelectableCatalogItem(candidate)) continue;
+      const check = checkInverterCompatibility({
+        panel,
+        panelCount: system.panelCount,
+        battery: candidate.battery,
+        batteryCount: 1,
+        inverter: candidate.inverter,
+        ...demand,
+        ...voltage,
+        params,
+      });
+      if (!check.compatible) continue;
+
+      const changes = {
+        panelId: panel.id,
+        panelCount: system.panelCount,
+        batteryId: candidate.battery.id,
+        batteryCount: 1,
+        inverterId: candidate.inverter.id,
+        powerStationId: candidate.id,
+      };
+      const key = keyOf(changes);
+      if (key === keyOf({
+        panelId: system.panelId,
+        panelCount: system.panelCount,
+        batteryId: system.batteryId,
+        batteryCount: system.batteryCount,
+        inverterId: system.inverterId,
+        powerStationId: system.powerStationId,
+      }) || found.has(key)) continue;
+
+      const provisional = provisionalCurrent || candidate.isDemo === true ||
+        candidate.provisionalSpecs === true || check.status !== 'verified';
+      found.set(key, {
+        key,
+        kind: 'powerStation',
+        title: `Cambiar a estación de energía ${candidate.brand} ${candidate.model}`,
+        detail: `1 estación integrada · ${candidate.battery.nominalKwh.toLocaleString('es')} kWh · ${candidate.inverter.ratedW.toLocaleString('es')} W AC. Se conserva el campo de paneles; batería, inversor y controlador solar se sustituyen como una sola unidad.`,
+        provisional,
+        changes,
+      });
+    }
   }
-  for (const candidate of batteries) {
-    if (candidate.id === battery.id || !isSelectableCatalogItem(candidate)) continue;
-    for (let count = 1; count <= MAX_BATTERIES; count += 1) {
-      add('battery', panel, system.panelCount, candidate, count, inverter);
+
+  // Las partes internas de una estación no pueden sustituirse por separado.
+  // Sólo los sistemas modulares admiten intercambios de batería/inversor sueltos.
+  if (!system.powerStationId) {
+    // Replace the inverter or battery without silently changing the other parts.
+    for (const candidate of inverters) {
+      if (candidate.id === inverter.id || !isSelectableCatalogItem(candidate)) continue;
+      add('inverter', panel, system.panelCount, battery, system.batteryCount, candidate);
+    }
+    for (const candidate of batteries) {
+      if (candidate.id === battery.id || !isSelectableCatalogItem(candidate)) continue;
+      for (let count = 1; count <= MAX_BATTERIES; count += 1) {
+        add('battery', panel, system.panelCount, candidate, count, inverter);
+      }
     }
   }
 
   const rank: Record<ElectricalChangeKind, number> = {
     'panel-count': 0,
     panel: 1,
-    inverter: 2,
-    battery: 3,
+    powerStation: 2,
+    inverter: 3,
+    battery: 4,
   };
   const bestByKind = new Map<ElectricalChangeKind, ElectricalAlternative>();
   for (const alternative of found.values()) {

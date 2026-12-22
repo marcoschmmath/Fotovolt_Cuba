@@ -1,84 +1,90 @@
 # AGENTS.md — Fotovolt Cuba
 
-## Propósito del proyecto
+## Propósito
 
-Fotovolt Cuba es una aplicación web orientada principalmente a hogares cubanos. Ayuda a personas sin formación técnica a estimar su consumo eléctrico, comprender su autonomía durante apagones y estudiar qué combinación de paneles, almacenamiento e inversor puede responder a sus necesidades.
+Fotovolt Cuba es una aplicación para hogares cubanos que permite declarar necesidades eléctricas, encontrar kits compatibles, comprobar equipos y estudiar el comportamiento de una instalación bajo suministro intermitente. También contiene un catálogo público, aprendizaje y contacto para asesoramiento/instalación.
 
-El proyecto también tiene un propósito comercial: presentar equipos que se pueden comercializar y convertir usuarios interesados en solicitudes de asesoramiento e instalación. La simulación es una herramienta de diagnóstico y conversión, no el único objetivo del producto.
+La interfaz debe hablar a personas sin formación técnica. Los resultados son estimaciones: no sustituyen la inspección, los datos de placa/fabricante, el diseño eléctrico ni la puesta en servicio por personal cualificado.
 
-## Regla fundamental para cualquier cambio
+## Procedimiento obligatorio
 
-**Comprende el comportamiento existente antes de modificarlo.** No deduzcas la arquitectura real a partir de estos documentos: contrasta cada afirmación con el código, las pruebas y los datos actuales del repositorio. Cuando este documento y la implementación entren en conflicto, no cambies silenciosamente el comportamiento: identifica la diferencia, determina si es una regresión o una decisión pendiente y documenta el hallazgo.
+1. Lee este archivo y los documentos específicos del área.
+2. Inspecciona los archivos actuales, tipos, llamadas, persistencia y pruebas antes de editar.
+3. Sigue el dato desde su origen hasta todos los consumidores, no sólo la pantalla visible.
+4. Identifica qué reglas son físicas, cuáles son heurísticas y cuáles son límites del producto.
+5. Haz el cambio mínimo que resuelve la tarea, salvo que se haya solicitado una refactorización.
+6. No crees una segunda fórmula, simulador, recomendador o modelo duplicado en la UI.
+7. Añade o actualiza pruebas de dominio, integración o interfaz.
+8. Ejecuta la suite y los builds relevantes. Informa exactamente qué pasó; no afirmes que algo está probado si no se ejecutó.
+9. Revisa el diff para detectar cambios fuera de alcance, campos obsoletos y datos comerciales o técnicos sin fuente.
 
-## Cómo abordar una tarea
+## Producto y UX
 
-1. Lee este archivo y los documentos relevantes de `docs/`.
-2. Inspecciona la implementación actual y localiza los componentes, funciones, modelos y pruebas afectados. No inventes rutas ni nombres de módulos.
-3. Sigue el flujo completo de los datos que vas a modificar: entrada, normalización, cálculo, persistencia, presentación y consumidores posteriores.
-4. Identifica invariantes y casos de regresión antes de editar.
-5. Haz el cambio más pequeño que resuelva el problema, salvo que la tarea solicite expresamente una refactorización mayor.
-6. Reutiliza modelos, servicios, componentes y fuentes de datos existentes. No crees una segunda implementación de una lógica que ya existe.
-7. Añade o actualiza pruebas de dominio, integración o interfaz según el alcance.
-8. Ejecuta las pruebas pertinentes y el build de producción. Informa exactamente qué ejecutaste y qué falló; nunca afirmes que una comprobación pasó si no la ejecutaste.
-9. Revisa el diff completo para detectar cambios accidentales, datos ficticios, código muerto y modificaciones fuera del alcance.
+- Mobile-first, con escritorio completo. La navegación principal incluye Inicio, Kits, Equipos, Aprender e Instalador en la barra superior; la barra inferior omite Aprender y el menú secundario se mantiene accesible también en escritorio.
+- El flujo de recomendación tiene Necesidades → Kits → Comprobar → Resultado. El selector de provincia es obligatorio antes de buscar.
+- Los perfiles `essential`, `normal` y `blackout` describen cargas cubiertas. No son bandas de potencia ni exigen aumentos artificiales del tamaño del equipo.
+- Mantén accesibles las herramientas avanzadas de vivienda, instalación y simulación, y la administración de viviendas.
+- No dejes botones decorativos ni cambies los destinos hash sin migrar todos los enlaces.
+- La interfaz utiliza los temas Blanco y Negro y debe conservar contraste, foco, teclado y `prefers-reduced-motion`.
 
-## Reglas de producto
+## Motor energético
 
-- La experiencia debe ser comprensible para usuarios no técnicos. Explica conceptos eléctricos con lenguaje cotidiano sin falsear su significado.
-- Diseña pensando en las condiciones eléctricas de Cuba: apagones, servicio de red intermitente y variaciones de suministro. No supongas disponibilidad continua de la red.
-- Las estimaciones deben evitar subestimar las necesidades reales del hogar. No introduzcas, sin embargo, un factor arbitrario de inflación en todos los cálculos: conserva el significado de cada modelo y justifica las hipótesis conservadoras donde correspondan.
-- Los valores por defecto deben ser razonables, editables y claramente distinguibles de datos medidos o confirmados.
-- No afirmes que la aplicación funciona sin conexión salvo que la implementación lo garantice y existan pruebas para ello.
-- No inventes precios, inventario, disponibilidad, certificaciones, especificaciones de fabricante ni datos de contacto.
-- No conviertas una recomendación técnica en una promesa de disponibilidad comercial. Un equipo compatible puede no estar disponible para la venta.
+- Respeta la distinción entre W/kW y Wh/kWh, capacidad nominal y energía útil, potencia continua y pico.
+- Conserva eventos, ciclos, horarios, cocina y simultaneidad. No sustituyas esos modelos por promedios sin una decisión y pruebas.
+- No alteres las fórmulas eléctricas al realizar un cambio puramente visual.
+- La simulación temporal es el veredicto de factibilidad. El mínimo FV diario o un total de kWh no reemplaza escenarios horarios.
+- Un dato técnico ausente no significa límite ilimitado ni compatibilidad verificada.
+- La demanda sostenida y la sobrecarga de arranque se comprueban por separado.
 
-## Reglas para el motor energético
+## Fichas técnicas y ofertas: dos modelos separados
 
-- El motor de consumo, los modelos de aparatos, la demanda temporal, la simultaneidad, la simulación y el dimensionamiento forman parte del núcleo funcional. Un cambio visual no justifica modificarlos.
-- No sustituyas modelos no lineales o basados en ciclos/eventos por promedios simplificados sin una decisión explícita y pruebas que validen las consecuencias.
-- Respeta la distinción entre potencia (W/kW) y energía (Wh/kWh), así como entre capacidad nominal y energía utilizable.
-- Conserva la semántica temporal de cada tipo de carga. Por ejemplo, una carga continua, una carga por evento y un equipo con ciclo de trabajo no deben tratarse automáticamente como equivalentes.
-- Las cargas que pueden coincidir deben analizarse mediante la lógica de demanda/simultaneidad existente; no derives la potencia pico sumando o promediando indiscriminadamente energías diarias.
-- La recomendación debe consumir los resultados y modelos del motor existente. No implementes un segundo dimensionador dentro de la interfaz.
+Este contrato es obligatorio:
 
-## Reglas para productos y estaciones de energía portátiles
+- `PanelSpec`, `BatterySpec`, `InverterSpec` y `PowerStationSpec` son fichas técnicas. No agregues `price`, `currency` ni `seller` a esos tipos.
+- `Offer` es una cotización asociada por `equipmentId`. Contiene vendedor, precio opcional, moneda, fecha opcional, provincias y detalles/contacto.
+- Varios vendedores, fechas o provincias pueden tener ofertas independientes para el mismo equipo. No dupliques la ficha técnica para representar una cotización.
+- Las ofertas estáticas viven en `src/domain/catalog/offers.ts`; las introducidas desde Mis equipos viven en `AppState.offers` y se guardan localmente en v10. No hay sincronización entre dispositivos.
+- La provincia filtra las ofertas y los equipos elegibles. No uses una oferta de otra provincia para completar el total de un kit.
+- No inventes precio, stock, vendedor, fecha, garantía, disponibilidad ni especificaciones. La existencia de una ficha no prueba que el producto esté en venta.
+- La política actual elige el menor importe positivo por componente y moneda; la fecha desempata importes iguales. No hay caducidad automática de cotizaciones.
 
-- Reutiliza el catálogo y sus modelos actuales. No mantengas dos fuentes de verdad para un mismo producto.
-- Una estación portátil (por ejemplo, de EcoFlow, BLUETTI, Pecron u OUPES) debe presentarse como un sistema integrado, no como una batería suelta.
-- Al modelarla, respeta los datos concretos del modelo: energía nominal/utilizable, potencia AC continua y pico, eficiencia, límites de carga AC/PV, MPPT, tensión/corriente de entrada, salidas disponibles, expansión, transferencia/UPS y límites térmicos cuando esos datos estén documentados.
-- No cuentes dos veces el inversor o el almacenamiento cuando se simula una estación integrada.
-- No extrapoles especificaciones de una marca a todos sus modelos.
+## Estaciones y paquetes comerciales
 
-## Reglas de interfaz y navegación
+- Una estación portátil es un único SKU integrado. Su ficha contiene la batería y el inversor internos, que no se sustituyen ni se cobran por separado.
+- El coste de un kit con estación suma paneles y una oferta de estación completa, no los elementos internos.
+- Un `CommercialKit` es un paquete completo e indivisible. Se comprueba como una unidad y conserva el precio total del vendedor; no entra en el producto cartesiano de equipos sueltos.
 
-La dirección funcional acordada separa dos áreas:
+## Recomendador
 
-1. **Inicio / simulación:** hero compacto, etapas «Tu casa», «Tu sistema solar» y «Resultado», progreso real del usuario y recomendación de compra obtenida del motor existente. Los accesos secundarios de simulación y comprobación de ofertas deben seguir funcionando.
-2. **Equipos y servicios:** catálogo comercial, sección educativa «Aprende» y contacto/solicitud de instalación.
+- Usa `src/domain/recommender/` como única fuente de verdad. No implementes filtrado o Pareto en componentes visuales.
+- Los candidatos deben pasar compatibilidad eléctrica, configuración FV/strings y todos los escenarios obligatorios.
+- Los 24 escenarios de retorno de red forman la comprobación base; `blackout` añade 24 h continuas sin red.
+- La frontera compara Wp FV, energía AC útil de batería, potencia AC continua y coste sólo si es comparable.
+- El coste se calcula desde ofertas completas por moneda. Nunca se mezclan USD y CUP ni se inventa un tipo de cambio.
+- Las estaciones y los kits modulares se conservan como arquitecturas distintas.
+- «Otros modelos» es una lista complementaria limitada a seis, no otra frontera Pareto.
+- Consulta siempre `docs/recommender-decisions.md` antes de modificar filtros, objetivos, poda o criterios de selección.
 
-Esta separación describe la dirección acordada para la interfaz; comprueba el estado del código antes de asumir que ya está implementada.
+## Persistencia
 
-- Mantén el estado de la simulación al navegar entre páginas.
-- Conserva los destinos y contratos de navegación existentes (incluidos Mi casa, Sistema, Resultado e Instalador) o migra todos sus usos de forma coherente.
-- No dejes botones decorativos sin acción real.
-- La interfaz debe ser responsive y mantener legibilidad y contraste en los temas Cobalto y Negro.
-- Prefiere una jerarquía visual clara a acumular tarjetas, bordes y paneles.
-- Respeta `prefers-reduced-motion` en animaciones y microinteracciones.
+- La clave actual es `calculadora-solar-cuba:v10`.
+- Antes de cambiar un modelo persistido, revisa `loadState`, `saveState`, sanitizadores y migraciones en `src/domain/persistence/storage.ts`.
+- La migración v9 → v10 traslada precios antiguos a ofertas con vendedor por confirmar, fecha desconocida y provincias vacías.
+- No borres ni reinicialices viviendas, instalaciones, catálogos ni ofertas como efecto colateral.
+- Los resúmenes de UI deben derivarse de las entidades de origen, no duplicar el precio en una ficha técnica.
 
-## Reglas de datos y persistencia
+## Herramientas
 
-- Antes de cambiar un modelo persistido, averigua dónde y cómo se guarda, cómo se recupera y si existen datos de usuarios anteriores.
-- Diseña migraciones o lecturas compatibles cuando proceda. No borres ni reinicialices perfiles, viviendas, aparatos, sistemas guardados u ofertas existentes como efecto colateral de un cambio de interfaz.
-- Evita duplicar estado derivable. Define claramente qué dato es fuente de verdad y qué dato es un resumen calculado.
-- No registres ni envíes información personal a servicios externos sin una justificación funcional y sin respetar el mecanismo de consentimiento existente.
+- Usa Bun y los scripts de `package.json`; no añadas npm/npx ni otro gestor si no se solicita expresamente.
+- No actualices dependencias por conveniencia.
+- Prefiere commits pequeños y verificables, tests y build en GitHub Actions y preview de Cloudflare en PR.
+- No fusiones un PR ni cambies su estado sin autorización expresa.
 
-## Herramientas y convenciones
+## Documentos de consulta
 
-- El entorno habitual del mantenedor es CachyOS/Arch Linux y Bun. Prefiere los comandos y scripts ya definidos por el repositorio y el gestor de paquetes fijado por sus archivos de lock.
-- No añadas npm/npx ni otro gestor de paquetes si el repositorio ya fija Bun u otro gestor.
-- No actualices dependencias por conveniencia durante una tarea funcional.
-- Usa los scripts existentes de test, lint, typecheck y build; consulta `package.json` antes de asumir sus nombres.
-
-## Cuándo considerar una tarea terminada
-
-Una tarea no está completa solo porque la pantalla se vea bien. Debe preservar el comportamiento previo que queda fuera del alcance, cubrir el nuevo comportamiento con pruebas, compilar correctamente y dejar un diff revisable. El resumen final debe enumerar archivos modificados, decisiones relevantes, pruebas ejecutadas y limitaciones pendientes.
+- `README.md`: estado del producto y desarrollo.
+- `DESIGN.md`: navegación y sistema visual.
+- `docs/recommender-decisions.md`: contrato del recomendador.
+- `docs/provinces-and-offers.md`: entidades y precios comerciales.
+- `docs/power-stations.md`: topología de estaciones integradas.
+- `docs/android-apk.md`: APK offline.

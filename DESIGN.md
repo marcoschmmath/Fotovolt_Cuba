@@ -87,8 +87,15 @@ El fondo general (`body` y portada inicial en `index.html`) utiliza un patrón S
 
 ## Navegación móvil y escritorio
 
-- **Escritorio (`>= 1024px`, `src/desktop.css`):** barra superior horizontal (`.topbar`) con marca a la izquierda, 5 destinos principales centrados (`Inicio`, `Mi casa`, `Sistema`, `Resultado`, `Instalador`) y selector de tema a la derecha. El botón de simulación en la cabecera se conserva solo en rutas interiores.
-- **Móvil (`< 1024px`, `src/styles.css`):** cabecera compacta con selector de tema y botón de menú (`.mobile-drawer` accesible con `Escape` y clic exterior para rutas secundarias: `Revisar una oferta`, `Catálogo de equipos`, `Mis equipos`, `Aprender`, `Kits recomendados`), más barra inferior (`.bottom-nav`) con `env(safe-area-inset-bottom)`: al final del contenido en Inicio, fija en las rutas interiores.
+La navegación principal se define en `src/App.tsx`:
+
+- **Barra superior de escritorio:** cinco destinos: Inicio, Kits, Equipos, Aprender e Instalador. Incluye selector de tema y botón de menú secundario.
+- **Móvil:** la barra inferior muestra Inicio, Kits, Equipos e Instalador. Aprender no ocupa un quinto botón inferior; sigue accesible desde la navegación superior y los enlaces contextuales.
+- **Menú secundario, en móvil y escritorio:** se abre con el botón de la esquina superior. Contiene el selector de provincia, Revisar una oferta, Mis equipos y `HouseholdManager` (crear, duplicar, renombrar y eliminar viviendas).
+- El panel lateral se cierra con Escape, el botón de cierre o clic fuera. El botón de menú vuelve a recibir el foco.
+- La barra superior mantiene los temas Blanco y Negro. La navegación usa rutas hash y conserva el estado compartido.
+
+En escritorio el menú lateral se posiciona bajo la cabecera y puede desplazarse sin ocultar las acciones de gestión de viviendas.
 
 ## Portada de Inicio
 
@@ -103,27 +110,31 @@ El bloque inicial reúne el título, la acción para iniciar o retomar, los tres
 
 ## Navegación y estructura implementadas
 
-La barra inferior tiene cinco destinos que siguen el recorrido. Cada uno abre lo que ya está guardado.
+La experiencia principal de kits tiene cuatro etapas:
 
-| Destino | Rutas relacionadas |
-| --- | --- |
-| Inicio | `/`, `/oferta`, `/catalogo` |
-| Mi casa | `/hogar` |
-| Sistema | `/instalacion` |
-| Resultado | `/resultado`, `/simulacion` |
-| Instalador | `/contacto` |
+| Etapa | Ruta | Propósito |
+| --- | --- | --- |
+| Necesidades | `/necesidades` | Elegir provincia y perfil de cargas. |
+| Kits | `/recomendar` | Comparar kits calculados para esa provincia. |
+| Comprobar | `/comprobar` | Verificar la configuración elegida con las cargas y el sistema. |
+| Resultado | `/resultado-kit` | Consultar los resultados de la comprobación. |
 
-La aplicación utiliza navegación basada en hash. `/mas` se conserva solo como alias de Inicio para enlaces antiguos. La acción principal de cada paso queda en una barra fija sobre la navegación.
+El progreso aparece sólo en las rutas del flujo y permite volver a etapas anteriores. El usuario puede conservar y administrar varias viviendas desde el menú secundario.
 
-- **Inicio:** los tres pasos con su estado, oferta, catálogo, sistemas de la casa, instalador y gestión de casas y resultados guardados (plegada).
-- **Mi casa:** Equipos → Costumbres → Revisar, con autoguardado.
-- **Sistema:** paneles, batería e inversor, y una sola comprobación; las hipótesis quedan plegadas.
-- **Resultado:** veredicto en lenguaje llano, las 24 horas de retorno y después el detalle.
-- **Un día con tu sistema:** reproducción animada, opcional desde el resultado.
-- **Revisar una oferta:** los mismos tres bloques de equipo y el resultado debajo.
-- **Catálogo** e **Instalador**.
+Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`/instalacion`), Resultado de instalación (`/resultado`) y Un día con tu sistema (`/simulacion`). Otras rutas de producto son Revisar una oferta (`/oferta`), Mis equipos (`/catalogo`), Catálogo público (`/equipos`), Aprender (`/aprender`) e Instalador (`/contacto`).
 
-**Kits recomendados** (`/recomendar`, desde Inicio, Mi casa o Sistema): tres niveles calculados en el dispositivo. Cada tarjeta dice qué equipos no incluye y avisa si el orden no usa precios. Es una orientación, no un presupuesto.
+### Kits recomendados
+
+`/recomendar` requiere una provincia seleccionada. La pantalla muestra una opción principal, las opciones no dominadas adicionales del mismo nivel, otros niveles de cobertura cuando corresponden, kits comerciales cerrados y la búsqueda complementaria «Otros modelos».
+
+- Las tarjetas de kit muestran la composición física y, cuando existe una cesta completa, un total por moneda.
+- Si un kit combina vendedores, el resumen identifica qué proveedor aporta paneles, batería, inversor o estación.
+- USD y CUP se muestran por separado; no se aplica conversión automática.
+- Los precios no se toman de las fichas técnicas. Una ficha con varias ofertas no recibe un precio único arbitrario en la tarjeta de catálogo: se muestra el número de ofertas y el detalle abre la lista por vendedor.
+- Los paquetes comerciales completos se presentan como una unidad indivisible.
+- «Otros modelos» muestra hasta seis alternativas distintas ordenadas por balance energético orientativo y proximidad al tamaño del kit principal. No representa una segunda frontera Pareto.
+
+El resultado es orientativo, no un presupuesto vinculante ni una confirmación de stock. La explicación «Cómo seleccionamos estos kits» detalla las comprobaciones físicas, la simulación, las heurísticas y los límites de búsqueda.
 
 ## Componentes y visualizaciones
 

@@ -4,6 +4,8 @@ import type { Recommendation } from '../domain/recommender/recommend';
 import { groupRecommendations, groupTitle, kitKey } from '../domain/recommender/groups';
 import { uid } from '../domain/persistence/storage';
 import type { Kit } from '../domain/recommender/meets';
+import { COMMERCIAL_KITS, type CommercialKit } from '../domain/catalog/commercialKits';
+import { CommercialKitSummary } from './recommendations/CommercialKitSummary';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { InfoTip } from '../ui/InfoTip';
@@ -13,38 +15,56 @@ import { PUBLIC_INSTALLER_CONTACT, phoneConfigured, telHref } from '../domain/co
 import './kit-check.css';
 import './recommendations/kits.css';
 
-function SelectedKit({ kit }: { kit: Kit }) {
+function SelectedKit({ kit, commercialOffer }: { kit: Kit; commercialOffer: CommercialKit | null }) {
   return (
-    <section className="kit-check-selected" aria-label="Equipos de tu kit">
+    <section className="kit-check-selected" aria-label={commercialOffer ? 'Contenido del paquete comercial' : 'Equipos de tu kit'}>
+      <CommercialKitSummary offer={commercialOffer} />
       <div className="kit-check-selected__head">
         <span className="eyebrow">Equipos de tu kit</span>
         <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
       </div>
       <div className="kit-check-selected__items">
-        <article className="kit-check-equipment kit-check-equipment--inverter">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
-            <span className="kit-check-equipment__category">Inversor</span>
-            <span className="kit-check-equipment__quantity">1 unidad</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.inverter.brand} {kit.inverter.model}</strong>
-            <span className="kit-check-equipment__value">{fmtW(kit.inverter.ratedW)}</span>
-            <span className="kit-check-equipment__caption">Potencia nominal</span>
-          </div>
-        </article>
-        <article className="kit-check-equipment kit-check-equipment--battery">
-          <div className="kit-check-equipment__top">
-            <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
-            <span className="kit-check-equipment__category">Batería</span>
-            <span className="kit-check-equipment__quantity">{kit.batteryCount} {kit.batteryCount === 1 ? 'unidad' : 'unidades'}</span>
-          </div>
-          <div className="kit-check-equipment__details">
-            <strong>{kit.battery.brand} {kit.battery.model}</strong>
-            <span className="kit-check-equipment__value">{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh</span>
-            <span className="kit-check-equipment__caption">Almacenamiento total</span>
-          </div>
-        </article>
+        {kit.powerStation ? (
+          <article className="kit-check-equipment kit-check-equipment--battery">
+            <div className="kit-check-equipment__top">
+              <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="layers" size={27} /></span>
+              <span className="kit-check-equipment__category">Estación de energía</span>
+              <span className="kit-check-equipment__quantity">1 unidad integrada</span>
+            </div>
+            <div className="kit-check-equipment__details">
+              <strong>{kit.powerStation.brand} {kit.powerStation.model}</strong>
+              <span className="kit-check-equipment__value">{fmt(kit.battery.nominalKwh, 2)} kWh · {fmtW(kit.inverter.ratedW)} AC</span>
+              <span className="kit-check-equipment__caption">Batería, inversor y MPPT en un solo equipo</span>
+            </div>
+          </article>
+        ) : (
+          <>
+            <article className="kit-check-equipment kit-check-equipment--inverter">
+              <div className="kit-check-equipment__top">
+                <span className="kit-check-equipment__icon"><Icon name="inverter" size={27} /></span>
+                <span className="kit-check-equipment__category">Inversor</span>
+                <span className="kit-check-equipment__quantity">1 unidad</span>
+              </div>
+              <div className="kit-check-equipment__details">
+                <strong>{kit.inverter.brand} {kit.inverter.model}</strong>
+                <span className="kit-check-equipment__value">{fmtW(kit.inverter.ratedW)}</span>
+                <span className="kit-check-equipment__caption">Potencia nominal</span>
+              </div>
+            </article>
+            <article className="kit-check-equipment kit-check-equipment--battery">
+              <div className="kit-check-equipment__top">
+                <span className="kit-check-equipment__icon kit-check-equipment__icon--battery"><Icon name="battery" size={27} /></span>
+                <span className="kit-check-equipment__category">Batería</span>
+                <span className="kit-check-equipment__quantity">{kit.batteryCount} {kit.batteryCount === 1 ? 'unidad' : 'unidades'}</span>
+              </div>
+              <div className="kit-check-equipment__details">
+                <strong>{kit.battery.brand} {kit.battery.model}</strong>
+                <span className="kit-check-equipment__value">{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh</span>
+                <span className="kit-check-equipment__caption">Almacenamiento total</span>
+              </div>
+            </article>
+          </>
+        )}
         <article className="kit-check-equipment kit-check-equipment--solar">
           <div className="kit-check-equipment__top">
             <span className="kit-check-equipment__icon kit-check-equipment__icon--solar"><Icon name="solar-panel" size={27} /></span>
@@ -72,12 +92,20 @@ function KitCheckResultView({
 }) {
   const { state, kitCheckResult, patch, setKitCheckResult } = useApp();
   const system = state.installations.find((item) => item.id === installationId) ?? null;
+  const commercialOffer = system?.commercialKitOfferId
+    ? COMMERCIAL_KITS.find((offer) => offer.id === system.commercialKitOfferId) ?? null
+    : null;
   const household = system
     ? state.households.find((item) => item.id === system.householdProfileId) ?? null
     : null;
   const panel = system ? state.panels.find((item) => item.id === system.panelId) ?? null : null;
-  const battery = system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null;
-  const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
+  const powerStation = system?.powerStationId
+    ? state.powerStations.find((item) => item.id === system.powerStationId) ?? null
+    : null;
+  const battery = powerStation?.battery ??
+    (system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null);
+  const inverter = powerStation?.inverter ??
+    (system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null);
 
   if (!kitCheckResult || !system || !household || !panel || !battery || !inverter) {
     return (
@@ -98,6 +126,7 @@ function KitCheckResultView({
     battery,
     batteryCount: system.batteryCount,
     inverter,
+    ...(powerStation ? { powerStation } : {}),
   };
   const alternativeGroups = kitCheckResult.kind === 'failed'
     ? groupRecommendations(kitCheckResult.recommendations)
@@ -127,6 +156,7 @@ function KitCheckResultView({
           batteryId: alternative.battery.id,
           batteryCount: alternative.batteryCount,
           inverterId: alternative.inverter.id,
+          ...(alternative.powerStation ? { powerStationId: alternative.powerStation.id } : {}),
           installationType: 'hybrid' as const,
           params: system!.params,
           origin: 'user' as const,
@@ -177,7 +207,7 @@ function KitCheckResultView({
         info={<p>{description}</p>}
       />
 
-      <SelectedKit kit={kit} />
+      <SelectedKit kit={kit} commercialOffer={commercialOffer} />
 
       {kitCheckResult.kind === 'passed' && (
         <section className="kit-check-result kit-check-result--passed" aria-live="polite">

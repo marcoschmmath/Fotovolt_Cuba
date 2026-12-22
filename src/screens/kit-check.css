@@ -569,3 +569,21 @@
   .kit-check-result__metrics { gap: .3rem; }
   .kit-check-result__metrics > div { padding: .5rem .38rem; }
 }
+
+.commercial-kit-summary {
+  display: grid;
+  gap: .38rem;
+  margin: 0 0 .7rem;
+  padding: .72rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+.commercial-kit-summary__heading { display: grid; gap: .14rem; }
+.commercial-kit-summary__heading span { color: var(--primary); font-size: .62rem; font-weight: 800; letter-spacing: .06em; }
+.commercial-kit-summary__heading strong { font-size: .9rem; }
+.commercial-kit-summary > p { margin: 0; color: var(--muted); font-size: .73rem; }
+.commercial-kit-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; margin: .15rem 0; }
+.commercial-kit-summary dt { color: var(--muted); font-size: .64rem; }
+.commercial-kit-summary dd { margin: .12rem 0 0; font-size: .76rem; font-weight: 700; overflow-wrap: anywhere; }
+.commercial-kit-summary > small { color: var(--muted); font-size: .66rem; line-height: 1.35; }

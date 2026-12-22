@@ -10,7 +10,11 @@ import { ScreenHeading } from '../ui/ScreenHeading';
 import { StepAppliances } from './wizard/StepAppliances';
 import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
-import { SHOWCASE } from '../domain/catalog/showcase';
+import type { PowerStationSpec } from '../domain/core/types';
+import { COMMERCIAL_KITS, type CommercialKit } from '../domain/catalog/commercialKits';
+import { CommercialKitSummary } from './recommendations/CommercialKitSummary';
+import type { CatalogInput } from '../domain/recommender/candidateGeneration';
+import { equipmentIdsWithOffersInProvince, SHOWCASE } from '../domain/catalog/showcase';
 import { EquipmentMedia, equipmentPath, KINDS } from './showcase/presentation';
 import './kit-check.css';
 import './recommendations/kits.css';
@@ -20,13 +24,24 @@ type CheckState =
   | { kind: 'checking' }
   | { kind: 'searching'; reason: string };
 
-function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => void }) {
-  const [detail, setDetail] = useState<{ spec: Kit['inverter'] | Kit['battery'] | Kit['panel']; kind: 'inverter' | 'battery' | 'panel'; count: string } | null>(null);
-  const parts = [
-    { spec: kit.inverter, kind: 'inverter' as const, count: '1 unidad', value: fmtW(kit.inverter.ratedW), caption: 'Potencia nominal' },
-    { spec: kit.battery, kind: 'battery' as const, count: `${kit.batteryCount} ${kit.batteryCount === 1 ? 'unidad' : 'unidades'}`, value: `${fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh`, caption: 'Almacenamiento total' },
-    { spec: kit.panel, kind: 'panel' as const, count: `${kit.panelCount} ${kit.panelCount === 1 ? 'panel' : 'paneles'}`, value: `${fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp`, caption: `${fmtW(kit.panel.powerW)} por panel` },
-  ];
+function SelectedKit({ kit, navigate, commercialOffer }: {
+  kit: Kit;
+  navigate: (path: string) => void;
+  commercialOffer: CommercialKit | null;
+}) {
+  type DetailKind = 'inverter' | 'battery' | 'panel' | 'powerStation';
+  type DetailSpec = Kit['inverter'] | Kit['battery'] | Kit['panel'] | PowerStationSpec;
+  const [detail, setDetail] = useState<{ spec: DetailSpec; kind: DetailKind; count: string } | null>(null);
+  const parts = kit.powerStation
+    ? [
+        { spec: kit.powerStation, kind: 'powerStation' as const, count: '1 estación', value: `${fmt(kit.powerStation.battery.nominalKwh, 2)} kWh · ${fmtW(kit.powerStation.inverter.ratedW)}`, caption: 'Batería e inversor integrados' },
+        { spec: kit.panel, kind: 'panel' as const, count: `${kit.panelCount} ${kit.panelCount === 1 ? 'panel' : 'paneles'}`, value: `${fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp`, caption: `${fmtW(kit.panel.powerW)} por panel` },
+      ]
+    : [
+        { spec: kit.inverter, kind: 'inverter' as const, count: '1 unidad', value: fmtW(kit.inverter.ratedW), caption: 'Potencia nominal' },
+        { spec: kit.battery, kind: 'battery' as const, count: `${kit.batteryCount} ${kit.batteryCount === 1 ? 'unidad' : 'unidades'}`, value: `${fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh`, caption: 'Almacenamiento total' },
+        { spec: kit.panel, kind: 'panel' as const, count: `${kit.panelCount} ${kit.panelCount === 1 ? 'panel' : 'paneles'}`, value: `${fmt(kit.panelCount * kit.panel.powerW / 1000, 2)} kWp`, caption: `${fmtW(kit.panel.powerW)} por panel` },
+      ];
   const labels: Record<string, string> = {
     brand: 'Marca', model: 'Modelo', ratedW: 'Potencia nominal', nominalKwh: 'Capacidad nominal',
     nominalV: 'Tensión nominal', capacityAh: 'Capacidad', chemistry: 'Química', dod: 'Profundidad de descarga',
@@ -41,19 +56,21 @@ function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => 
   if (detail) {
     const item = SHOWCASE.find((entry) => entry.id === detail.spec.id);
     return (
-      <section className="kit-check-product-detail stack" aria-label={`Ficha del ${KINDS[detail.kind].singular.toLowerCase()}`}>
+      <section className="kit-check-product-detail stack" aria-label={`Ficha de ${detail.kind === 'powerStation' ? 'la estación de energía' : KINDS[detail.kind].singular.toLowerCase()}`}>
         <button type="button" className="linkish kit-check-product-detail__back" onClick={() => setDetail(null)}>
           <Icon name="chevron" size={16} /> Volver a comprobar mi kit
         </button>
         <header className="kit-check-product-detail__heading">
-          <span className="eyebrow">Ficha del producto · {KINDS[detail.kind].singular}</span>
+          <span className="eyebrow">Ficha del producto · {detail.kind === 'powerStation' ? 'Estación de energía' : KINDS[detail.kind].singular}</span>
           <h2>{detail.spec.brand} {detail.spec.model}</h2>
           <span className="kit-check-equipment__quantity">{detail.count}</span>
         </header>
         <article className="kit-check-product-detail__card">
-          {item ? <EquipmentMedia item={item} eager /> : <span className="kit-check-equipment__icon"><Icon name={KINDS[detail.kind].icon} size={32} /></span>}
+          {item ? <EquipmentMedia item={item} eager /> : <span className="kit-check-equipment__icon"><Icon name={detail.kind === 'powerStation' ? 'layers' : KINDS[detail.kind].icon} size={32} /></span>}
           <strong>{detail.spec.brand} {detail.spec.model}</strong>
-          <span>{detail.kind === 'inverter' ? fmtW(kit.inverter.ratedW) : detail.kind === 'battery' ? `${fmt(kit.battery.nominalKwh, 2)} kWh` : `${fmtW(kit.panel.powerW)} por panel`}</span>
+          <span>{detail.kind === 'powerStation'
+            ? `${fmt(kit.battery.nominalKwh, 2)} kWh · ${fmtW(kit.inverter.ratedW)} salida AC`
+            : detail.kind === 'inverter' ? fmtW(kit.inverter.ratedW) : detail.kind === 'battery' ? `${fmt(kit.battery.nominalKwh, 2)} kWh` : `${fmtW(kit.panel.powerW)} por panel`}</span>
         </article>
         <section className="block kit-check-product-detail__specs">
           <h3>Características disponibles</h3>
@@ -72,21 +89,24 @@ function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => 
     );
   }
   return (
-    <section className="kit-check-selected" aria-label="Kit que vas a comprobar">
+    <section className="kit-check-selected" aria-label={commercialOffer ? 'Paquete comercial que vas a comprobar' : 'Kit que vas a comprobar'}>
+      <CommercialKitSummary offer={commercialOffer} />
       <div className="kit-check-selected__head">
         <span className="eyebrow">Kit que vas a comprobar</span>
         <strong>{fmt(kit.batteryCount * kit.battery.nominalKwh, 2)} kWh de almacenamiento</strong>
       </div>
       <div className="kit-check-selected__items">
         {parts.map(({ spec, kind, count, value, caption }) => {
-          const item = SHOWCASE.find((entry) => entry.id === spec.id);
+          const item = kind === 'powerStation' ? undefined : SHOWCASE.find((entry) => entry.id === spec.id);
+          const kindLabel = kind === 'powerStation' ? 'Estación de energía' : KINDS[kind].singular;
+          const kindIcon = kind === 'powerStation' ? 'layers' : KINDS[kind].icon;
           return (
-            <article className={`kit-check-equipment kit-check-equipment--${kind}`} key={kind}>
+            <article className={`kit-check-equipment kit-check-equipment--${kind === 'powerStation' ? 'battery' : kind}`} key={kind}>
               <div className="kit-check-equipment__media">
-                {item ? <EquipmentMedia item={item} /> : <span className="kit-check-equipment__icon"><Icon name={KINDS[kind].icon} size={23} /></span>}
+                {item ? <EquipmentMedia item={item} /> : <span className="kit-check-equipment__icon"><Icon name={kindIcon} size={23} /></span>}
               </div>
               <div className="kit-check-equipment__details">
-                <small>{KINDS[kind].singular} · {count}</small>
+                <small>{kindLabel} · {count}</small>
                 <strong>{spec.brand} {spec.model}</strong>
                 <span className="kit-check-equipment__value">{value}</span>
                 <span className="kit-check-equipment__caption">{caption}</span>
@@ -107,12 +127,20 @@ function SelectedKit({ kit, navigate }: { kit: Kit; navigate: (path: string) => 
 function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (path: string) => void; installationId?: string; returnPath?: string }) {
   const { state, patch, setKitCheckResult } = useApp();
   const system = state.installations.find((item) => item.id === installationId) ?? null;
+  const commercialOffer = system?.commercialKitOfferId
+    ? COMMERCIAL_KITS.find((offer) => offer.id === system.commercialKitOfferId) ?? null
+    : null;
   const household = system
     ? state.households.find((item) => item.id === system.householdProfileId) ?? null
     : null;
   const panel = system ? state.panels.find((item) => item.id === system.panelId) ?? null : null;
-  const battery = system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null;
-  const inverter = system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null;
+  const powerStation = system?.powerStationId
+    ? state.powerStations.find((item) => item.id === system.powerStationId) ?? null
+    : null;
+  const battery = powerStation?.battery ??
+    (system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null);
+  const inverter = powerStation?.inverter ??
+    (system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null);
   const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
   const [activities, setActivities] = useState(() => household?.activities ?? []);
   const [requireBlackout, setRequireBlackout] = useState(() =>
@@ -137,7 +165,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
     );
   }
 
-  const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter };
+  const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter, ...(powerStation ? { powerStation } : {}) };
   const blackoutTier = system.recommendationTier === 'blackout';
   const blackoutRequired = blackoutTier || requireBlackout;
 
@@ -170,17 +198,21 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       updatedAt: new Date().toISOString(),
     };
     const fullSystem = saveHouseholdAndSystem(fullHousehold);
+    const eligibleIds = state.province ? equipmentIdsWithOffersInProvince(state.province) : new Set<string>();
+    const catalog: CatalogInput = {
+      panels: state.panels.filter((item) => eligibleIds.has(item.id)),
+      batteries: state.batteries.filter((item) => eligibleIds.has(item.id)),
+      inverters: state.inverters.filter((item) => eligibleIds.has(item.id)),
+      powerStations: state.powerStations.filter((item) => eligibleIds.has(item.id)),
+    };
     const request: KitCheckWorkerRequest = {
       household: fullHousehold,
       system: fullSystem,
       panel: panel!,
       battery: battery!,
       inverter: inverter!,
-      catalog: {
-        panels: state.panels,
-        batteries: state.batteries,
-        inverters: state.inverters,
-      },
+      catalog,
+      province: state.province,
     };
     setCheck({ kind: 'checking' });
 
@@ -255,7 +287,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
         )}
       />
 
-      <SelectedKit kit={selectedKit} navigate={navigate} />
+      <SelectedKit kit={selectedKit} navigate={navigate} commercialOffer={commercialOffer} />
 
       <section className="kit-check-autonomy">
         <label>

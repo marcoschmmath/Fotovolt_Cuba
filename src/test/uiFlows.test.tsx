@@ -15,7 +15,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v7';
+const KEY = 'calculadora-solar-cuba:v10';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -67,7 +67,7 @@ const click = async (element: HTMLElement) => {
   await wait(30);
   await act(() => vi.dynamicImportSettled());
 };
-const withHome = (): AppState => ({ ...createInitialState(), households: [home], activeHouseholdId: 'h1' });
+const withHome = (): AppState => ({ ...createInitialState(), province: 'camaguey', households: [home], activeHouseholdId: 'h1' });
 
 async function setSearch(kind: 'panel' | 'batería' | 'inversor', query: string) {
   const input = host.querySelector<HTMLInputElement>(`[aria-label="Buscar ${kind} por marca o modelo"]`)!;
@@ -144,7 +144,7 @@ describe('guardar ofertas', () => {
     };
     await start(state, '#/oferta');
     expect(host.querySelector('main.app__body--offer')).toBeTruthy();
-    expect(host.textContent).toContain('¿Qué inversor te ofrecen?');
+    expect(host.textContent).toContain('¿Qué equipo principal te ofrecen?');
     expect(host.querySelector('.stepper')?.getAttribute('aria-label')).toBe('Paso 1 de 5');
     expect(host.querySelector('[aria-label="Buscar batería por marca o modelo"]')).toBeNull();
 

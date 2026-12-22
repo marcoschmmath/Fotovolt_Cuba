@@ -1,4 +1,5 @@
 import { datasheet, offersFor, type Offer, type ShowcaseItem } from '../../domain/catalog/showcase';
+import { provinceName } from '../../domain/geography/provinces';
 import { kitsForEquipment, SHOWCASE_EXPLANATIONS, SHOWCASE_FEATURED, type ShowcaseKit } from '../../domain/catalog/showcaseMerchandising';
 import { telHref, whatsappHref } from '../../domain/config/installerContact';
 import { learnPath } from '../../domain/learn/topics';
@@ -6,12 +7,12 @@ import { Button, fmt, Toast, useClipboard } from '../../ui/components';
 import { Icon } from '../../ui/icons';
 import { CatalogLink, ContactLink, equipmentPath, EquipmentMedia, KINDS, kitPath } from './presentation';
 
-export const money = (offer: Offer) => `${offer.price.toLocaleString('es-CU')} ${offer.currency}`;
+export const money = (offer: Offer) => offer.price === undefined ? 'Precio a consultar' : `${offer.price.toLocaleString('es-CU')} ${offer.currency}`;
 const day = (iso: string) => iso.split('-').reverse().join('/');
 
 type Navigate = (path: string) => void;
 
-export function EquipmentDetail({ item, navigate, explain }: { item: ShowcaseItem; navigate: Navigate; explain?: boolean }) {
+export function EquipmentDetail({ item, offers, navigate, explain }: { item: ShowcaseItem; offers: readonly Offer[]; navigate: Navigate; explain?: boolean }) {
   const clipboard = useClipboard();
   const { rows, missing } = datasheet(item);
   const name = `${item.brand} ${item.model}`;
@@ -44,7 +45,7 @@ export function EquipmentDetail({ item, navigate, explain }: { item: ShowcaseIte
   );
   const related = kits.length > 0 && (
     <section className="block showcase__related">
-      <span className="showcase__eyebrow"><Icon name="layers" size={18} /> Paneles + inversor + batería</span>
+      <span className="showcase__eyebrow"><Icon name="layers" size={18} /> Kits compatibles</span>
       <h2>Kits con este equipo</h2>
       {kits.map((kit) => <CatalogLink className="btn btn--primary" key={kit.id} to={kitPath(kit.id)} navigate={navigate}>Ver el kit: {kit.title} <Icon name="chevron" size={18} /></CatalogLink>)}
     </section>
@@ -73,23 +74,29 @@ export function EquipmentDetail({ item, navigate, explain }: { item: ShowcaseIte
         {item.sourceUrl && <a className="source-link" href={item.sourceUrl} target="_blank" rel="noreferrer">Ver ficha técnica del fabricante</a>}
         {item.note && <p className="field__hint">{item.note}</p>}
       </section>
-      <EquipmentOffers id={item.id} name={name} />
+      <EquipmentOffers id={item.id} name={name} offers={offers} />
       <Button icon="share" variant="quiet" onClick={() => clipboard.copy(window.location.href)}>Copiar enlace de este equipo</Button>
       <Toast message={clipboard.message} tone={clipboard.error ? 'error' : 'info'} />
     </>}
   </div>;
 }
 
-function EquipmentOffers({ id, name }: { id: string; name: string }) {
-  const offers = offersFor(id);
+function EquipmentOffers({ id, name, offers: commercialOffers }: { id: string; name: string; offers: readonly Offer[] }) {
+  const offers = offersFor(id, [...commercialOffers]);
   return <section className="block">
     <h2>Precios</h2>
     {offers.length === 0 ? <p className="field__hint">Ningún vendedor ha publicado precio todavía.</p> : <>
       <ul className="offer-list">
-        {offers.map((offer) => <li key={`${offer.seller}-${offer.date}-${offer.price}`}>
+        {offers.map((offer) => <li key={offer.id ?? `${offer.seller}-${offer.date}-${offer.price}-${offer.provinces.join('-')}`}>
           <strong>{money(offer)}</strong>
           <span>{offer.seller}{offer.details ? `. ${offer.details}` : ''}</span>
-          <small>Precio del {day(offer.date)}</small>
+          {offer.provinces.length > 0 && (
+            <small>Precio válido para {offer.provinces.map(provinceName).join(', ')}</small>
+          )}
+          {offer.isTestData && <small>Dato de prueba: la provincia asignada no confirma existencias ni disponibilidad real.</small>}
+          <small>{offer.price === undefined
+            ? 'Precio no publicado'
+            : offer.date ? `Precio del ${day(offer.date)}` : 'Fecha del precio no indicada'}</small>
           {offer.phone && <span className="link-row">
             <a className="source-link" href={whatsappHref(offer.phone, `Hola, vi en Fotovolt Cuba el precio de ${name}. ¿Sigue disponible?`)} target="_blank" rel="noreferrer">WhatsApp</a>
             <a className="source-link" href={telHref(offer.phone)}>Llamar</a>

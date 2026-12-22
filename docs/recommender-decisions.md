@@ -4,17 +4,17 @@
 
 ## 1. Niveles de cobertura
 
-Los niveles indican **qué cargas de la vivienda se pretende cubrir**. No son bandas de potencia del inversor ni niveles automáticos de autonomía.
+Los niveles indican **qué cargas se pretende mantener**, no una potencia mínima de inversor ni una autonomía implícita.
 
-| ID interno | Nombre funcional | Cargas incluidas |
-|---|---|---|
-| `essential` | Lo esencial / Lo imprescindible | Equipos críticos y equipos marcados como imprescindibles durante la noche. Incluye las comidas eléctricas imprescindibles cuando no hay combustible alternativo o la familia no permite sustituirlas. |
-| `normal` | Más comodidad / Rutina diaria | Equipos críticos e importantes y las comidas necesarias. Excluye equipos discrecionales/opcionales. |
-| `blackout` | 24 horas sin red | Todos los equipos y comidas seleccionados, incluidos los opcionales; además, deben superar una simulación continua de 24 h sin conexión a la red. |
+| ID interno | Etiqueta de cobertura | Conjunto de cargas |
+| --- | --- | --- |
+| `essential` | Lo imprescindible / Lo esencial en el perfil rápido | Equipos críticos y los marcados como esenciales por la noche. Las comidas siguen siendo obligatorias si no hay combustible alternativo o la familia eligió no sustituir nunca la cocina eléctrica; si sí existe esa alternativa, el nivel puede conservar sólo las actividades de comida marcadas como esenciales. |
+| `normal` | Rutina diaria / Más comodidad en el perfil rápido | Equipos críticos e importantes; excluye sólo los equipos discrecionales. Mantiene las actividades de cocina del hogar. |
+| `blackout` | 24 horas sin red | Todos los equipos y comidas seleccionados, más la condición adicional de una simulación continua de 24 h sin red. |
 
-La implementación de estos conjuntos está centralizada en `src/domain/household/tiers.ts`, en `householdForTier()`. Las etiquetas de interfaz pueden variar; los identificadores internos no deben cambiar sin migración y pruebas.
+La implementación de la selección de cargas está en `src/domain/household/tiers.ts`, mediante `householdForTier()`. Los perfiles rápidos se convierten a estos IDs en `src/screens/Recommendations.tsx`; las etiquetas pueden ser distintas sin cambiar el contrato interno.
 
-**No imponer diferencias artificiales entre kits de niveles distintos.** Si un mismo kit satisface varios perfiles, puede reutilizarse. La cobertura adicional se demuestra con las cargas y simulaciones del perfil correspondiente, no con porcentajes arbitrarios de crecimiento en inversor, batería o paneles.
+Cada nivel se calcula de forma independiente. No se fuerza un aumento porcentual de batería, inversor o paneles entre niveles. Un mismo kit puede satisfacer más de un nivel y la interfaz agrupa resultados idénticos; la cobertura se demuestra con las cargas y simulaciones correspondientes, no mediante escalones artificiales de potencia.
 
 ## 2. Autonomía de 24 horas y escenarios de red
 
@@ -63,9 +63,11 @@ El mínimo no autoriza a conservar automáticamente cualquier banco mayor. Para 
 N_b,max = floor(E_diaria / (C_b · f_u · eta_b · eta_i))
 ```
 
-donde `E_diaria = energy.dailyKwh` es el consumo total de 24 horas. El límite compara magnitudes en el lado AC: la energía útil que el banco puede entregar, después de considerar SOC mínimo, eficiencia de descarga y eficiencia del inversor, no debe superar el consumo de una jornada. Si incluso un único módulo comercial supera esa referencia, esa combinación no se presenta como recomendación estándar; hay que buscar una batería de menor capacidad o configurar manualmente una reserva ampliada. Es un criterio de adecuación de la recomendación estándar, no un límite electroquímico ni una incompatibilidad física. El rango que se explora es `N_b, ..., min(5, N_b,max)`. Si `N_b > min(5, N_b,max)`, no existe una recomendación estándar para esa combinación: el requisito energético mínimo excede el máximo estándar de una jornada o el límite de búsqueda. El máximo de cinco módulos sigue siendo un límite de búsqueda del producto, no una restricción física del fabricante. Una capacidad superior puede tener sentido como ampliación de autonomía, pero no se presenta como dimensionamiento estándar. En todos los casos se comprueban los límites eléctricos conocidos del banco y del inversor.
+donde `E_diaria = energy.dailyKwh` es el consumo total de 24 horas. El límite compara magnitudes en el lado AC: la energía útil que el banco puede entregar, después de considerar SOC mínimo, eficiencia de descarga y eficiencia del inversor, no debe superar el consumo de una jornada. Si incluso un único módulo comercial supera esa referencia, esa combinación modular no se presenta como recomendación estándar; hay que buscar una batería de menor capacidad o configurar manualmente una reserva ampliada. Es un criterio de adecuación de la recomendación estándar, no un límite electroquímico ni una incompatibilidad física. El rango que se explora para bancos modulares es `N_b, ..., min(5, N_b,max)`. Si `N_b > min(5, N_b,max)`, no existe una recomendación modular estándar para esa combinación: el requisito energético mínimo excede el máximo estándar de una jornada o el límite de búsqueda. El máximo de cinco módulos sigue siendo un límite de búsqueda del producto, no una restricción física del fabricante. Una capacidad superior puede tener sentido como ampliación de autonomía, pero no se presenta como dimensionamiento estándar. En todos los casos se comprueban los límites eléctricos conocidos del banco y del inversor.
 
-Los dos límites del banco cumplen funciones distintas. El **mínimo** se calcula con la energía nocturna multiplicada por la autonomía, porque durante la noche no hay aporte FV directo. El **máximo estándar** compara la energía AC útil entregable por el banco con el consumo total de una jornada, sin multiplicar este último por la autonomía. No afirma que toda la demanda diaria deba salir físicamente de la batería en un sistema híbrido: durante las horas solares los paneles alimentan directamente parte de las cargas. La condición sirve para evitar que la recomendación ordinaria inmovilice en baterías una capacidad superior a una jornada de consumo sin que el usuario haya solicitado esa reserva.
+**Excepción — estaciones de energía:** esta cota `N_b,max` no se aplica a la batería integrada de una estación portátil. La estación es un SKU indivisible: no se pueden quitar módulos para reducir su capacidad. Se conserva como candidata si una sola unidad cubre la reserva nocturna calculada (`N_b = 1`), su salida AC/BMS y su entrada MPPT pasan las comprobaciones y la simulación temporal la valida. Que su capacidad útil supere el consumo total diario no basta para descartarla; ese caso se evalúa por autonomía nocturna, aprovechamiento FV y simulación, no por la cota comercial de un banco ampliable.
+
+Los dos límites de los bancos modulares cumplen funciones distintas. El **mínimo** se calcula con la energía nocturna multiplicada por la autonomía, porque durante la noche no hay aporte FV directo. El **máximo estándar modular** compara la energía AC útil entregable por el banco con el consumo total de una jornada, sin multiplicar este último por la autonomía. No afirma que toda la demanda diaria deba salir físicamente de la batería en un sistema híbrido: durante las horas solares los paneles alimentan directamente parte de las cargas. La condición sirve para evitar que la recomendación ordinaria inmovilice en baterías una capacidad superior a una jornada de consumo sin que el usuario haya solicitado esa reserva.
 
 La producción FV no se resta del consumo diario para reducir artificialmente la demanda del hogar. El campo se dimensiona por separado para cubrir la energía diaria y, además, atender las cargas diurnas y reponer la energía retirada del banco durante la noche. La simulación temporal conserva el veredicto final sobre coincidencia horaria, límites de potencia y disponibilidad real de red.
 
@@ -260,29 +262,36 @@ La regla de selección es preferir el inversor compatible de menor potencia nomi
 
 ## 11. Frontera de Pareto física y económica
 
-La frontera implementada compara las configuraciones que ya superaron el filtro eléctrico y la simulación temporal. No vuelve a simular la producción FV.
+La frontera se calcula sólo entre las configuraciones que ya superaron los filtros eléctricos y la simulación temporal. No vuelve a simular la producción FV.
 
 Cada kit se representa mediante cuatro magnitudes que se desean minimizar:
 
 | Magnitud | Cálculo | Interpretación |
-|---|---|---|
+| --- | --- | --- |
 | Potencia FV instalada | panelCount × panel.powerW (Wp) | Tamaño nominal del campo solar. |
 | Energía AC útil de batería | capacidad utilizable tras SOC mínimo × eficiencia de descarga × eficiencia del inversor (kWh) | Energía aproximada que el banco puede entregar a las cargas AC. |
 | Potencia continua nominal del inversor | inverter.ratedW (W) | Capacidad continua instalada, no potencia de pico. |
-| Coste total | paneles + baterías + inversor | Sólo si los tres precios están disponibles y usan la misma moneda. |
+| Coste total | Cesta completa de ofertas comerciales en una única moneda | Sólo existe si todos los componentes tienen precio positivo publicado en esa moneda. |
 
-Un kit A domina a B cuando no necesita más capacidad FV, energía útil de batería ni potencia continua nominal y, si ambos costes son comparables, tampoco cuesta más; además debe ser estrictamente mejor en al menos una magnitud. Cuando existe un intercambio real —por ejemplo, menos batería a cambio de un precio mayor— se conservan ambas opciones.
+Un kit A domina a B cuando no necesita más capacidad FV, energía útil de batería ni potencia continua nominal y, si ambos costes están completos y usan la misma moneda, tampoco cuesta más; además debe ser estrictamente mejor en al menos una magnitud. Si los precios no son comparables, no se afirma dominancia económica entre esos dos kits.
+
+**Diversidad de arquitectura:** la frontera se calcula por separado para kits modulares y estaciones de energía. Una estación compatible no se elimina sólo porque un kit modular la domine en capacidad o potencia nominal, y viceversa. Las opciones de cada arquitectura sí se comparan entre ellas.
 
 **Reglas para los precios:**
 
-- El precio se calcula por kit, no por catálogo completo: todos los componentes de ese kit deben tener un precio positivo conocido y compartir moneda.
-- Sólo se comparan costes entre kits en la misma moneda (USD con USD, CUP con CUP).
-- Si falta un precio o las monedas difieren, no se declara dominancia económica entre esos dos kits. Se conserva la comparación física dentro de ese grupo no comparable y se comunica la falta de precio.
-- Las baterías con idénticas especificaciones pero precios distintos ya no se agrupan como equivalentes: el precio forma parte de su identidad comercial para la búsqueda.
+- El coste modular no se lee de `PanelSpec`, `BatterySpec` o `InverterSpec`. Se calcula desde `Offer` mediante `kitPrices()` en `src/domain/recommender/kitPrice.ts`.
+- Para cada moneda (`USD` y `CUP`) se exige una oferta con precio positivo para cada SKU necesario. Si falta precio de un componente, no se publica un total completo en esa moneda.
+- Para cada componente se selecciona la oferta de menor precio en la moneda correspondiente. Si varios vendedores tienen el mismo importe, la fecha más reciente queda primero cuando está disponible. El kit puede combinar vendedores; el desglose conserva vendedor, SKU, cantidad, precio unitario y fecha de cada parte.
+- Una estación portátil cuenta como un único SKU además de los paneles. No se agregan de nuevo su batería ni su inversor internos.
+- USD y CUP se calculan por separado. Nunca se suman monedas ni se aplica una tasa de cambio implícita.
+- Si sólo existe un total completo en una moneda, ese coste puede participar en Pareto. Si hay totales completos en ambas monedas, se muestran ambos pero se omite el coste como dimensión Pareto: el motor no decide cuál moneda es una base común.
+- Si un kit tiene coste comparable y otro no tiene precio completo, no se afirma dominancia entre ambos. La dominancia física se compara cuando ambos carecen de precio comparable o ambos tienen la misma base monetaria.
+- El vendedor no forma parte de la magnitud de coste, pero sí se conserva en la tarjeta para que la persona sepa de dónde procede cada componente.
+- Las baterías con las mismas especificaciones técnicas se agrupan como equivalentes cuando también coincide su mejor precio por moneda. Ofertas de vendedores distintos con el mismo mejor importe no generan por sí solas una batería técnica nueva; una diferencia de precio sí puede conservar una opción separada.
 
-**Poda antes de simular:** para una combinación fija de panel, batería e inversor, el candidato comienza por su menor cantidad de paneles que puede cumplir. Si ese límite inferior ya está dominado, añadir paneles sólo puede aumentar la potencia FV instalada y, cuando hay precio conocido, el coste; la batería y el inversor no cambian. Por tanto, la familia completa puede descartarse sin ejecutar simulaciones adicionales. Esta poda usa la misma dominancia física/económica de la frontera final.
+**Poda antes de simular:** para una combinación fija de panel, batería e inversor, el candidato comienza por su menor cantidad de paneles que puede cumplir. Si ese límite inferior ya está dominado, añadir paneles sólo puede aumentar la potencia FV instalada y, cuando hay precio conocido, el coste; la batería y el inversor no cambian. Por tanto, la familia completa puede descartarse sin ejecutar simulaciones adicionales.
 
-La prioridad escalar de búsqueda no elimina alternativas: sólo ordena los candidatos y deshace empates exactos entre kits con las mismas magnitudes físicas y económicas. La primera tarjeta se ordena como una opción ajustada al tamaño previsto —primero menor almacenamiento útil, después menor potencia FV, y luego otros desempates de capacidad y módulos—; no se presenta como el único óptimo ni necesariamente como el kit más barato. Una opción más económica pero físicamente mayor puede aparecer en la misma frontera.
+La prioridad escalar de búsqueda no elimina alternativas: sólo ordena candidatos y deshace empates entre kits físicamente/económicamente equivalentes. La primera tarjeta se orienta a un tamaño ajustado; no se presenta como la opción más barata si el coste no está disponible o no es comparable.
 
 ## 12. Restricciones físicas, límites de búsqueda y heurísticas
 
@@ -307,7 +316,7 @@ Un dato ausente no se convierte en un valor inventado: se marca como no verifica
 Son reglas prudentes para orientar kits estándar; no describen límites universales del hardware:
 
 - **Reserva continua del inversor (80 %):** para kits estándar se prefiere que la demanda sostenida no supere el 80 % de ratedW. Entre el 80 % y el 100 % el equipo puede seguir dentro de su potencia continua declarada: el recomendador lo marca como advertencia y no lo selecciona como kit estándar, pero no lo etiqueta como físicamente incompatible ni degrada el estado de verificación de una ficha completa. Superar el 100 % sí es una incompatibilidad física. El 80 % es un margen de diseño, no una ley física ni una garantía de vida útil. La potencia disponible a la temperatura real y la curva de derating del fabricante prevalecen.
-- **Banco estándar de hasta una jornada:** el máximo de batería útil AC no supera el consumo energético total diario. Su fin es evitar recomendar reservas residenciales desproporcionadas sin que el usuario las haya pedido. No es una incompatibilidad física ni impide una ampliación manual.
+- **Banco modular estándar de hasta una jornada:** el máximo de batería útil AC no supera el consumo energético total diario. Su fin es evitar recomendar reservas residenciales desproporcionadas sin que el usuario las haya pedido. No es una incompatibilidad física ni impide una ampliación manual. No se aplica a una estación de energía integrada, cuya capacidad es fija; para ella se exige que una unidad cubra la reserva nocturna y supere las demás comprobaciones.
 - **Mínimo energético de batería:** se estima a partir de la energía nocturna y autonomyDays; el resultado depende de los horarios y parámetros configurados y debe ser confirmado por la simulación temporal.
 - **Mínimo energético FV:** HSP, factor de seguridad y rendimiento global estiman la energía diaria disponible y la reposición nocturna. Este cálculo es un filtro de dimensionamiento, no una medición meteorológica ni una garantía de producción.
 - **Orden de presentación:** la prioridad que ordena kits es heurística. No puede descartar un kit de la frontera salvo que una comparación Pareto independiente demuestre que está dominado.
@@ -316,7 +325,7 @@ Son reglas prudentes para orientar kits estándar; no describen límites univers
 
 - maxPanels = 30 y maxBatteries = 5 limitan el espacio de búsqueda estándar. No son límites eléctricos universales del inversor o de la batería.
 - La búsqueda actual considera un inversor por kit. No afirma que los sistemas en paralelo sean físicamente imposibles.
-- La frontera presentada contiene los kits no dominados dentro del catálogo y de esos límites; no garantiza que no exista una solución mejor fuera del catálogo.
+- La frontera presentada contiene las opciones no dominadas dentro de cada arquitectura (modular o estación), del catálogo y de esos límites; no garantiza que no exista una solución mejor fuera del catálogo.
 
 ### Hipótesis algorítmicas
 
@@ -346,3 +355,39 @@ El buscador de alternativas usa los mismos filtros eléctricos y de dimensionami
 - Nunca usar una heurística como si fuera una especificación del fabricante.
 - No incrementar las simulaciones de producción FV ni repetir simulaciones temporales para calcular la frontera.
 - Mantener las pruebas de búsqueda optimizada frente a fuerza bruta y probar específicamente los casos de precio incompleto o monedas distintas.
+
+
+## 14. Modelo comercial separado de las fichas técnicas
+
+La fuente de verdad técnica y la fuente de verdad comercial son entidades distintas:
+
+| Entidad | Archivo/modelo | Contenido |
+| --- | --- | --- |
+| Ficha de panel | `PanelSpec` en `src/domain/core/types.ts` | Potencia, tensiones, corrientes, parámetros térmicos, límites y procedencia técnica. |
+| Ficha de batería | `BatterySpec` | Capacidad nominal, tensión, química, DoD, eficiencias y límites de carga/descarga. |
+| Ficha de inversor | `InverterSpec` | Potencias AC, sobrecarga, cargador, tensiones, entrada FV y límites MPPT. |
+| Ficha de estación | `PowerStationSpec` | Un equipo integrado que contiene su batería e inversor internos. |
+| Oferta comercial | `Offer` en `src/domain/catalog/offers.ts` | `equipmentId`, vendedor, precio opcional, moneda, fecha opcional, provincias, teléfono y detalles. |
+| Paquete comercial cerrado | `CommercialKit` en `src/domain/catalog/commercialKits.ts` | Paquete completo, vendedor, provincias y precio total opcional. No se fragmenta en ofertas de piezas para el recomendador. |
+
+**Invariante:** las fichas técnicas no contienen `price`, `currency` ni `seller`. Cambiar el precio de un vendedor no debe crear una ficha técnica duplicada ni alterar los límites eléctricos de un modelo.
+
+Las ofertas publicadas son datos versionados en el repositorio. Las ofertas que una persona registra desde «Mis equipos» se guardan en `AppState.offers` del dispositivo. Son dos fuentes que se combinan al presentar la vitrina y al preparar el catálogo del recomendador. No hay sincronización automática entre dispositivos.
+
+## 15. Provincia, cesta de precios y vigencia
+
+La provincia es una condición de selección comercial, no una característica eléctrica de la vivienda ni del equipo:
+
+1. `state.province` guarda la provincia elegida.
+2. La pantalla de recomendaciones combina `OFFERS` con `state.offers`.
+3. Sólo utiliza las ofertas que incluyen la provincia elegida y selecciona los SKUs asociados a esas ofertas.
+4. Si no se ha elegido provincia, no se ejecuta la recomendación y la pantalla solicita seleccionarla.
+5. Para un mismo SKU y vendedor pueden registrarse ofertas distintas para provincias distintas.
+
+Los IDs y nombres de provincia están centralizados en `src/domain/geography/provinces.ts`. La presencia de una ficha técnica por sí sola no habilita un producto en una provincia.
+
+La oferta puede no tener precio o fecha. En la biblioteca local el formulario pide vendedor, equipo, provincia, moneda y fecha; el precio puede dejarse vacío para indicar «a consultar». Las ofertas heredadas de v9 se migran con vendedor pendiente, fecha desconocida y provincias vacías; no deben habilitar una recomendación provincial hasta ser completadas.
+
+**Limitación conocida:** hoy el motor elige el menor precio positivo publicado y utiliza la fecha sólo como desempate. Todavía no aplica una caducidad automática ni descarta por antigüedad una cotización. La interfaz debe presentar la fecha y recordar que el usuario confirme precio y disponibilidad con el vendedor.
+
+Los paquetes comerciales cerrados usan la provincia de la oferta completa y el precio total declarado por el vendedor. Se verifican eléctricamente y con la simulación, pero no entran en el producto cartesiano de componentes sueltos ni se vuelven a cobrar por piezas.

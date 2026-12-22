@@ -3,7 +3,7 @@ import type { AppState } from '../domain/persistence/storage';
 import type { HouseholdProfile } from '../domain/household/types';
 import { householdForTier } from '../domain/household/tiers';
 import type { SystemConfiguration } from '../domain/system/types';
-import type { BatterySpec, InverterSpec, PanelSpec } from '../domain/core/types';
+import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../domain/core/types';
 import { evaluateSystem, type EvaluationInput, type SystemEvaluation } from '../domain/simulator/scenarioGrid';
 
 export interface Resolved<T extends { id: string }> {
@@ -17,6 +17,7 @@ export interface ActiveInstallation {
   panel: PanelSpec | null;
   battery: BatterySpec | null;
   inverter: InverterSpec | null;
+  powerStation: PowerStationSpec | null;
   /** El hogar existe pero la instalación no tiene cantidades definidas. */
   needsDesign: boolean;
   /** Se solicitó explícitamente un ID que no existe; no se debe usar otra instalación. */
@@ -43,14 +44,18 @@ export function resolveInstallation(state: AppState, installationId?: string): A
   // Un kit recomendado se evalúa con los consumos de su nivel.
   const household = storedHousehold && householdForTier(storedHousehold, system?.recommendationTier);
   const panel = system ? (state.panels.find((p) => p.id === system.panelId) ?? null) : null;
-  const battery = system ? (state.batteries.find((b) => b.id === system.batteryId) ?? null) : null;
-  const inverter = system ? (state.inverters.find((i) => i.id === system.inverterId) ?? null) : null;
+  const powerStation = system?.powerStationId
+    ? (state.powerStations.find((item) => item.id === system.powerStationId) ?? null)
+    : null;
+  const battery = powerStation?.battery ?? (system ? (state.batteries.find((b) => b.id === system.batteryId) ?? null) : null);
+  const inverter = powerStation?.inverter ?? (system ? (state.inverters.find((i) => i.id === system.inverterId) ?? null) : null);
   return {
     household,
     system,
     panel,
     battery,
     inverter,
+    powerStation,
     // Sin paneles o sin batería la instalación no está definida: el asistente
     // debe pedirlos en lugar de simular un sistema incompleto.
     needsDesign: Boolean(system && (system.panelCount < 1 || system.batteryCount < 1)),
@@ -116,8 +121,11 @@ export function useHouseholdComparison(
       .map((system) => {
         const household = state.households.find((h) => h.id === system.householdProfileId);
         const panel = state.panels.find((p) => p.id === system.panelId);
-        const battery = state.batteries.find((b) => b.id === system.batteryId);
-        const inverter = state.inverters.find((i) => i.id === system.inverterId);
+        const powerStation = system.powerStationId
+          ? state.powerStations.find((item) => item.id === system.powerStationId) ?? null
+          : null;
+        const battery = powerStation?.battery ?? state.batteries.find((b) => b.id === system.batteryId);
+        const inverter = powerStation?.inverter ?? state.inverters.find((i) => i.id === system.inverterId);
         if (!household || !panel || !battery || !inverter) return null;
         const profile = householdForTier(household, system.recommendationTier);
         return { system, evaluation: evaluateSystem({ household: profile, system, panel, battery, inverter }, gridWindowHours) };

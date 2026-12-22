@@ -36,6 +36,21 @@ export const DEMO_PANELS: PanelSpec[] = [
     isDemo: true,
     note: 'Equipo sintético de demostración. No comprar ni usar como ficha técnica.',
   },
+  {
+    id: 'demo-panel-500-ecoflow',
+    brand: 'DEMO',
+    model: 'Panel QA 500 W · corriente baja para MPPT de 15 A',
+    powerW: 500,
+    vmppV: 38,
+    imppA: 13,
+    vocV: 45,
+    iscA: 13.4,
+    tempCoeffVoc: -0.0028,
+    tempCoeffPmpp: -0.0035,
+    noct: 45,
+    isDemo: true,
+    note: 'Ficha completamente sintética para probar dos entradas MPPT EcoFlow de 500 W y 15 A. No representa un panel comercial ni debe usarse para comprar o instalar.',
+  },
 ];
 
 export const DEMO_BATTERIES: BatterySpec[] = [

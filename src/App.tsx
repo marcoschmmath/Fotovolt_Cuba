@@ -11,6 +11,7 @@ import type { AppState } from './domain/persistence/storage';
 import { ScreenBoundary } from './ui/ScreenBoundary';
 import { EquipmentBoundary } from './app/EquipmentBoundary';
 import { THEME_META, useTheme } from './app/theme';
+import { ProvinceSelector } from './ui/ProvinceSelector';
 
 const HouseholdWizard = lazy(() => import('./screens/HouseholdWizard').then((m) => ({ default: m.HouseholdWizard })));
 const SystemWizard = lazy(() => import('./screens/SystemWizard').then((m) => ({ default: m.SystemWizard })));
@@ -38,7 +39,7 @@ const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (st
     label: 'Kits',
     icon: 'calculator',
     activePaths: ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'],
-    to: (state) => currentSelection(state).household
+    to: (state) => state.province && currentSelection(state).household
       ? `/recomendar?hogar=${currentSelection(state).household!.id}`
       : '/necesidades',
   },
@@ -151,7 +152,7 @@ function backTarget({ path, id, desde, kit, hogar, perfil, analisis }: ReturnTyp
 export default function App() {
   useEffect(prepareOfflineFlow, []);
   const { route, navigate } = useHashRoute();
-  const { state, persistenceError } = useApp();
+  const { state, persistenceError, patch } = useApp();
   const [theme, setTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
@@ -264,11 +265,13 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn--primary topbar__cta"
-                onClick={() => navigate(isHome && selection.installation?.recommendationTier
-                  ? `/comprobar?id=${selection.installation.id}`
-                  : isHome && selection.household
-                    ? `/recomendar?hogar=${selection.household.id}`
-                    : '/necesidades')}
+                onClick={() => navigate(!state.province
+                  ? '/necesidades'
+                  : isHome && selection.installation?.recommendationTier
+                    ? `/comprobar?id=${selection.installation.id}`
+                    : isHome && selection.household
+                      ? `/recomendar?hogar=${selection.household.id}`
+                      : '/necesidades')}
               >
                 {isHome ? (selection.installation?.recommendationTier ? 'Comprobar mi kit' : 'Encontrar mi kit') : 'Nuevo kit'}
               </button>
@@ -319,6 +322,15 @@ export default function App() {
                 <Icon name="close" size={18} />
               </button>
             </div>
+            <section className="mobile-drawer__province" aria-label="Preferencia de provincia">
+              <ProvinceSelector
+                id="drawer-province"
+                value={state.province}
+                onChange={(province) => patch({ province })}
+                label="Provincia para tus recomendaciones"
+                compact
+              />
+            </section>
             <div className="mobile-drawer__list">
               {secondaryLinks.map((item) => (
                 <button
@@ -402,7 +414,7 @@ export default function App() {
         {isHome && <Home navigate={navigate} />}
         {!isHome && (
           <ScreenBoundary key={route.path}>
-            {route.path === '/hogar' && <HouseholdWizard key={route.id ?? 'nueva'} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} />}
+            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.perfil ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} quickProfileId={route.perfil ?? undefined} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}

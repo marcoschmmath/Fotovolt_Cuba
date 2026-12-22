@@ -14,10 +14,10 @@ export interface RecommendationGroup {
 }
 
 export const kitKey = (kit: Kit): string =>
-  [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+  [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
 
 export const kitModelKey = (kit: Kit): string =>
-  [kit.panel.id, kit.battery.id, kit.inverter.id].join('|');
+  [kit.panel.id, kit.battery.id, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
 
 function sameOutcome(a: Recommendation, b: Recommendation): boolean {
   const aKits = recommendationKits(a);

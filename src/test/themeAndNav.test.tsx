@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { AppProvider } from '../app/AppContext';
 import { THEME_STORAGE_KEY } from '../app/theme';
+import { createInitialState } from '../domain/persistence/storage';
+import { createQuickHouseholdProfile } from '../domain/household/quickProfiles';
 
 let host: HTMLDivElement;
 let root: Root;
@@ -26,6 +28,14 @@ async function mountApp(hash = '#/') {
 async function click(el: Element) {
   await act(async () => {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+}
+
+async function changeSelect(select: HTMLSelectElement, value: string) {
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(select), 'value')?.set;
+    setter?.call(select, value);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
 
@@ -106,6 +116,61 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(host.querySelector('#mobile-menu')).toBeNull();
   });
 
+
+  it('permite eliminar una vivienda desde el menú secundario en el flujo de gestión', async () => {
+    const household = createQuickHouseholdProfile('essential');
+    household.id = 'household-to-delete';
+    household.name = 'Casa que voy a eliminar';
+    const initial = createInitialState();
+    window.localStorage.setItem('calculadora-solar-cuba:v10', JSON.stringify({
+      ...initial,
+      households: [household],
+      activeHouseholdId: household.id,
+    }));
+
+    await mountApp();
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    expect(host.textContent).toContain('Casa que voy a eliminar');
+
+    const remove = [...host.querySelectorAll<HTMLButtonElement>('.drawer-households button')]
+      .find((button) => button.textContent?.trim() === 'Eliminar');
+    expect(remove).toBeDefined();
+    await click(remove!);
+    expect(host.textContent).toContain('¿Eliminar «Casa que voy a eliminar»?');
+
+    const confirm = [...host.querySelectorAll<HTMLButtonElement>('.drawer-households button')]
+      .find((button) => button.textContent?.includes('Sí, eliminar'));
+    expect(confirm).toBeDefined();
+    await click(confirm!);
+
+    expect(host.textContent).not.toContain('Casa que voy a eliminar');
+    expect(host.textContent).toContain('Todavía no tienes viviendas guardadas.');
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 400));
+    });
+    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v10') ?? '{}');
+    expect(saved.households).toHaveLength(0);
+  });
+
+  it('cambia la provincia desde el menú lateral y la conserva al volver al asistente', async () => {
+    await mountApp();
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    const province = host.querySelector<HTMLSelectElement>('#drawer-province')!;
+    expect(province.value).toBe('');
+    await changeSelect(province, 'camaguey');
+    expect(province.value).toBe('camaguey');
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 400));
+    });
+    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v10') ?? '{}');
+    expect(saved.province).toBe('camaguey');
+    await mountApp('#/necesidades');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(host.querySelector<HTMLSelectElement>('#needs-province')?.value).toBe('camaguey');
+  });
+
   it('separa los pasos y la revisión de ofertas del catálogo, la guía y el contacto', async () => {
     await mountApp();
     const simulator = host.querySelector('section[aria-labelledby="home-title"]')!;
@@ -146,9 +211,14 @@ describe('Solar Cell Design — tema y navegación', () => {
 
   it('mantiene el recorrido nuevo separado de las herramientas avanzadas', async () => {
     await mountApp('#/recomendar?perfil=comfort');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(host.querySelector('.topbar__cta')).toBeNull();
     expect([...document.querySelectorAll('.bottom-nav button')].map((button) => button.textContent?.trim()))
       .toEqual(['Inicio', 'Kits', 'Equipos', 'Instalador']);
+    expect(host.textContent).toContain('Antes de buscar kits, selecciona la provincia');
+    expect(host.querySelector('.rec-loading')).toBeNull();
     expect(host.querySelector('.topbar__nav')?.textContent).toContain('Aprender');
     expect(document.querySelector('.bottom-nav [aria-current="page"]')?.textContent?.trim()).toBe('Kits');
 
@@ -188,13 +258,20 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(nav?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Instalador');
   });
 
-  it('usa el check solo para el perfil seleccionado y reserva la información para InfoTip', async () => {
+  it('exige provincia antes de mostrar los niveles y conserva el check del perfil elegido', async () => {
     await mountApp('#/necesidades');
-    // NeedsWizard se carga con React.lazy; espera a que termine la importación
-    // antes de inspeccionar sus opciones, igual que en los recorridos de UI.
+    // NeedsWizard se carga con React.lazy; espera a que termine la importación.
     await act(async () => {
       await vi.dynamicImportSettled();
     });
+    const continueButton = host.querySelector<HTMLButtonElement>('.needs-page__footer button')!;
+    expect(continueButton.disabled).toBe(true);
+    expect(host.querySelectorAll('.needs-option')).toHaveLength(0);
+
+    const province = host.querySelector<HTMLSelectElement>('#needs-province')!;
+    await changeSelect(province, 'camaguey');
+    expect(continueButton.disabled).toBe(false);
+
     let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
     expect(options).toHaveLength(3);
     expect(options[0].getAttribute('aria-pressed')).toBe('true');

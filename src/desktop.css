@@ -6,9 +6,21 @@
 
   /* Navegación superior horizontal en lugar de barra lateral o inferior */
   .bottom-nav,
-  .topbar__menu-btn,
   .topbar__back,
   .topbar__page-title { display: none; }
+
+  /* El menú secundario sigue disponible en escritorio: contiene provincia,
+   * revisión de ofertas, equipos guardados y gestión de viviendas. */
+  .topbar__menu-btn { display: grid; }
+
+  .mobile-drawer-backdrop {
+    padding: 4.75rem max(2rem, calc((100vw - 78rem) / 2)) 2rem;
+    background: rgba(3, 8, 16, 0.42);
+  }
+  .mobile-drawer {
+    width: min(26rem, calc(100vw - 4rem));
+    max-height: calc(100dvh - 6rem);
+  }
 
   .topbar__brand.is-desktop-only,
   .topbar__brand.is-visible-mobile { display: flex; }

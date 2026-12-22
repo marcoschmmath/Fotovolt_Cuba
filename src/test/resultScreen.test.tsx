@@ -8,6 +8,7 @@ import { createInitialState, type AppState } from '../domain/persistence/storage
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../domain/household/types';
 import { systemParams } from '../domain/system/types';
 import { appliance } from './fixtures';
+import { OFFERS } from '../domain/catalog/showcase';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -15,6 +16,7 @@ declare global {
 }
 
 const KEY = 'calculadora-solar-cuba:v7';
+const originalOffersLength = OFFERS.length;
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -43,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  OFFERS.splice(originalOffersLength);
   act(() => root?.unmount());
   root = null;
   host.remove();
@@ -51,6 +54,9 @@ afterEach(() => {
 async function mountResult(options: { incompatibleMppt?: boolean } = {}) {
   const state: AppState = { ...createInitialState(), households: [home], activeHouseholdId: home.id };
   if (options.incompatibleMppt) {
+    // La prueba ahora declara explícitamente la provincia y las ofertas de
+    // sus equipos de fixture, igual que exige el flujo real de alternativas.
+    state.province = 'la-habana';
     state.panels[0] = {
       ...state.panels[0],
       id: 'test-panel-550',
@@ -99,6 +105,15 @@ async function mountResult(options: { incompatibleMppt?: boolean } = {}) {
       isDemo: false,
       isReference: false,
     };
+    for (const equipmentId of ['test-panel-550', 'test-inverter-mppt-5k', 'test-battery-48v']) {
+      OFFERS.push({
+        equipmentId,
+        seller: 'Fixture de compatibilidad',
+        currency: 'USD',
+        date: '2026-12-22',
+        provinces: ['la-habana'],
+      });
+    }
   }
   const panel = state.panels[0];
   const battery = state.batteries[0];

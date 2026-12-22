@@ -6,6 +6,7 @@ import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../domain/househ
 import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
 import { groupRecommendations, groupTitle, kitKey, kitModelKey } from '../domain/recommender/groups';
 import { createRecommendationSequence, recommendationKits, type Recommendation } from '../domain/recommender/recommend';
+import { equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince, OFFERS } from '../domain/catalog/showcase';
 import type { RecommendationWorkerRequest, RecommendationWorkerResponse } from '../domain/recommender/recommend.worker';
 import { systemParams } from '../domain/system/types';
 import { uid } from '../domain/persistence/storage';
@@ -14,6 +15,8 @@ import { Icon } from '../ui/icons';
 import { InfoTip } from '../ui/InfoTip';
 
 import { KitCard } from './recommendations/KitCard';
+import { CommercialKitCard } from './recommendations/CommercialKitCard';
+import './recommendations/commercial-kits.css';
 import { KitAlternatives } from './recommendations/KitAlternatives';
 import './recommendations/kits.css';
 
@@ -26,8 +29,8 @@ export function clearRecommendationCache(): void {
   recommendationCache.clear();
 }
 
-function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, tiers: readonly RecommendationTierId[]): string {
-  return JSON.stringify({ household, catalog, params, tiers });
+function recommendationCacheKey(household: unknown, catalog: unknown, params: unknown, tiers: readonly RecommendationTierId[], province: string): string {
+  return JSON.stringify({ household, catalog, params, tiers, province });
 }
 
 function storeRecommendationCache(key: string, results: Recommendation[]): void {
@@ -70,7 +73,25 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   );
   const storedHousehold = state.households.find((h) => h.id === (householdId ?? state.activeHouseholdId)) ?? null;
   const household = householdId ? storedHousehold : quickHousehold ?? storedHousehold;
-  const { panels, batteries, inverters } = state;
+  const { panels, batteries, inverters, powerStations } = state;
+  const selectedProvince = state.province;
+  const provinceCatalog = useMemo(() => {
+    const allOffers = [...OFFERS, ...state.offers];
+    if (!selectedProvince) return { panels: [], batteries: [], inverters: [], powerStations: [], offers: [] };
+    const eligibleIds = equipmentIdsWithOffersInProvince(selectedProvince, allOffers);
+    const testOnlyIds = equipmentIdsWithTestOffersInProvince(selectedProvince, allOffers);
+    const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
+      items.filter((item) => eligibleIds.has(item.id)).map((item) =>
+        testOnlyIds.has(item.id) ? { ...item, isDemo: true } : item,
+      );
+    return {
+      panels: selected(panels),
+      batteries: selected(batteries),
+      inverters: selected(inverters),
+      powerStations: selected(powerStations),
+      offers: allOffers.filter((offer) => offer.provinces.includes(selectedProvince)),
+    };
+  }, [panels, batteries, inverters, powerStations, selectedProvince, state.offers]);
   const requestedTiers = useMemo<readonly RecommendationTierId[]>(
     () => validQuickProfile ? QUICK_PROFILE_TIERS[validQuickProfile] : TIER_IDS,
     [validQuickProfile],
@@ -84,11 +105,11 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   useEffect(() => {
     setResults([]);
     setCalculationError(null);
-    if (!household) return;
+    if (!household || !selectedProvince) return;
 
-    const catalog = { panels, batteries, inverters };
+    const catalog = provinceCatalog;
     const params = systemParams();
-    const cacheKey = recommendationCacheKey(household, catalog, params, requestedTiers);
+    const cacheKey = recommendationCacheKey(household, catalog, params, requestedTiers, selectedProvince);
     const cached = recommendationCache.get(cacheKey);
     if (cached) {
       setResults(cached);
@@ -100,6 +121,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       catalog,
       params,
       tiers: requestedTiers,
+      province: selectedProvince,
     };
 
     let worker: Worker | undefined;
@@ -109,7 +131,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     const runFallback = () => {
       if (fallbackStarted) return;
       fallbackStarted = true;
-      const sequence = createRecommendationSequence(household, catalog, params, requestedTiers);
+      const sequence = createRecommendationSequence(household, catalog, params, requestedTiers, false, {}, selectedProvince);
       const next = () => {
         timer = window.setTimeout(() => {
           const result = sequence.next();
@@ -154,7 +176,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       worker?.terminate();
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [household, panels, batteries, inverters, requestedTiers]);
+  }, [household, provinceCatalog, requestedTiers, selectedProvince]);
 
   // Cada nivel conserva la frontera no dominada por Wp FV, kWh AC útiles de
   // batería, W nominales del inversor y precio comparable. La prioridad sólo ordena.
@@ -164,6 +186,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
   // ese nivel, nunca se promociona uno inferior como sustituto silencioso.
   const preferredTier = validQuickProfile ? QUICK_PROFILE_TIER[validQuickProfile] : 'essential';
   const preferredGroup = groups.find(({ tiers }) => tiers.includes(preferredTier));
+  const preferredCommercialKits = results.find((result) => result.tier === preferredTier)?.commercialKits ?? [];
   const preferredKits = preferredGroup ? recommendationKits(preferredGroup.result) : [];
   const main = preferredGroup && preferredKits.length
     ? { tiers: preferredGroup.tiers, choice: { kit: preferredKits[0], tier: preferredGroup.result.tier } }
@@ -203,12 +226,21 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     <>
       <p><strong>Compatibilidad eléctrica.</strong> Descartamos combinaciones que incumplen tensiones, límites de potencia, sobrecarga o restricciones MPPT declaradas.</p>
       <p><strong>Funcionamiento.</strong> Simulamos las cargas a lo largo del día y los escenarios de disponibilidad de red. La estimación diaria FV es un filtro de dimensionamiento, no sustituye la simulación temporal.</p>
-      <p><strong>Comparación.</strong> Conservamos alternativas no dominadas por potencia FV, energía AC útil de batería, potencia continua del inversor y coste cuando los precios son comparables. La primera tarjeta no tiene por qué ser la más barata.</p>
+      <p><strong>Comparación.</strong> Conservamos alternativas no dominadas dentro de cada tipo de solución. Así una estación de energía puede aparecer junto a kits modulares cuando ambas opciones cumplen, sin obligar a que la estación sea la primera. El precio sólo se compara cuando está disponible en la misma moneda.</p>
       <p><strong>Orden y heurísticas.</strong> La primera opción prioriza menos batería útil y menos potencia FV; después, menos paneles, menor inversor y menos baterías. El banco mínimo se estima con el consumo nocturno y la autonomía solicitada; su tamaño estándar se limita a una jornada de consumo total. El 80 % de carga continua es una reserva recomendada, no un límite físico.</p>
       <p><strong>Dimensionamiento FV.</strong> El mínimo de paneles se estima con HSP y el modelo conservador de producción del simulador; la simulación temporal sigue siendo la comprobación final.</p>
       <p><strong>Alcance.</strong> La búsqueda explora hasta 30 paneles y 5 baterías por combinación. Son límites prácticos, no máximos eléctricos universales. Los precios incompletos o en monedas distintas no se comparan.</p>
     </>
   );
+
+  if (!selectedProvince) {
+    return (
+      <div className="stack kits-screen">
+        <Note level="info">Antes de buscar kits, selecciona la provincia donde necesitas conseguir los equipos.</Note>
+        <Button onClick={() => navigate('/necesidades')}>Seleccionar provincia</Button>
+      </div>
+    );
+  }
 
   if (!household) {
     return (
@@ -219,13 +251,15 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
     );
   }
 
-  const select = ({ kit, tier }: Pick<Recommendation, 'kit' | 'tier'>) => {
+  const select = ({ kit, tier }: Pick<Recommendation, 'kit' | 'tier'>, commercialKitOfferId?: string) => {
     if (!kit) return;
     // El mismo kit ya guardado se abre; no se duplica.
     const existing = state.installations.find((i) =>
       i.householdProfileId === household.id && i.recommendationTier === tier &&
       i.panelId === kit.panel.id && i.panelCount === kit.panelCount &&
-      i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id);
+      i.batteryId === kit.battery.id && i.batteryCount === kit.batteryCount && i.inverterId === kit.inverter.id &&
+      i.powerStationId === kit.powerStation?.id &&
+      i.commercialKitOfferId === commercialKitOfferId);
     // Una vez guardada la selección rápida, conservar también el ID de
     // la vivienda para no generar otro perfil al volver desde la comprobación.
     const returnPath = validQuickProfile
@@ -256,12 +290,16 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
         {
           id,
           householdProfileId: household.id,
-          name: 'Kit: ' + TIER_INFO[tier].label,
+          name: commercialKitOfferId
+            ? 'Kit comercial: ' + (preferredCommercialKits.find(({ offer }) => offer.id === commercialKitOfferId)?.offer.name ?? 'paquete cerrado')
+            : 'Kit: ' + TIER_INFO[tier].label,
           panelId: kit.panel.id,
           panelCount: kit.panelCount,
           batteryId: kit.battery.id,
           batteryCount: kit.batteryCount,
           inverterId: kit.inverter.id,
+          ...(kit.powerStation ? { powerStationId: kit.powerStation.id } : {}),
+          ...(commercialKitOfferId ? { commercialKitOfferId } : {}),
           installationType: 'hybrid' as const,
           params: systemParams(),
           origin: 'user' as const,
@@ -333,48 +371,45 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
 
 
       {(sameLevelOptions.length > 0 || (main && complete) || otherLevels.length > 0) && (
-        <details className="rec-kit-more">
-          <summary><Icon name="layers" size={16} /> Ver otras opciones</summary>
-          <div className="rec-kit-more__content">
-            {sameLevelOptions.length > 0 && (
-              <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
-                <header className="rec-kit-section__header">
-                  <div className="rec-kit-section__title">
-                    <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
-                    <InfoTip label="Más información sobre estas configuraciones">
-                      <p>Todas cumplen los requisitos. Cada una representa un equilibrio distinto entre potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.</p>
-                    </InfoTip>
-                  </div>
-                </header>
-                <ul className="rec-kit-list">
-                  {sameLevelOptions.map(({ choice }) => (
-                    <li key={kitKey(choice.kit)}>
-                      <KitCard kit={choice.kit} title={titleFor(main!.tiers)} onSelect={() => select(choice)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {main && complete && (
-              <KitAlternatives household={household} panels={panels} batteries={batteries} inverters={inverters}
-                main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
-            )}
-            {otherLevels.length > 0 && (
-              <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
-                <header className="rec-kit-section__header">
-                  <div><h2 id="rec-kit-other-title">{main ? 'Otros niveles de respaldo' : 'Niveles inferiores disponibles'}</h2></div>
-                </header>
-                <ul className="rec-kit-list">
-                  {otherLevels.map(({ tiers, choice }) => (
-                    <li key={kitKey(choice.kit)}>
-                      <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        </details>
+        <>
+          {sameLevelOptions.length > 0 && (
+            <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
+              <header className="rec-kit-section__header">
+                <div className="rec-kit-section__title">
+                  <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
+                  <InfoTip label="Más información sobre estas configuraciones">
+                    <p>Todas cumplen los requisitos. Cada una representa un equilibrio distinto entre potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.</p>
+                  </InfoTip>
+                </div>
+              </header>
+              <ul className="rec-kit-list">
+                {sameLevelOptions.map(({ choice }) => (
+                  <li key={kitKey(choice.kit)}>
+                    <KitCard kit={choice.kit} title={titleFor(main!.tiers)} onSelect={() => select(choice)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {main && complete && (
+            <KitAlternatives household={household} panels={provinceCatalog.panels} batteries={provinceCatalog.batteries} inverters={provinceCatalog.inverters} powerStations={provinceCatalog.powerStations} offers={provinceCatalog.offers}
+              main={main.choice} omittedKeys={omittedKeys} omittedModelKeys={omittedModelKeys} onSelect={select} />
+          )}
+          {otherLevels.length > 0 && (
+            <section className="rec-kit-section" aria-labelledby="rec-kit-other-title">
+              <header className="rec-kit-section__header">
+                <div><h2 id="rec-kit-other-title">{main ? 'Otros niveles de respaldo' : 'Niveles inferiores disponibles'}</h2></div>
+              </header>
+              <ul className="rec-kit-list">
+                {otherLevels.map(({ tiers, choice }) => (
+                  <li key={kitKey(choice.kit)}>
+                    <KitCard kit={choice.kit} title={titleFor(tiers)} onSelect={() => select(choice)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
 
       {!main && complete && (
@@ -403,10 +438,36 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
       ))}
 
       {complete && (
+        <section className="commercial-kits-section" aria-labelledby="commercial-kits-title">
+          <header>
+            <h2 id="commercial-kits-title">Kits completos de vendedores</h2>
+            <p>Evaluados como paquetes cerrados para {titleFor([preferredTier]).toLocaleLowerCase('es')}. Sólo aparecen los que superan las comprobaciones y no están dominados por otra oferta.</p>
+          </header>
+          {preferredCommercialKits.length > 0 ? (
+            <ul className="commercial-kits-list">
+              {preferredCommercialKits.map(({ offer, kit }) => (
+                <li key={offer.id}>
+                  <CommercialKitCard
+                    offer={offer}
+                    status={kit.status}
+                    tierLabel={titleFor([preferredTier])}
+                    onSelect={() => select({ kit, tier: preferredTier }, offer.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="commercial-kits-section__empty">No hay paquetes de vendedores registrados en esta provincia que superen las comprobaciones de este nivel.</p>
+          )}
+        </section>
+      )}
+
+      {complete && (
         <>
           <p className="kits-screen__catalog-note">
-            Los precios mostrados corresponden sólo a los equipos; no incluyen estructura, cableado,
-            protecciones ni montaje. Confirma existencias y presupuesto con el instalador.
+            En las configuraciones calculadas, los precios corresponden a los equipos y no incluyen estructura,
+            cableado, protecciones ni montaje. En un kit comercial, el importe corresponde al paquete completo;
+            confirma con el vendedor qué accesorios y servicios incluye.
           </p>
           <Button variant="quiet" full icon="phone" onClick={() => navigate('/contacto')}>Consultar al instalador</Button>
         </>
@@ -424,7 +485,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
           </div>
           <Button variant="quiet" full icon="chevron" trailing onClick={() => navigate(
             validQuickProfile
-              ? '/necesidades?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort')
+              ? '/recomendar?perfil=' + (validQuickProfile === 'essential' ? 'comfort' : validQuickProfile === 'comfort' ? 'whole' : 'comfort')
               : '/necesidades',
           )}>
             {validQuickProfile === 'essential' ? 'Cambiar a Más comodidad' : validQuickProfile === 'comfort' ? 'Cambiar a 24 horas sin red' : validQuickProfile === 'whole' ? 'Cambiar a Más comodidad' : 'Cambiar nivel de consumo'}

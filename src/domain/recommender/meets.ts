@@ -1,4 +1,4 @@
-import type { BatterySpec, InverterSpec, PanelSpec, DesignParams } from '../core/types';
+import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec, DesignParams } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 import {
@@ -17,10 +17,12 @@ export interface Kit {
   battery: BatterySpec;
   batteryCount: number;
   inverter: InverterSpec;
+  /** Pareja batería/inversor integrada; no admite piezas externas adicionales. */
+  powerStation?: PowerStationSpec;
 }
 
 const kitKey = (kit: Kit) =>
-  [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|');
+  [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
 
 
 /** Resultado explícito de la prueba de autonomía continua sin red durante 24 h. */
@@ -54,6 +56,7 @@ export function assessBlackout(
     batteryId: kit.battery.id,
     batteryCount: kit.batteryCount,
     inverterId: kit.inverter.id,
+    ...(kit.powerStation ? { powerStationId: kit.powerStation.id } : {}),
     installationType: 'hybrid',
     params,
     origin: 'user',
@@ -112,6 +115,7 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
       batteryId: kit.battery.id,
       batteryCount: kit.batteryCount,
       inverterId: kit.inverter.id,
+      ...(kit.powerStation ? { powerStationId: kit.powerStation.id } : {}),
       installationType: 'hybrid',
       params,
       origin: 'user',

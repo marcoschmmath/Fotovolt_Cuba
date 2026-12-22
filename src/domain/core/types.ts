@@ -105,9 +105,6 @@ export interface PanelSpec {
   tempCoeffVoc: number;
   tempCoeffPmpp: number;
   noct: number;
-  /** Precio opcional. Undefined = no configurado, nunca se inventa. */
-  price?: number;
-  currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
   /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
@@ -148,8 +145,6 @@ export interface InverterSpec {
    */
   gridChargerW?: number;
   acVoltages: Array<110 | 220>;
-  price?: number;
-  currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
   /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
@@ -173,11 +168,33 @@ export interface BatterySpec {
   chargeEff: number;
   dischargeEff: number;
   chemistry: string;
-  price?: number;
-  currency?: 'USD' | 'CUP';
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
   /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */
+  isDemo?: boolean;
+  isReference?: boolean;
+  note?: string;
+}
+
+
+/**
+ * Estación de energía portátil (equipo todo-en-uno).
+ *
+ * La batería y el inversor/MPPT internos se conservan como una pareja cerrada:
+ * el recomendador puede añadir paneles compatibles, pero nunca combinar estos
+ * componentes internos con baterías o inversores externos.
+ */
+export interface PowerStationSpec {
+  id: string;
+  brand: string;
+  model: string;
+  battery: BatterySpec;
+  inverter: InverterSpec;
+  sourceUrl?: string;
+  /** La ficha mezcla datos publicados con parámetros provisionales de integración. */
+  provisionalSpecs?: boolean;
+  /** Descripción exacta de salida AC cuando no coincide con 110/220 V nominales. */
+  acOutputDescription?: string;
   isDemo?: boolean;
   isReference?: boolean;
   note?: string;

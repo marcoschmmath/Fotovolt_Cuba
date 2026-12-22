@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { datasheet, offersFor, SHOWCASE, type ShowcaseItem, type ShowcaseKind } from '../domain/catalog/showcase';
+import { useApp } from '../app/AppContext';
+import { availableProvincesForItem, datasheet, offersFor, SHOWCASE, OFFERS, type Offer, type ShowcaseItem, type ShowcaseKind } from '../domain/catalog/showcase';
+import { provinceName } from '../domain/geography/provinces';
 import { SHOWCASE_FEATURED, SHOWCASE_KITS } from '../domain/catalog/showcaseMerchandising';
 import { Icon } from '../ui/icons';
 import { EquipmentDetail, KitDetail, money } from './showcase/details';
@@ -13,6 +15,8 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
   kitId?: string;
   explain?: boolean;
 }) {
+  const { state } = useApp();
+  const commercialOffers = [...OFFERS, ...state.offers];
   const [kind, setKind] = useState<ShowcaseKind | 'all'>('all');
   const [query, setQuery] = useState('');
 
@@ -20,7 +24,7 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
     const kit = SHOWCASE_KITS.find((entry) => entry.id === kitId);
     const item = SHOWCASE.find((entry) => entry.id === itemId);
     if (kit) return <KitDetail kit={kit} navigate={navigate} />;
-    if (item && kitId === undefined) return <EquipmentDetail key={`${item.id}-${explain}`} item={item} navigate={navigate} explain={explain} />;
+    if (item && kitId === undefined) return <EquipmentDetail key={`${item.id}-${explain}`} item={item} offers={commercialOffers} navigate={navigate} explain={explain} />;
     return <section className="stack showcase-detail">
       <h1>No encontramos {kitId === undefined ? 'el equipo' : 'el kit'}</h1>
       <p>Puede que el enlace haya cambiado. Consulta el catálogo para ver los modelos actuales.</p>
@@ -38,7 +42,7 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
       <header className="showcase__intro">
         <span className="showcase__eyebrow"><Icon name="sun" size={18} /> Catálogo solar</span>
         <h1>Equipa tu casa para el próximo apagón</h1>
-        <p>Compara paneles, inversores y baterías. Descubre qué hace cada equipo y cómo se combina con los demás para dar respaldo a tu vivienda.</p>
+        <p>Compara paneles, inversores, baterías y estaciones de energía. Estas últimas integran batería, inversor y controlador solar en un solo equipo.</p>
       </header>
 
       {SHOWCASE_FEATURED.length > 0 && (
@@ -80,10 +84,12 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
           ))}
         </div>}
         {items.length === 0 ? (
-          <p className="field__hint" role="status">No hay equipos que coincidan. Prueba con otra marca o modelo.</p>
+          <p className="field__hint" role="status">{kind === 'powerStation' && !search
+            ? 'Aún no hay estaciones con ficha técnica verificada publicadas. Añadiremos modelos cuando podamos confirmar sus límites de batería, salida AC y entrada solar.'
+            : 'No hay equipos que coincidan. Prueba con otra marca o modelo.'}</p>
         ) : (
           <ul className="showcase__list">
-            {items.map((item) => <li key={item.id}><EquipmentCard item={item} navigate={navigate} /></li>)}
+            {items.map((item) => <li key={item.id}><EquipmentCard item={item} offers={commercialOffers} navigate={navigate} /></li>)}
           </ul>
         )}
       </section>
@@ -111,9 +117,12 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
   );
 }
 
-function EquipmentCard({ item, navigate }: { item: ShowcaseItem; navigate: (path: string) => void }) {
+function EquipmentCard({ item, offers: commercialOffers, navigate }: { item: ShowcaseItem; offers: readonly Offer[]; navigate: (path: string) => void }) {
   const sheet = datasheet(item);
-  const offer = offersFor(item.id)[0];
+  const offers = offersFor(item.id, [...commercialOffers]);
+  // No se escoge un precio arbitrario si el equipo tiene ofertas de varios vendedores o provincias.
+  const singleOffer = offers.length === 1 ? offers[0] : undefined;
+  const availableIn = availableProvincesForItem(item.id, commercialOffers).map(provinceName);
   return <CatalogLink className="showcase__card" to={equipmentPath(item.id)} navigate={navigate}>
     <EquipmentMedia item={item} />
     <div className="showcase__card-copy">
@@ -121,11 +130,19 @@ function EquipmentCard({ item, navigate }: { item: ShowcaseItem; navigate: (path
       <h3>{item.brand} {item.model}</h3>
       <small>{sheet.rows.slice(0, 2).map((row) => row.value).join(' · ')}</small>
       <div className="showcase__meta">
-        {offer ? <b>{money(offer)}</b> : <small>Sin precio publicado</small>}
+        {offers.length > 1
+          ? <small>{offers.length} ofertas · Ver vendedores y precios</small>
+          : singleOffer?.price !== undefined
+            ? <b>{money(singleOffer)}</b>
+            : <small>{singleOffer ? 'Precio a consultar' : 'Sin precio publicado'}</small>}
+        {singleOffer?.isTestData && <span className="showcase__flag">Disponibilidad de prueba</span>}
         {item.provisionalSpecs
           ? <span className="showcase__flag">Datos provisionales</span>
           : sheet.missing.length > 0 && <span className="showcase__flag">Ficha incompleta</span>}
       </div>
+      {availableIn.length > 0 && (
+        <small className="showcase__availability">Disponible en {availableIn.join(', ')}</small>
+      )}
       <span className="showcase__card-action">Ver equipo <Icon name="chevron" size={16} /></span>
     </div>
   </CatalogLink>;

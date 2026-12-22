@@ -1,13 +1,16 @@
 import { limitName } from '../core/names';
 import { estimatedApplianceVoltage } from '../core/applianceVoltage';
 import { isTierId } from '../household/tiers';
+import { isCubanProvince, type CubanProvince } from '../geography/provinces';
 import type {
   Appliance,
   BatterySpec,
   DesignParams,
   InverterSpec,
   PanelSpec,
+  PowerStationSpec,
 } from '../core/types';
+import type { Offer } from '../catalog/offers';
 import type { GridInput } from '../simulator/grid';
 import {
   DEFAULT_CUBA_RESIDENTIAL_GRID_LIMIT_W,
@@ -20,6 +23,7 @@ import type { HouseholdProfile } from '../household/types';
 import { DEFAULT_COOKING, defaultCookingActivities } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 import { systemParams } from '../system/types';
+import { POWER_STATIONS } from '../catalog/powerStations';
 
 /**
  * Resultado guardado: una FOTO INMUTABLE del hogar y de la instalación en el
@@ -62,6 +66,8 @@ export interface SimulationSnapshot {
 export interface AppState {
   /** Versión del esquema persistido (SCHEMA_VERSION al guardar). */
   version: number;
+  /** Provincia de compra seleccionada: preferencia global, no asociada a un hogar. */
+  province: CubanProvince | null;
   /** Hogares guardados: consumo y hábitos, sin nada de instalación. */
   households: HouseholdProfile[];
   /** Instalaciones propuestas, cada una ligada a un hogar. */
@@ -73,11 +79,14 @@ export interface AppState {
   panels: PanelSpec[];
   batteries: BatterySpec[];
   inverters: InverterSpec[];
+  powerStations: PowerStationSpec[];
+  /** Ofertas comerciales locales, separadas de las fichas técnicas. */
+  offers: Offer[];
 }
 
-const KEY = 'calculadora-solar-cuba:v7';
+const KEY = 'calculadora-solar-cuba:v10';
 /** Versión del esquema. Subir aquí obliga a una migración explícita. */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 10;
 
 /** Únicos pasos de simulación admitidos (M1). */
 export const SUPPORTED_STEPS = [5, 10, 15, 30, 60] as const;
@@ -118,10 +127,6 @@ function sanitizeCatalogItem<
       ? false
       : boolOr(source.isReference, typeof source.id === 'string' && source.id.startsWith('ref-')),
     isDemo: boolOr(source.isDemo, Boolean(defaults.isDemo)),
-    ...(typeof source.price === 'number' && Number.isFinite(source.price)
-      ? { price: Math.max(0, source.price) }
-      : { price: undefined }),
-    currency: source.currency === 'CUP' ? 'CUP' : 'USD',
   } as T;
 }
 
@@ -201,6 +206,111 @@ function sanitizeInverter(value: unknown): InverterSpec {
     mppt: mppt.length ? mppt : d.mppt.map((m) => ({ ...m })),
     acVoltages: acVoltages.length ? acVoltages : [...d.acVoltages],
   };
+}
+
+
+/**
+ * Estación portátil: se descarta si la ficha no declara todos los límites
+ * eléctricos que necesita el recomendador. No se completan huecos con la
+ * plantilla genérica de batería o inversor.
+ */
+function sanitizePowerStation(value: unknown): PowerStationSpec | null {
+  if (!isRecord(value) || !isRecord(value.battery) || !isRecord(value.inverter)) return null;
+  // isRecord comprueba ambos objetos anidados; explicitamos el tipo de
+  // sus propiedades dinámicas para que el saneamiento siga siendo estricto.
+  const station = value as Record<string, unknown>;
+  const battery = station.battery as Record<string, unknown>;
+  const inverter = station.inverter as Record<string, unknown>;
+  const positiveFields = (source: Record<string, unknown>, fields: string[]) =>
+    fields.every((field) => typeof source[field] === 'number' &&
+      Number.isFinite(source[field]) && (source[field] as number) > 0);
+  if (
+    typeof station.id !== 'string' || !station.id.trim() ||
+    typeof station.brand !== 'string' || !station.brand.trim() ||
+    typeof station.model !== 'string' || !station.model.trim() ||
+    typeof battery.chemistry !== 'string' || !battery.chemistry.trim() ||
+    !positiveFields(battery, [
+      'nominalKwh', 'nominalV', 'capacityAh', 'maxChargeW', 'maxDischargeW',
+      'maxDischargeA', 'dod', 'chargeEff', 'dischargeEff',
+    ]) ||
+    (battery.dod as number) > 1 || (battery.chargeEff as number) > 1 || (battery.dischargeEff as number) > 1 ||
+    !positiveFields(inverter, [
+      'ratedW', 'surgeW', 'efficiency', 'maxPvInputW', 'maxPvVoltageV',
+      'batteryVoltageV', 'maxChargeA', 'maxPvChargeA', 'maxDischargeA',
+    ]) ||
+    typeof inverter.surgeSeconds !== 'number' || !Number.isFinite(inverter.surgeSeconds) || (inverter.surgeSeconds as number) < 0 ||
+    (inverter.efficiency as number) > 1 ||
+    !(((inverter.gridChargerW as number | undefined) ?? 0) > 0 ||
+      ((inverter.gridChargerA as number | undefined) ?? 0) > 0) ||
+    !Array.isArray(inverter.mppt) || inverter.mppt.length === 0 ||
+    !inverter.mppt.every((mppt) => isRecord(mppt) &&
+      positiveFields(mppt, ['maxVoltageV', 'minVoltageV', 'maxCurrentA', 'maxPowerW']) &&
+      (mppt.maxVoltageV as number) > (mppt.minVoltageV as number)) ||
+    !Array.isArray(inverter.acVoltages) || inverter.acVoltages.length === 0 ||
+    !inverter.acVoltages.every((voltage) => voltage === 110 || voltage === 220)
+  ) return null;
+
+  const cleanBattery = sanitizeBattery(battery);
+  const cleanInverter = sanitizeInverter(inverter);
+  // El coste se registra en la estación completa, no en sus piezas internas.
+  return {
+    id: station.id,
+    brand: limitName(station.brand),
+    model: limitName(station.model),
+    battery: cleanBattery,
+    inverter: cleanInverter,
+    ...(typeof station.sourceUrl === 'string' ? { sourceUrl: station.sourceUrl } : {}),
+    isReference: station.id.startsWith('ref-'),
+    isDemo: station.isDemo === true,
+    provisionalSpecs: station.provisionalSpecs === true,
+    ...(typeof station.acOutputDescription === 'string' ? { acOutputDescription: limitName(station.acOutputDescription) } : {}),
+    ...(typeof station.note === 'string' ? { note: station.note } : {}),
+  };
+}
+
+
+/** Sanea una oferta comercial sin contaminar el registro técnico del equipo. */
+function sanitizeOffer(value: unknown, knownEquipmentIds: ReadonlySet<string>, index = 0): Offer | null {
+  if (!isRecord(value) || typeof value.equipmentId !== 'string' || !knownEquipmentIds.has(value.equipmentId)) return null;
+  const seller = typeof value.seller === 'string' ? value.seller.trim() : '';
+  if (!seller) return null;
+  const rawPrice = value.price;
+  const price = typeof rawPrice === 'number' && Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : undefined;
+  const provinces = Array.isArray(value.provinces) ? [...new Set(value.provinces.filter(isCubanProvince))] : [];
+  return {
+    id: typeof value.id === 'string' && value.id.trim() ? value.id.slice(0, 180) : `offer-${index}-${uid('id')}`,
+    equipmentId: value.equipmentId,
+    seller: limitName(seller),
+    ...(price !== undefined ? { price } : {}),
+    currency: value.currency === 'CUP' ? 'CUP' : 'USD',
+    ...(typeof value.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.date) ? { date: value.date } : {}),
+    provinces,
+    ...(typeof value.phone === 'string' && value.phone.trim() ? { phone: value.phone.trim().slice(0, 80) } : {}),
+    ...(typeof value.details === 'string' && value.details.trim() ? { details: value.details.slice(0, 1000) } : {}),
+    isTestData: value.isTestData === true,
+  };
+}
+
+/** Migra precios v9 desde fichas técnicas a ofertas sin asumir vendedor ni provincia. */
+function legacyOffersFromCatalog(parsed: Record<string, unknown>): Offer[] {
+  const legacy: Offer[] = [];
+  for (const kind of ['panels', 'batteries', 'inverters', 'powerStations']) {
+    const entries = Array.isArray(parsed[kind]) ? parsed[kind] as unknown[] : [];
+    for (const entry of entries) {
+      if (!isRecord(entry) || typeof entry.id !== 'string' || typeof entry.price !== 'number' ||
+          !Number.isFinite(entry.price) || entry.price <= 0) continue;
+      legacy.push({
+        id: `legacy-price-${kind}-${entry.id}`,
+        equipmentId: entry.id,
+        seller: 'Vendedor por confirmar',
+        price: entry.price,
+        currency: entry.currency === 'CUP' ? 'CUP' : 'USD',
+        provinces: [],
+        details: 'Precio migrado desde la ficha anterior; no se conoce la fecha de la cotización. Confirma vendedor, vigencia y provincia.',
+      });
+    }
+  }
+  return legacy;
 }
 
 /** Modelo nuevo de utilización. Se valida campo a campo y nunca modifica datos antiguos. */
@@ -319,6 +429,9 @@ function migrate(state: Record<string, unknown>): Record<string, unknown> {
     version = 7;
   }
   if (version >= 3 && version < 7) version = 7;
+  if (version === 7) version = 8;
+  if (version === 8) version = 9;
+  if (version === 9) version = 10;
   return { ...state, version };
 }
 
@@ -455,6 +568,7 @@ function sanitizeSystem(value: unknown, households: HouseholdProfile[], catalogs
   panels: PanelSpec[];
   batteries: BatterySpec[];
   inverters: InverterSpec[];
+  powerStations: PowerStationSpec[];
 }, index = 0): SystemConfiguration | null {
   if (!isRecord(value)) return null;
   const householdId = strOr(value.householdProfileId, households[0]?.id ?? '');
@@ -462,15 +576,20 @@ function sanitizeSystem(value: unknown, households: HouseholdProfile[], catalogs
   const pick = <T extends { id: string }>(list: T[], value: unknown, fallback: T): T =>
     list.find((item) => item.id === value) ?? fallback;
   const params = isRecord(value.params) ? sanitizeParams(value.params) : systemParams();
+  const powerStation = catalogs.powerStations.find((item) => item.id === value.powerStationId) ?? null;
   return {
     id: strOr(value.id, uid('inst')),
     householdProfileId: householdId,
     name: limitName(strOr(value.name, index === 0 ? 'Instalación principal' : `Instalación ${index + 1}`)),
     panelId: pick(catalogs.panels, value.panelId, catalogs.panels[0]).id,
     panelCount: Math.round(numIn(value.panelCount, 0, 0, 200)),
-    batteryId: pick(catalogs.batteries, value.batteryId, catalogs.batteries[0]).id,
-    batteryCount: Math.round(numIn(value.batteryCount, 1, 0, 100)),
-    inverterId: pick(catalogs.inverters, value.inverterId, catalogs.inverters[0]).id,
+    batteryId: powerStation?.battery.id ?? pick(catalogs.batteries, value.batteryId, catalogs.batteries[0]).id,
+    batteryCount: powerStation ? 1 : Math.round(numIn(value.batteryCount, 1, 0, 100)),
+    inverterId: powerStation?.inverter.id ?? pick(catalogs.inverters, value.inverterId, catalogs.inverters[0]).id,
+    ...(powerStation ? { powerStationId: powerStation.id } : {}),
+    ...(typeof value.commercialKitOfferId === 'string' && value.commercialKitOfferId.trim()
+      ? { commercialKitOfferId: value.commercialKitOfferId.slice(0, 128) }
+      : {}),
     installationType: value.installationType === 'offgrid' ? 'offgrid' : 'hybrid',
     params,
     origin: value.origin === 'offer' ? 'offer' : 'user',
@@ -526,13 +645,18 @@ export const DEFAULT_GRID_INPUT: GridInput = {
   voltage: 'both',
 };
 
-function baseCatalogs(): { panels: PanelSpec[]; batteries: BatterySpec[]; inverters: InverterSpec[] } {
+function baseCatalogs(): { panels: PanelSpec[]; batteries: BatterySpec[]; inverters: InverterSpec[]; powerStations: PowerStationSpec[] } {
   return {
     panels: [...REFERENCE_PANELS].map((p) => ({ ...p })),
     batteries: [...REFERENCE_BATTERIES].map((b) => ({ ...b })),
     inverters: [...REFERENCE_INVERTERS].map((i) => ({
       ...i,
       mppt: i.mppt.map((m) => ({ ...m })),
+    })),
+    powerStations: POWER_STATIONS.map((station) => ({
+      ...station,
+      battery: { ...station.battery },
+      inverter: { ...station.inverter, mppt: station.inverter.mppt.map((mppt) => ({ ...mppt })) },
     })),
   };
 }
@@ -541,11 +665,13 @@ export function createInitialState(): AppState {
   const catalogs = baseCatalogs();
   return {
     version: SCHEMA_VERSION,
+    province: null,
     households: [],
     installations: [],
     simulations: [],
     activeHouseholdId: '',
     activeInstallationId: null,
+    offers: [],
     ...catalogs,
   };
 }
@@ -573,6 +699,9 @@ export function loadState(): AppState {
     // v3 y anteriores para conservar viviendas, instalaciones y simulaciones.
     const raw =
       localStorage.getItem(KEY) ??
+      localStorage.getItem('calculadora-solar-cuba:v9') ??
+      localStorage.getItem('calculadora-solar-cuba:v8') ??
+      localStorage.getItem('calculadora-solar-cuba:v7') ??
       localStorage.getItem('calculadora-solar-cuba:v6') ??
       localStorage.getItem('calculadora-solar-cuba:v5') ??
       localStorage.getItem('calculadora-solar-cuba:v4') ??
@@ -589,12 +718,12 @@ export function loadState(): AppState {
   // Catálogo: los elementos guardados se sanean uno a uno y se completan con
   // las plantillas que falten (por id). Un panel con potencia inválida se
   // corrige, no se propaga como «miles de paneles».
-  const mergeSanitized = <T extends { id: string }>(stored: unknown, sanitize: (v: unknown) => T, defaults: T[]): T[] => {
+  const mergeSanitized = <T extends { id: string }>(stored: unknown, sanitize: (v: unknown) => T | null, defaults: T[]): T[] => {
     const own: T[] = [];
     const seen = new Set<string>();
     for (const raw of Array.isArray(stored) ? (stored as unknown[]) : []) {
       const item = sanitize(raw);
-      if (seen.has(item.id)) continue;
+      if (!item || seen.has(item.id)) continue;
       seen.add(item.id);
       own.push(item);
     }
@@ -604,6 +733,17 @@ export function loadState(): AppState {
   const panels = mergeSanitized<PanelSpec>(parsed.panels, sanitizePanel, catalogs.panels);
   const batteries = mergeSanitized<BatterySpec>(parsed.batteries, sanitizeBattery, catalogs.batteries);
   const inverters = mergeSanitized<InverterSpec>(parsed.inverters, sanitizeInverter, catalogs.inverters);
+  const powerStations = mergeSanitized<PowerStationSpec>(parsed.powerStations, sanitizePowerStation, catalogs.powerStations);
+  const knownEquipmentIds = new Set([
+    ...panels.map(({ id }) => id),
+    ...batteries.map(({ id }) => id),
+    ...inverters.map(({ id }) => id),
+    ...powerStations.map(({ id }) => id),
+  ]);
+  const rawOffers = Array.isArray(parsed.offers) ? parsed.offers : legacyOffersFromCatalog(parsed);
+  const offers = rawOffers
+    .map((entry, index) => sanitizeOffer(entry, knownEquipmentIds, index))
+    .filter((entry): entry is Offer => entry !== null);
 
   const storedVersion = typeof parsed.version === 'number' ? parsed.version : 1;
 
@@ -670,7 +810,7 @@ export function loadState(): AppState {
           createdAt: new Date().toISOString(),
         },
         households,
-        { panels, batteries, inverters },
+        { panels, batteries, inverters, powerStations },
         0,
       ) as SystemConfiguration,
     );
@@ -678,7 +818,7 @@ export function loadState(): AppState {
     const rawSystems = Array.isArray(parsed.installations) ? (parsed.installations as unknown[]) : [];
     const seen = new Set<string>();
     rawSystems.forEach((raw, index) => {
-      const system = sanitizeSystem(raw, households, { panels, batteries, inverters }, index);
+      const system = sanitizeSystem(raw, households, { panels, batteries, inverters, powerStations }, index);
       if (system && !seen.has(system.id)) {
         seen.add(system.id);
         installations.push(system);
@@ -705,6 +845,7 @@ export function loadState(): AppState {
 
   return {
     ...base,
+    province: isCubanProvince(parsed.province) ? parsed.province : null,
     households,
     installations,
     simulations,
@@ -713,6 +854,8 @@ export function loadState(): AppState {
     panels,
     batteries,
     inverters,
+    powerStations,
+    offers,
     version: SCHEMA_VERSION,
   };
 }
@@ -729,6 +872,9 @@ export function saveState(state: AppState): boolean {
       'calculadora-solar-cuba:v4',
       'calculadora-solar-cuba:v5',
       'calculadora-solar-cuba:v6',
+      'calculadora-solar-cuba:v7',
+      'calculadora-solar-cuba:v8',
+      'calculadora-solar-cuba:v9',
     ]) {
       try {
         localStorage.removeItem(legacyKey);
@@ -747,7 +893,7 @@ export function clearState(): void {
   try {
     // La clave cambia de versión: se limpian también las antiguas para no
     // dejar datos obsoletos que puedan confundir.
-    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4', 'calculadora-solar-cuba:v5', 'calculadora-solar-cuba:v6']) {
+    for (const key of ['calculadora-solar-cuba:v1', 'calculadora-solar-cuba:v2', 'calculadora-solar-cuba:v3', 'calculadora-solar-cuba:v4', 'calculadora-solar-cuba:v5', 'calculadora-solar-cuba:v6', 'calculadora-solar-cuba:v7', 'calculadora-solar-cuba:v8']) {
       try {
         localStorage.removeItem(key);
       } catch {

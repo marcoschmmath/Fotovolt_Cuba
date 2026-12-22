@@ -25,6 +25,8 @@ import { COOKING_WINDOW_EXTENDED, evaluateSystem, GRID_ASSIST_UNVERIFIED, POWER_
 export interface OfferEquipmentForm {
   /** Identidad y procedencia de la ficha elegida; opcionales para borradores antiguos. */
   panelBrand?: string;
+  /** ID de una estación existente; en ese caso batería e inversor se consideran integrados. */
+  powerStationId?: string;
   panelModel?: string;
   panelIsDemo?: boolean;
   panelNote?: string;
@@ -184,8 +186,9 @@ export function offerToSystem(form: OfferEquipmentForm, householdProfileId: stri
     panelId: 'oferta-panel',
     panelCount: Math.max(0, Math.round(form.panelCount)),
     batteryId: 'oferta-bateria',
-    batteryCount: Math.max(0, Math.round(form.batteryCount)),
+    batteryCount: form.powerStationId ? 1 : Math.max(0, Math.round(form.batteryCount)),
     inverterId: 'oferta-inversor',
+    ...(form.powerStationId ? { powerStationId: form.powerStationId } : {}),
     installationType: 'hybrid',
     params,
     origin: 'offer',

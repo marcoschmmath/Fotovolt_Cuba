@@ -1,148 +1,95 @@
 # Flujo de datos de Fotovolt Cuba
 
-> **Estado de este documento:** flujo lógico reconstruido a partir del contexto funcional disponible. Los nombres de funciones, tipos, archivos, orden exacto de cálculo y mecanismo de persistencia deben verificarse en el repositorio antes de usarlos como descripción de implementación.
+> Flujo contrastado con la implementación del PR #11 a 22-12-2026. Los diagramas resumen dependencias actuales; no sustituyen el seguimiento del código cuando cambie la rama.
 
-## 1. Recorrido principal
+## 1. Flujo de recomendación
 
-```mermaid
+~~~mermaid
 flowchart TD
-    A[Usuario configura su vivienda] --> B[Perfil de aparatos y hábitos]
-    B --> C[Modelo de consumo y demanda temporal]
-    D[Usuario configura el sistema] --> E[Paneles, almacenamiento e inversor]
-    C --> F[Simulación energética]
-    E --> F
-    G[Disponibilidad de red y escenarios de apagón] --> F
-    F --> H[Resultados: autonomía, energía y restricciones]
-    H --> I[Motor de recomendaciones]
-    B --> I
-    E --> I
-    I --> J[Configuraciones de equipos recomendadas]
-    J --> K[Interfaz: resumen y recomendación]
-    K --> L[Catálogo / consulta comercial / solicitud de instalación]
-```
+  A[Usuario elige provincia] --> B[AppState.province]
+  C[Perfil rápido o vivienda guardada] --> D[NeedsWizard / Recommendations]
+  B --> E[Combinar OFFERS + AppState.offers]
+  E --> F[Filtrar ofertas por provincia]
+  F --> G[Seleccionar fichas técnicas por equipmentId]
+  D --> H[RecommendationWorkerRequest]
+  G --> H
+  H --> I[Generar combinaciones modulares y estaciones]
+  I --> J[Compatibilidad eléctrica y strings/MPPT]
+  J --> K[Suelo energético FV y límites de batería]
+  K --> L[24 escenarios de red]
+  L --> M{Nivel blackout?}
+  M -- sí --> N[Simulación adicional de 24 h sin red]
+  M -- no --> O[Continuar]
+  N --> P[Frontera Pareto por arquitectura]
+  O --> P
+  P --> Q[kitPrices por moneda]
+  Q --> R[KitCard y otras alternativas]
+  R --> S[Guardar instalación seleccionada]
+  S --> T[Comprobar y resultado]
+~~~
 
-Este diagrama expresa dependencias funcionales, no el orden de ejecución literal ni una arquitectura confirmada de servicios.
+La UI no calcula compatibilidades ni simula candidatos. Envía hogar, catálogo técnico provincial, ofertas provinciales, parámetros y niveles al worker. Si el worker no está disponible, `Recommendations.tsx` ejecuta el flujo alternativo por pasos.
 
-## 2. Entrada: perfil de vivienda
+## 2. Vivienda y niveles de cargas
 
-El usuario registra aparatos y hábitos. La información que puede influir en el modelo incluye, según las funcionalidades descritas del proyecto:
+Los perfiles se definen en `domain/household`. `householdForTier()` construye la vista de cargas para cada nivel sin modificar la vivienda guardada:
 
-- Cantidad de unidades de cada aparato.
-- Potencia o consumo de referencia.
-- Duración y frecuencia de uso.
-- Horarios o intervalos de operación.
-- Eventos de uso por día.
-- Ciclos semanales o días de uso.
-- Ciclos de trabajo para equipos como refrigeradores o acondicionadores de aire.
-- Escenarios de cocina y la posibilidad de desplazar ciertas cargas o utilizar combustibles alternativos, cuando estén disponibles.
+- `essential`: críticas y las marcadas como esenciales por la noche; las comidas sólo se reducen si existe combustible alternativo y la política de cocina permite sustituirlas.
+- `normal`: excluye cargas discrecionales.
+- `blackout`: conserva todas las cargas y actividades.
 
-La UI debe conservar la distinción entre valores sugeridos, valores editados por el usuario y datos realmente medidos.
+El nivel no determina por sí mismo una potencia mínima de inversor ni una autonomía de 24 h, excepto el requisito adicional del nivel `blackout`.
 
-## 3. Construcción de consumo y demanda
+## 3. Fichas técnicas, ofertas y provincia
 
-La información de cada aparato se interpreta según su semántica. A nivel conceptual:
+El flujo comercial tiene tres fuentes distintas:
 
-1. Se determina cuándo funciona y durante cuánto tiempo.
-2. Se estima la energía asociada a los eventos, ciclos o intervalos.
-3. Se agregan las cargas para construir un perfil temporal de la vivienda.
-4. Se calcula o comprueba la demanda coincidente para evaluar la potencia que podría exigirse simultáneamente.
+1. **Fichas técnicas:** modelos eléctricos en `PanelSpec`, `BatterySpec`, `InverterSpec` y `PowerStationSpec`. No contienen precio ni vendedor.
+2. **Ofertas publicadas:** `OFFERS` desde `src/domain/catalog/offers.ts`.
+3. **Ofertas locales:** `AppState.offers`, registradas desde Mis equipos y persistidas en el dispositivo.
 
-No debe confundirse:
+En cada búsqueda se combinan las ofertas publicadas y locales, se filtran las que incluyen `state.province`, y con sus `equipmentId` se seleccionan las fichas correspondientes. Si no hay provincia, la pantalla solicita elegirla y no inicia el recomendador.
 
-- **Potencia:** ritmo instantáneo de consumo, expresado en W o kW.
-- **Energía:** consumo acumulado durante un período, expresado en Wh o kWh.
-- **Demanda pico:** potencia coincidente en un intervalo o instante modelado.
-- **Energía diaria:** integral/suma del consumo durante el día considerado.
+Una oferta puede no tener precio o quedar «a consultar». La fecha puede faltar. Las ofertas antiguas de v9 migran con fecha desconocida, vendedor por confirmar y provincias vacías.
 
-Un total diario en kWh no permite deducir por sí solo la potencia pico. Tampoco debe sustituirse un ciclo o evento real por una carga continua equivalente sin demostrar que la transformación conserva las propiedades relevantes.
+## 4. Generación y comprobación de kits
 
-## 4. Entrada: configuración del sistema
+`candidateGeneration.ts` crea dos topologías sin mezclar sus piezas:
 
-El usuario introduce o selecciona una configuración que puede incluir:
+- Kit modular: una ficha de panel, batería suelta e inversor suelto.
+- Estación: una ficha de panel más la pareja inseparable de batería/inversor de una `PowerStationSpec`.
 
-- Cantidad y potencia nominal de paneles.
-- Capacidad de almacenamiento.
-- Cantidad y potencia de inversores.
-- Parámetros de compatibilidad que el catálogo o el formulario conozcan.
-- Componentes integrados, como estaciones de energía portátiles, si la aplicación las soporta.
+Antes de simular se comprueban límites del inversor, batería/BMS, tensiones, MPPT, strings, potencia FV y dimensionamiento energético. La búsqueda modular explora hasta 5 módulos de batería y 30 paneles por combinación. La cota de una jornada del banco modular es una regla comercial estándar; no se aplica a estaciones integradas.
 
-La configuración debe conservar los parámetros de fabricante disponibles. No deben inventarse límites de entrada, capacidad utilizable, eficiencia o potencia pico.
+El comprobador usa el mismo evaluador temporal que el resto de la aplicación. Todos los niveles deben superar los 24 horarios de retorno de red. `blackout` añade el escenario continuo de 24 h sin red. Cada escenario debe cubrir las cargas y comidas; el retorno de red debe recuperar el SOC inicial.
 
-## 5. Simulación
+## 5. Coste por oferta
 
-El simulador combina al menos tres grupos de información:
+`kitPrices()` recibe un kit y las ofertas ya filtradas por provincia. Para cada moneda:
 
-1. Perfil temporal de demanda del hogar.
-2. Configuración y límites del sistema solar/almacenamiento.
-3. Disponibilidad de red o escenario de apagón.
+1. Enumera los SKUs necesarios y cantidades.
+2. Para cada SKU elige la oferta positiva más barata en esa moneda; si hay empate de importe, prioriza la fecha más reciente conocida.
+3. Exige que todos los componentes tengan precio en esa moneda.
+4. Calcula el total y conserva vendedor, precio unitario, cantidad y fecha por componente.
 
-Produce los resultados que utiliza la interfaz para describir el comportamiento del sistema. Entre los conceptos funcionales relevantes están el estado de carga, la autonomía, la energía suministrada, los déficits y la capacidad de atender las cargas. La implementación puede utilizar magnitudes distintas o adicionales; debe verificarse en el código.
+Un kit puede combinar vendedores diferentes. La estación se trata como una unidad más los paneles; no se suman sus piezas internas. No se convierte CUP a USD ni USD a CUP.
 
-### Escenarios de red
+Si hay un único total completo en una moneda, se puede utilizar como dimensión de coste Pareto. Si hay ambos totales, se muestran, pero el coste no se usa para comparar entre kits. Los paquetes `CommercialKit` tienen su propio precio total y se comprueban como oferta cerrada, sin recomponer sus piezas.
 
-El proyecto contempla el caso cubano de suministro intermitente y apagones. Se ha planteado utilizar ventanas representativas de disponibilidad de red de unas tres horas y un escenario extremo sin red durante el período completo, en vez de pedir al usuario que conozca exactamente los horarios futuros de los apagones.
+La fecha no tiene política de caducidad automática: actualmente sólo desempata ofertas con igual precio. Se debe recordar que el vendedor confirme vigencia y disponibilidad.
 
-**Importante:** esa descripción recoge una dirección funcional discutida, no confirma que la versión actual ya implemente exactamente esos escenarios. Verificar el generador de escenarios y sus pruebas.
+## 6. Vitrina y biblioteca de equipos
 
-### Orden de cálculo
+`Showcase.tsx` combina fichas de vitrina con `OFFERS` y `AppState.offers`. Una tarjeta que tiene más de una oferta muestra el número de ofertas y abre el detalle para comparar vendedor, provincia y precio; no selecciona un precio único arbitrario.
 
-El orden de actualización temporal, las eficiencias, la prioridad de suministro de cargas, la carga desde la red, la carga desde PV y las reglas de corte o reserva son detalles críticos. Este documento no los presupone. Un agente debe localizar su implementación y documentarla antes de cambiar la simulación.
+`Catalog.tsx` gestiona los equipos locales y una sección aparte de «Precios y vendedores». Registrar o eliminar una oferta no modifica la ficha técnica. Eliminar un equipo local elimina también las ofertas locales asociadas a su `equipmentId`.
 
-## 6. Recomendación de equipos
+## 7. Selección, persistencia y comprobación
 
-La recomendación debe partir del perfil del hogar y de los objetivos/escenarios evaluados. También puede tener que considerar el sistema que el usuario ya posee.
+Cuando el usuario elige un kit, `Recommendations.tsx` guarda una instalación ligada a la vivienda y conserva el nivel de recomendación. Para un paquete comercial cerrado guarda también `commercialKitOfferId`. A continuación navega a `/comprobar` y a `/resultado-kit`.
 
-El flujo lógico es:
+La persistencia reside en `domain/persistence/storage.ts` y utiliza `calculadora-solar-cuba:v10`. Las fichas personalizadas y ofertas locales persisten en el navegador/APK, pero no se sincronizan entre dispositivos. La migración v9 → v10 preserva los precios antiguos como ofertas pendientes de completar.
 
-1. Obtener las necesidades energéticas y de potencia calculadas.
-2. Consultar los componentes/candidatos disponibles en la fuente de datos existente.
-3. Descartar combinaciones incompatibles o que incumplan los límites aplicables.
-4. Evaluar los candidatos mediante los criterios del motor actual.
-5. Ordenar y presentar las alternativas según el criterio vigente.
-6. Mostrar al usuario qué configuración se recomienda y qué datos sustentan esa elección.
+## 8. Contacto y compartir
 
-No asumir que «más barato» es siempre el criterio principal. En conversaciones de diseño se indicó preferencia por dimensionar primero por capacidad suficiente/menor capacidad adecuada, no ordenar automáticamente por precio. La regla exacta actualmente implementada debe verificarse en las pruebas del recomendador.
-
-La UI no debe repetir la búsqueda de candidatos ni aplicar filtros técnicos distintos por su cuenta.
-
-## 7. Catálogo y conversión comercial
-
-La recomendación técnica y el catálogo comercial se relacionan, pero tienen propósitos diferentes:
-
-- El recomendador determina qué configuración satisface las condiciones del modelo.
-- El catálogo describe productos comerciales y sus especificaciones conocidas.
-- La disponibilidad y el precio solo se muestran cuando están confirmados.
-- La consulta comercial permite al usuario preguntar por un producto o solicitar una oferta.
-- La solicitud de instalación puede reutilizar un resumen de vivienda/sistema/resultado para evitar que el usuario tenga que introducir de nuevo la misma información.
-
-El traspaso de información de simulación a contacto debe reutilizar el estado existente; no crear un segundo perfil que pueda quedar desactualizado.
-
-## 8. Flujo de navegación previsto
-
-```mermaid
-flowchart LR
-    A[Inicio: simulación] --> B[Tu casa]
-    B --> C[Tu sistema solar]
-    C --> D[Resultado]
-    D --> E[Recomendación]
-    E --> F[Equipos y servicios]
-    F --> G[Catálogo]
-    F --> H[Aprende]
-    F --> I[Contacto / instalación]
-    E --> I
-```
-
-La aplicación debe conservar el estado al moverse entre estas áreas. Los destinos reales y el mecanismo que mantiene ese estado deben obtenerse de las rutas y la persistencia de la implementación.
-
-## 9. Trazas que faltan por completar con el código
-
-| Flujo que debe trazarse | Qué debe documentarse | Evidencia requerida |
-|---|---|---|
-| Alta/edición de aparato | Formulario → modelo → persistencia → perfil de carga | Código y pruebas |
-| Edición de horarios/eventos | Entrada → normalización temporal → energía | Código y pruebas de dominio |
-| Cálculo de demanda pico | Perfil temporal → coincidencia → límites de potencia | Código y casos límite |
-| Configuración del sistema | Formulario/catálogo → validación → modelo | Código y pruebas |
-| Simulación de apagón | Escenario → pasos temporales → resultados | Código y pruebas de regresión |
-| Recomendación | Perfil → candidatos → filtros → ranking | Código y pruebas del recomendador |
-| Guardado/carga | Estado de UI → serialización → almacenamiento → migración | Código y pruebas de persistencia |
-| Solicitud de instalación | Datos de contacto + resumen opcional de simulación | Código y pruebas de integración |
+El contacto puede reutilizar la vivienda, la instalación y el resultado seleccionados. El compartir simulación es un flujo con consentimiento distinto al catálogo: genera un enlace temporal mediante Pages Functions/KV, con caducidad de 24 horas. No confundir las ofertas locales con datos compartidos automáticamente.

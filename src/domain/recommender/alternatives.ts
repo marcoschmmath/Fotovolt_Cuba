@@ -4,7 +4,7 @@ import type { DesignParams } from '../core/types';
 import { householdForTier } from '../household/tiers';
 import type { HouseholdProfile } from '../household/types';
 import { kitKey, kitModelKey } from './groups';
-import { kitPrice } from './kitPrice';
+import { kitPrices } from './kitPrice';
 import { assessBlackout, createRequirement, type Kit } from './meets';
 import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, type CatalogInput, type Recommendation, type RecommendedKit } from './recommend';
 
@@ -67,12 +67,14 @@ export function* alternativeSearch(
     const technical = checkInverterCompatibility({ ...kit, ...demand, ...voltage, params });
     if (technical.status === 'incompatible') continue;
     const status = technical.status === 'verified' && powerStatus === 'verified' ? 'verified' : 'partial';
+    const prices = kitPrices(kit, catalog.offers ?? []);
     chosenModels.add(modelKey);
     alternatives.push({ tier, kit: {
       ...kit,
       status,
       equivalentBatteries: [],
-      price: kitPrice(kit),
+      prices,
+      price: prices.length === 1 ? { amount: prices[0].amount, currency: prices[0].currency } : undefined,
       batteryBalance: balance,
       blackoutAssessment: assessBlackout(profile, params, kit),
     } });

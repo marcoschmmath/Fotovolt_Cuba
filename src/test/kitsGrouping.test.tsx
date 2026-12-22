@@ -5,15 +5,45 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { clearRecommendationCache } from '../screens/Recommendations';
 import { AppProvider } from '../app/AppContext';
+import { KitCard } from '../screens/recommendations/KitCard';
+import { CommercialKitCard } from '../screens/recommendations/CommercialKitCard';
+import { COMMERCIAL_KITS } from '../domain/catalog/commercialKits';
+import { POWER_STATIONS } from '../domain/catalog/powerStations';
+import type { RecommendedKit } from '../domain/recommender/recommend';
 import { createInitialState, type AppState } from '../domain/persistence/storage';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../domain/household/types';
 import { appliance } from './fixtures';
 
 /** Pantalla «Kits recomendados»: una tarjeta por kit distinto, nunca el mismo kit repetido. */
 
-const mock = vi.hoisted(() => ({ sameKit: false, normalUnavailable: false }));
+const mock = vi.hoisted(() => ({ sameKit: false, normalUnavailable: false, commercialOffer: false }));
+vi.mock('../domain/catalog/showcase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../domain/catalog/showcase')>();
+  const [verified, demo, stations] = await Promise.all([
+    import('../domain/catalog/verifiedEquipment'),
+    import('../domain/catalog/demoEquipment'),
+    import('../domain/catalog/powerStations'),
+  ]);
+  // Las pruebas del recomendador simulan disponibilidad provincial del catálogo
+  // técnico; no agregan ofertas inventadas al escaparate de producción.
+  const availableIds = [
+    ...verified.VERIFIED_PANELS,
+    ...verified.VERIFIED_BATTERIES,
+    ...verified.VERIFIED_INVERTERS,
+    ...demo.DEMO_PANELS,
+    ...demo.DEMO_BATTERIES,
+    ...demo.DEMO_INVERTERS,
+    ...stations.POWER_STATIONS,
+  ].map(({ id }) => id);
+  return {
+    ...actual,
+    equipmentIdsWithOffersInProvince: () => new Set(availableIds),
+  };
+});
+
 vi.mock('../domain/recommender/recommend', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../domain/recommender/recommend')>();
+  const commercialCatalog = await import('../domain/catalog/commercialKits');
   return {
     ...actual,
     // Con `sameKit`, todos los niveles devuelven el kit del primero (catálogo sin margen para crecer).
@@ -30,9 +60,19 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
           const result = mock.sameKit
             ? { ...single!, tier, compatibleKits: single!.kit ? [single!.kit] : [] }
             : actual.recommend(household, catalog, params, tier);
-          return mock.normalUnavailable && tier === 'normal'
-            ? { ...result, kit: null, compatibleKits: [], reason: 'No existe un kit compatible con esta cobertura en el catálogo.' }
+          const withCommercialOffer = mock.commercialOffer && tier === 'essential' && result.kit
+            ? {
+                ...result,
+                commercialKits: [{
+                  offer: { ...commercialCatalog.COMMERCIAL_KITS[0], provinces: ['camaguey' as const] },
+                  kit: { ...result.kit, status: 'partial' as const },
+                  tier,
+                }],
+              }
             : result;
+          return mock.normalUnavailable && tier === 'normal'
+            ? { ...withCommercialOffer, kit: null, compatibleKits: [], reason: 'No existe un kit compatible con esta cobertura en el catálogo.' }
+            : withCommercialOffer;
         },
       };
     },
@@ -44,7 +84,7 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const KEY = 'calculadora-solar-cuba:v7';
+const KEY = 'calculadora-solar-cuba:v10';
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -58,7 +98,7 @@ const home: HouseholdProfile = {
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
-const withHome = (): AppState => ({ ...createInitialState(), households: [home], activeHouseholdId: 'h1' });
+const withHome = (): AppState => ({ ...createInitialState(), province: 'camaguey', households: [home], activeHouseholdId: 'h1' });
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,6 +107,7 @@ beforeEach(() => {
   clearRecommendationCache();
   mock.sameKit = false;
   mock.normalUnavailable = false;
+  mock.commercialOffer = false;
   window.localStorage.clear();
   window.location.hash = '#/';
   window.scrollTo = () => {};
@@ -96,7 +137,7 @@ async function waitFor(predicate: () => boolean, timeout = 20_000) {
   }
   throw new Error('La recomendación no terminó dentro del tiempo esperado.');
 }
-const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string; requireBlackout?: boolean }> };
+const stored = () => JSON.parse(window.localStorage.getItem(KEY)!) as { installations: Array<{ id: string; recommendationTier?: string; requireBlackout?: boolean; commercialKitOfferId?: string }> };
 const titles = () => [...host.querySelectorAll('.rec-kit h2, .rec-kit h3')]
   .map((heading) => heading.textContent).filter((text) => !text?.startsWith('Alternativa '));
 
@@ -106,7 +147,7 @@ describe('tarjetas de kits recomendados', () => {
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     expect(titles().length).toBeGreaterThanOrEqual(1);
-    expect(titles().every((title) => title.startsWith('Kit '))).toBe(true);
+    expect(titles().every((title) => title.startsWith('Kit ') || title.startsWith('Estación de energía '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
     expect(statuses.some((status) => status?.includes('24 horas sin red'))).toBe(true);
     const feature = host.querySelector('.rec-kit--featured')!;
@@ -333,13 +374,145 @@ describe('tarjetas de kits recomendados', () => {
     expect(window.location.hash).toBe(`#/comprobar?id=${installationId}`);
   }, 45_000);
 
+  it('muestra las recomendaciones adicionales seguidas, sin un acordeón exterior', async () => {
+    await start(withHome(), '#/recomendar?perfil=essential');
+    await waitFor(() => host.querySelectorAll('.rec-kit').length >= 3, 45_000);
+
+    const cards = [...host.querySelectorAll<HTMLElement>('.rec-kit')];
+    const keys = cards.map((card) => card.dataset.kitKey);
+    expect(new Set(keys).size).toBeGreaterThanOrEqual(3);
+    expect(host.querySelector('.rec-kit-more')).toBeNull();
+    expect(host.textContent).not.toContain('Otras recomendaciones');
+    expect(host.textContent).toContain('Otros modelos');
+  }, 45_000);
+
+  it('al cambiar a Más comodidad abre directamente sus recomendaciones', async () => {
+    await start(withHome(), '#/recomendar?perfil=essential');
+    await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
+
+    const change = [...host.querySelectorAll<HTMLButtonElement>('.rec-change-level button')]
+      .find((button) => button.textContent?.includes('Cambiar a Más comodidad'));
+    expect(change).toBeDefined();
+    act(() => change!.click());
+
+    expect(window.location.hash).toBe('#/recomendar?perfil=comfort');
+    await waitFor(() =>
+      host.querySelector('.rec-kit--featured .rec-kit__subtitle')?.textContent?.includes('Más comodidad') ?? false,
+      45_000,
+    );
+    expect(host.querySelector('.needs-page')).toBeNull();
+  }, 45_000);
+
+  it('presenta una estación con título e icono propios, sin fingir que son piezas sueltas', async () => {
+    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
+    const initial = createInitialState();
+    const kit: RecommendedKit = {
+      panel: initial.panels[0],
+      panelCount: 2,
+      battery: station.battery,
+      batteryCount: 1,
+      inverter: station.inverter,
+      powerStation: station,
+      status: 'partial',
+      equivalentBatteries: [],
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(KitCard, { kit, title: 'Lo esencial', onSelect: () => {} }));
+    });
+
+    const card = host.querySelector<HTMLElement>('.rec-kit--power-station')!;
+    expect(card.dataset.kitType).toBe('power-station');
+    expect(card.querySelector('h3')?.textContent).toContain('Estación de energía EcoFlow');
+    expect(card.querySelector('[data-icon="power-station"]')).not.toBeNull();
+    expect(card.querySelector('[data-icon="solar-panel"]')).not.toBeNull();
+    expect(card.querySelector('[data-icon="battery"]')).toBeNull();
+    expect(card.querySelector('[data-icon="inverter"]')).toBeNull();
+    expect(card.textContent).toContain('Capacidad integrada');
+  });
+
+  it('permite seleccionar un paquete comercial completo y conserva su identidad al comprobarlo', async () => {
+    mock.commercialOffer = true;
+    await start(withHome(), '#/recomendar?perfil=essential');
+    await waitFor(() => host.querySelector('.commercial-kit-card button') !== null);
+
+    const card = host.querySelector<HTMLElement>('.commercial-kit-card')!;
+    expect(card.textContent).toContain('Paquete cerrado');
+    expect(card.textContent).toContain('Precio total del paquete');
+    act(() => card.querySelector<HTMLButtonElement>('button')!.click());
+    await wait(450);
+
+    expect(window.location.hash).toMatch(/^#\/comprobar\?id=/);
+    expect(stored().installations.some((item) => item.commercialKitOfferId === COMMERCIAL_KITS[0].id)).toBe(true);
+    expect(host.textContent).toContain('PAQUETE CERRADO DEL VENDEDOR');
+    expect(host.textContent).toContain(COMMERCIAL_KITS[0].name);
+  }, 45_000);
+
+  it('la tarjeta de un kit comercial ejecuta la acción de comprobar el paquete', async () => {
+    const offer = {
+      ...COMMERCIAL_KITS[0],
+      price: { amount: 1450, currency: 'USD' as const },
+      provinces: ['la-habana' as const],
+    };
+    let selected = false;
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(CommercialKitCard, {
+        offer,
+        status: 'verified',
+        tierLabel: 'Lo esencial',
+        onSelect: () => { selected = true; },
+      }));
+    });
+    expect(host.textContent).toContain('Precio total del paquete');
+    expect(host.textContent).toContain('La Habana');
+    act(() => host.querySelector<HTMLButtonElement>('button')!.click());
+    expect(selected).toBe(true);
+  });
+
+  it('mantiene una estación como un único equipo dentro de un kit comercial cerrado', async () => {
+    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
+    const offer = {
+      ...COMMERCIAL_KITS[0],
+      description: 'Paquete cerrado que incluye una estación portátil y paneles.',
+      kit: {
+        ...COMMERCIAL_KITS[0].kit,
+        battery: station.battery,
+        batteryCount: 1,
+        inverter: station.inverter,
+        powerStation: station,
+      },
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(CommercialKitCard, {
+        offer,
+        status: 'partial',
+        tierLabel: 'Lo esencial',
+        onSelect: () => {},
+      }));
+    });
+
+    const parts = host.querySelector('.commercial-kit-card__parts')!;
+    expect(parts.textContent).toContain('Estación de energía');
+    expect(parts.textContent).toContain(station.model);
+    expect(parts.textContent).not.toContain('Inversor');
+    expect(parts.textContent).not.toContain('Baterías');
+    expect(parts.textContent).toContain('Paneles');
+  });
+
   it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
     const essential = host.querySelector('.rec-kit--featured')!;
     expect(essential.querySelector('.rec-kit__subtitle')?.textContent).toContain('Lo esencial');
-    expect(essential.textContent).toContain('Inversor');
-    expect(essential.textContent).toContain('Inversores · 1');
+    expect(essential.textContent).toMatch(/Salida AC|Inversores · 1/);
   }, 30_000);
 
   it('el nivel «24 horas sin red» mantiene obligatoria la comprobación al abrir el kit', async () => {

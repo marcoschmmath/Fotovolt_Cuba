@@ -9,6 +9,8 @@ import type {
   PanelSpec,
   SolarInputs,
 } from '../core/types';
+import type { Offer } from '../catalog/offers';
+import { kitPrices, type KitPriceOption } from '../recommender/kitPrice';
 import { analyzeEnergy, buildDailyDemand, peakPriorityW, type EnergyBreakdown } from './energy';
 import { estimatedStartDurationSeconds, maxSimultaneousWithStartSurgesDetails, type StartSurgeProfile } from './loads';
 import {
@@ -30,6 +32,8 @@ export interface SizingInput {
   inverters: InverterSpec[];
   grid: GridModel;
   solar: SolarInputs;
+  /** Ofertas de los equipos disponibles en el ámbito comercial seleccionado. */
+  offers?: Offer[];
   /** Modelo preferido por el usuario; se usa si es compatible. */
   preferredInverterId?: string;
 }
@@ -364,8 +368,8 @@ export interface ComparedOption {
   config: EnergySystemConfig | null;
   warnings: string[];
   capacityNote: string;
-  price?: number;
-  currency?: 'USD' | 'CUP';
+  /** Totales comerciales separados por moneda; no forman parte de las fichas técnicas. */
+  prices?: KitPriceOption[];
 }
 
 /**
@@ -449,10 +453,15 @@ export function buildComparison(input: SizingInput, base: SizingResult): Compare
           params: input.params,
         }
       : null;
-    const price =
-      config && inverter && input.panel.price !== undefined && input.battery.price !== undefined && inverter.price !== undefined
-        ? panelCount * input.panel.price + suggestedModules * input.battery.price + inverter.price
-        : undefined;
+    const prices = config && inverter
+      ? kitPrices({
+          panel: input.panel,
+          panelCount,
+          battery: input.battery,
+          batteryCount: suggestedModules,
+          inverter,
+        }, input.offers ?? [])
+      : [];
     return {
       id: variant.id,
       label: variant.label,
@@ -465,8 +474,7 @@ export function buildComparison(input: SizingInput, base: SizingResult): Compare
       config,
       warnings,
       capacityNote,
-      price,
-      currency: inverter?.currency,
+      prices,
     };
   });
 }
