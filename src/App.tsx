@@ -168,14 +168,14 @@ export default function App() {
   // conservan su propio diseño y navegación, sin duplicar indicadores.
   const flowRoutes: Record<string, number> = {
     '/necesidades': 1,
-    '/hogar': 2,
     '/recomendar': 3,
     '/comprobar': 4,
     '/resultado-kit': 5,
   };
-  const flowStep = flowRoutes[route.path];
+  const flowStep = route.path === '/hogar' && route.nuevo === 'kit' ? 2 : flowRoutes[route.path];
   const showWorkflowProgress = flowStep !== undefined;
-  const isKitFlow = ['/necesidades', '/hogar', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path);
+  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path)
+    || (route.path === '/hogar' && route.nuevo === 'kit');
   const secondaryLinks = [
     { label: 'Revisar una oferta', desc: 'Comprueba un kit que ya estás valorando', icon: 'shield' as IconName, to: '/oferta' },
     { label: 'Mis equipos', desc: 'Equipos guardados y fichas manuales', icon: 'layers' as IconName, to: '/catalogo' },
