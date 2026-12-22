@@ -449,7 +449,7 @@ function RecommendationsScreen({ navigate, householdId, quickProfileId }: { navi
                     offer={offer}
                     status={kit.status}
                     tierLabel={titleFor([preferredTier])}
-                    onSelect={() => select({ kit, tier }, offer.id)}
+                    onSelect={() => select({ kit, tier: preferredTier }, offer.id)}
                   />
                 </li>
               ))}
