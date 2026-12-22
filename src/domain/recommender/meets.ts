@@ -64,9 +64,12 @@ export function assessBlackout(
     updatedAt: '',
   };
   const evaluator = createScenarioEvaluator({ household, system, ...kit });
-  // Dos ciclos diarios completos prueban que el kit mantiene las cargas
-  // durante más de un día, sin depender sólo de la energía inicial del primer día.
-  const result = evaluator.simulateDays(blackoutScenario(params), 2, 'usual');
+  // Dos ciclos diarios completos, empezando con la batería llena y sin red
+  // ni generación solar, verifican autonomía superior a 24 horas.
+  const result = evaluator.simulateDays(blackoutScenario(params), 2, 'usual', {
+    withoutSolar: true,
+    startSoc: 1,
+  });
   const { totals, valid } = result;
   const passed = valid && totals.demandKwh > 0 &&
     !hasUnservedEnergy(totals.unservedKwh) && totals.cookingMealsUnmet === 0;
@@ -76,7 +79,7 @@ export function assessBlackout(
     unservedKwh: totals.unservedKwh,
     cookingMealsUnmet: totals.cookingMealsUnmet,
     balanceValid: valid,
-    initialSoc: evaluator.initialSoc,
+    initialSoc: 1,
     finalSoc: totals.finalSoc,
     minSoc: totals.minSoc,
   };

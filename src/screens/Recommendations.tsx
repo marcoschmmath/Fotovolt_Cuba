@@ -372,7 +372,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
               <li key={'cert-' + offer.id}>
                 <Icon name="check-circle" size={17} />
                 <span>{offer.name}</span>
-                <strong>Al menos 24 h</strong>
+                <strong>Prueba de 48 h superada</strong>
               </li>
             ))}
           </ul>
