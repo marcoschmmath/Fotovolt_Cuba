@@ -474,6 +474,39 @@ describe('tarjetas de kits recomendados', () => {
     expect(selected).toBe(true);
   });
 
+  it('mantiene una estación como un único equipo dentro de un kit comercial cerrado', async () => {
+    const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
+    const offer = {
+      ...COMMERCIAL_KITS[0],
+      description: 'Paquete cerrado que incluye una estación portátil y paneles.',
+      kit: {
+        ...COMMERCIAL_KITS[0].kit,
+        battery: station.battery,
+        batteryCount: 1,
+        inverter: station.inverter,
+        powerStation: station,
+      },
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(CommercialKitCard, {
+        offer,
+        status: 'partial',
+        tierLabel: 'Lo esencial',
+        onSelect: () => {},
+      }));
+    });
+
+    const parts = host.querySelector('.commercial-kit-card__parts')!;
+    expect(parts.textContent).toContain('Estación de energía');
+    expect(parts.textContent).toContain(station.model);
+    expect(parts.textContent).not.toContain('Inversor');
+    expect(parts.textContent).not.toContain('Baterías');
+    expect(parts.textContent).toContain('Paneles');
+  });
+
   it('el perfil «Lo esencial» conserva su tarjeta recomendada', async () => {
     await start(withHome(), '#/recomendar?perfil=essential');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);

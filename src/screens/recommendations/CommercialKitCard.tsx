@@ -41,8 +41,17 @@ export function CommercialKitCard({ offer, status, tierLabel, onSelect }: {
         )}
         <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · {tierLabel}</p>
         <dl className="commercial-kit-card__parts">
-          <div><dt>Inversor</dt><dd>{kit.inverter.brand} {kit.inverter.ratedW / 1000} kW · 1</dd></div>
-          <div><dt>Baterías</dt><dd>{kit.battery.brand} · {kit.batteryCount} × {fmt(kit.battery.nominalKwh, 2)} kWh</dd></div>
+          {kit.powerStation ? (
+            <div>
+              <dt><Icon name="power-station" size={14} /> Estación de energía</dt>
+              <dd>{kit.powerStation.brand} {kit.powerStation.model} · {fmt(kit.powerStation.battery.nominalKwh, 2)} kWh integrados · {fmtW(kit.powerStation.inverter.ratedW)} AC · 1 unidad</dd>
+            </div>
+          ) : (
+            <>
+              <div><dt>Inversor</dt><dd>{kit.inverter.brand} {kit.inverter.ratedW / 1000} kW · 1</dd></div>
+              <div><dt>Baterías</dt><dd>{kit.battery.brand} · {kit.batteryCount} × {fmt(kit.battery.nominalKwh, 2)} kWh</dd></div>
+            </>
+          )}
           <div><dt>Paneles</dt><dd>{kit.panel.brand} · {kit.panelCount} × {power(kit.panel.powerW)}</dd></div>
         </dl>
         <p className="commercial-kit-card__notice">
