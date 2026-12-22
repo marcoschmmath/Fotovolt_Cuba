@@ -867,7 +867,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
       {step === 5 && (
         <>
           <ScreenHeading label="Comprobación de oferta · 5/5" icon="house" title="¿Qué equipos tienes en casa?">
-            Partimos de «Lo imprescindible» del recorrido principal. Añade los demás equipos que quieras incluir en la comprobación y ajusta sus cantidades.
+            Partimos de los equipos de tu vivienda o, si aún no la has configurado, de la selección inicial. Añade los demás equipos que quieras incluir en la comprobación y ajusta sus cantidades.
           </ScreenHeading>
           {state.households.length > 0 && (
             <Panel tone="paper">
