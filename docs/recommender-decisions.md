@@ -2,29 +2,35 @@
 
 > Documento funcional de referencia. Distingue las reglas confirmadas del comportamiento técnico actual y de los puntos que requieren una decisión explícita. No sustituye las fichas de fabricante ni la validación eléctrica de una instalación.
 
-## 1. Niveles de cobertura
+## 1. Selección única de equipos
 
-Los niveles indican **qué cargas se pretende mantener**, no una potencia mínima de inversor ni una autonomía implícita.
+El recomendador calcula cada kit para **todos los equipos y actividades que la persona dejó seleccionados en la vivienda**. No recorta cargas ni comidas según prioridades internas, una etiqueta o un perfil previo. Añadir o quitar un equipo en la vivienda cambia la demanda que recibe el motor.
 
-| ID interno | Etiqueta de cobertura | Conjunto de cargas |
-| --- | --- | --- |
-| `essential` | Lo imprescindible / Lo esencial en el perfil rápido | Equipos críticos y los marcados como esenciales por la noche. Las comidas siguen siendo obligatorias si no hay combustible alternativo o la familia eligió no sustituir nunca la cocina eléctrica; si sí existe esa alternativa, el nivel puede conservar sólo las actividades de comida marcadas como esenciales. |
-| `normal` | Rutina diaria / Más comodidad en el perfil rápido | Equipos críticos e importantes; excluye sólo los equipos discrecionales. Mantiene las actividades de cocina del hogar. |
-| `blackout` | 24 horas sin red | Todos los equipos y comidas seleccionados, más la condición adicional de una simulación continua de 24 h sin red. |
+Una vivienda nueva se crea mediante `createEssentialHouseholdProfile()` en `src/domain/household/quickProfiles.ts`. La selección inicial contiene:
 
-La implementación de la selección de cargas está en `src/domain/household/tiers.ts`, mediante `householdForTier()`. Los perfiles rápidos se convierten a estos IDs en `src/screens/Recommendations.tsx`; las etiquetas pueden ser distintas sin cambiar el contrato interno.
+- Nevera
+- Ventilador
+- Bombillas LED
+- Carga de teléfonos móviles
+- Router
 
-Cada nivel se calcula de forma independiente. No se fuerza un aumento porcentual de batería, inversor o paneles entre niveles. Un mismo kit puede satisfacer más de un nivel y la interfaz agrupa resultados idénticos; la cobertura se demuestra con las cargas y simulaciones correspondientes, no mediante escalones artificiales de potencia.
+Los cinco aparecen marcados y la persona puede editar la lista completa antes de abrir las recomendaciones. Las cargas y actividades de cocina que permanezcan seleccionadas se conservan sin transformar.
 
-## 2. Autonomía de 24 horas y escenarios de red
+El campo histórico `recommendationTier` puede seguir presente en instalaciones guardadas para compatibilidad con versiones anteriores, pero no determina qué equipos se simulan ni cómo se dimensiona un kit. `householdForTier()` es actualmente un adaptador de compatibilidad que devuelve la vivienda sin filtrar cargas. La interfaz nueva solicita una sola búsqueda con la selección real.
 
-La autonomía sin red es una condición obligatoria del nivel `blackout`, cuyo nombre visible es «24 horas sin red»:
+## 2. Prueba independiente de 24 horas y escenarios de red
 
-- Los niveles `essential` y `normal` se validan frente a los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio.
-- El nivel `blackout` incluye todos los equipos y comidas seleccionados y, además, exige superar una simulación continua de 24 h sin conexión a la red.
-- La regla se deriva del identificador interno del nivel: una bandera `requireBlackout: false` no puede desactivarla.
-- La misma condición se aplica en la búsqueda principal, las alternativas, la instalación guardada y la comprobación de instalaciones antiguas.
-- Se mantiene el ID interno `blackout` y el perfil rápido histórico `whole` para no romper enlaces ni instalaciones existentes.
+Todos los kits recomendados deben superar los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio; cada uno debe cubrir la demanda y comidas y recuperar el SOC inicial al retornar la red.
+
+Además, cada candidato recibe una evaluación independiente mediante `assessBlackout()`:
+
+- Simula exactamente 24 horas continuas sin conexión a la red con todos los equipos y actividades seleccionados.
+- La evaluación se considera superada si el balance es válido, existe demanda, no queda energía sin servir y no quedan comidas sin atender.
+- No exige recuperar el SOC inicial porque durante ese escenario no hay recarga de red.
+- Los kits que superan esta evaluación reciben el distintivo correspondiente y aparecen en una sección separada de la pantalla de recomendaciones.
+- El distintivo describe el escenario simulado; no garantiza la autonomía real frente a consumos, radiación, temperatura o condiciones distintas a las modeladas.
+
+Al comprobar un kit, el usuario puede activar por separado «Exigir una prueba de 24 horas continuas sin red». Por defecto está desactivada. Si se activa, la prueba se convierte en requisito de aceptación de esa comprobación, sin cambiar la selección de equipos.
 
 ## 3. Filtro rápido de capacidad de batería
 
@@ -32,7 +38,7 @@ El filtro previo a la simulación debe ser barato y conservador. Su objetivo es 
 
 Para un modelo de batería y un inversor dados:
 
-- `E_n`: energía AC consumida durante la noche por el perfil del nivel.
+- `E_n`: energía AC consumida durante la noche por todos los equipos seleccionados.
 - `C_b`: capacidad nominal de una batería, en kWh.
 - `f_u`: fracción utilizable, calculada con el SOC mínimo efectivo común al simulador.
 - `eta_b`: eficiencia de descarga de la batería.
@@ -143,9 +149,9 @@ La implementación actual usa un único valor de `params.hsp` y un factor de seg
 
 ## 5. Orden de evaluación y salida temprana
 
-Para cada perfil:
+Para la vivienda, con todos los equipos y actividades seleccionados:
 
-1. Construir el conjunto de cargas del nivel y calcular demanda eléctrica y energía.
+1. Construir la demanda eléctrica y la energía de todos los equipos y actividades que permanecen seleccionados en la vivienda.
 2. Por cada inversor y modelo de batería, calcular `N_b` y `N_b,max` con fórmulas cerradas. Generar sólo `N_b, ..., min(5, N_b,max)`; si el mínimo supera el máximo estándar, descartar esa combinación de la recomendación ordinaria.
 3. Comprobar compatibilidad del inversor y banco. Ante el primer diagnóstico de incompatibilidad, descartar inmediatamente esa combinación.
 4. Calcular el máximo FV por potencia y el mínimo FV energético como máximo de los mínimos de cobertura diaria y recuperación del banco.
@@ -258,7 +264,7 @@ No existe una regla universal según la cual un inversor correctamente especific
 
 Por tanto, el 80 % se adopta aquí como **criterio conservador de dimensionamiento del recomendador**, para reservar capacidad frente a variaciones de carga y condiciones térmicas. No se presenta como requisito normativo, como límite físico universal ni como garantía de que el equipo durará más. La ficha/manual del modelo concreto prevalece: si declara una curva de reducción térmica, debe dimensionarse usando la potencia disponible a la temperatura de instalación. Una instalación mal ventilada o expuesta a temperaturas superiores a las admitidas puede requerir una reserva mayor. Referencias consultadas: [manual Vertiv eSure](https://www.vertiv.com/4a6f64/globalassets/products/critical-power/dc-power-systems/netsure-inverter-series/um1i1201000.pdf) y [guía de selección de Victron](https://www.victronenergy.com/inverters-chargers/help-me-choose).
 
-La regla de selección es preferir el inversor compatible de menor potencia nominal. Un modelo mayor sólo debe mantenerse como alternativa cuando aporte una ventaja verificable que el menor no pueda ofrecer (por ejemplo, una configuración FV/MPPT necesaria o una capacidad de carga/descarga relevante). No se establece un máximo arbitrario en kW ni se limita el inversor por el nombre del nivel de cobertura.
+La regla de selección es preferir el inversor compatible de menor potencia nominal. Un modelo mayor sólo debe mantenerse como alternativa cuando aporte una ventaja verificable que el menor no pueda ofrecer (por ejemplo, una configuración FV/MPPT necesaria o una capacidad de carga/descarga relevante). No se establece un máximo arbitrario en kW ni se crean límites de inversor asociados a perfiles de consumo.
 
 ## 11. Frontera de Pareto física y económica
 

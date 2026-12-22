@@ -272,7 +272,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   return (
     <div className="stack wizard-page kit-check">
       <ScreenHeading
-        label="05 / Comprobar kit"
+        label="04 / Comprobar kit"
         icon="check-circle"
         title="Ajusta los equipos de tu casa"
         infoLabel="Más información sobre los equipos"

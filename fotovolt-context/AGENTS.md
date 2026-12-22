@@ -21,8 +21,9 @@ La interfaz debe hablar a personas sin formación técnica. Los resultados son e
 ## Producto y UX
 
 - Mobile-first, con escritorio completo. La navegación principal incluye Inicio, Kits, Equipos, Aprender e Instalador en la barra superior; la barra inferior omite Aprender y el menú secundario se mantiene accesible también en escritorio.
-- El flujo de recomendación tiene Necesidades → Kits → Comprobar → Resultado. El selector de provincia es obligatorio antes de buscar.
-- Los perfiles `essential`, `normal` y `blackout` describen cargas cubiertas. No son bandas de potencia ni exigen aumentos artificiales del tamaño del equipo.
+- El flujo de recomendación tiene Provincia → Equipos → Kits → Comprobar → Resultado. La selección de provincia es obligatoria antes de editar la vivienda.
+- Una vivienda nueva empieza con Nevera, Ventilador, Bombillas LED, Carga de teléfonos móviles y Router seleccionados. La persona puede añadir o quitar equipos.
+- El motor utiliza todos los equipos y actividades seleccionados; los identificadores antiguos se conservan sólo para leer datos históricos y no filtran cargas.
 - Mantén accesibles las herramientas avanzadas de vivienda, instalación y simulación, y la administración de viviendas.
 - No dejes botones decorativos ni cambies los destinos hash sin migrar todos los enlaces.
 - La interfaz utiliza los temas Blanco y Negro y debe conservar contraste, foco, teclado y `prefers-reduced-motion`.
@@ -58,7 +59,7 @@ Este contrato es obligatorio:
 
 - Usa `src/domain/recommender/` como única fuente de verdad. No implementes filtrado o Pareto en componentes visuales.
 - Los candidatos deben pasar compatibilidad eléctrica, configuración FV/strings y todos los escenarios obligatorios.
-- Los 24 escenarios de retorno de red forman la comprobación base; `blackout` añade 24 h continuas sin red.
+- Los 24 escenarios horarios de retorno de red forman la comprobación base. Cada kit recibe además una evaluación independiente de 24 h continuas sin red; los que la superan se muestran en la sección de certificación. En Comprobar, la persona puede exigir esa evaluación como requisito adicional.
 - La frontera compara Wp FV, energía AC útil de batería, potencia AC continua y coste sólo si es comparable.
 - El coste se calcula desde ofertas completas por moneda. Nunca se mezclan USD y CUP ni se inventa un tipo de cambio.
 - Las estaciones y los kits modulares se conservan como arquitecturas distintas.

@@ -1,44 +1,39 @@
 # Flujo de datos de Fotovolt Cuba
 
-> Flujo contrastado con la implementación del PR #11 a 22-12-2026. Los diagramas resumen dependencias actuales; no sustituyen el seguimiento del código cuando cambie la rama.
+> Flujo contrastado con la implementación del PR #13 a 22-12-2026. Los diagramas resumen dependencias actuales; no sustituyen el seguimiento del código cuando cambie la rama.
 
 ## 1. Flujo de recomendación
 
 ~~~mermaid
 flowchart TD
   A[Usuario elige provincia] --> B[AppState.province]
-  C[Perfil rápido o vivienda guardada] --> D[NeedsWizard / Recommendations]
-  B --> E[Combinar OFFERS + AppState.offers]
-  E --> F[Filtrar ofertas por provincia]
-  F --> G[Seleccionar fichas técnicas por equipmentId]
-  D --> H[RecommendationWorkerRequest]
-  G --> H
-  H --> I[Generar combinaciones modulares y estaciones]
-  I --> J[Compatibilidad eléctrica y strings/MPPT]
-  J --> K[Suelo energético FV y límites de batería]
-  K --> L[24 escenarios de red]
-  L --> M{Nivel blackout?}
-  M -- sí --> N[Simulación adicional de 24 h sin red]
-  M -- no --> O[Continuar]
-  N --> P[Frontera Pareto por arquitectura]
-  O --> P
-  P --> Q[kitPrices por moneda]
-  Q --> R[KitCard y otras alternativas]
-  R --> S[Guardar instalación seleccionada]
-  S --> T[Comprobar y resultado]
+  B --> C[NeedsWizard]
+  C --> D[HouseholdWizard: selección editable]
+  D --> E[HouseholdProfile completo]
+  B --> F[Combinar OFFERS + AppState.offers]
+  F --> G[Filtrar ofertas por provincia]
+  G --> H[Seleccionar fichas por equipmentId]
+  E --> I[RecommendationWorkerRequest]
+  H --> I
+  I --> J[Generar kits modulares y estaciones]
+  J --> K[Compatibilidad eléctrica y strings/MPPT]
+  K --> L[Suelo energético FV y límites de batería]
+  L --> M[24 escenarios de retorno de red]
+  M --> N[Evaluación independiente de 24 h sin red]
+  N --> O[Frontera Pareto por arquitectura]
+  O --> P[kitPrices por moneda]
+  P --> Q[KitCard y sección de certificación]
+  Q --> R[Guardar instalación seleccionada]
+  R --> S[Comprobar y resultado]
 ~~~
 
-La UI no calcula compatibilidades ni simula candidatos. Envía hogar, catálogo técnico provincial, ofertas provinciales, parámetros y niveles al worker. Si el worker no está disponible, `Recommendations.tsx` ejecuta el flujo alternativo por pasos.
+La UI no calcula compatibilidades ni simula candidatos. Envía la vivienda completa, catálogo técnico provincial, ofertas provinciales y parámetros al worker. Si el worker no está disponible, `Recommendations.tsx` ejecuta el flujo alternativo por pasos.
 
-## 2. Vivienda y niveles de cargas
+## 2. Selección de equipos
 
-Los perfiles se definen en `domain/household`. `householdForTier()` construye la vista de cargas para cada nivel sin modificar la vivienda guardada:
+La vivienda nueva se crea con `createEssentialHouseholdProfile()` en `domain/household/quickProfiles.ts`. La selección inicial marca Nevera, Ventilador, Bombillas LED, Carga de teléfonos móviles y Router. El usuario puede añadir o quitar cualquier equipo antes de recomendar.
 
-- `essential`: críticas y las marcadas como esenciales por la noche; las comidas sólo se reducen si existe combustible alternativo y la política de cocina permite sustituirlas.
-- `normal`: excluye cargas discrecionales.
-- `blackout`: conserva todas las cargas y actividades.
-
-El nivel no determina por sí mismo una potencia mínima de inversor ni una autonomía de 24 h, excepto el requisito adicional del nivel `blackout`.
+El worker recibe la vivienda con todos sus equipos y actividades. No se construye una vista filtrada por perfiles de consumo. `householdForTier()` permanece sólo como adaptador para compatibilidad con datos históricos: devuelve la vivienda sin modificarla. Un campo persistido `recommendationTier` no cambia la demanda calculada.
 
 ## 3. Fichas técnicas, ofertas y provincia
 
@@ -61,7 +56,7 @@ Una oferta puede no tener precio o quedar «a consultar». La fecha puede faltar
 
 Antes de simular se comprueban límites del inversor, batería/BMS, tensiones, MPPT, strings, potencia FV y dimensionamiento energético. La búsqueda modular explora hasta 5 módulos de batería y 30 paneles por combinación. La cota de una jornada del banco modular es una regla comercial estándar; no se aplica a estaciones integradas.
 
-El comprobador usa el mismo evaluador temporal que el resto de la aplicación. Todos los niveles deben superar los 24 horarios de retorno de red. `blackout` añade el escenario continuo de 24 h sin red. Cada escenario debe cubrir las cargas y comidas; el retorno de red debe recuperar el SOC inicial.
+El recomendador usa el mismo evaluador temporal que el resto de la aplicación. Todos los kits deben superar los 24 horarios de retorno de red: cada escenario cubre los equipos y comidas seleccionados y recupera el SOC inicial. Además, cada kit recibe una evaluación independiente de 24 h continuas sin red; en ese escenario se exige cubrir todos los equipos y comidas, sin exigir recuperar el SOC inicial. En la pantalla de comprobación, la persona puede activar esa prueba como requisito adicional.
 
 ## 5. Coste por oferta
 
@@ -86,9 +81,9 @@ La fecha no tiene política de caducidad automática: actualmente sólo desempat
 
 ## 7. Selección, persistencia y comprobación
 
-Cuando el usuario elige un kit, `Recommendations.tsx` guarda una instalación ligada a la vivienda y conserva el nivel de recomendación. Para un paquete comercial cerrado guarda también `commercialKitOfferId`. A continuación navega a `/comprobar` y a `/resultado-kit`.
+Cuando el usuario elige un kit, `Recommendations.tsx` guarda una instalación ligada a la vivienda completa y navega a `/comprobar`. No se asigna un nivel de consumo nuevo. Para un paquete comercial cerrado guarda también `commercialKitOfferId`. `requireBlackout` sólo se guarda si la persona lo activa expresamente en la comprobación.
 
-La persistencia reside en `domain/persistence/storage.ts` y utiliza `calculadora-solar-cuba:v10`. Las fichas personalizadas y ofertas locales persisten en el navegador/APK, pero no se sincronizan entre dispositivos. La migración v9 → v10 preserva los precios antiguos como ofertas pendientes de completar.
+La persistencia reside en `domain/persistence/storage.ts` y utiliza `calculadora-solar-cuba:v10`. Los campos antiguos `recommendationTier` se preservan en instalaciones guardadas, pero ya no intervienen en las recomendaciones ni en las cargas comprobadas. Las fichas personalizadas y ofertas locales persisten en el navegador/APK, pero no se sincronizan entre dispositivos. La migración v9 → v10 preserva los precios antiguos como ofertas pendientes de completar.
 
 ## 8. Contacto y compartir
 

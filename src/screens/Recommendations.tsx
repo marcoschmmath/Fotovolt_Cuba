@@ -365,7 +365,7 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
                 <span>{kit.powerStation
                   ? `Estación de energía ${kit.powerStation.brand} ${kit.powerStation.model}`
                   : `Kit ${kit.inverter.brand} ${kit.inverter.model}`}</span>
-                <strong>Al menos 24 h</strong>
+                <strong>Prueba de 24 h superada</strong>
               </li>
             ))}
             {certifiedCommercialKits.map(({ offer }) => (

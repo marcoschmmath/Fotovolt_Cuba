@@ -6,10 +6,10 @@ Los resultados son estimaciones del modelo y dependen de la calidad de los datos
 
 ## Funcionalidades actuales
 
-- Flujo guiado **Necesidades → Kits → Comprobar → Resultado**, con accesos a las herramientas avanzadas de vivienda, instalación y simulación.
-- Tres niveles de cobertura independientes: `essential` (lo imprescindible), `normal` (rutina diaria) y `blackout` (24 horas sin red). No son bandas de potencia ni obligan a aumentar artificialmente el tamaño del sistema.
+- Flujo guiado **Provincia → equipos de la vivienda → Kits → Comprobar → Resultado**, con accesos a las herramientas avanzadas de instalación y simulación.
+- Una vivienda nueva parte con nevera, ventilador, bombillas LED, móviles y router seleccionados. La persona puede añadir o quitar equipos antes de calcular; el recomendador utiliza exactamente esa selección.
 - Selector de provincia persistente. La búsqueda de kits no comienza hasta que se elige dónde se necesitan los equipos.
-- Recomendador local ejecutado en Web Worker, con filtros eléctricos, comprobación de strings/MPPT, dimensionamiento FV conservador y simulación de escenarios horarios de red. El nivel `blackout` añade la prueba continua de 24 h sin red.
+- Recomendador local ejecutado en Web Worker, con filtros eléctricos, comprobación de strings/MPPT, dimensionamiento FV conservador y simulación de escenarios horarios de red. Cada kit recibe además una evaluación independiente de 24 horas continuas sin red; los que la superan aparecen en una sección de certificación.
 - Frontera de Pareto para configuraciones no dominadas, separada entre kits modulares y estaciones integradas. «Otros modelos» es una búsqueda complementaria de hasta seis opciones, no una segunda frontera Pareto.
 - Estaciones de energía portátiles como productos integrados: su batería e inversor internos no se sustituyen ni se cobran dos veces.
 - Paquetes comerciales completos conservados como ofertas cerradas: se comprueban como unidad y no se descomponen en componentes sueltos.
@@ -48,7 +48,8 @@ Rutas hash principales:
 | Área | Ruta |
 | --- | --- |
 | Inicio | `/#/` |
-| Necesidades | `/#/necesidades` |
+| Provincia | `/#/necesidades` |
+| Selección de equipos | `/#/hogar?nuevo=kit` |
 | Kits recomendados | `/#/recomendar` |
 | Comprobar un kit | `/#/comprobar` |
 | Resultado del kit | `/#/resultado-kit` |
@@ -58,7 +59,7 @@ Rutas hash principales:
 | Aprender | `/#/aprender` |
 | Instalador | `/#/contacto` |
 
-Las herramientas avanzadas de vivienda (`/hogar`), sistema (`/instalacion`), resultado (`/resultado`) y simulación (`/simulacion`) siguen disponibles.
+La pantalla de selección de equipos se abre en `/hogar?nuevo=kit`; la administración de viviendas y las herramientas avanzadas de casa (`/hogar`), sistema (`/instalacion`), resultado (`/resultado`) y simulación (`/simulacion`) siguen disponibles.
 
 ## Persistencia y privacidad
 
@@ -119,7 +120,7 @@ src/
     simulator/     Simulación temporal y escenarios de red
     catalog/       Fichas técnicas, estaciones, ofertas y paquetes cerrados
     geography/     Provincias cubanas
-    household/     Perfiles, cargas y niveles de cobertura
+    household/     Viviendas, cargas y selección inicial de equipos
     recommender/   Candidatos, comprobaciones, Pareto, precios y alternativas
     persistence/   Estado local v10, saneamiento y migraciones
   app/             Estado compartido, navegación y preparación offline
