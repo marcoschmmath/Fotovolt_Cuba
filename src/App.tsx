@@ -122,7 +122,7 @@ function headerTitle(path: string, analysis?: string | null): string {
     '/resultado': 'Resultado',
     '/oferta': 'Revisar una oferta',
     '/recomendar': 'Kits recomendados',
-    '/necesidades': '¿Qué necesitas?',
+    '/necesidades': 'Provincia',
     '/comprobar': 'Comprobar mi kit',
     '/resultado-kit': 'Resultado del kit',
     '/catalogo': 'Mis equipos',
@@ -134,7 +134,7 @@ function headerTitle(path: string, analysis?: string | null): string {
 }
 
 /** La flecha vuelve al paso anterior del mismo recorrido, no al flujo legado. */
-function backTarget({ path, id, desde, kit, hogar, perfil, analisis, nuevo }: ReturnType<typeof parse>): string {
+function backTarget({ path, id, desde, kit, hogar, analisis, nuevo }: ReturnType<typeof parse>): string {
   if (path === '/resultado' && analisis) return `/resultado${id ? `?id=${id}` : ''}`;
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;

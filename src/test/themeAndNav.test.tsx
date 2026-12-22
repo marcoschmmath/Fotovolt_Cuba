@@ -226,15 +226,15 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(window.location.hash).toBe('#/necesidades');
   });
 
-  it('muestra el progreso solo durante la configuración y permite volver a etapas completadas', async () => {
+  it('muestra cinco pasos y permite volver de los kits a la selección de equipos', async () => {
     await mountApp('#/');
     expect(host.querySelector('.workflow-progress')).toBeNull();
     expect(host.querySelector('.home-hero__image')).not.toBeNull();
 
     await mountApp('#/necesidades');
     let progress = host.querySelector<HTMLElement>('.workflow-progress');
-    expect(progress?.textContent).toContain('Necesidades');
-    expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(4);
+    expect(progress?.textContent).toContain('Provincia');
+    expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(5);
     expect(progress?.querySelector<HTMLButtonElement>('.workflow-progress__labels button')?.disabled).toBe(false);
 
     await mountApp('#/recomendar?perfil=comfort');
@@ -243,7 +243,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(previousStep).not.toBeNull();
     expect(previousStep?.disabled).toBe(false);
     await click(previousStep!);
-    expect(window.location.hash).toBe('#/necesidades');
+    expect(window.location.hash).toBe('#/hogar?nuevo=kit');
 
     await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');
     expect(host.querySelector('.workflow-progress')).toBeNull();
@@ -258,7 +258,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(nav?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Instalador');
   });
 
-  it('exige provincia antes de mostrar los niveles y conserva el check del perfil elegido', async () => {
+  it('exige provincia y después abre la selección de equipos con lo esencial marcado', async () => {
     await mountApp('#/necesidades');
     // NeedsWizard se carga con React.lazy; espera a que termine la importación.
     await act(async () => {
@@ -272,17 +272,19 @@ describe('Solar Cell Design — tema y navegación', () => {
     await changeSelect(province, 'camaguey');
     expect(continueButton.disabled).toBe(false);
 
-    let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
-    expect(options).toHaveLength(3);
-    expect(options[0].getAttribute('aria-pressed')).toBe('true');
-    expect(options[0].querySelector('.needs-option__choice svg')).not.toBeNull();
-    expect(options.slice(1).every((option) => option.querySelector('.needs-option__choice svg') === null)).toBe(true);
+    expect(host.querySelectorAll('.needs-option')).toHaveLength(0);
+    expect(host.textContent).toContain('Ahora vamos a configurar tu casa');
 
-    await click(options[1]);
-    options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
-    expect(options[0].querySelector('.needs-option__choice svg')).toBeNull();
-    expect(options[1].querySelector('.needs-option__choice svg')).not.toBeNull();
-    expect(options[2].querySelector('.needs-option__choice svg')).toBeNull();
+    await click(continueButton);
+    expect(window.location.hash).toBe('#/hogar?nuevo=kit');
+    await mountApp('#/hogar?nuevo=kit');
+    await act(async () => { await vi.dynamicImportSettled(); });
+    const selectedNames = [...host.querySelectorAll<HTMLButtonElement>('.pick[aria-pressed="true"]')]
+      .map((item) => item.textContent?.trim());
+    expect(selectedNames).toEqual(expect.arrayContaining([
+      'Nevera', 'Ventilador', 'Bombillas LED', 'Móviles', 'Router',
+    ]));
+    expect(selectedNames).toHaveLength(5);
   });
 
   it('sincroniza el estado activo en navegación superior e inferior', async () => {
