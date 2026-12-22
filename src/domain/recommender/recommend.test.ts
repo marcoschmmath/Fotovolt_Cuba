@@ -526,10 +526,7 @@ describe('recommend', () => {
     const blackoutEvaluator = createScenarioEvaluator({
       household, system, panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
     });
-    const blackoutResult = blackoutEvaluator.simulateDays(blackoutScenario(params), 2, 'usual', {
-      withoutSolar: true,
-      startSoc: 1,
-    });
+    const blackoutResult = blackoutEvaluator.simulate(blackoutScenario(params), 'usual');
     const blackout = blackoutResult.totals;
     expect(kit!.blackoutAssessment).toBeDefined();
     expect(kit!.blackoutAssessment).toMatchObject({
