@@ -56,8 +56,8 @@ workerScope.onmessage = (event) => {
       outcome.blackout.balanceValid &&
       !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
       outcome.blackout.cookingMealsUnmet === 0;
-    // El nivel blackout siempre exige 24 h sin red, incluso en instalaciones
-    // antiguas que guardaron explícitamente requireBlackout=false.
+    // La prueba de 24 h es independiente de los identificadores antiguos.
+    // Sólo es obligatoria cuando la persona la solicita expresamente.
     const blackoutRequired = recommendationScope.requireBlackout;
     const needsAlternative =
       !returnScenariosPass ||

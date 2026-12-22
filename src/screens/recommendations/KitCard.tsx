@@ -23,7 +23,7 @@ function solarCapacity(watts: number): string {
 }
 
 /** Una tarjeta de catálogo: modelo, estado, tres datos y acceso a la ficha. */
-export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', onSelect }: KitCardProps)
+export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', onSelect }: KitCardProps) {
   const heading = useId();
   const { inverter, battery, batteryCount, panel, panelCount, price, powerStation } = kit;
   const demo = Boolean(inverter.isDemo || battery.isDemo || panel.isDemo || powerStation?.isDemo);

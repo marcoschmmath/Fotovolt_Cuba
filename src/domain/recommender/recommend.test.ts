@@ -1,5 +1,5 @@
 import { withCatalogEquipment } from '../catalog/equipmentDefaults';
-import { createQuickHouseholdProfile } from '../household/quickProfiles';
+import { createEssentialHouseholdProfile } from '../household/quickProfiles';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { POWER_STATIONS } from '../catalog/powerStations';
 import type { Offer } from '../catalog/offers';
@@ -189,7 +189,7 @@ describe('estaciones de energía portátiles', () => {
   it('no recomienda la DELTA 2 Max si la reserva nocturna estimada supera su batería útil', () => {
     const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
     const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
-    const essentialHouse = createQuickHouseholdProfile('essential');
+    const essentialHouse = createEssentialHouseholdProfile();
     const energy = householdEnergySummary(essentialHouse, params);
     const pack = batteryPack(station.battery, 1, params);
     const usableAcKwh = pack.usableKwh * pack.dischargeEff * station.inverter.efficiency;
@@ -575,7 +575,7 @@ describe('recommend', () => {
     expect(loaded.inverters.filter((i) => i.id.startsWith('ref-')).every((i) => i.isReference)).toBe(true);
     expect(loaded.inverters.find((item) => item.id === 'demo-inv-600')?.isReference).toBe(false);
     // El catálogo de prueba sobrevive a la persistencia y sigue siendo utilizable.
-    const reloadedKit = recommend(createQuickHouseholdProfile('essential'), loaded, params, 'essential').kit;
+    const reloadedKit = recommend(createEssentialHouseholdProfile(), loaded, params, 'essential').kit;
     expect(reloadedKit).not.toBeNull();
     expect(reloadedKit!.inverter.isDemo).toBe(true);
   });
@@ -776,7 +776,7 @@ describe('recommend', () => {
 
 describe('evaluación de kits comerciales cerrados', () => {
   it('simula cada paquete completo una vez y conserva sólo su frontera de Pareto', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit;
     expect(base).not.toBeNull();
     const offer = (id: string, kit: Kit): CommercialKit => ({
@@ -810,7 +810,7 @@ describe('evaluación de kits comerciales cerrados', () => {
 
 
   it('mantiene ofertas idénticas de vendedores distintos para que se puedan comparar', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit!;
     const makeOffer = (id: string, seller: string): CommercialKit => ({
       id,
@@ -834,7 +834,7 @@ describe('evaluación de kits comerciales cerrados', () => {
   });
 
   it('no recomienda paquetes cerrados sin provincia coincidente', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit!;
     const offer: CommercialKit = {
       id: 'commercial-santiago', type: 'commercial-kit', name: 'Oferta Santiago',
@@ -845,7 +845,7 @@ describe('evaluación de kits comerciales cerrados', () => {
   });
 
   it('no acepta ofertas con un campo FV eléctricamente incompatible', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit!;
     const invalid = {
       ...base,
@@ -908,7 +908,7 @@ describe('filtro provincial de equipos recomendables', () => {
   });
 
   it('mantiene una recomendación mínima cuando la persona sólo necesita la nevera', () => {
-    const baseHouse = createQuickHouseholdProfile('essential');
+    const baseHouse = createEssentialHouseholdProfile();
     const fridge = baseHouse.appliances.filter((item) => item.name === 'Nevera');
     expect(fridge).toHaveLength(1);
     const fridgeOnly: HouseholdProfile = {
@@ -931,7 +931,7 @@ describe('filtro provincial de equipos recomendables', () => {
   });
 
   it('recomienda un kit modular pequeño para una vivienda que sólo respalda la nevera', () => {
-    const baseHouse = createQuickHouseholdProfile('essential');
+    const baseHouse = createEssentialHouseholdProfile();
     const fridge = baseHouse.appliances.filter((item) => item.name === 'Nevera');
     const fridgeOnly: HouseholdProfile = {
       ...baseHouse,
@@ -956,7 +956,7 @@ describe('filtro provincial de equipos recomendables', () => {
   it('permite el perfil esencial completo con una estación de 2,56 kWh y dos paneles compatibles', () => {
     const station = POWER_STATIONS.find((item) => item.id === 'bluetti-apex-200-us')!;
     const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
-    const essentialHouse = createQuickHouseholdProfile('essential');
+    const essentialHouse = createEssentialHouseholdProfile();
     const energy = householdEnergySummary(essentialHouse, params);
     const pack = batteryPack(station.battery, 1, params);
     const usefulAcKwh = pack.usableKwh * pack.dischargeEff * station.inverter.efficiency;
@@ -988,7 +988,7 @@ describe('filtro provincial de equipos recomendables', () => {
     };
 
     const result = recommend(
-      createQuickHouseholdProfile('essential'),
+      createEssentialHouseholdProfile(),
       habanaCatalog,
       params,
       'essential',

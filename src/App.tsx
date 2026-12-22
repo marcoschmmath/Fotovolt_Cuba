@@ -38,7 +38,7 @@ const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (st
   {
     label: 'Kits',
     icon: 'calculator',
-    activePaths: ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'],
+    activePaths: ['/necesidades', '/hogar', '/recomendar', '/comprobar', '/resultado-kit'],
     to: (state) => state.province && currentSelection(state).household
       ? `/recomendar?hogar=${currentSelection(state).household!.id}`
       : state.province
