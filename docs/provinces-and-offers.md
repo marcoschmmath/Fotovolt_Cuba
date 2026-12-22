@@ -6,7 +6,7 @@ La provincia es una preferencia global de compra, independiente de las viviendas
 
 La ficha técnica identifica el equipo mediante un único `equipmentId` y contiene sólo características eléctricas y documentación del fabricante. No almacena precio, moneda ni vendedor.
 
-Las ofertas comerciales se registran de forma independiente en `src/domain/catalog/offers.ts` (ofertas publicadas en el catálogo) o en la colección local `AppState.offers` (ofertas añadidas desde este dispositivo). Cada oferta tiene vendedor, precio opcional, moneda, fecha y provincias. Varias ofertas pueden referirse al mismo equipo sin duplicar su ficha técnica.
+Las ofertas comerciales se registran de forma independiente en `src/domain/catalog/offers.ts` (ofertas publicadas en el catálogo) o en la colección local `AppState.offers` (ofertas añadidas desde este dispositivo). Cada oferta tiene vendedor, precio opcional, moneda, fecha de cotización (si se conoce) y provincias. Varias ofertas pueden referirse al mismo equipo sin duplicar su ficha técnica.
 
 ## Registrar ofertas locales
 
@@ -30,4 +30,4 @@ Las estaciones portátiles son una sola entidad comercial: se utiliza la oferta 
 
 ## Ofertas antiguas
 
-Al actualizar desde el esquema anterior, los precios guardados dentro de fichas técnicas se migran a ofertas locales con vendedor por confirmar y sin provincia asignada. No se les inventa una ubicación ni se usan para recomendar hasta completar su información comercial.
+Al actualizar desde el esquema anterior, los precios guardados dentro de fichas técnicas se migran a ofertas locales con vendedor por confirmar, fecha desconocida y sin provincia asignada. No se les inventan esos datos ni se usan para recomendar hasta completar su información comercial.

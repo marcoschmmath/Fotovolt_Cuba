@@ -6,7 +6,7 @@ export interface KitPriceComponent {
   quantity: number;
   unitPrice: number;
   seller: string;
-  date: string;
+  date?: string;
 }
 
 export interface KitPriceOption {
@@ -37,7 +37,7 @@ export function kitPrices(kit: Kit, offers: readonly Offer[]): KitPriceOption[] 
         .filter((offer) => offer.equipmentId === component.equipmentId &&
           offer.currency === currency && typeof offer.price === 'number' &&
           Number.isFinite(offer.price) && offer.price > 0)
-        .sort((a, b) => (a.price! - b.price!) || b.date.localeCompare(a.date));
+        .sort((a, b) => (a.price! - b.price!) || (b.date ?? '').localeCompare(a.date ?? ''));
       const best = available[0];
       if (!best) { complete = false; break; }
       selected.push({

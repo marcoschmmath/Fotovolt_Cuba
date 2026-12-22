@@ -94,7 +94,9 @@ function EquipmentOffers({ id, name, offers: commercialOffers }: { id: string; n
             <small>Precio válido para {offer.provinces.map(provinceName).join(', ')}</small>
           )}
           {offer.isTestData && <small>Dato de prueba: la provincia asignada no confirma existencias ni disponibilidad real.</small>}
-          <small>{offer.price === undefined ? 'Precio no publicado' : `Precio del ${day(offer.date)}`}</small>
+          <small>{offer.price === undefined
+            ? 'Precio no publicado'
+            : offer.date ? `Precio del ${day(offer.date)}` : 'Fecha del precio no indicada'}</small>
           {offer.phone && <span className="link-row">
             <a className="source-link" href={whatsappHref(offer.phone, `Hola, vi en Fotovolt Cuba el precio de ${name}. ¿Sigue disponible?`)} target="_blank" rel="noreferrer">WhatsApp</a>
             <a className="source-link" href={telHref(offer.phone)}>Llamar</a>

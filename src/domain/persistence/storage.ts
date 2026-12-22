@@ -283,7 +283,7 @@ function sanitizeOffer(value: unknown, knownEquipmentIds: ReadonlySet<string>, i
     seller: limitName(seller),
     ...(price !== undefined ? { price } : {}),
     currency: value.currency === 'CUP' ? 'CUP' : 'USD',
-    date: typeof value.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.date) ? value.date : new Date().toISOString().slice(0, 10),
+    ...(typeof value.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.date) ? { date: value.date } : {}),
     provinces,
     ...(typeof value.phone === 'string' && value.phone.trim() ? { phone: value.phone.trim().slice(0, 80) } : {}),
     ...(typeof value.details === 'string' && value.details.trim() ? { details: value.details.slice(0, 1000) } : {}),
@@ -305,9 +305,8 @@ function legacyOffersFromCatalog(parsed: Record<string, unknown>): Offer[] {
         seller: 'Vendedor por confirmar',
         price: entry.price,
         currency: entry.currency === 'CUP' ? 'CUP' : 'USD',
-        date: new Date().toISOString().slice(0, 10),
         provinces: [],
-        details: 'Precio migrado desde la ficha anterior. Confirma vendedor, vigencia y provincia.',
+        details: 'Precio migrado desde la ficha anterior; no se conoce la fecha de la cotización. Confirma vendedor, vigencia y provincia.',
       });
     }
   }

@@ -496,9 +496,19 @@ export function recommendationKits(recommendation: Recommendation): RecommendedK
     : [recommendation.kit];
 }
 
-const batterySignature = (b: BatterySpec) =>
-  [b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW,
-    b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff].join('|');
+const batterySignature = (b: BatterySpec, offers: CatalogInput['offers'] = []) => {
+  const bestPrices = (['USD', 'CUP'] as const).map((currency) => {
+    const values = (offers ?? [])
+      .filter((offer) => offer.equipmentId === b.id && offer.currency === currency &&
+        typeof offer.price === 'number' && Number.isFinite(offer.price) && offer.price > 0)
+      .map((offer) => offer.price!);
+    return values.length ? Math.min(...values) : '';
+  });
+  return [
+    b.chemistry, b.capacityAh, b.nominalKwh, b.nominalV, b.maxChargeW, b.maxDischargeW,
+    b.maxDischargeA, b.dod, b.chargeEff, b.dischargeEff, ...bestPrices,
+  ].join('|');
+};
 
 /**
  * Helpers de compatibilidad para comparar tamaños físicos fuera del recomendador.
@@ -684,7 +694,7 @@ function recommendTier(
   const priority = createKitSelectionPriority(tierCatalog, params);
   const groups = new Map<string, BatterySpec[]>();
   for (const battery of eligible.batteries) {
-    const key = batterySignature(battery);
+    const key = batterySignature(battery, catalog.offers ?? []);
     groups.set(key, [...(groups.get(key) ?? []), battery]);
   }
   const batteries = [...groups.values()].map((group) => group[0]);
@@ -739,7 +749,7 @@ function recommendTier(
       status,
       price: prices.length === 1 ? { amount: prices[0].amount, currency: prices[0].currency } : undefined,
       prices,
-      equivalentBatteries: (groups.get(batterySignature(kit.battery)) ?? []).slice(1),
+      equivalentBatteries: (groups.get(batterySignature(kit.battery, catalog.offers ?? [])) ?? []).slice(1),
       batteryBalance,
       blackoutAssessment,
     };

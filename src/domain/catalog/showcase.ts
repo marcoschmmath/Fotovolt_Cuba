@@ -488,5 +488,5 @@ export function datasheet(item: ShowcaseItem): { rows: Array<{ label: string; va
 
 /** Precios de un equipo, del más reciente al más antiguo. No mezcla monedas. */
 export function offersFor(id: string, offers: Offer[] = OFFERS): Offer[] {
-  return offers.filter((offer) => offer.equipmentId === id).sort((a, b) => b.date.localeCompare(a.date));
+  return offers.filter((offer) => offer.equipmentId === id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 }

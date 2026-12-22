@@ -815,7 +815,7 @@ function CatalogScreen() {
                 <Panel key={offer.id ?? offer.equipmentId} tone="paper">
                   <strong>{item?.label ?? offer.equipmentId}</strong>
                   <span>{offer.seller} · {offer.price === undefined ? 'Precio a consultar' : `${offer.currency} ${offer.price.toLocaleString('es-CU')}`}</span>
-                  <small>{offer.provinces.map(provinceName).join(', ')} · {offer.date}</small>
+                  <small>{offer.provinces.map(provinceName).join(', ')} · {offer.date ?? 'Fecha no indicada'}</small>
                   <div className="row"><Button variant="danger" icon="trash" onClick={() => removeOffer(offer.id)}>Eliminar oferta</Button></div>
                 </Panel>
               );
