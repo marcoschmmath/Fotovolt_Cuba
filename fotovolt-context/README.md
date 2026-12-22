@@ -1,37 +1,53 @@
-# Paquete inicial de contexto — Fotovolt Cuba
+# Contexto técnico — Fotovolt Cuba
 
-Este paquete contiene documentación inicial para ayudar a agentes de programación a comprender el objetivo, los límites funcionales y los contratos importantes de Fotovolt Cuba.
+Este directorio reúne contratos y mapas de implementación para agentes que trabajen en Fotovolt Cuba. Los documentos se actualizaron el 22-12-2026 contra el código de la rama de trabajo del PR #11, incluyendo el recomendador provincial, el modelo separado de ofertas comerciales y la persistencia v10.
+
+Los documentos describen los archivos y flujos implementados en esa revisión. El código de la rama que se esté modificando y sus pruebas siguen siendo la autoridad si una implementación posterior cambia.
 
 ## Contenido
 
-- `AGENTS.md`: reglas de trabajo que deben leer los agentes antes de modificar el proyecto.
-- `docs/ARCHITECTURE.md`: arquitectura conceptual y tabla para completar con los módulos reales.
-- `docs/DATA-FLOW.md`: flujos lógicos de vivienda, consumo, sistema, simulación, recomendación y contacto.
-- `docs/INVARIANTS.md`: reglas funcionales, compatibilidad histórica y requisitos pendientes de confirmar.
+- `AGENTS.md`: procedimiento de trabajo, límites de producto y contratos de datos.
+- `docs/ARCHITECTURE.md`: mapa real de capas, módulos y fuentes de verdad.
+- `docs/DATA-FLOW.md`: recorridos de datos de vivienda, recomendación, ofertas, comprobación y contacto.
+- `docs/INVARIANTS.md`: contratos eléctricos, de recomendación, precios y persistencia que deben protegerse.
 
-## Importante: documentación inicial, no auditoría del código
+## Fuentes de verdad
 
-Los archivos se redactaron a partir del contexto del proyecto compartido en conversaciones. No se ha inspeccionado en esta tarea la rama actual del repositorio ni se han contrastado los nombres de carpetas, funciones, tipos, rutas, scripts o pruebas.
+| Área | Archivo de referencia |
+| --- | --- |
+| Navegación y rutas | `src/App.tsx` |
+| Estado compartido | `src/app/AppContext.tsx` |
+| Tipos de equipos técnicos | `src/domain/core/types.ts` |
+| Ofertas comerciales publicadas | `src/domain/catalog/offers.ts` |
+| Ofertas locales | `AppState.offers` en `src/domain/persistence/storage.ts` |
+| Paquetes comerciales cerrados | `src/domain/catalog/commercialKits.ts` |
+| Provincias | `src/domain/geography/provinces.ts` |
+| Recomendador | `src/domain/recommender/recommend.ts` |
+| Cálculo de precios | `src/domain/recommender/kitPrice.ts` |
+| Alternativas complementarias | `src/domain/recommender/alternatives.ts` |
+| Persistencia y migraciones | `src/domain/persistence/storage.ts` |
+| Interfaz de recomendación | `src/screens/Recommendations.tsx` |
 
-Por esa razón:
+## Modelo de datos que no debe confundirse
 
-- Los diagramas describen flujos funcionales, no llamadas verificadas entre módulos.
-- Las responsabilidades no son nombres de paquetes o carpetas.
-- Los comportamientos históricos y requisitos discutidos están marcados para verificación.
-- La tabla de mapeo en `docs/ARCHITECTURE.md` debe completarse contra el código real.
+Una ficha técnica identifica un equipo y contiene sus características eléctricas. Una oferta es una cotización de ese equipo con vendedor, precio opcional, moneda, fecha y provincia. Varias ofertas pueden apuntar al mismo `equipmentId`. Ni la ficha técnica ni los parámetros eléctricos deben almacenar precio, moneda o vendedor.
 
-No uses los documentos como sustituto de leer el código afectado. Su propósito es orientar la exploración, prevenir cambios fuera de alcance y recordar decisiones que los agentes no deben olvidar.
+Las ofertas versionadas en el repositorio (`OFFERS`) y las ofertas introducidas por el usuario (`AppState.offers`) son fuentes distintas. Las segundas son locales al navegador o APK; no se sincronizan entre dispositivos.
 
-## Instalación
+## Contrato del recomendador
 
-Copia `AGENTS.md` a la raíz del repositorio y copia el directorio `docs/` a esa misma raíz. Si ya existe un `AGENTS.md`, integra las reglas en lugar de sobrescribirlo ciegamente.
+- La provincia debe estar elegida antes de recomendar.
+- Las fichas candidatas y sus ofertas se filtran a la provincia elegida.
+- Los kits modulares y las estaciones integradas se evalúan como arquitecturas separadas.
+- Los kits modulares exploran hasta 30 paneles y 5 baterías por combinación; son límites de búsqueda/producto.
+- El banco modular se dimensiona con energía nocturna y potencia de descarga, y el tamaño estándar se limita a una jornada de consumo. Esta heurística no se aplica a la capacidad fija de una estación.
+- Todos los niveles superan los 24 escenarios horarios de retorno de red. `blackout` añade 24 horas continuas sin red.
+- La frontera Pareto compara magnitudes físicas y coste sólo si la cesta está completa en una única moneda.
+- USD y CUP se calculan y muestran por separado, nunca se convierten automáticamente.
+- «Otros modelos» es una búsqueda complementaria de hasta seis opciones, no una segunda frontera Pareto.
 
-## Próxima mejora recomendada
+El documento específico es `docs/recommender-decisions.md`. Leerlo antes de cambiar filtros, fórmulas, límites, prioridades o la frontera.
 
-Realizar una auditoría de la rama vigente y sustituir las secciones pendientes por un mapa real de:
+## Regla de mantenimiento
 
-- rutas y componentes;
-- módulos de dominio y fuentes de verdad;
-- puntos de entrada del simulador y recomendador;
-- persistencia y esquema de datos;
-- pruebas que protegen cada invariante.
+Cuando cambie un contrato de datos, persistencia o recomendación, actualizar en el mismo PR el documento específico (`docs/recommender-decisions.md`, `docs/provinces-and-offers.md` o `docs/power-stations.md`) y los mapas de este directorio que dependan de él. Mantener explícitas las limitaciones no implementadas, incluida la ausencia de caducidad automática de cotizaciones.

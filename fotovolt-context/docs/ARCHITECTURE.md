@@ -1,158 +1,104 @@
 # Arquitectura de Fotovolt Cuba
 
-> **Estado de este documento:** mapa conceptual inicial elaborado a partir del contexto funcional conocido del proyecto. No es todavía un inventario verificado de carpetas, paquetes, rutas ni dependencias. Los nombres de las áreas siguientes describen responsabilidades, no necesariamente nombres de módulos del código.
+> Mapa contrastado con la implementación de la rama de trabajo del PR #11, revisión 22-12-2026. Los nombres de archivo y las responsabilidades se comprobaron en el código de esa revisión; el código de la rama que se esté modificando sigue siendo la autoridad.
 
-## 1. Visión general
+## 1. Capas y dependencias
 
-Fotovolt Cuba puede entenderse como una aplicación web con seis áreas funcionales que deben mantenerse conectadas mediante modelos y fuentes de datos compartidos:
+~~~text
+src/App.tsx
+  ├─ app/AppContext.tsx ─ persistence/storage.ts (estado local v10)
+  ├─ screens/
+  │   ├─ NeedsWizard.tsx / Recommendations.tsx
+  │   ├─ KitCheck.tsx / KitCheckResult.tsx
+  │   ├─ Catalog.tsx / Showcase.tsx
+  │   └─ HouseholdWizard.tsx / SystemWizard.tsx / Result.tsx / Simulation.tsx
+  └─ ui/
 
-1. **Experiencia y navegación:** páginas, rutas, formularios, resúmenes, estados de carga y navegación entre la simulación y el contenido comercial.
-2. **Perfil del hogar y cargas:** viviendas, aparatos, hábitos de uso, horarios, ciclos, eventos y estimaciones de consumo.
-3. **Configuración del sistema:** paneles, baterías, inversores, estaciones integradas y parámetros eléctricos relevantes.
-4. **Cálculo y simulación:** energía, demanda temporal, simultaneidad, comportamiento durante apagones, balance energético y resultados.
-5. **Recomendaciones:** búsqueda y evaluación de configuraciones de equipos que satisfagan las necesidades calculadas.
-6. **Catálogo, aprendizaje y contacto:** fichas de productos, información educativa y captación de solicitudes de consulta o instalación.
+domain/
+  household/  perfiles y niveles de cobertura
+  core/       tipos técnicos y parámetros
+  catalog/    fichas, estaciones, ofertas y paquetes cerrados
+  geography/  provincias cubanas
+  calculator/ consumo, demanda, batería, inversor, PV y dimensionamiento
+  simulator/  evaluación temporal y escenarios de red
+  recommender/ generación, compatibilidad, Pareto, precio y alternativas
+  persistence/ saneamiento, migraciones y almacenamiento local
+~~~
 
-La arquitectura debe evitar que la interfaz replique la lógica de dominio. Los componentes visuales presentan y solicitan datos; el dominio interpreta esos datos y calcula resultados; la persistencia conserva la información del usuario; las páginas comerciales consumen modelos del catálogo y los canales de contacto ya configurados.
+La UI presenta datos y llama a funciones de dominio. Los cálculos eléctricos, la búsqueda de candidatos y las reglas Pareto no deben duplicarse en componentes.
 
-## 2. Límites y responsabilidades
+## 2. Fuentes de verdad
 
-### 2.1 Presentación y navegación
+| Dato | Fuente de verdad | Persistencia/alcance |
+| --- | --- | --- |
+| Hogares e instalaciones | Modelos de `domain/household` y `domain/system` | Estado local del navegador/APK. |
+| Especificaciones técnicas base | `domain/catalog/verifiedEquipment.ts`, `powerStations.ts` y referencias | Versionadas con el código; copias editables locales en Mis equipos. |
+| Ofertas comerciales publicadas | `domain/catalog/offers.ts` (`OFFERS`) | Versionadas con el código y el despliegue. |
+| Ofertas añadidas por usuario | `AppState.offers` | Locales al dispositivo; no sincronizadas. |
+| Paquetes comerciales completos | `domain/catalog/commercialKits.ts` (`COMMERCIAL_KITS`) | Registros versionados; cada paquete permanece indivisible. |
+| Provincia activa | `AppState.province` | Estado local persistido. |
+| Resultados de cálculo | Funciones de calculator/simulator/recommender | Derivados; no sustituyen los modelos de origen. |
 
-Responsabilidades esperadas:
+## 3. Modelo técnico y comercial
 
-- Recoger y validar entradas del usuario.
-- Presentar el estado de la vivienda, el sistema y los resultados.
-- Mostrar el progreso de las etapas de simulación.
-- Presentar recomendaciones calculadas por el dominio.
-- Permitir navegar al catálogo, al contenido educativo y al contacto sin perder el estado del usuario.
+### Fichas técnicas
 
-La capa de presentación no debe contener una implementación alternativa de las fórmulas de consumo, autonomía o dimensionamiento.
+`src/domain/core/types.ts` declara `PanelSpec`, `BatterySpec`, `InverterSpec` y `PowerStationSpec`. Contienen magnitudes eléctricas, límites, parámetros de operación y procedencia. No tienen precio, moneda ni vendedor.
 
-### 2.2 Modelo del hogar y cargas
+Una `PowerStationSpec` es una unidad integrada: contiene su `BatterySpec` y `InverterSpec` internos. Esos elementos no deben aparecer como artículos independientes al calcular el precio de la estación.
 
-Debe representar, según los modelos efectivamente implementados:
+### Ofertas
 
-- La vivienda y sus aparatos.
-- Potencia y/o energía del equipo, con unidades explícitas.
-- Modo de uso: continuo, por intervalo, por evento, cíclico u otros modos existentes.
-- Duración, frecuencia y horario de uso.
-- Variación entre días o ciclos semanales, si se encuentra habilitada.
-- Reglas específicas de equipos como refrigeración, climatización y cocina.
+`src/domain/catalog/offers.ts` declara `Offer` y los registros publicados `OFFERS`. Un `equipmentId` puede tener muchas ofertas. Cada oferta admite precio sin publicar, moneda, fecha opcional, provincias, teléfono y detalles.
 
-Un modelo de aparato no debe reducirse automáticamente a «potencia × horas» cuando su comportamiento real se representa mediante eventos, ciclos o intervalos.
+`src/screens/Catalog.tsx` registra y elimina ofertas locales en `AppState.offers`. El estado se sanea en `src/domain/persistence/storage.ts`. La clave actual es `calculadora-solar-cuba:v10`; la migración v9 → v10 convierte precios de fichas antiguas en ofertas pendientes de confirmar vendedor, fecha y provincia.
 
-### 2.3 Modelo del sistema fotovoltaico
+### Paquetes comerciales
 
-Debe describir los componentes del sistema y sus restricciones relevantes:
+`CommercialKit` en `src/domain/catalog/commercialKits.ts` representa un paquete completo, su vendedor, provincias y precio total opcional. Se evalúa como paquete cerrado, no se descompone ni entra en la generación de combinaciones de componentes sueltos.
 
-- Campo fotovoltaico: número de paneles, potencia y parámetros disponibles.
-- Almacenamiento: capacidad nominal, capacidad utilizable y límites de operación conocidos.
-- Inversor: potencia nominal, potencia pico y restricciones eléctricas disponibles.
-- Configuración y compatibilidad de los componentes.
-- Estaciones de energía portátiles como sistemas integrados, cuando estén soportadas.
+## 4. Mapa de módulos reales
 
-No debe darse por supuesto que todos los productos tienen los mismos parámetros ni que una estación portátil equivale a cualquier combinación arbitraria de batería e inversor.
+| Responsabilidad | Implementación |
+| --- | --- |
+| Montaje y rutas hash | `src/main.tsx`, `src/App.tsx` |
+| Estado y contexto compartido | `src/app/AppContext.tsx` |
+| Tipos técnicos y parámetros | `src/domain/core/types.ts`, `core/defaults.ts` |
+| Perfil del hogar/niveles | `src/domain/household/types.ts`, `household/tiers.ts`, `quickProfiles.ts` |
+| Equipos técnicos | `src/domain/catalog/verifiedEquipment.ts`, `powerStations.ts` |
+| Vitrina y ofertas | `src/domain/catalog/showcase.ts`, `catalog/offers.ts` |
+| Paquetes cerrados | `src/domain/catalog/commercialKits.ts` |
+| Provincias | `src/domain/geography/provinces.ts` |
+| Consumo y dimensionamiento | `src/domain/calculator/` |
+| Evaluación temporal | `src/domain/simulator/engine.ts`, `scenarioGrid.ts`, `gridScenarios.ts` |
+| Generación de candidatos | `src/domain/recommender/candidateGeneration.ts` |
+| Frontera y selección | `src/domain/recommender/recommend.ts` |
+| Coste de kits | `src/domain/recommender/kitPrice.ts` |
+| Alternativas complementarias | `src/domain/recommender/alternatives.ts` |
+| Agrupación de tarjetas | `src/domain/recommender/groups.ts` |
+| Ejecución en segundo plano | `src/domain/recommender/recommend.worker.ts`, `src/screens/Recommendations.tsx` |
+| Persistencia/migración | `src/domain/persistence/storage.ts` |
+| Biblioteca local | `src/screens/Catalog.tsx` |
+| Catálogo público | `src/screens/Showcase.tsx`, `src/screens/showcase/details.tsx` |
+| Tarjetas de recomendación | `src/screens/recommendations/KitCard.tsx`, `CommercialKitCard.tsx`, `KitAlternatives.tsx` |
 
-### 2.4 Cálculo y simulación
+## 5. Recomendador y responsabilidades
 
-Responsabilidades conceptuales:
+El recomendador recibe `CatalogInput`: fichas técnicas filtradas por provincia y las ofertas comerciales válidas para esa misma provincia. El flujo está en `recommend.ts` y `candidateGeneration.ts`; la interfaz no debe recrearlo.
 
-- Transformar los aparatos y hábitos en una demanda energética y temporal.
-- Obtener la demanda simultánea y comprobar condiciones de potencia.
-- Evaluar el sistema frente a perfiles de generación, almacenamiento y suministro de red.
-- Representar escenarios de apagón y disponibilidad de red.
-- Producir magnitudes que permitan explicar autonomía, déficit, energía no servida y estado de carga, cuando esas magnitudes formen parte de la implementación.
+La búsqueda genera pares de batería/inversor modulares y pares integrados de cada estación. El banco modular usa una cantidad mínima por demanda nocturna/potencia y una cota estándar diaria, hasta cinco módulos. La estación integrada se considera como una unidad fija. El campo FV se filtra por potencia, strings y el mínimo energético conservador. La simulación verifica los 24 escenarios de red y añade el apagón total para `blackout`.
 
-Las ecuaciones, el orden temporal de actualización, las eficiencias y las condiciones exactas de factibilidad deben documentarse desde el código fuente y las pruebas. Este documento no presupone esos detalles.
+`kitPrices()` construye un total por moneda desde `Offer`, exige precio para cada SKU, puede combinar vendedores y conserva el desglose. USD y CUP nunca se convierten. La frontera Pareto incorpora el coste sólo si existe una única moneda completa y comparable. Las estaciones y los kits modulares mantienen fronteras de arquitectura independientes.
 
-### 2.5 Motor de recomendaciones
+## 6. Pruebas de referencia
 
-Debe consumir los modelos y resultados del dominio para evaluar candidatos de equipos. La interfaz puede mostrar una recomendación, pero no debe recalcularla por separado.
+- `src/domain/recommender/recommend.test.ts`: niveles, selección, Pareto, búsqueda contra fuerza bruta y paquetes cerrados.
+- `src/domain/recommender/kitPrice.test.ts`: ofertas de vendedores distintos, monedas, estaciones y precios incompletos.
+- `src/domain/recommender/alternatives.test.ts`: alternativas y ofertas comerciales.
+- `src/domain/catalog/showcase.test.ts`: filtros por provincia.
+- `src/domain/persistence/storage.test.ts`: esquema v10, ofertas locales y migración de precios antiguos.
+- `src/domain/calculator/sizing.test.ts`: precio del dimensionamiento comparativo desde ofertas.
 
-Distinguir siempre:
+## 7. Cambios que requieren revisión transversal
 
-- **Adecuación técnica:** el candidato satisface los criterios eléctricos y energéticos del algoritmo.
-- **Disponibilidad comercial:** el producto existe en el catálogo y su disponibilidad está confirmada.
-- **Oferta concreta:** una cotización recibida por el usuario puede verificarse mediante la funcionalidad correspondiente.
-
-Estas tres situaciones no son intercambiables.
-
-### 2.6 Catálogo, aprendizaje y contacto
-
-El catálogo es el origen de la información comercial de productos. La sección educativa explica conceptos a usuarios no técnicos. La sección de contacto ofrece los canales configurados para consultas e instalaciones de Chávez Electrical.
-
-Cuando el usuario solicita una instalación después de simular su vivienda, puede ser útil adjuntar un resumen del perfil y del resultado, siempre reutilizando el estado existente y las reglas de privacidad del proyecto.
-
-## 3. Organización de la experiencia de usuario acordada
-
-### Página 1: Inicio / simulación
-
-- Hero compacto con acción para iniciar o continuar.
-- Etapas «Tu casa», «Tu sistema solar» y «Resultado».
-- Resúmenes de datos reales, con estados pendiente/completo basados en el estado de la aplicación.
-- Recomendación de compra generada por el motor actual.
-- Accesos secundarios a la simulación de apagón y a la comprobación de una oferta.
-
-### Página 2: Equipos y servicios
-
-- Catálogo organizado por categorías.
-- Contenido educativo «Aprende».
-- Contacto y solicitud de instalaciones.
-
-Esta es la organización funcional solicitada más recientemente; debe contrastarse con las rutas y componentes actuales antes de implementar cambios.
-
-## 4. Persistencia y estado
-
-La persistencia es un límite arquitectónico crítico porque el usuario puede construir un perfil de vivienda y una o más configuraciones de sistemas. Antes de modificar cualquier modelo, el agente debe identificar:
-
-- Fuente de verdad de cada entidad.
-- Formato persistido y mecanismo de versionado, si existe.
-- Proceso de carga, normalización y guardado.
-- Claves o identificadores que relacionan vivienda, aparatos, sistemas, recomendaciones y ofertas.
-- Compatibilidad con datos creados por versiones anteriores.
-
-No se conoce aquí el mecanismo exacto de persistencia ni su esquema. Deben completarse mediante inspección del repositorio.
-
-## 5. Calidad y pruebas
-
-Las pruebas deben reflejar las capas del sistema:
-
-- **Dominio:** unidades, modelos de aparatos, consumo, demanda, compatibilidad y cálculos.
-- **Simulación:** escenarios de red y apagón, evolución del almacenamiento y condiciones de aceptación.
-- **Recomendaciones:** búsqueda de candidatos, límites de productos, compatibilidad y criterios de selección.
-- **Persistencia:** carga de perfiles existentes, guardado y migraciones.
-- **Interfaz e integración:** formularios, navegación, estado compartido, recomendaciones y acciones comerciales.
-
-Una modificación visual debe incluir pruebas de navegación/estado si afecta las rutas o los componentes que comparten datos. Una modificación de dominio debe incluir pruebas que protejan los resultados y casos límite pertinentes.
-
-## 6. Mapa de implementación pendiente
-
-Completar esta tabla después de inspeccionar la rama vigente. No rellenar con nombres supuestos.
-
-| Responsabilidad | Archivo(s)/módulo(s) real(es) | Punto de entrada | Pruebas relevantes |
-|---|---|---|---|
-| Aplicación y rutas | Pendiente de inspección | Pendiente | Pendiente |
-| Perfil del hogar | Pendiente de inspección | Pendiente | Pendiente |
-| Modelos de aparatos | Pendiente de inspección | Pendiente | Pendiente |
-| Perfil temporal/demanda | Pendiente de inspección | Pendiente | Pendiente |
-| Configuración del sistema | Pendiente de inspección | Pendiente | Pendiente |
-| Simulador | Pendiente de inspección | Pendiente | Pendiente |
-| Motor de recomendaciones | Pendiente de inspección | Pendiente | Pendiente |
-| Catálogo | Pendiente de inspección | Pendiente | Pendiente |
-| Aprende | Pendiente de inspección | Pendiente | Pendiente |
-| Contacto/instalador | Pendiente de inspección | Pendiente | Pendiente |
-| Persistencia | Pendiente de inspección | Pendiente | Pendiente |
-
-## 7. Preguntas que una auditoría del repositorio debe resolver
-
-1. ¿Cuáles son las rutas y componentes reales de la aplicación?
-2. ¿Qué módulos son la fuente de verdad del consumo y la demanda temporal?
-3. ¿Qué intervalos temporales utiliza el simulador y dónde se definen?
-4. ¿Cómo se modelan generación fotovoltaica, pérdidas, carga/descarga y red?
-5. ¿Cuáles son exactamente las condiciones de compatibilidad y aceptación?
-6. ¿Qué algoritmo, límites de búsqueda y criterios de ordenación usa el recomendador actual?
-7. ¿Qué datos de productos son catálogo comercial y cuáles son parámetros genéricos del simulador?
-8. ¿Dónde y cómo se persisten los perfiles y sistemas de usuario?
-9. ¿Qué rutas y canales de contacto están actualmente configurados?
-10. ¿Qué pruebas protegen cada uno de estos comportamientos?
+Modificar una ficha técnica afecta la simulación, compatibilidad y recomendación. Modificar una oferta afecta vitrina, selección provincial, precio de kits y Pareto. Modificar una estación afecta el sistema integrado, el precio como SKU y la comprobación MPPT. Modificar persistencia requiere migración y pruebas de datos anteriores. No tratar estas áreas como cambios visuales aislados.

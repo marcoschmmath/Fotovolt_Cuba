@@ -1,128 +1,102 @@
 # Invariantes y contratos que deben protegerse
 
-> **Cómo leer este archivo:** separa contratos funcionales conocidos de requisitos discutidos cuya implementación actual debe confirmarse. No conviertas un requisito histórico o una idea de diseño en una regla del código sin localizar primero su prueba o implementación.
+> Los contratos de esta lista describen la implementación de la rama actual del PR #11 a 22-12-2026. Si una decisión cambia, actualiza código, pruebas y documentación en el mismo PR.
 
-## 1. Protección del núcleo de cálculo
+## 1. Núcleo energético
 
-- Un cambio de presentación o navegación no debe modificar resultados de consumo, simulación, compatibilidad o recomendación.
-- No debe existir un segundo motor de simulación o dimensionamiento dentro de la UI.
-- Los resultados visibles deben proceder de las funciones/modelos de dominio existentes.
-- Toda modificación de fórmulas, eficiencias, reglas de operación, discretización temporal o condiciones de aceptación necesita pruebas de regresión específicas y una explicación de su impacto.
-- No se deben ocultar déficits ni presentar una configuración como viable cuando el propio motor indica que no satisface sus restricciones.
+- No duplicar la lógica de consumo, compatibilidad, dimensionamiento o simulación en la UI.
+- No mezclar potencia (W/kW), energía (Wh/kWh), potencia continua/pico ni capacidad nominal/energía útil.
+- Mantener la semántica temporal de cargas continuas, ventanas, eventos, ciclos semanales y cocina.
+- Las cargas simultáneas se calculan mediante el modelo temporal. El consumo diario no permite deducir por sí solo el pico.
+- Una cotización o disponibilidad comercial nunca puede sustituir una comprobación eléctrica.
+- Un dato técnico ausente no significa ilimitado ni verificado.
 
-## 2. Unidades y semántica energética
+## 2. Contrato de escenarios del recomendador
 
-- No mezclar W con Wh ni kW con kWh.
-- No confundir potencia nominal con potencia pico.
-- No confundir capacidad nominal de batería con energía utilizable.
-- No confundir energía diaria con demanda simultánea.
-- Todo factor de eficiencia, pérdida, límite o reserva debe tener una fuente y una unidad comprensibles.
-- No usar un promedio diario para borrar picos o eventos importantes.
+La implementación principal está en `src/domain/recommender/meets.ts` y comparte el evaluador temporal de la aplicación:
 
-## 3. Modelos de aparatos
+- Todos los kits recomendados deben superar los 24 escenarios de retorno de red: ventanas de 3 horas con comienzo en cada hora.
+- Cada escenario debe tener balance válido, atender la demanda, no dejar comidas sin atender y recuperar el SOC inicial.
+- El nivel `blackout` añade una simulación continua de 24 horas sin red. En ese escenario se exige atender las cargas y comidas, pero no recuperar el SOC inicial porque no hay recarga de red.
+- Las 24 horas sin red también pueden solicitarse como condición adicional al comprobar otro nivel, pero no se deducen por elegir `essential` o `normal`.
+- La búsqueda y la pantalla de comprobación deben utilizar el mismo constructor/evaluador; no duplicar hora inicial, SOC, reserva o reglas de cocina.
 
-Los aparatos pueden representar comportamientos distintos. Debe conservarse la semántica que tenga cada modelo implementado:
+## 3. Niveles de cobertura
 
-- Carga continua.
-- Carga por intervalo/horario.
-- Carga por evento o usos diarios.
-- Ciclos de uso o ciclos semanales.
-- Ciclos de trabajo para equipos cuyo consumo no es constante, como refrigeración o aire acondicionado.
-- Cargas de cocina modeladas mediante eventos/duración cuando esa funcionalidad esté activa.
+- `essential`: cargas críticas y equipos marcados como esenciales por la noche. Sólo reduce comidas opcionales si existe combustible alternativo y la política lo permite.
+- `normal`: excluye cargas discrecionales.
+- `blackout`: incluye todas las cargas y comidas, y añade 24 h sin red.
+- Los niveles son independientes. No se fuerza un aumento arbitrario porcentual de potencia o almacenamiento entre ellos.
+- El perfil de recomendación no debe modificar la vivienda original guardada.
+- Si los componentes no tienen ofertas en la provincia seleccionada, no se debe presentar un kit mezclado con ofertas de otra provincia.
 
-Cambiar la representación de una carga exige comparar energía acumulada y perfil temporal antes y después, y comprobar su efecto sobre la potencia coincidente.
+## 4. Baterías, paneles e inversor
 
-## 4. Estimaciones conservadoras
+- La búsqueda modular calcula el banco mínimo con energía nocturna × autonomía y la potencia de descarga requerida.
+- La recomendación modular estándar limita la energía AC útil del banco a un día de consumo total y a un máximo de 5 módulos. Es una regla de producto/búsqueda, no una incompatibilidad física universal.
+- Una estación integrada usa exactamente una unidad y no admite sustituir su batería o inversor internos. La cota modular de una jornada no se le aplica.
+- La búsqueda de paneles explora hasta 30 módulos por combinación, respetando potencia máxima FV, tensión de string, MPPT, corriente y reparto equilibrado.
+- El mínimo energético FV usa el perfil de producción conservador del simulador; la simulación temporal sigue siendo la autoridad.
+- La reserva de inversor al 80 % es una heurística de selección estándar. Entre 80 % y 100 % no se debe etiquetar como incompatibilidad física por ese motivo; por encima de 100 % sí se excede la potencia continua declarada.
+- Amplitud y duración de arranque se comprueban frente a los datos disponibles del inversor. Una duración estimada por plantilla no es una curva medida del aparato.
 
-Se ha establecido como objetivo de producto evitar que la aplicación subestime las necesidades del hogar. Por tanto:
+## 5. Fichas técnicas y ofertas comerciales
 
-- No reduzcas silenciosamente consumos por defecto ni duraciones de uso.
-- No conviertas un dato desconocido en cero si eso elimina una carga potencialmente relevante.
-- Distingue hipótesis conservadoras, valores típicos y mediciones del usuario.
-- No añadas un margen arbitrario universal: las hipótesis deben ser transparentes y adecuadas al tipo de aparato/escenario.
-- Si modificas valores por defecto, añade pruebas y explica qué perfiles cambian.
+Este contrato debe permanecer explícito:
 
-## 5. Contrato histórico de compatibilidad del simulador: verificar antes de tocar
+- `PanelSpec`, `BatterySpec`, `InverterSpec` y `PowerStationSpec` contienen datos técnicos, no precio, moneda ni vendedor.
+- `Offer` asocia una cotización comercial con un `equipmentId`. Un mismo equipo puede tener varias ofertas de vendedores, monedas, fechas y provincias distintas.
+- `OFFERS` son ofertas publicadas y versionadas en el código. `AppState.offers` son ofertas registradas por el usuario y persisten sólo en el dispositivo.
+- La provincia elegida filtra ofertas y SKUs elegibles. No usar precios de otra provincia para completar una cesta.
+- Una oferta puede no tener precio ni fecha. «A consultar» no equivale a coste cero ni a precio estimado.
+- No inventar stock, disponibilidad, vendedor, fecha, garantía ni especificaciones.
+- La migración v9 → v10 conserva el precio antiguo pero lo convierte en oferta con vendedor por confirmar, fecha desconocida y provincias vacías.
+- No hay sincronización de ofertas locales entre dispositivos.
+- La política actual elige el menor precio positivo por SKU y moneda; la fecha sólo desempata importes iguales. No existe todavía una caducidad automática.
 
-En una etapa anterior del proyecto se indicó explícitamente que debía conservarse un comportamiento de compatibilidad que:
+## 6. Costes y frontera Pareto
 
-- inicia la prueba a las 08:00;
-- considera un estado de carga inicial supuesto del 30 %;
-- simula hasta las 08:00 del día siguiente;
-- considera compatible el sistema si la batería termina por encima del 30 %.
+- El precio de un kit modular se calcula con `kitPrices()` desde ofertas de la provincia elegida. No se lee de la ficha técnica.
+- Cada componente debe tener precio positivo en una misma moneda para formar un total completo.
+- Se puede combinar el mejor precio de cada componente aunque proceda de vendedores distintos; la interfaz conserva el vendedor de cada parte.
+- USD y CUP se calculan por separado. Nunca mezclar monedas ni convertir implícitamente.
+- Si sólo hay un total completo en una moneda, puede participar en Pareto. Si hay totales en las dos monedas, ambos se muestran pero el coste no se compara. Si falta precio completo, tampoco se inventa.
+- La dominancia compara Wp FV, energía AC útil de batería, potencia AC continua y coste comparable. No debe afirmar dominancia económica entre bases de precio distintas (incluido un kit con precio frente a otro sin precio).
+- Las estaciones y los kits modulares conservan fronteras de arquitectura separadas.
+- El precio puede eliminar una opción dominada, pero no rescata un kit que falla una condición eléctrica o temporal.
+- La prioridad escalar ordena la presentación; no elimina opciones no dominadas.
 
-Este contrato se registró como comportamiento existente que no debía reescribirse sin una solicitud expresa. **No se garantiza aquí que siga siendo el criterio vigente en la rama actual.** Antes de cualquier cambio relacionado, localiza la prueba correspondiente y confirma el comportamiento exacto. Si ya cambió mediante una decisión posterior, actualiza este documento con la evidencia.
+## 7. Estaciones y paquetes cerrados
 
-### Criterio alternativo discutido, no asumir como activo
+- Una estación es un SKU integrado con batería e inversor internos; no se divide al recomendar, mostrar o cotizar.
+- El precio de estación corresponde a la unidad completa; el kit añade los paneles y no vuelve a cobrar los componentes internos.
+- Un `CommercialKit` representa un paquete indivisible. Se comprueba como una unidad, usa su precio total declarado y no se incluye en el producto cartesiano de componentes sueltos.
 
-También se discutió para recomendaciones nuevas un criterio distinto: simulación de 24 horas sin red, inicio al 100 %, finalización de al menos 99,9 % y ninguna carga sin atender. No debe confundirse con el contrato histórico anterior ni introducirse como sustitución automática. Confirma en código y pruebas cuál criterio corresponde a cada funcionalidad.
+## 8. Persistencia
 
-## 6. Recomendador: restricciones que necesitan confirmación
+- El esquema local actual es v10, clave `calculadora-solar-cuba:v10`.
+- Antes de modificar datos persistidos, revisar `loadState`, `saveState`, sanitizadores y migraciones en `src/domain/persistence/storage.ts`.
+- No eliminar ni reinicializar viviendas, instalaciones, fichas, ofertas o historial por un cambio de interfaz.
+- Eliminar una ficha local debe eliminar las ofertas locales asociadas a ese `equipmentId`.
+- Los resúmenes de UI deben derivarse de la fuente de verdad, sin duplicar el precio en una ficha técnica.
 
-Se han discutido los siguientes requisitos de búsqueda/optimización. Antes de tratarlos como comportamiento actual, comprueba la implementación y las pruebas:
+## 9. Interfaz, navegación y offline
 
-- Considerar hasta 10 opciones de batería y 50 opciones de paneles.
-- Restringir la capacidad del banco de baterías en relación con la energía nocturna (se mencionó un intervalo entre un tercio y dos veces esa energía).
-- Evitar combinaciones de inversores en paralelo cuando no sean necesarias.
-- Favorecer la menor capacidad que satisfaga los requisitos, en lugar de ordenar simplemente por el precio más bajo.
-- Mantener la recomendación suficientemente rápida para dispositivos móviles.
-- No aceptar candidatos que incumplan la condición energética elegida para la funcionalidad correspondiente.
+- El selector de provincia debe estar accesible desde el menú secundario de móvil y escritorio.
+- El menú secundario también permite revisar una oferta, abrir Mis equipos y administrar viviendas.
+- Los destinos principales de navegación y el progreso de cuatro etapas deben seguir coherentes con `src/App.tsx`.
+- Mantener accesibles Aprender, Equipos, Instalador y las herramientas avanzadas.
+- No prometer sincronización o disponibilidad comercial que el producto no implemente.
+- El build Android incluye los recursos de app y el catálogo/ofertas versionados; los enlaces externos, WhatsApp y compartir mediante KV necesitan conexión.
 
-Estos límites son objetivos de diseño previamente solicitados, no una afirmación de que el algoritmo actual ya los cumpla. Los tests del recomendador son la autoridad para conocer el contrato activo.
+## 10. Pruebas que protegen los contratos
 
-### Contrato activo de cobertura y selección (diciembre de 2026)
+- `src/domain/recommender/recommend.test.ts`: simulaciones, niveles y frontera Pareto.
+- `src/domain/recommender/kitPrice.test.ts`: vendedores distintos, monedas, estaciones y precio incompleto.
+- `src/domain/recommender/alternatives.test.ts`: búsqueda complementaria y ofertas comerciales.
+- `src/domain/catalog/showcase.test.ts`: filtros por provincia y ofertas.
+- `src/domain/persistence/storage.test.ts`: esquema v10 y migración de precios antiguos.
+- `src/domain/calculator/sizing.test.ts`: precio del dimensionamiento comparativo desde ofertas.
+- `src/test/themeAndNav.test.tsx`: navegación y administración de viviendas desde el menú.
 
-- Un kit recomendado debe superar **los 24 escenarios** de retorno de red: una ventana de 3 h que empieza en cada hora del día. No se acepta por mediana, promedio ni por una muestra parcial.
-- En cada uno de esos escenarios se exige balance válido, energía no servida no superior a la tolerancia numérica del motor, cero comidas sin preparar y recuperación del SOC inicial (08:00, 30 % o el mínimo físico si es mayor).
-- El nivel `blackout` añade el escenario de 24 h sin red. En ese escenario se exige atender las cargas y comidas, pero no recuperar el SOC inicial porque no hay red.
-- El recomendador y la pantalla de resultados deben usar el mismo constructor/evaluador de escenarios. No duplicar la configuración inicial, el cálculo de reserva ni la política de cocina.
-- En `essential`, si no hay alternativa para cocinar o la política de sustitución es `never`, se conservan todas las comidas del hogar. Sólo se pueden retirar comidas no esenciales cuando existe una alternativa y la política permite sustituirlas.
-- La selección prioriza menor energía AC utilizable del banco; después, menor potencia FV y menor inversor. Los precios se muestran, pero no determinan qué kit se recomienda.
-- Se prefiere un banco cuya energía AC utilizable esté entre 1/3 y 2 veces la demanda nocturna de referencia (ajustada por la autonomía configurada) y un campo FV cuya producción diaria estimada alcance para la carga diurna y la reposición nocturna con el margen de diseño.
-- Ese rango de batería y el balance diario PV son **preferencias de dimensionamiento**, no límites físicos ni sustitutos de la simulación temporal. Si ningún candidato equilibrado supera la simulación, puede ofrecerse un candidato desequilibrado sólo si supera todos los escenarios obligatorios; la tarjeta debe advertirlo explícitamente.
-- La estimación diaria FV usa HSP, eficiencia global del sistema, demanda diurna y eficiencia de la cadena de carga/descarga. Es un filtro orientativo; la simulación de 24 horarios sigue siendo la autoridad para aceptar/rechazar.
-- Al pasar un kit a Resultado, se conserva su `recommendationTier`. Si se quita ese nivel para evaluar toda la vivienda, se está cambiando deliberadamente la demanda y el resultado debe explicarlo.
-
-## 7. Compatibilidad de componentes y estaciones integradas
-
-- No recomendar componentes que incumplan las restricciones eléctricas conocidas.
-- No asumir compatibilidad por marca, familia o apariencia del producto.
-- Una estación portátil integra almacenamiento y conversión; no duplicar batería/inversor al representarla.
-- Respetar potencia AC continua y pico, energía nominal/utilizable, límites de carga, MPPT y límites de entrada PV/AC cuando esos datos estén disponibles.
-- No inventar expansión, UPS/transferencia, eficiencia, tensión, corriente ni comportamiento del BMS.
-- Diferenciar parámetros desconocidos de parámetros ilimitados: dato ausente no significa que el equipo no tenga límite.
-
-## 8. Persistencia y datos del usuario
-
-- Navegar entre Inicio, Mi casa, Sistema, Resultado, catálogo y contacto no debe borrar el perfil de vivienda ni la configuración.
-- No reinicializar perfiles o sistemas existentes al introducir una nueva pantalla/ruta.
-- No cambiar el esquema persistido sin revisar compatibilidad con datos anteriores.
-- Los resúmenes de UI deben derivarse de la fuente de verdad y no crear copias desincronizadas.
-- Mantener identificadores y asociaciones existentes, incluyendo relaciones entre aparatos, comidas/equipos o sistemas guardados cuando estén presentes.
-
-## 9. Navegación y funcionalidades
-
-- Mi casa, Sistema, Resultado e Instalador deben seguir conduciendo a su destino correcto o ser migrados coherentemente en todos sus puntos de uso.
-- Los botones «Cambiar», «Ver resultado», «Abrir simulación» y «Ya tengo una oferta» deben conservar su acción real.
-- La recomendación no debe mostrarse como definitiva cuando falten entradas necesarias.
-- El catálogo y el contacto no deben mostrar precios, stock o datos comerciales ficticios.
-- La sección educativa debe conservar el contenido funcional existente durante una reorganización de interfaz.
-- Cobalto y Negro deben permanecer legibles en ambas páginas y en estados interactivos.
-
-## 10. Rendimiento y accesibilidad
-
-- Evitar operaciones costosas síncronas en el hilo principal, especialmente en recomendaciones que puedan ejecutarse en teléfonos modestos.
-- No ampliar innecesariamente el número de candidatos/escenarios sin medir el coste.
-- Mantener estados de carga, error y ausencia de resultados claros.
-- Respetar navegación por teclado, etiquetas accesibles y contraste suficiente.
-- Respetar `prefers-reduced-motion`; las animaciones no deben bloquear controles ni ocultar información.
-
-## 11. Cómo actualizar estas invariantes
-
-Cuando una regla cambie:
-
-1. Identifica quién autorizó el cambio y qué comportamiento sustituye.
-2. Actualiza pruebas que expresen el nuevo contrato.
-3. Añade una nota de migración si afecta datos existentes.
-4. Modifica este documento en el mismo cambio de código.
-5. Distingue explícitamente el comportamiento vigente de requisitos históricos o ideas futuras.
+Al cambiar cualquiera de estos contratos, actualiza las pruebas y la documentación específica en el mismo PR.
