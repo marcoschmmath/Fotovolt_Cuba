@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { AppProvider } from '../app/AppContext';
 import { THEME_STORAGE_KEY } from '../app/theme';
+import { createInitialState } from '../domain/persistence/storage';
+import { createQuickHouseholdProfile } from '../domain/household/quickProfiles';
 
 let host: HTMLDivElement;
 let root: Root;
@@ -114,6 +116,41 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(host.querySelector('#mobile-menu')).toBeNull();
   });
 
+
+  it('permite eliminar una vivienda desde el menú secundario en el flujo de gestión', async () => {
+    const household = createQuickHouseholdProfile('essential');
+    household.id = 'household-to-delete';
+    household.name = 'Casa que voy a eliminar';
+    const initial = createInitialState();
+    window.localStorage.setItem('calculadora-solar-cuba:v9', JSON.stringify({
+      ...initial,
+      households: [household],
+      activeHouseholdId: household.id,
+    }));
+
+    await mountApp();
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Abrir menú"]')!);
+    expect(host.textContent).toContain('Casa que voy a eliminar');
+
+    const remove = [...host.querySelectorAll<HTMLButtonElement>('.drawer-households button')]
+      .find((button) => button.textContent?.trim() === 'Eliminar');
+    expect(remove).toBeDefined();
+    await click(remove!);
+    expect(host.textContent).toContain('¿Eliminar «Casa que voy a eliminar»?');
+
+    const confirm = [...host.querySelectorAll<HTMLButtonElement>('.drawer-households button')]
+      .find((button) => button.textContent?.includes('Sí, eliminar'));
+    expect(confirm).toBeDefined();
+    await click(confirm!);
+
+    expect(host.textContent).not.toContain('Casa que voy a eliminar');
+    expect(host.textContent).toContain('Todavía no tienes viviendas guardadas.');
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 400));
+    });
+    const saved = JSON.parse(window.localStorage.getItem('calculadora-solar-cuba:v9') ?? '{}');
+    expect(saved.households).toHaveLength(0);
+  });
 
   it('cambia la provincia desde el menú lateral y la conserva al volver al asistente', async () => {
     await mountApp();
