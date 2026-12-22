@@ -5,6 +5,7 @@ import { POWER_STATIONS } from '../catalog/powerStations';
 import { equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince } from '../catalog/showcase';
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
+import { kitPrices } from './kitPrice';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from '../catalog/verifiedEquipment';
 import { systemParams } from '../system/types';
 import { DEFAULT_COOKING, cookingActivities, defaultCookingActivities, type HouseholdProfile } from '../household/types';
@@ -373,16 +374,28 @@ describe('frontera de Pareto física y económica', () => {
     panelW: number; panelCount: number; panelPrice: number;
     batteryKwh: number; batteryCount: number; batteryPrice: number;
     inverterW: number; inverterPrice: number;
-  }): Kit {
-    return {
+  }) {
+    const kit: Kit = {
       ...base,
-      panel: { ...base.panel, powerW: options.panelW, price: options.panelPrice, currency: 'USD' },
+      panel: { ...base.panel, powerW: options.panelW },
       panelCount: options.panelCount,
-      battery: { ...base.battery, nominalKwh: options.batteryKwh, price: options.batteryPrice, currency: 'USD' },
+      battery: { ...base.battery, nominalKwh: options.batteryKwh },
       batteryCount: options.batteryCount,
-      inverter: { ...base.inverter, ratedW: options.inverterW, price: options.inverterPrice, currency: 'USD' },
+      inverter: { ...base.inverter, ratedW: options.inverterW },
     };
+    const date = '2026-12-21';
+    const offers = [
+      { equipmentId: kit.panel.id, seller: 'Paneles', price: options.panelPrice, currency: 'USD' as const, date, provinces: [] },
+      { equipmentId: kit.battery.id, seller: 'Baterías', price: options.batteryPrice, currency: 'USD' as const, date, provinces: [] },
+      { equipmentId: kit.inverter.id, seller: 'Inversores', price: options.inverterPrice, currency: 'USD' as const, date, provinces: [] },
+    ];
+    return { kit, offers };
   }
+
+  const metricsFor = (candidate: ReturnType<typeof pricedKit>) => {
+    const [price] = kitPrices(candidate.kit, candidate.offers);
+    return kitParetoMetrics(candidate.kit, params, price);
+  };
 
   it('elimina un kit cuando otro usa menos capacidad física y no cuesta más', () => {
     const base = recommend(house(), catalog, params, 'normal').kit!;
@@ -396,11 +409,12 @@ describe('frontera de Pareto física y económica', () => {
       batteryKwh: 10.24, batteryCount: 1, batteryPrice: 600,
       inverterW: 5000, inverterPrice: 700,
     });
-    const compactMetrics = kitParetoMetrics(compact, params);
-    const oversizedMetrics = kitParetoMetrics(oversized, params);
+    const compactMetrics = metricsFor(compact);
+    const oversizedMetrics = metricsFor(oversized);
+    const offers = [...compact.offers, ...oversized.offers];
 
     expect(dominatesKitParetoMetrics(compactMetrics, oversizedMetrics)).toBe(true);
-    expect(paretoKitFrontier([oversized, compact], params)).toEqual([compact]);
+    expect(paretoKitFrontier([oversized.kit, compact.kit], params, offers)).toEqual([compact.kit]);
   });
 
   it('conserva el intercambio entre menor tamaño físico y menor precio', () => {
@@ -415,13 +429,14 @@ describe('frontera de Pareto física y económica', () => {
       batteryKwh: 8.0, batteryCount: 1, batteryPrice: 500,
       inverterW: 5000, inverterPrice: 400,
     });
-    const a = kitParetoMetrics(smallerMoreExpensive, params);
-    const b = kitParetoMetrics(largerCheaper, params);
+    const a = metricsFor(smallerMoreExpensive);
+    const b = metricsFor(largerCheaper);
+    const offers = [...smallerMoreExpensive.offers, ...largerCheaper.offers];
 
     expect(a.price!.amount).toBeGreaterThan(b.price!.amount);
     expect(dominatesKitParetoMetrics(a, b)).toBe(false);
     expect(dominatesKitParetoMetrics(b, a)).toBe(false);
-    expect(paretoKitFrontier([smallerMoreExpensive, largerCheaper], params)).toHaveLength(2);
+    expect(paretoKitFrontier([smallerMoreExpensive.kit, largerCheaper.kit], params, offers)).toHaveLength(2);
   });
 
   it('usa el precio para resolver kits de igual tamaño físico', () => {
@@ -433,15 +448,13 @@ describe('frontera de Pareto física y económica', () => {
     });
     const expensive = {
       ...cheap,
-      panel: { ...cheap.panel, price: 150 },
-      battery: { ...cheap.battery, price: 500 },
-      inverter: { ...cheap.inverter, price: 650 },
+      offers: cheap.offers.map((offer) => ({ ...offer, price: offer.price! + 150 })),
     };
     expect(dominatesKitParetoMetrics(
-      kitParetoMetrics(cheap, params),
-      kitParetoMetrics(expensive, params),
+      metricsFor(cheap),
+      metricsFor(expensive),
     )).toBe(true);
-    expect(paretoKitFrontier([expensive, cheap], params)).toEqual([cheap]);
+    expect(paretoKitFrontier([expensive.kit, cheap.kit], params, [...expensive.offers, ...cheap.offers])).toEqual([cheap.kit]);
   });
 
   it('no compara costes entre monedas distintas ni cuando sólo uno de los kits tiene precio', () => {
@@ -452,23 +465,15 @@ describe('frontera de Pareto física y económica', () => {
       inverterW: 5000, inverterPrice: 500,
     });
     const cup = {
-      ...usd,
-      panel: { ...usd.panel, currency: 'CUP' as const },
-      battery: { ...usd.battery, currency: 'CUP' as const },
-      inverter: { ...usd.inverter, currency: 'CUP' as const },
+      kit: usd.kit,
+      offers: usd.offers.map((offer) => ({ ...offer, price: offer.price! * 500, currency: 'CUP' as const })),
     };
     const unpriced = {
-      ...usd,
-      panel: { ...usd.panel, price: undefined },
-      battery: { ...usd.battery, price: undefined },
-      inverter: { ...usd.inverter, price: undefined },
+      kit: usd.kit,
+      offers: [],
     };
-    expect(dominatesKitParetoMetrics(
-      kitParetoMetrics(usd, params), kitParetoMetrics(cup, params),
-    )).toBe(false);
-    expect(dominatesKitParetoMetrics(
-      kitParetoMetrics(usd, params), kitParetoMetrics(unpriced, params),
-    )).toBe(false);
+    expect(dominatesKitParetoMetrics(metricsFor(usd), metricsFor(cup))).toBe(false);
+    expect(dominatesKitParetoMetrics(metricsFor(usd), metricsFor(unpriced))).toBe(false);
   });
 });
 describe('recommend', () => {
@@ -478,7 +483,7 @@ describe('recommend', () => {
     expect(kits.length).toBeGreaterThan(0);
     expect(kits[0]).toEqual(result.kit);
 
-    const metrics = kits.map((kit) => kitParetoMetrics(kit, params));
+    const metrics = kits.map((kit) => kitParetoMetrics(kit, params, kit.prices?.length === 1 ? kit.prices[0] : undefined));
     const metricKeys = metrics.map((item) => [
       item.pvWp.toFixed(6),
       item.usableBatteryAcKwh.toFixed(6),
@@ -702,7 +707,7 @@ describe('recommend', () => {
     const found = result.compatibleKits ?? (result.kit ? [result.kit] : []);
     const metricKeys = (kits: Kit[]) => kits
       .map((kit) => {
-        const metrics = kitParetoMetrics(kit, params);
+        const metrics = kitParetoMetrics(kit, params, kit.prices?.length === 1 ? kit.prices[0] : undefined);
         return [
           metrics.pvWp.toFixed(6),
           metrics.usableBatteryAcKwh.toFixed(6),
