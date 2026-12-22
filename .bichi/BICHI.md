@@ -8,7 +8,7 @@ Antes de modificar la sección de recomendación, leer:
 
 - `README.md`: estado funcional y rutas principales.
 - `DESIGN.md`: navegación, jerarquía visual, temas y comportamiento responsive.
-- `docs/recommender-decisions.md`: contrato del motor, selección de equipos, evaluación de 24 h, dimensionamiento, Pareto, precios y provincias.
+- `docs/recommender-decisions.md`: contrato del motor, selección de equipos, certificación de 48 h, dimensionamiento, Pareto, precios y provincias.
 - `docs/provinces-and-offers.md`: separación de ficha técnica y oferta comercial.
 - `src/screens/Recommendations.tsx` y `src/screens/recommendations/`: interfaz actual.
 - `src/domain/recommender/`: fuente de verdad del cálculo y de las alternativas.
@@ -23,6 +23,6 @@ Antes de modificar la sección de recomendación, leer:
 - Los paquetes comerciales cerrados no se descomponen.
 - La búsqueda complementaria «Otros modelos» no sustituye la frontera Pareto.
 - La primera opción no debe etiquetarse como la más barata cuando el coste no es comparable.
-- La evaluación de 24 h es independiente y sólo se certifican kits cuya simulación sin red cubre todos los equipos seleccionados.
+- La certificación de 48 h es independiente y sólo se certifican kits cuya simulación sin red, sin aporte solar y con batería inicial llena cubre todos los equipos seleccionados.
 
 El alcance de un cambio de interfaz debe limitarse a la experiencia solicitada. No se debe copiar el algoritmo ni los datos de una maqueta histórica ni modificar el motor eléctrico sin una justificación y pruebas de dominio.

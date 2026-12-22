@@ -1,6 +1,6 @@
 # Contexto técnico — Fotovolt Cuba
 
-Este directorio reúne contratos y mapas de implementación para agentes que trabajen en Fotovolt Cuba. Los documentos se actualizaron el 22-12-2026 contra el código de la rama de trabajo del PR #13, incluyendo el flujo de selección editable de equipos, la evaluación independiente de 24 h, el recomendador provincial, el modelo separado de ofertas comerciales y la persistencia v10.
+Este directorio reúne contratos y mapas de implementación para agentes que trabajen en Fotovolt Cuba. Los documentos se actualizaron el 22-12-2026 contra el código de la rama de trabajo del PR #13, incluyendo el flujo de selección editable de equipos, la certificación independiente de 48 h, el recomendador provincial, el modelo separado de ofertas comerciales y la persistencia v10.
 
 Los documentos describen los archivos y flujos implementados en esa revisión. El código de la rama que se esté modificando y sus pruebas siguen siendo la autoridad si una implementación posterior cambia.
 
@@ -43,7 +43,7 @@ Las ofertas versionadas en el repositorio (`OFFERS`) y las ofertas introducidas 
 - Los kits modulares y las estaciones integradas se evalúan como arquitecturas separadas.
 - Los kits modulares exploran hasta 30 paneles y 5 baterías por combinación; son límites de búsqueda/producto.
 - El banco modular se dimensiona con energía nocturna y potencia de descarga, y el tamaño estándar se limita a una jornada de consumo. Esta heurística no se aplica a la capacidad fija de una estación.
-- Todos los kits se evalúan además con una simulación independiente de 24 h sin red; sólo los que la superan aparecen certificados. En Comprobar, la persona puede exigir esa prueba adicionalmente.
+- Todos los kits que pueden aparecer en recomendaciones reciben una simulación independiente de 48 h sin red, sin aporte solar y con batería inicial llena; sólo los que la superan aparecen certificados. En Comprobar, la persona puede exigir por separado una prueba de 24 h.
 - La frontera Pareto compara magnitudes físicas y coste sólo si la cesta está completa en una única moneda.
 - USD y CUP se calculan y muestran por separado, nunca se convierten automáticamente.
 - «Otros modelos» es una búsqueda complementaria de hasta seis opciones, no una segunda frontera Pareto.

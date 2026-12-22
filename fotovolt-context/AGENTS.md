@@ -59,7 +59,7 @@ Este contrato es obligatorio:
 
 - Usa `src/domain/recommender/` como única fuente de verdad. No implementes filtrado o Pareto en componentes visuales.
 - Los candidatos deben pasar compatibilidad eléctrica, configuración FV/strings y todos los escenarios obligatorios.
-- Los 24 escenarios horarios de retorno de red forman la comprobación base. Cada kit recibe además una evaluación independiente de 24 h continuas sin red; los que la superan se muestran en la sección de certificación. En Comprobar, la persona puede exigir esa evaluación como requisito adicional.
+- Los 24 escenarios horarios de retorno de red forman la comprobación base. Cada kit recibe además una evaluación independiente de 48 h continuas sin red, sin aporte solar y con batería inicial llena; los que la superan se muestran en la sección de certificación. En Comprobar, la persona puede exigir por separado una prueba de 24 h como requisito adicional.
 - La frontera compara Wp FV, energía AC útil de batería, potencia AC continua y coste sólo si es comparable.
 - El coste se calcula desde ofertas completas por moneda. Nunca se mezclan USD y CUP ni se inventa un tipo de cambio.
 - Las estaciones y los kits modulares se conservan como arquitecturas distintas.

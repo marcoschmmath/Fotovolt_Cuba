@@ -126,7 +126,7 @@ Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`
 
 ### Kits recomendados
 
-`/recomendar` requiere una provincia y una vivienda con equipos seleccionados. Presenta una opción principal y otras configuraciones no dominadas para esa misma selección, kits comerciales cerrados, «Otros modelos» y una sección independiente con los kits que superaron la simulación de 24 h sin red.
+`/recomendar` requiere una provincia y una vivienda con equipos seleccionados. Presenta una opción principal y otras configuraciones no dominadas para esa misma selección, kits comerciales cerrados, «Otros modelos» y una sección independiente con los kits que superaron 48 h simuladas sin red, con batería inicial llena y sin aporte solar.
 
 - Las tarjetas de kit muestran la composición física y, cuando existe una cesta completa, un total por moneda.
 - Si un kit combina vendedores, el resumen identifica qué proveedor aporta paneles, batería, inversor o estación.
@@ -134,7 +134,7 @@ Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`
 - Los precios no se toman de las fichas técnicas. Una ficha con varias ofertas no recibe un precio único arbitrario en la tarjeta de catálogo: se muestra el número de ofertas y el detalle abre la lista por vendedor.
 - Los paquetes comerciales completos se presentan como una unidad indivisible.
 - «Otros modelos» muestra hasta seis alternativas distintas ordenadas por balance energético orientativo y proximidad al tamaño del kit principal. No representa una segunda frontera Pareto.
-- La certificación de 24 h se muestra sólo cuando la simulación sin red cubre todos los equipos seleccionados y las actividades de cocina; no es una categoría de consumo ni una garantía universal.
+- La certificación de más de 24 h se muestra sólo cuando la simulación de 48 h sin red, sin aporte solar y con batería inicial llena, cubre todos los equipos seleccionados y las actividades de cocina. No es una categoría de consumo ni una garantía universal.
 
 El resultado es orientativo, no un presupuesto vinculante ni una confirmación de stock. La explicación «Cómo seleccionamos estos kits» detalla las comprobaciones físicas, la simulación, las heurísticas y los límites de búsqueda.
 

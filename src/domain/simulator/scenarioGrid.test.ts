@@ -4,8 +4,8 @@ import { DEFAULT_COOKING, type HouseholdProfile } from '../household/types';
 import { systemParams, type SystemConfiguration } from '../system/types';
 import { appliance, battery, inverter, panel } from '../../test/fixtures';
 import * as engine from './engine';
-import { evaluateSystem, worstReturnScenario, simulateEvaluationScenario, POWER_ESTIMATE_UNVERIFIED, SIMULATION_BALANCE_INVALID } from './scenarioGrid';
-import { gridReturnScenarios } from './gridScenarios';
+import { createScenarioEvaluator, evaluateSystem, worstReturnScenario, simulateEvaluationScenario, POWER_ESTIMATE_UNVERIFIED, SIMULATION_BALANCE_INVALID } from './scenarioGrid';
+import { blackoutScenario, gridReturnScenarios } from './gridScenarios';
 
 const params = systemParams();
 const household: HouseholdProfile = {
@@ -126,6 +126,23 @@ describe('alcance y verificación de escenarios', () => {
 
 describe('escenario de resultados', () => {
   const input = { household, system, ...kit };
+
+  it('puede simular 48 horas con batería llena, sin red ni generación solar', () => {
+    const spy = vi.spyOn(engine, 'simulate');
+    const evaluator = createScenarioEvaluator(input);
+    const result = evaluator.simulateDays(blackoutScenario(params), 2, 'usual', {
+      withoutSolar: true,
+      startSoc: 1,
+    });
+    const [config, options] = spy.mock.calls[0];
+
+    expect(config.grid.available.every((available) => !available)).toBe(true);
+    expect(config.solar.hsp).toBe(0);
+    expect(options?.days).toBe(2);
+    expect(options?.startSoc).toBe(1);
+    expect(result.intervals).toHaveLength(192);
+    expect(result.totals.gridKwh).toBe(0);
+  });
 
   it('simula la duración elegida y reproduce el mismo peor horario mostrado', () => {
     const evaluation = evaluateSystem(input, 5);

@@ -465,7 +465,6 @@ export function evaluateCommercialKitOffers(
       prices: offer.price ? [{ ...offer.price, components: [], sellers: [offer.seller] }] : [],
       equivalentBatteries: [],
       batteryBalance: assessBatteryBalance(profile, params, kit),
-      blackoutAssessment: assessBlackout(profile, params, kit),
     };
     const recommendation = { offer, kit: recommended, tier };
     const metrics = { ...kitParetoMetrics(kit, params), price: offer.price };
@@ -485,7 +484,14 @@ export function evaluateCommercialKitOffers(
   const frontier = unique.filter((candidate, index) => !unique.some((other, otherIndex) =>
     index !== otherIndex && dominatesKitParetoMetrics(other.metrics, candidate.metrics),
   ));
-  return { recommendations: frontier.map(({ recommendation }) => recommendation), simulations };
+  const recommendations = frontier.map(({ recommendation }) => ({
+    ...recommendation,
+    kit: {
+      ...recommendation.kit,
+      blackoutAssessment: assessBlackout(profile, params, recommendation.kit),
+    },
+  }));
+  return { recommendations, simulations };
 }
 
 export function recommendationKits(recommendation: Recommendation): RecommendedKit[] {

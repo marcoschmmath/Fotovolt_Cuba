@@ -19,7 +19,7 @@ flowchart TD
   J --> K[Compatibilidad eléctrica y strings/MPPT]
   K --> L[Suelo energético FV y límites de batería]
   L --> M[24 escenarios de retorno de red]
-  M --> N[Evaluación independiente de 24 h sin red]
+  M --> N[Evaluación independiente de 48 h sin red]
   N --> O[Frontera Pareto por arquitectura]
   O --> P[kitPrices por moneda]
   P --> Q[KitCard y sección de certificación]
@@ -56,7 +56,7 @@ Una oferta puede no tener precio o quedar «a consultar». La fecha puede faltar
 
 Antes de simular se comprueban límites del inversor, batería/BMS, tensiones, MPPT, strings, potencia FV y dimensionamiento energético. La búsqueda modular explora hasta 5 módulos de batería y 30 paneles por combinación. La cota de una jornada del banco modular es una regla comercial estándar; no se aplica a estaciones integradas.
 
-El recomendador usa el mismo evaluador temporal que el resto de la aplicación. Todos los kits deben superar los 24 horarios de retorno de red: cada escenario cubre los equipos y comidas seleccionados y recupera el SOC inicial. Además, cada kit recibe una evaluación independiente de 24 h continuas sin red; en ese escenario se exige cubrir todos los equipos y comidas, sin exigir recuperar el SOC inicial. En la pantalla de comprobación, la persona puede activar esa prueba como requisito adicional.
+El recomendador usa el mismo evaluador temporal que el resto de la aplicación. Todos los kits deben superar los 24 horarios de retorno de red: cada escenario cubre los equipos y comidas seleccionados y recupera el SOC inicial. Además, cada kit recibe una evaluación independiente de 48 h continuas sin red, empezando con SOC al 100 % y sin aporte solar; en ese escenario se exige cubrir todos los equipos y comidas, sin exigir recuperar el SOC inicial. En la pantalla de comprobación, la persona puede activar por separado una prueba de aceptación de 24 h.
 
 ## 5. Coste por oferta
 

@@ -18,19 +18,20 @@ Los cinco aparecen marcados y la persona puede editar la lista completa antes de
 
 El campo histórico `recommendationTier` puede seguir presente en instalaciones guardadas para compatibilidad con versiones anteriores, pero no determina qué equipos se simulan ni cómo se dimensiona un kit. `householdForTier()` es actualmente un adaptador de compatibilidad que devuelve la vivienda sin filtrar cargas. La interfaz nueva solicita una sola búsqueda con la selección real.
 
-## 2. Prueba independiente de 24 horas y escenarios de red
+## 2. Certificación de más de 24 horas y escenarios de red
 
 Todos los kits recomendados deben superar los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio; cada uno debe cubrir la demanda y comidas y recuperar el SOC inicial al retornar la red.
 
 Además, cada candidato recibe una evaluación independiente mediante `assessBlackout()`:
 
-- Simula exactamente 24 horas continuas sin conexión a la red con todos los equipos y actividades seleccionados.
-- La evaluación se considera superada si el balance es válido, existe demanda, no queda energía sin servir y no quedan comidas sin atender.
-- No exige recuperar el SOC inicial porque durante ese escenario no hay recarga de red.
+- Simula 48 horas continuas sin conexión a la red con todos los equipos y actividades seleccionados.
+- Parte de la batería al 100 % de SOC y desactiva la generación fotovoltaica; no hay red ni aporte solar durante los dos ciclos diarios.
+- La evaluación se considera superada si el balance es válido, existe demanda, no queda energía sin servir y no quedan comidas sin atender en todo el período.
+- No exige recuperar el SOC inicial porque durante ese escenario no hay recarga externa.
 - Los kits que superan esta evaluación reciben el distintivo correspondiente y aparecen en una sección separada de la pantalla de recomendaciones.
 - El distintivo describe el escenario simulado; no garantiza la autonomía real frente a consumos, radiación, temperatura o condiciones distintas a las modeladas.
 
-Al comprobar un kit, el usuario puede activar por separado «Exigir una prueba de 24 horas continuas sin red». Por defecto está desactivada. Si se activa, la prueba se convierte en requisito de aceptación de esa comprobación, sin cambiar la selección de equipos.
+Al comprobar un kit, el usuario puede activar por separado «Exigir una prueba de 24 horas continuas sin red». Esta comprobación de aceptación sigue siendo de 24 horas y está desactivada por defecto; no debe confundirse con la certificación informativa de 48 horas que se muestra en recomendaciones.
 
 ## 3. Filtro rápido de capacidad de batería
 
@@ -160,7 +161,7 @@ Para la vivienda, con todos los equipos y actividades seleccionados:
 7. Simular primero la mayor cantidad FV válida de cada combinación superviviente. Si falla, no probar cantidades menores de esa misma combinación.
 8. Si cumple, localizar por bisección la menor cantidad válida que cumple.
 9. En cada kit, recorrer los escenarios obligatorios y detenerse en el primer fallo. No ejecutar el resto de escenarios de un kit ya rechazado.
-10. Ejecutar diagnósticos adicionales (por ejemplo, la evaluación informativa de 24 h) sólo para kits que puedan llegar a mostrarse, y reutilizar resultados si ya se calcularon como requisito.
+10. Ejecutar diagnósticos adicionales (por ejemplo, la evaluación informativa de 48 h) sólo para kits que puedan llegar a mostrarse, y reutilizar resultados si ya se calcularon como requisito. La evaluación comercial se ejecuta después de reducir ofertas a su frontera Pareto.
 
 Los límites actuales son `RECOMMENDER_LIMITS.maxPanels` y `RECOMMENDER_LIMITS.maxBatteries`. Para baterías, el máximo residencial se fija en **5 módulos** (antes el límite de búsqueda era 8). Es una decisión de alcance del producto, no una afirmación de que un banco de más de cinco módulos sea eléctricamente inválido: en una vivienda habitual, bancos mayores pueden exigir un espacio dedicado, más inversión y una complejidad de instalación que no suele estar justificada. Si un proyecto requiere más capacidad, debe tratarse como un diseño residencial especial/comercial y no ampliarse silenciosamente el espacio de búsqueda estándar.
 

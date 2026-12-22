@@ -86,13 +86,13 @@ Una `PowerStationSpec` es una unidad integrada: contiene su `BatterySpec` y `Inv
 
 El recomendador recibe `CatalogInput`: fichas técnicas filtradas por provincia y las ofertas comerciales válidas para esa misma provincia. El flujo está en `recommend.ts` y `candidateGeneration.ts`; la interfaz no debe recrearlo.
 
-La búsqueda genera pares de batería/inversor modulares y pares integrados de cada estación para la vivienda completa, sin filtrar equipos por perfiles. El banco modular usa una cantidad mínima por demanda nocturna/potencia y una cota estándar diaria, hasta cinco módulos. La estación integrada se considera como una unidad fija. El campo FV se filtra por potencia, strings y el mínimo energético conservador. La simulación verifica los 24 escenarios de retorno de red y evalúa por separado cada kit con una prueba continua de 24 h sin red.
+La búsqueda genera pares de batería/inversor modulares y pares integrados de cada estación para la vivienda completa, sin filtrar equipos por perfiles. El banco modular usa una cantidad mínima por demanda nocturna/potencia y una cota estándar diaria, hasta cinco módulos. La estación integrada se considera como una unidad fija. El campo FV se filtra por potencia, strings y el mínimo energético conservador. La simulación verifica los 24 escenarios de retorno de red y evalúa por separado cada kit con una prueba continua de 48 h sin red, con SOC inicial de 100 % y sin aporte solar.
 
 `kitPrices()` construye un total por moneda desde `Offer`, exige precio para cada SKU, puede combinar vendedores y conserva el desglose. USD y CUP nunca se convierten. La frontera Pareto incorpora el coste sólo si existe una única moneda completa y comparable. Las estaciones y los kits modulares mantienen fronteras de arquitectura independientes.
 
 ## 6. Pruebas de referencia
 
-- `src/domain/recommender/recommend.test.ts`: cargas seleccionadas, evaluación de 24 h, Pareto, búsqueda contra fuerza bruta y paquetes cerrados.
+- `src/domain/recommender/recommend.test.ts`: cargas seleccionadas, evaluación de 48 h, Pareto, búsqueda contra fuerza bruta y paquetes cerrados.
 - `src/domain/recommender/kitPrice.test.ts`: ofertas de vendedores distintos, monedas, estaciones y precios incompletos.
 - `src/domain/recommender/alternatives.test.ts`: alternativas y ofertas comerciales.
 - `src/domain/catalog/showcase.test.ts`: filtros por provincia.
