@@ -253,8 +253,6 @@ function sanitizePowerStation(value: unknown): PowerStationSpec | null {
   const cleanBattery = sanitizeBattery(battery);
   const cleanInverter = sanitizeInverter(inverter);
   // El coste se registra en la estación completa, no en sus piezas internas.
-  cleanBattery.price = undefined;
-  cleanInverter.price = undefined;
   return {
     id: station.id,
     brand: limitName(station.brand),
