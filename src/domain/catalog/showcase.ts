@@ -479,6 +479,20 @@ export function equipmentIdsWithOffersInProvince(
     .map((entry) => entry.equipmentId));
 }
 
+/**
+ * Filtra una familia de equipos usando las ofertas de una provincia concreta.
+ * Sin provincia seleccionada no devuelve candidatos.
+ */
+export function filterEquipmentByProvince<T extends { id: string }>(
+  items: readonly T[],
+  province: CubanProvince | null | undefined,
+  offers: readonly Offer[] = OFFERS,
+): T[] {
+  if (!province) return [];
+  const eligibleIds = equipmentIdsWithOffersInProvince(province, offers);
+  return items.filter((item) => eligibleIds.has(item.id));
+}
+
 /** Equipos cuyos permisos de disponibilidad proceden de filas de QA. */
 export function equipmentIdsWithTestOffersInProvince(
   province: CubanProvince,

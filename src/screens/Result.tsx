@@ -13,6 +13,7 @@ import { electricalDemand } from '../domain/calculator/loads';
 import { TIER_INFO } from '../domain/household/tiers';
 import { cookingActivities } from '../domain/household/types';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
+import { filterEquipmentByProvince } from '../domain/catalog/showcase';
 import { compatibilityParameter, findElectricalAlternatives } from '../domain/calculator/compatibilityAlternatives';
 import { ResultScenario } from './ResultScenario';
 import { Icon } from '../ui/icons';
@@ -107,15 +108,16 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
     const errors = technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level === 'error');
     const alternatives = findElectricalAlternatives({
       household, system, panel, battery, inverter,
-      panels: state.panels,
-      batteries: state.batteries,
-      inverters: state.inverters,
+      panels: filterEquipmentByProvince(state.panels, state.province),
+      batteries: filterEquipmentByProvince(state.batteries, state.province),
+      inverters: filterEquipmentByProvince(state.inverters, state.province),
+      powerStations: filterEquipmentByProvince(state.powerStations, state.province),
       params: system.params,
     });
     const applyAlternative = (alternative: typeof alternatives[number]) => {
       patch((current) => ({
         installations: current.installations.map((installation) => installation.id === system.id
-          ? { ...installation, ...alternative.changes, updatedAt: new Date().toISOString() }
+          ? { ...installation, ...alternative.changes, commercialKitOfferId: undefined, updatedAt: new Date().toISOString() }
           : installation),
       }));
       navigate(`/resultado?id=${encodeURIComponent(system.id)}`);

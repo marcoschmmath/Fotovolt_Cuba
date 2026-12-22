@@ -17,6 +17,8 @@ import { createPvDailyYieldEstimator } from '../calculator/pv';
 import { appliance } from '../../test/fixtures';
 import { assessBatteryBalance, createKitSelectionPriority, createRecommendationSequence, dominatesKitParetoMetrics, electricalCandidates, eligibleCatalog, evaluateCommercialKitOffers, kitParetoMetrics, paretoKitFrontier, recommend, recommendationRequiresBlackout } from './recommend';
 import { createRequirement, type Kit } from './meets';
+import { findElectricalAlternatives } from '../calculator/compatibilityAlternatives';
+import type { SystemConfiguration } from '../system/types';
 import type { CommercialKit } from '../catalog/commercialKits';
 
 const params = systemParams();
@@ -200,6 +202,104 @@ describe('estaciones de energía portátiles', () => {
 
     expect(result.kit).toBeNull();
     expect(result.reason).toContain('no se ha encontrado una combinación');
+  });
+});
+
+describe('alternativas de compatibilidad eléctrica', () => {
+  it('propone una estación completa como sustitución, sin separar sus componentes', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const panel = { ...base.panel, isDemo: false, isReference: false };
+    const battery = { ...base.battery, isDemo: false, isReference: false };
+    const inverter = { ...base.inverter, isDemo: false, isReference: false };
+    const stationBattery = {
+      ...battery,
+      id: 'station-replacement-battery',
+      nominalKwh: battery.nominalKwh * base.batteryCount,
+      capacityAh: battery.capacityAh * base.batteryCount,
+      maxChargeW: battery.maxChargeW * base.batteryCount,
+      maxDischargeW: battery.maxDischargeW * base.batteryCount,
+      maxDischargeA: (battery.maxDischargeA ?? 0) * base.batteryCount,
+    };
+    const stationInverter = { ...inverter, id: 'station-replacement-inverter', mppt: inverter.mppt.map((item) => ({ ...item })) };
+    const station = {
+      id: 'station-replacement',
+      brand: 'Station',
+      model: 'All-in-one',
+      battery: stationBattery,
+      inverter: stationInverter,
+      provisionalSpecs: true,
+      isDemo: false,
+    };
+    const system: SystemConfiguration = {
+      id: 'system-modular',
+      householdProfileId: 'h',
+      name: 'Sistema modular',
+      panelId: panel.id,
+      panelCount: base.panelCount,
+      batteryId: battery.id,
+      batteryCount: base.batteryCount,
+      inverterId: inverter.id,
+      installationType: 'hybrid',
+      params,
+      origin: 'user',
+      createdAt: '',
+      updatedAt: '',
+    };
+    const alternatives = findElectricalAlternatives({
+      household: house(),
+      system,
+      panel,
+      battery,
+      inverter,
+      panels: [panel],
+      batteries: [battery],
+      inverters: [inverter],
+      powerStations: [station],
+      params,
+    });
+    const replacement = alternatives.find((item) => item.kind === 'powerStation');
+
+    expect(replacement).toBeDefined();
+    expect(replacement?.changes.powerStationId).toBe(station.id);
+    expect(replacement?.changes.batteryId).toBe(station.battery.id);
+    expect(replacement?.changes.inverterId).toBe(station.inverter.id);
+    expect(replacement?.changes.batteryCount).toBe(1);
+    expect(replacement?.provisional).toBe(true);
+  });
+
+  it('no conserva componentes de un sistema modular que no estén ofrecidos en la provincia', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const panel = { ...base.panel, isDemo: false, isReference: false };
+    const battery = { ...base.battery, isDemo: false, isReference: false };
+    const inverter = { ...base.inverter, isDemo: false, isReference: false };
+    const system: SystemConfiguration = {
+      id: 'system-out-of-province',
+      householdProfileId: 'h',
+      name: 'Sistema fuera de provincia',
+      panelId: panel.id,
+      panelCount: base.panelCount,
+      batteryId: battery.id,
+      batteryCount: base.batteryCount,
+      inverterId: inverter.id,
+      installationType: 'hybrid',
+      params,
+      origin: 'user',
+      createdAt: '',
+      updatedAt: '',
+    };
+    const alternatives = findElectricalAlternatives({
+      household: house(),
+      system,
+      panel,
+      battery,
+      inverter,
+      panels: [panel],
+      batteries: [],
+      inverters: [inverter],
+      powerStations: [],
+      params,
+    });
+    expect(alternatives).toEqual([]);
   });
 });
 

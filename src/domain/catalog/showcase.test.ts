@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableProvincesForItem, datasheet, equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince, offersFor, OFFERS, SHOWCASE, EXTRA_EQUIPMENT } from './showcase';
+import { availableProvincesForItem, datasheet, equipmentIdsWithOffersInProvince, equipmentIdsWithTestOffersInProvince, filterEquipmentByProvince, offersFor, OFFERS, SHOWCASE, EXTRA_EQUIPMENT } from './showcase';
 
 describe('catálogo público', () => {
   it('marca lo que falta en una ficha incompleta', () => {
@@ -56,6 +56,17 @@ describe('catálogo público', () => {
     const camaguey = equipmentIdsWithOffersInProvince('camaguey', offers);
     expect(camaguey.has('panel-a')).toBe(true);
     expect(camaguey.has('battery-b')).toBe(false);
+  });
+
+  it('filtra equipos de compatibilidad por la provincia seleccionada', () => {
+    const items = [{ id: 'panel-habana' }, { id: 'panel-artemisa' }];
+    const offers = [
+      { equipmentId: 'panel-habana', seller: 'A', currency: 'USD' as const, date: '2026-12-01', provinces: ['la-habana' as const] },
+      { equipmentId: 'panel-artemisa', seller: 'B', currency: 'USD' as const, date: '2026-12-01', provinces: ['artemisa' as const] },
+    ];
+    expect(filterEquipmentByProvince(items, 'la-habana', offers)).toEqual([{ id: 'panel-habana' }]);
+    expect(filterEquipmentByProvince(items, 'artemisa', offers)).toEqual([{ id: 'panel-artemisa' }]);
+    expect(filterEquipmentByProvince(items, null, offers)).toEqual([]);
   });
 
   it('no tiene ids repetidos ni precios de equipos inexistentes', () => {
