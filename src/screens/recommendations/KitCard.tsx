@@ -54,7 +54,19 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
   );
 
   const prices = kit.prices ?? (price ? [{ amount: price.amount, currency: price.currency, components: [], sellers: [] }] : []);
-  const priceSellers = [...new Set(prices.flatMap((option) => option.sellers))];
+  const priceSourceSummary = (option: typeof prices[number]) => {
+    const labels = option.components.map((component) => {
+      const label = component.equipmentId === kit.panel.id
+        ? 'Paneles'
+        : powerStation
+          ? 'Estación'
+          : component.equipmentId === kit.battery.id
+            ? 'Batería'
+            : 'Inversor';
+      return `${label}: ${component.seller}`;
+    });
+    return labels.length ? labels.join(' · ') : option.sellers.join(', ');
+  };
 
   const specs = powerStation
     ? [
@@ -115,8 +127,12 @@ export function KitCard({ kit, title, feature = false, featureLabel = 'Recomenda
         <footer className="rec-kit__footer">
           {prices.length > 0 && (
             <div className="rec-kit__price">
-              <p>{prices.map((option) => `${option.currency} ${fmt(option.amount, Number.isInteger(option.amount) ? 0 : 2)}`).join(' · ')}</p>
-              {priceSellers.length > 0 && <small>Ofertas de: {priceSellers.join(', ')}</small>}
+              {prices.map((option) => (
+                <div key={option.currency}>
+                  <p>{option.currency} {fmt(option.amount, Number.isInteger(option.amount) ? 0 : 2)}</p>
+                  <small>{priceSourceSummary(option)}</small>
+                </div>
+              ))}
             </div>
           )}
           <Button

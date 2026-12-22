@@ -87,7 +87,7 @@ function EquipmentOffers({ id, name, offers: commercialOffers }: { id: string; n
     <h2>Precios</h2>
     {offers.length === 0 ? <p className="field__hint">Ningún vendedor ha publicado precio todavía.</p> : <>
       <ul className="offer-list">
-        {offers.map((offer) => <li key={`${offer.seller}-${offer.date}-${offer.price}`}>
+        {offers.map((offer) => <li key={offer.id ?? `${offer.seller}-${offer.date}-${offer.price}-${offer.provinces.join('-')}`}>
           <strong>{money(offer)}</strong>
           <span>{offer.seller}{offer.details ? `. ${offer.details}` : ''}</span>
           {offer.provinces.length > 0 && (

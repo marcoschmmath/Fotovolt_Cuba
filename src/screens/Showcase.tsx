@@ -120,7 +120,8 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
 function EquipmentCard({ item, offers: commercialOffers, navigate }: { item: ShowcaseItem; offers: readonly Offer[]; navigate: (path: string) => void }) {
   const sheet = datasheet(item);
   const offers = offersFor(item.id, [...commercialOffers]);
-  const offer = offers[0];
+  // No se escoge un precio arbitrario si el equipo tiene ofertas de varios vendedores o provincias.
+  const singleOffer = offers.length === 1 ? offers[0] : undefined;
   const availableIn = availableProvincesForItem(item.id, commercialOffers).map(provinceName);
   return <CatalogLink className="showcase__card" to={equipmentPath(item.id)} navigate={navigate}>
     <EquipmentMedia item={item} />
@@ -129,8 +130,12 @@ function EquipmentCard({ item, offers: commercialOffers, navigate }: { item: Sho
       <h3>{item.brand} {item.model}</h3>
       <small>{sheet.rows.slice(0, 2).map((row) => row.value).join(' · ')}</small>
       <div className="showcase__meta">
-        {offer?.price !== undefined ? <b>{money(offer)}</b> : <small>{offer ? 'Precio a consultar' : 'Sin precio publicado'}</small>}
-        {offer?.isTestData && <span className="showcase__flag">Disponibilidad de prueba</span>}
+        {offers.length > 1
+          ? <small>{offers.length} ofertas · Ver vendedores y precios</small>
+          : singleOffer?.price !== undefined
+            ? <b>{money(singleOffer)}</b>
+            : <small>{singleOffer ? 'Precio a consultar' : 'Sin precio publicado'}</small>}
+        {singleOffer?.isTestData && <span className="showcase__flag">Disponibilidad de prueba</span>}
         {item.provisionalSpecs
           ? <span className="showcase__flag">Datos provisionales</span>
           : sheet.missing.length > 0 && <span className="showcase__flag">Ficha incompleta</span>}
