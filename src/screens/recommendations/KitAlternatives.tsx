@@ -7,7 +7,7 @@ import { systemParams } from '../../domain/system/types';
 import { InfoTip } from '../../ui/InfoTip';
 import { KitCard } from './KitCard';
 
-export function KitAlternatives({ household, panels, batteries, inverters, powerStations, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
+export function KitAlternatives({ household, panels, batteries, inverters, powerStations, offers, main, omittedKeys, omittedModelKeys, onSelect }: CatalogInput & {
   household: HouseholdProfile;
   main: KitChoice;
   omittedKeys: readonly string[];
