@@ -25,7 +25,7 @@ const kitKey = (kit: Kit) =>
   [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
 
 
-/** Resultado explícito de la prueba de autonomía continua sin red durante 48 h. */
+/** Resultado explícito de la prueba de autonomía continua sin red durante 24 h. */
 export interface BlackoutAssessment {
   passed: boolean;
   coverage: number;
@@ -40,7 +40,7 @@ export interface BlackoutAssessment {
 /**
  * Todos los kits que se muestran al usuario reciben esta evaluación,
  * independientemente del nivel que los haya generado. No exige recuperar el
- * SOC inicial: durante un apagón de 48 h no existe una fuente externa para ello.
+ * SOC inicial: durante un apagón de 24 h no existe una fuente externa para ello.
  */
 export function assessBlackout(
   household: HouseholdProfile,
@@ -64,12 +64,8 @@ export function assessBlackout(
     updatedAt: '',
   };
   const evaluator = createScenarioEvaluator({ household, system, ...kit });
-  // Dos ciclos diarios completos, empezando con la batería llena y sin red
-  // ni generación solar, verifican autonomía superior a 24 horas.
-  const result = evaluator.simulateDays(blackoutScenario(params), 2, 'usual', {
-    withoutSolar: true,
-    startSoc: 1,
-  });
+  // Un día completo sin red evalúa la condición opcional de 24 horas.
+  const result = evaluator.simulate(blackoutScenario(params), 'usual');
   const { totals, valid } = result;
   const passed = valid && totals.demandKwh > 0 &&
     !hasUnservedEnergy(totals.unservedKwh) && totals.cookingMealsUnmet === 0;
