@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../../domain/persistence/storage';
 import type { Kit } from '../../domain/recommender/meets';
-import { getKitPhotoItems, stackedEquipmentPhotoKey } from './KitPhotoStrip';
+import { stackedEquipmentPhotoKey } from '../../domain/catalog/showcaseMerchandising';
+import { getKitPhotoItems } from './KitPhotoStrip';
 
 describe('composición fotográfica de las tarjetas de kit', () => {
   const initial = createInitialState();
