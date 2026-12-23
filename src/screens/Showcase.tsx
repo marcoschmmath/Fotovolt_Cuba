@@ -152,6 +152,7 @@ function CustomKitCart({
           <strong>{station ? `${station.brand} ${station.model} · integrado` : name(inverter)}</strong>
           {inverter && <small>{inverter.ratedW.toLocaleString('es-CU')} W nominales</small>}
           {station && <small>Incluido en la estación de energía</small>}
+          {!inverter && !station && <small>No hay inversores modulares con ficha verificada disponibles ahora. Puedes elegir una estación integrada.</small>}
         </article>
       </div>
 
