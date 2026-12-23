@@ -12,8 +12,7 @@ import { systemParams } from '../system/types';
 import { DEFAULT_COOKING, cookingActivities, defaultCookingActivities, type HouseholdProfile } from '../household/types';
 import { householdForTier } from '../household/tiers';
 import { createInitialState, loadState, saveState } from '../persistence/storage';
-import { createScenarioEvaluator, evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
-import { blackoutScenario } from '../simulator/gridScenarios';
+import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
 import { createPvDailyYieldEstimator } from '../calculator/pv';
@@ -523,20 +522,7 @@ describe('recommend', () => {
       panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
     });
     const usual = evaluation.behaviors.usual;
-    const blackoutEvaluator = createScenarioEvaluator({
-      household, system, panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
-    });
-    const blackoutResult = blackoutEvaluator.simulate(blackoutScenario(params), 'usual');
-    const blackout = blackoutResult.totals;
-    expect(kit!.blackoutAssessment).toBeDefined();
-    expect(kit!.blackoutAssessment).toMatchObject({
-      passed: blackoutResult.valid && !hasUnservedEnergy(blackout.unservedKwh) && blackout.cookingMealsUnmet === 0,
-      coverage: blackout.coverage,
-      unservedKwh: blackout.unservedKwh,
-      cookingMealsUnmet: blackout.cookingMealsUnmet,
-      balanceValid: blackoutResult.valid,
-      initialSoc: 1,
-    });
+    expect(Object.hasOwn(kit!, 'blackoutAssessment')).toBe(false);
     expect(hasUnservedEnergy(usual.unservedKwhWorst)).toBe(false);
     expect(usual.balanceValid).toBe(true);
     expect(usual.energySustainable).toBe(true);
