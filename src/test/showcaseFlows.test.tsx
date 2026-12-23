@@ -44,6 +44,12 @@ const click = async (element: HTMLElement) => {
   });
   await act(() => vi.dynamicImportSettled());
 };
+const waitForResultHeading = async () => {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (host.textContent?.includes('Tu kit es compatible')) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
 const heading = () => host.querySelector('main h1')?.textContent;
 
 describe('vitrina pública', () => {
@@ -120,8 +126,23 @@ describe('vitrina pública', () => {
     const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.includes('Comprobar mi kit'));
     expect(checkButton).toBeDefined();
-    await click(checkButton!);
-    expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
+    vi.stubGlobal('Worker', class {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      postMessage() {
+        this.onmessage?.({
+          data: { type: 'passed', dailyKwh: 2.4, continuousW: 2200, peakW: 2800, blackoutPassed: false, blackoutRequired: false },
+        } as MessageEvent);
+      }
+      terminate() {}
+    });
+    try {
+      await click(checkButton!);
+      expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
+      await waitForResultHeading();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
 });
