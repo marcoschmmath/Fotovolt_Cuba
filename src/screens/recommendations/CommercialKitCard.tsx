@@ -8,10 +8,9 @@ function power(value: number): string {
 }
 
 /** Tarjeta visualmente separada: muestra el paquete cerrado, no ofrece desmontarlo. */
-export function CommercialKitCard({ offer, status, blackoutPassed = false, onSelect }: {
+export function CommercialKitCard({ offer, status, onSelect }: {
   offer: CommercialKit;
   status: 'verified' | 'partial' | 'incompatible';
-  blackoutPassed?: boolean;
   onSelect: () => void;
 }) {
   const { kit } = offer;
@@ -40,7 +39,6 @@ export function CommercialKitCard({ offer, status, blackoutPassed = false, onSel
           <p className="commercial-kit-card__province">Oferta para {offer.provinces.map(provinceName).join(', ')}</p>
         )}
         <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · equipos seleccionados</p>
-        {blackoutPassed && <p className="commercial-kit-card__evaluation commercial-kit-card__evaluation--blackout">✓ Prueba de 24 h sin red superada</p>}
         <dl className="commercial-kit-card__parts">
           {kit.powerStation ? (
             <div>
@@ -59,7 +57,7 @@ export function CommercialKitCard({ offer, status, blackoutPassed = false, onSel
           <Icon name="lock" size={14} /> La oferta completa fue comprobada como una sola configuración; sus piezas no se combinan con otros kits.
         </p>
         {offer.status === 'sample' && <span className="commercial-kit-card__sample">Muestra de catálogo</span>}
-        <Button full onClick={onSelect}>Comprobar paquete completo</Button>
+        <Button full onClick={onSelect}>Ver resultado del paquete</Button>
       </div>
     </article>
   );
