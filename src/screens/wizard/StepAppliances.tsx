@@ -1,6 +1,6 @@
 import { ScreenHeading } from '../../ui/ScreenHeading';
 import { MAX_NAME_LENGTH } from '../../domain/core/names';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { APPLIANCE_TEMPLATES, CLASS_CATEGORY, CLASS_LABELS, applianceClass, templateToAppliance, type ApplianceClass, type ApplianceTemplate } from '../../domain/catalog/appliances';
 import { estimatedApplianceVoltage } from '../../domain/core/applianceVoltage';
 import type { Appliance, DesignParams, Priority, Schedule } from '../../domain/core/types';
@@ -263,6 +263,7 @@ export function StepAppliances({
   hideHeading = false,
   onBack,
   nextLabel,
+  beforeAction,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -280,6 +281,8 @@ export function StepAppliances({
   onBack?: () => void;
   /** Texto alternativo para el botón principal de este paso. */
   nextLabel?: string;
+  /** Contenido opcional junto a la selección, antes de continuar. */
+  beforeAction?: ReactNode;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
@@ -523,6 +526,8 @@ export function StepAppliances({
           Algunos aires acondicionados se estimaron a partir de BTU/h. Si puedes, pon la potencia que dice la placa.
         </Note>
       )}
+
+      {beforeAction}
 
       <div className="action-bar">
         <p className="action-bar__summary" aria-live="polite">
