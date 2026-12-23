@@ -22,13 +22,16 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
     ? current.installation
     : null;
 
+  const selectedKitReturnPath = selectedKit
+    ? `/recomendar?hogar=${selectedKit.householdProfileId}${selectedKit.requireBlackout ? '&exigir24=1' : ''}`
+    : '';
   const primaryPath = selectedKit
-    ? `/comprobar?id=${selectedKit.id}`
+    ? `/resultado-kit?id=${selectedKit.id}&desde=${encodeURIComponent(selectedKitReturnPath)}`
     : home
       ? `/hogar?id=${home.id}&nuevo=kit`
       : state.province ? '/hogar?nuevo=kit' : '/necesidades';
   const primaryLabel = selectedKit
-    ? 'Comprobar mi kit'
+    ? 'Ver resultado del kit'
     : home
       ? 'Revisar equipos de esta vivienda'
       : state.province ? 'Seleccionar equipos' : 'Encontrar mi kit';
@@ -50,7 +53,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
               ? <>Encuentra el kit solar para <span className="home-hero__accent">{home.name}</span></>
               : <>Que los apagones no decidan por <span className="home-hero__accent">tu casa.</span></>}
           </h1>
-          <p>Elige qué mantener encendido y comprueba tu kit.</p>
+          <p>Elige qué mantener encendido y encuentra kits pensados para tu casa.</p>
           <div className="home-simulator__actions">
             <button type="button" className="btn home-hero__cta" onClick={() => navigate(primaryPath)}>
               <Icon name="play" size={19} className="home-hero__play" />
