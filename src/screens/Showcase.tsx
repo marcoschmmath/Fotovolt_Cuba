@@ -70,6 +70,18 @@ function selectionFromCart(cart: ShowcaseCartState): CustomKitSelection | null {
   };
 }
 
+function cartFromSelection(selection: CustomKitSelection | null | undefined): ShowcaseCartState {
+  if (!selection) return EMPTY_CART;
+  return {
+    panelId: selection.panelId,
+    panelCount: selection.panelCount,
+    batteryId: selection.batteryId ?? null,
+    batteryCount: selection.batteryCount ?? 1,
+    inverterId: selection.inverterId ?? null,
+    powerStationId: selection.powerStationId ?? null,
+  };
+}
+
 function CustomKitCart({
   state,
   cart,
@@ -188,17 +200,18 @@ function CustomKitCart({
 }
 
 /** Catálogo público: la cesta vive mientras se exploran fichas y modelos. */
-export function Showcase({ navigate, itemId, kitId, explain }: {
+export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit }: {
   navigate: (path: string) => void;
   itemId?: string;
   kitId?: string;
   explain?: boolean;
+  initialCustomKit?: CustomKitSelection;
 }) {
-  const { state, patch, setKitCheckResult } = useApp();
+  const { state, patch, setKitCheckResult, customKitSelection, setCustomKitSelection } = useApp();
   const commercialOffers = [...OFFERS, ...state.offers];
   const [kind, setKind] = useState<ShowcaseKind | 'all'>('all');
   const [query, setQuery] = useState('');
-  const [cart, setCart] = useState<ShowcaseCartState>(EMPTY_CART);
+  const [cart, setCart] = useState<ShowcaseCartState>(() => cartFromSelection(customKitSelection ?? initialCustomKit));
   const [householdId, setHouseholdId] = useState(() =>
     state.households.some((house) => house.id === state.activeHouseholdId) ? state.activeHouseholdId : '',
   );
@@ -216,12 +229,15 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
       setCartMessage('Este anuncio todavía no tiene una ficha técnica utilizable para comprobar un kit.');
       return;
     }
-    setCart((current) => {
-      if (item.kind === 'panel') return { ...current, panelId: item.id };
-      if (item.kind === 'battery') return { ...current, batteryId: item.id, powerStationId: null };
-      if (item.kind === 'inverter') return { ...current, inverterId: item.id, powerStationId: null };
-      return { ...current, batteryId: null, inverterId: null, powerStationId: item.id, batteryCount: 1 };
-    });
+    const next = item.kind === 'panel'
+      ? { ...cart, panelId: item.id }
+      : item.kind === 'battery'
+        ? { ...cart, batteryId: item.id, powerStationId: null }
+        : item.kind === 'inverter'
+          ? { ...cart, inverterId: item.id, powerStationId: null }
+          : { ...cart, batteryId: null, inverterId: null, powerStationId: item.id, batteryCount: 1 };
+    setCart(next);
+    setCustomKitSelection(selectionFromCart(next));
     setCartMessage(`${item.brand} ${item.model} se añadió a tu kit.`);
   };
 
@@ -240,6 +256,7 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
         activeInstallationId: system.id,
       }));
       setKitCheckResult(null);
+      setCustomKitSelection(null);
       navigate(`/resultado-kit?id=${encodeURIComponent(system.id)}&desde=${encodeURIComponent('/equipos')}`);
       return;
     }
@@ -260,12 +277,17 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
     navigate(`/hogar?${params.toString()}`);
   };
 
+  const updateCart = (next: ShowcaseCartState) => {
+    setCart(next);
+    setCustomKitSelection(selectionFromCart(next));
+  };
+
   const cartProps = {
     state,
     cart,
     householdId,
     message: cartMessage,
-    onCart: setCart,
+    onCart: updateCart,
     onHousehold: setHouseholdId,
     onContinue: continueToCheck,
     onProvince: (province: typeof state.province) => patch({ province }),
