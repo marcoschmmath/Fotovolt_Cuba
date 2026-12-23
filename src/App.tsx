@@ -66,6 +66,7 @@ const parse = (hash: string) => {
     cookingMode: params.get('cocina') === 'flexible' ? 'flexible' as const : 'usual' as const,
     hogar: params.get('hogar'),
     nuevo: params.get('nuevo'),
+    exigir24: params.get('exigir24') === '1',
     tema: params.get('tema'),
     desde: params.get('desde'),
     paso: Number.isInteger(pasoRaw) && pasoRaw >= 1 ? pasoRaw : undefined,
@@ -177,9 +178,9 @@ export default function App() {
   const flowHouseholdId = route.hogar
     ?? state.installations.find((item) => item.id === route.id)?.householdProfileId
     ?? selection.household?.id;
-  const equipmentStepTarget = flowHouseholdId
+  const equipmentStepTarget = (flowHouseholdId
     ? `/hogar?id=${encodeURIComponent(flowHouseholdId)}&nuevo=kit`
-    : '/hogar?nuevo=kit';
+    : '/hogar?nuevo=kit') + (route.exigir24 ? '&exigir24=1' : '');
   const recommendationStepTarget = flowHouseholdId
     ? `/recomendar?hogar=${encodeURIComponent(flowHouseholdId)}`
     : '/recomendar';
@@ -429,12 +430,12 @@ export default function App() {
         {isHome && <Home navigate={navigate} />}
         {!isHome && (
           <ScreenBoundary key={route.path}>
-            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.nuevo ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} recommendAfterAppliances={route.nuevo === 'kit'} />}
+            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.nuevo ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} recommendAfterAppliances={route.nuevo === 'kit'} initialRequireBlackout={route.exigir24} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}
             {route.path === '/necesidades' && <NeedsWizard navigate={navigate} />}
-            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? 'actual'} navigate={navigate} householdId={route.hogar ?? undefined} />}
+            {route.path === '/recomendar' && <Recommendations key={`${route.hogar ?? 'actual'}-${route.exigir24}`} navigate={navigate} householdId={route.hogar ?? undefined} requireBlackout={route.exigir24} />}
             {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} returnPath={safeReturnPath(route.desde) ?? undefined} />}
             {route.path === '/resultado-kit' && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
             {route.path === '/oferta' && <EquipmentBoundary><OfferCheck navigate={navigate} /></EquipmentBoundary>}
