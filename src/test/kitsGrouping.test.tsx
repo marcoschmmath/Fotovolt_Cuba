@@ -530,7 +530,7 @@ describe('tarjetas de kits recomendados', () => {
     );
   }, 30_000);
 
-  it('muestra una sola tarjeta destacada y certifica la autonomía sin duplicarla', async () => {
+  it('muestra una sola tarjeta destacada y no presenta una sección de certificación retirada', async () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
@@ -539,7 +539,7 @@ describe('tarjetas de kits recomendados', () => {
     const buttons = [...host.querySelectorAll('.rec-kit--featured button')];
     expect(buttons).toHaveLength(1);
     expect(host.querySelectorAll('.rec-kit--featured')).toHaveLength(1);
-    expect(host.querySelector('.rec-kit-certification__list')).not.toBeNull();
+    expect(host.querySelector('.rec-kit-certification__list')).toBeNull();
   }, 30_000);
 
   it('una instalación nueva no guarda un nivel de consumo heredado', async () => {
