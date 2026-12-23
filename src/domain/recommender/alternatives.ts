@@ -4,7 +4,7 @@ import type { DesignParams } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import { kitKey, kitModelKey } from './groups';
 import { kitPrices } from './kitPrice';
-import { assessBlackout, createRequirement, type Kit } from './meets';
+import { createRequirement, type Kit } from './meets';
 import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, type CatalogInput, type Recommendation, type RecommendedKit } from './recommend';
 
 export type KitChoice = Pick<Recommendation, 'tier'> & { kit: RecommendedKit };
@@ -76,7 +76,6 @@ export function* alternativeSearch(
       prices,
       price: prices.length === 1 ? { amount: prices[0].amount, currency: prices[0].currency } : undefined,
       batteryBalance: balance,
-      blackoutAssessment: assessBlackout(profile, params, kit),
     } });
     if (alternatives.length === MAX_OPTIONS) break;
   }
