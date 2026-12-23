@@ -102,13 +102,15 @@ function KitPriceSummary({
   const prices = province
     ? kitPrices(kit, offers.filter((offer) => offer.provinces.includes(province)))
     : [];
-  const labels = new Map<string, string>([
-    [kit.panel.id, `Panel solar · ${kit.panel.brand} ${kit.panel.model}`],
-    [kit.powerStation?.id ?? kit.battery.id, kit.powerStation
+  const labels = new Map<string, string>();
+  labels.set(kit.panel.id, `Panel solar · ${kit.panel.brand} ${kit.panel.model}`);
+  labels.set(
+    kit.powerStation?.id ?? kit.battery.id,
+    kit.powerStation
       ? `Estación integrada · ${kit.powerStation.brand} ${kit.powerStation.model}`
-      : `Batería · ${kit.battery.brand} ${kit.battery.model}`],
-    ...(!kit.powerStation ? [[kit.inverter.id, `Inversor · ${kit.inverter.brand} ${kit.inverter.model}`] as [string, string]] : []),
-  ]);
+      : `Batería · ${kit.battery.brand} ${kit.battery.model}`,
+  );
+  if (!kit.powerStation) labels.set(kit.inverter.id, `Inversor · ${kit.inverter.brand} ${kit.inverter.model}`);
   return (
     <section className="kit-price-summary" aria-labelledby="kit-price-summary-title">
       <div className="kit-price-summary__head">
