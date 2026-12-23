@@ -41,7 +41,7 @@ function storeRecommendationCache(key: string, results: Recommendation[]): void 
   }
 }
 
-function RecommendationsScreen({ navigate, householdId }: { navigate: (path: string) => void; householdId?: string }) {
+function RecommendationsScreen({ navigate, householdId, requireBlackout = false }: { navigate: (path: string) => void; householdId?: string; requireBlackout?: boolean }) {
   const { state, patch } = useApp();
   const household = state.households.find((item) => item.id === (householdId ?? state.activeHouseholdId)) ?? null;
   const { panels, batteries, inverters, powerStations } = state;
@@ -64,7 +64,6 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
     };
   }, [panels, batteries, inverters, powerStations, selectedProvince, state.offers]);
   const [results, setResults] = useState<Recommendation[]>([]);
-  const [requireBlackout, setRequireBlackout] = useState(false);
   const [calculationError, setCalculationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -263,10 +262,6 @@ function RecommendationsScreen({ navigate, householdId }: { navigate: (path: str
       >
         Opciones orientativas calculadas para los equipos que seleccionaste en {household.name}.
       </ScreenHeading>
-      <label className="rec-kit-blackout-option">
-        <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
-        <span><strong>Exigir 24 horas continuas sin red</strong><small>Solo se mostrarán kits que superen la simulación de un día completo sin conexión a la red.</small></span>
-      </label>
       <Button
         variant="quiet"
         icon="doc"
