@@ -151,7 +151,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(titles().every((title) => title.startsWith('Kit ') || title.startsWith('Estación de energía '))).toBe(true);
     const statuses = [...host.querySelectorAll('.rec-kit__subtitle')].map((item) => item.textContent);
     expect(statuses.every((status) => !status?.includes('Lo esencial') && !status?.includes('Más comodidad'))).toBe(true);
-    const feature = host.querySelector('.rec-kit--featured')!;
+    const feature = host.querySelector<HTMLElement>('.rec-kit--featured')!;
     expect(feature.textContent).toContain(
       host.querySelector('#rec-kit-compatible-title') ? 'Opción' : 'Recomendado',
     );
