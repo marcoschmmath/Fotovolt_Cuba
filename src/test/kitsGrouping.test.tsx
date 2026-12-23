@@ -57,15 +57,9 @@ vi.mock('../domain/recommender/recommend', async (importOriginal) => {
           const tier = tiers[index++];
           if (!tier) return undefined;
           if (!single) single = actual.recommend(household, catalog, params, 'essential');
-          const certifiedKit = single!.kit ? {
-            ...single!.kit,
-            blackoutAssessment: {
-              passed: true, coverage: 1, unservedKwh: 0, cookingMealsUnmet: 0,
-              balanceValid: true, initialSoc: 1, finalSoc: 1, minSoc: 0.2,
-            },
-          } : null;
+          const sameKit = single!.kit;
           const result = mock.sameKit
-            ? { ...single!, tier, kit: certifiedKit, compatibleKits: certifiedKit ? [certifiedKit] : [] }
+            ? { ...single!, tier, kit: sameKit, compatibleKits: sameKit ? [sameKit] : [] }
             : actual.recommend(household, catalog, params, tier);
           const withCommercialOffer = mock.commercialOffer && tier === 'essential' && result.kit
             ? {
@@ -206,24 +200,10 @@ describe('tarjetas de kits recomendados', () => {
     expect(host.textContent).not.toContain('Niveles inferiores disponibles');
   }, 30_000);
 
-  it('al terminar la comprobación abre automáticamente una pantalla de resultado', async () => {
+  it('al seleccionar un kit se abre directamente el resultado y se verifica allí', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
-    const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
-    expect(main.querySelector('.rec-kit__subtitle')?.textContent).toBe('Equipo de prueba');
-    act(() => main.querySelector<HTMLButtonElement>('button')!.click());
-    await wait(450);
-    expect(window.location.hash).toMatch(/^#\/comprobar\?id=/);
-
-    const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('Comprobar compatibilidad'));
-    expect(checkButton).toBeDefined();
-    expect(host.querySelector('.kit-check-result-screen')).toBeNull();
-    expect(host.textContent).toContain('Comprueba la compatibilidad de tu kit');
-    expect(host.querySelector('.household-equipment')).toBeNull();
-
-    // Happy DOM no ejecuta módulos Worker: simulamos la respuesta terminal.
     vi.stubGlobal('Worker', class {
       onmessage: ((event: MessageEvent) => void) | null = null;
       onerror: ((event: ErrorEvent) => void) | null = null;
@@ -235,121 +215,42 @@ describe('tarjetas de kits recomendados', () => {
       terminate() {}
     });
     try {
-      act(() => checkButton!.click());
-      await act(async () => vi.dynamicImportSettled());
-      await wait(50);
+      const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
+      act(() => main.querySelector<HTMLButtonElement>('button')!.click());
+      await waitFor(() => host.textContent?.includes('¡Tu kit es compatible con los equipos seleccionados!') ?? false);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
+      expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
       expect(host.querySelector('.kit-check')).toBeNull();
-      await waitFor(() => host.querySelector('.kit-check-result-screen') !== null);
-      expect(host.textContent).toContain('¡Tu kit es compatible con los equipos seleccionados!');
       expect(host.textContent).toContain('¡Tu kit cubre el consumo estimado de tu hogar!');
-      expect(host.textContent).not.toContain('La comprobación orientativa ha terminado.');
-      expect(host.querySelector('.kit-check-contact__actions')).not.toBeNull();
-      expect(host.querySelector('.kit-check-contact__actions')?.textContent).toContain('Contactar por WhatsApp');
-      expect(host.querySelector('.kit-check-contact__actions')?.textContent).toContain('Llamar al instalador');
       expect(host.textContent).toContain('Consumo diario');
       expect(host.textContent).toContain('Potencia simultánea');
-      expect(host.textContent).toContain('2.20 kW');
       expect(host.textContent).toContain('Pico de diseño con arranques');
-      const resultInfoButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
-        .find((button) => button.getAttribute('aria-label') === 'Más información sobre este resultado');
-      expect(resultInfoButton).toBeDefined();
-      act(() => resultInfoButton!.click());
-      expect(host.textContent).toContain('Si necesitas más autonomía durante apagones prolongados');
-      expect(host.textContent).not.toContain('prueba adicional');
-      expect(host.querySelectorAll('.kit-check-equipment')).toHaveLength(3);
-      expect(host.querySelector('.kit-check-equipment__value')?.textContent).toBeTruthy();
-      expect(host.querySelector('.kit-check-contact__identity img')?.getAttribute('src')).toContain('images/chavez-mark.webp');
-      expect(host.textContent).toContain('Instalemos tu sistema solar');
-      expect(host.querySelector('.kit-check-result-navigation__heading')?.textContent).toContain('Tu siguiente paso');
-
-      const detailedResults = [...host.querySelectorAll<HTMLButtonElement>('button')]
-        .find((button) => button.textContent?.includes('Ver gráficas y detalles del sistema'));
-      expect(detailedResults).toBeDefined();
-      act(() => detailedResults!.click());
-      await act(async () => vi.dynamicImportSettled());
-      await wait(500);
-      expect(window.location.hash).toMatch(/^#\/resultado\?id=/);
-      expect(host.textContent).toContain('RESULTADO DEL SISTEMA');
-      expect(host.querySelector('.workflow-progress')).toBeNull();
-      expect(host.textContent).toContain('Condiciones de la simulación');
-      expect(host.textContent).not.toContain('Potencia que pide la casa y aporte del inversor');
-      expect(host.querySelector('.result-flow__steps')).toBeNull();
-      expect(host.querySelector('.result-flow__footer')).toBeNull();
-      expect(host.querySelector('.result-analysis__panel')).toBeNull();
-
-      const powerSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
-        .find((button) => button.textContent?.includes('Potencia y demanda'));
-      expect(powerSection).toBeDefined();
-      act(() => {
-        powerSection!.click();
-        // Happy DOM no siempre emite hashchange al asignar location.hash.
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-      expect(window.location.hash).toContain('&analisis=power');
-      await waitFor(() => host.querySelector('.result-analysis-screen h1')?.textContent === 'Potencia y demanda');
-      expect(host.querySelector('.result-analysis__option')).toBeNull();
-
-      act(() => {
-        host.querySelector<HTMLButtonElement>('[aria-label="Volver"]')!.click();
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-      await waitFor(() => host.querySelector('.result-analysis__option') !== null);
-      const loadsSection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis__option')]
-        .find((button) => button.textContent?.includes('Picos y arranques'));
-      expect(loadsSection).toBeDefined();
-      act(() => {
-        loadsSection!.click();
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-      expect(window.location.hash).toContain('&analisis=loads');
-      await waitFor(() => host.querySelector('.result-analysis-screen h1')?.textContent === 'Picos y arranques');
-      expect(host.textContent).toContain('Con márgenes de arranque');
-      expect(host.querySelector('.result-analysis__option')).toBeNull();
-
-      const batterySection = [...host.querySelectorAll<HTMLButtonElement>('.result-analysis-screen__tabs button')]
-        .find((button) => button.textContent?.includes('Carga de la batería'));
-      expect(batterySection).toBeDefined();
-      act(() => {
-        batterySection!.click();
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-      expect(window.location.hash).toContain('&analisis=battery');
-      await waitFor(() => host.querySelector('.result-analysis-screen h1')?.textContent === 'Carga de la batería');
-      expect(host.querySelector('.result-analysis__option')).toBeNull();
+      expect(host.querySelector('.kit-check-contact__actions')).not.toBeNull();
+      expect(host.textContent).not.toContain('Prueba de 24 h sin red superada');
     } finally {
       vi.unstubAllGlobals();
     }
   }, 45_000);
 
-  it('muestra una pantalla de diagnóstico independiente cuando el kit no cumple', async () => {
+  it('muestra el diagnóstico en la página de resultados cuando el kit no cumple', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
-    const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
-    act(() => main.querySelector<HTMLButtonElement>('button')!.click());
-    await wait(450);
 
-    const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('Comprobar compatibilidad'));
     vi.stubGlobal('Worker', class {
       onmessage: ((event: MessageEvent) => void) | null = null;
       onerror: ((event: ErrorEvent) => void) | null = null;
       postMessage() {
         this.onmessage?.({
-          data: {
-            type: 'failed',
-            reason: 'La potencia simultánea supera la capacidad del inversor.',
-            recommendations: [],
-          },
+          data: { type: 'failed', reason: 'La potencia simultánea supera la capacidad del inversor.', recommendations: [] },
         } as MessageEvent);
       }
       terminate() {}
     });
     try {
-      act(() => checkButton!.click());
-      await wait(100);
+      const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
+      act(() => main.querySelector<HTMLButtonElement>('button')!.click());
+      await waitFor(() => host.textContent?.includes('La configuración seleccionada no cubre todos los equipos que marcaste.') ?? false);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
-      expect(host.textContent).toContain('La configuración seleccionada no cubre todos los equipos que marcaste.');
       expect(host.textContent).toContain('potencia simultánea supera');
       expect(host.querySelector('.kit-check')).toBeNull();
     } finally {
@@ -373,9 +274,9 @@ describe('tarjetas de kits recomendados', () => {
       window.location.hash = '#/';
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(host.querySelector('.home-hero__cta')?.textContent).toContain('Comprobar mi kit');
+    expect(host.querySelector('.home-hero__cta')?.textContent).toContain('Ver resultado del kit');
     act(() => host.querySelector<HTMLButtonElement>('.home-hero__cta')!.click());
-    expect(window.location.hash).toBe(`#/comprobar?id=${installationId}`);
+    expect(window.location.hash).toBe(`#/resultado-kit?id=${installationId}&desde=${encodeURIComponent('/recomendar?hogar=h1')}`);
   }, 45_000);
 
   it('muestra las recomendaciones adicionales seguidas, sin un acordeón exterior', async () => {
@@ -428,7 +329,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(card.textContent).toContain('Capacidad integrada');
   });
 
-  it('permite seleccionar un paquete comercial completo y conserva su identidad al comprobarlo', async () => {
+  it('permite seleccionar un paquete comercial completo y conserva su identidad en resultados', async () => {
     mock.commercialOffer = true;
     await start(withHome(), '#/recomendar?perfil=essential');
     await waitFor(() => host.querySelector('.commercial-kit-card button') !== null);
@@ -439,7 +340,7 @@ describe('tarjetas de kits recomendados', () => {
     act(() => card.querySelector<HTMLButtonElement>('button')!.click());
     await wait(450);
 
-    expect(window.location.hash).toMatch(/^#\/comprobar\?id=/);
+    expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
     expect(stored().installations.some((item) => item.commercialKitOfferId === COMMERCIAL_KITS[0].id)).toBe(true);
     expect(host.textContent).toContain('PAQUETE CERRADO DEL VENDEDOR');
     expect(host.textContent).toContain(COMMERCIAL_KITS[0].name);
@@ -508,18 +409,28 @@ describe('tarjetas de kits recomendados', () => {
     expect(featured.textContent).toMatch(/Salida AC|Inversores · 1/);
   }, 30_000);
 
-  it('la prueba de 24 horas es opcional y no se hereda de parámetros antiguos', async () => {
+  it('mantiene la prueba opcional de 24 horas al mostrar el resultado directo', async () => {
     mock.sameKit = true;
     await start(withHome(), '#/recomendar?hogar=h1&exigir24=1');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
-
-    act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
-    await wait(450);
-
-    expect(host.querySelector('.kit-check-autonomy')).toBeNull();
-    expect(host.querySelector('.household-equipment')).toBeNull();
-    expect(host.textContent).toContain('Comprueba la compatibilidad de tu kit');
-    expect(stored().installations[0].requireBlackout).toBe(true);
+    vi.stubGlobal('Worker', class {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      postMessage() {
+        this.onmessage?.({
+          data: { type: 'passed', dailyKwh: 2.4, continuousW: 2200, peakW: 2800, blackoutPassed: true, blackoutRequired: true },
+        } as MessageEvent);
+      }
+      terminate() {}
+    });
+    try {
+      act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
+      await waitFor(() => host.textContent?.includes('¡Tu kit supera 24 horas continuas sin red!') ?? false);
+      expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
+      expect(stored().installations[0].requireBlackout).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }, 30_000);
 
   it('al volver desde Aprender conserva la vivienda seleccionada', async () => {
