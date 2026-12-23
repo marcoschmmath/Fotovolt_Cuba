@@ -27,7 +27,7 @@ import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
 import { pvEnergySizing } from './pvSizing';
-import { assessBlackout, createRequirement, type BlackoutAssessment, type Kit } from './meets';
+import { createRequirement, type Kit } from './meets';
 import { kitPrices, type KitPriceOption } from './kitPrice';
 
 export { electricalCandidates, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
@@ -42,8 +42,6 @@ export interface RecommendedKit extends Kit {
   equivalentBatteries: BatterySpec[];
   /** Diagnóstico orientativo de equilibrio; nunca sustituye la simulación obligatoria. */
   batteryBalance?: BatteryBalanceAssessment;
-  /** Resultado de la prueba opcional de 24 h continuas sin red. */
-  blackoutAssessment?: BlackoutAssessment;
 }
 
 /** HEURÍSTICA COMERCIAL: capacidad AC útil estándar máxima equivalente a un día de consumo. */
@@ -484,13 +482,7 @@ export function evaluateCommercialKitOffers(
   const frontier = unique.filter((candidate, index) => !unique.some((other, otherIndex) =>
     index !== otherIndex && dominatesKitParetoMetrics(other.metrics, candidate.metrics),
   ));
-  const recommendations = frontier.map(({ recommendation }) => ({
-    ...recommendation,
-    kit: {
-      ...recommendation.kit,
-      blackoutAssessment: assessBlackout(profile, params, recommendation.kit),
-    },
-  }));
+  const recommendations = frontier.map(({ recommendation }) => recommendation);
   return { recommendations, simulations };
 }
 
@@ -734,8 +726,6 @@ function recommendTier(
   const demand = electricalDemand(profile, params);
   const compatibleKits: RecommendedKit[] = best.map(({ kit, powerStatus }) => {
     const batteryBalance = balanceOf(kit);
-    // Se informa si la opción supera la prueba de 24 h sin red.
-    const blackoutAssessment = assessBlackout(profile, params, kit);
     const { status: technicalStatus } = checkInverterCompatibility({
       ...kit, ...demand, ...voltageRequirements, params,
     });
@@ -754,7 +744,6 @@ function recommendTier(
       prices,
       equivalentBatteries: (groups.get(batterySignature(kit.battery, catalog.offers ?? [])) ?? []).slice(1),
       batteryBalance,
-      blackoutAssessment,
     };
   });
   return {
