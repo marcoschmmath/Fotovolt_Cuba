@@ -1,7 +1,8 @@
 import type { BatterySpec, InverterSpec, PanelSpec } from '../core/types';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
-import { evaluateSystem, hasUnservedEnergy } from '../simulator/scenarioGrid';
+import { createScenarioEvaluator, hasUnservedEnergy, recoversInitialSoc } from '../simulator/scenarioGrid';
+import { blackoutScenario, gridReturnScenarios } from '../simulator/gridScenarios';
 import type { HouseholdProfile } from '../household/types';
 import type { SystemConfiguration } from '../system/types';
 import { createRecommendationSequence, type Recommendation } from './recommend';
@@ -34,8 +35,26 @@ workerScope.onmessage = (event) => {
   try {
     const { household, system, panel, battery, inverter, catalog } = event.data;
     const recommendationScope = kitCheckRecommendationScope(system);
-    const evaluation = evaluateSystem({ household, system, panel, battery, inverter });
-    const outcome = evaluation.behaviors.usual;
+    const evaluator = createScenarioEvaluator({ household, system, panel, battery, inverter });
+    const gridResults = gridReturnScenarios(system.params).map((scenario) =>
+      evaluator.simulate(scenario, 'usual'),
+    );
+    const returnScenariosPass = gridResults.every((result) =>
+      result.valid &&
+      !hasUnservedEnergy(result.totals.unservedKwh) &&
+      result.totals.cookingMealsUnmet === 0 &&
+      recoversInitialSoc(result.totals.finalSoc, evaluator.initialSoc),
+    );
+    const recommendationScope = kitCheckRecommendationScope(system);
+    const blackoutRequired = recommendationScope.requireBlackout;
+    const blackoutPass = blackoutRequired
+      ? (() => {
+          const result = evaluator.simulate(blackoutScenario(system.params), 'usual');
+          return result.valid &&
+            !hasUnservedEnergy(result.totals.unservedKwh) &&
+            result.totals.cookingMealsUnmet === 0;
+        })()
+      : false;
     const technical = checkInverterCompatibility({
       inverter,
       battery,
@@ -47,18 +66,6 @@ workerScope.onmessage = (event) => {
       params: system.params,
     });
 
-    const returnScenariosPass =
-      outcome.balanceValid &&
-      !hasUnservedEnergy(outcome.unservedKwhWorst) &&
-      outcome.cookingMealsUnmetWorst === 0 &&
-      outcome.energySustainable;
-    const blackoutPass =
-      outcome.blackout.balanceValid &&
-      !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
-      outcome.blackout.cookingMealsUnmet === 0;
-    // La prueba de 24 h es independiente de los identificadores antiguos.
-    // Sólo es obligatoria cuando la persona la solicita expresamente.
-    const blackoutRequired = recommendationScope.requireBlackout;
     const needsAlternative =
       !returnScenariosPass ||
       (blackoutRequired && !blackoutPass) ||
