@@ -38,7 +38,7 @@ export function HouseholdWizard({
   initialRequireBlackout?: boolean;
   customKitSelection?: CustomKitSelection;
 }) {
-  const { state, patch, setKitCheckResult } = useApp();
+  const { state, patch, setKitCheckResult, setCustomKitSelection } = useApp();
   // Se fija al entrar: el autoguardado crea el registro y no debe convertir
   // una casa nueva en «edición» a mitad del recorrido.
   const [existing] = useState(() => (householdId ? state.households.find((h) => h.id === householdId) ?? null : null));
@@ -103,6 +103,7 @@ export function HouseholdWizard({
         activeInstallationId: system.id,
       }));
       setKitCheckResult(null);
+      setCustomKitSelection(null);
       navigate(`/resultado-kit?id=${encodeURIComponent(system.id)}&desde=${encodeURIComponent('/equipos')}`);
       return;
     }
