@@ -125,7 +125,7 @@ Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`
 
 ### Kits recomendados
 
-`/recomendar` requiere una provincia y una vivienda con equipos seleccionados. Presenta una opción principal y otras configuraciones no dominadas para esa misma selección, kits comerciales cerrados y «Otros modelos». La prueba opcional de 24 h sin red sólo se añade cuando la persona la solicita; no existe una evaluación universal de 48 h ni una sección de certificación de apagón.
+`/recomendar` requiere una provincia y una vivienda con equipos seleccionados. Presenta una opción principal y otras configuraciones no dominadas para esa misma selección, kits comerciales cerrados y «Otros modelos». La prueba opcional de 24 h sin red sólo se añade cuando la persona la solicita.
 
 - Las tarjetas de kit muestran la composición física y, cuando existe una cesta completa, un total por moneda.
 - Si un kit combina vendedores, el resumen identifica qué proveedor aporta paneles, batería, inversor o estación.
