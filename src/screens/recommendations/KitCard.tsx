@@ -96,9 +96,6 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
             {feature && <span className="rec-kit__recommended">{featureLabel}</span>}
           </div>
           <p className="rec-kit__subtitle" title={subtitle}>{subtitle}</p>
-          {kit.blackoutAssessment?.passed && (
-            <span className="rec-kit__autonomy"><Icon name="check-circle" size={14} /> Prueba de 24 h sin red superada</span>
-          )}
         </header>
 
         <dl className="rec-kit__specs">
@@ -124,12 +121,12 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
           <Button
             variant="primary"
             onClick={onSelect}
-            aria-label={'Ver detalles de ' + productName}
+            aria-label={'Ver resultado de ' + productName}
             aria-describedby={heading}
             icon="chevron"
             trailing
           >
-            Ver detalles
+            Ver resultado
           </Button>
         </footer>
       </div>
