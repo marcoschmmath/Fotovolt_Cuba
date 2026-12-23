@@ -24,7 +24,6 @@ const Contact = lazy(() => import('./screens/Contact').then((m) => ({ default: m
 const OfferCheck = lazy(() => import('./screens/OfferCheck').then((m) => ({ default: m.OfferCheck })));
 const Recommendations = lazy(() => import('./screens/Recommendations').then((m) => ({ default: m.Recommendations })));
 const NeedsWizard = lazy(() => import('./screens/NeedsWizard').then((m) => ({ default: m.NeedsWizard })));
-const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default: m.KitCheck })));
 const KitCheckResultScreen = lazy(() => import('./screens/KitCheckResult').then((m) => ({ default: m.KitCheckResultScreen })));
 
 /**
@@ -124,7 +123,7 @@ function headerTitle(path: string, analysis?: string | null): string {
     '/oferta': 'Revisar una oferta',
     '/recomendar': 'Kits recomendados',
     '/necesidades': 'Provincia',
-    '/comprobar': 'Comprobar mi kit',
+    '/comprobar': 'Resultado del kit',
     '/resultado-kit': 'Resultado del kit',
     '/catalogo': 'Mis equipos',
     '/equipos': 'Catálogo de equipos',
@@ -139,7 +138,7 @@ function backTarget({ path, id, desde, kit, hogar, analisis, nuevo, exigir24 }: 
   if (path === '/resultado' && analisis) return `/resultado${id ? `?id=${id}` : ''}`;
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
-  if (path === '/resultado-kit') return id ? `/comprobar?id=${id}&desde=${encodeURIComponent(desde ?? '/necesidades')}` : '/necesidades';
+  if (path === '/resultado-kit' || path === '/comprobar') return safeReturnPath(desde) ?? (hogar ? `/recomendar?hogar=${hogar}` : '/necesidades');
   if (path === '/necesidades') return '/';
   if (path === '/hogar' && nuevo === 'kit') return '/necesidades';
   if (path === '/recomendar') return (hogar ? `/hogar?id=${hogar}&nuevo=kit` : '/hogar?nuevo=kit') + (exigir24 ? '&exigir24=1' : '');
@@ -171,7 +170,7 @@ export default function App() {
     '/necesidades': 1,
     '/recomendar': 3,
     '/comprobar': 4,
-    '/resultado-kit': 5,
+    '/resultado-kit': 4,
   };
   const flowStep = route.path === '/hogar' && route.nuevo === 'kit' ? 2 : flowRoutes[route.path];
   const showWorkflowProgress = flowStep !== undefined;
@@ -285,12 +284,12 @@ export default function App() {
                 onClick={() => navigate(!state.province
                   ? '/necesidades'
                   : isHome && selection.installation
-                    ? `/comprobar?id=${selection.installation.id}`
+                    ? `/resultado-kit?id=${selection.installation.id}&desde=${encodeURIComponent('/recomendar?hogar=' + selection.installation.householdProfileId + (selection.installation.requireBlackout ? '&exigir24=1' : ''))}`
                     : isHome && selection.household
                       ? `/recomendar?hogar=${selection.household.id}`
                       : '/hogar?nuevo=kit')}
               >
-                {isHome ? (selection.installation ? 'Comprobar mi kit' : 'Encontrar mi kit') : 'Nuevo kit'}
+                {isHome ? (selection.installation ? 'Ver resultado del kit' : 'Encontrar mi kit') : 'Nuevo kit'}
               </button>
             )}
 
@@ -373,12 +372,12 @@ export default function App() {
         <nav className="workflow-progress" aria-label="Progreso del sistema solar">
           <div className="workflow-progress__meta">
             <strong>Tu sistema solar</strong>
-            <span>Etapa {flowStep} de 5</span>
+            <span>Etapa {flowStep} de 4</span>
           </div>
           <div className="workflow-progress__track" aria-label="Etapas completadas">
-            {([1, 2, 3, 4, 5] as const).map((step) => {
-              const target = ['/necesidades', equipmentStepTarget, recommendationStepTarget, '/comprobar', '/resultado-kit'][step - 1];
-              const labels = ['Provincia', 'Equipos', 'Kits', 'Comprobar', 'Resultado'];
+            {([1, 2, 3, 4] as const).map((step) => {
+              const target = ['/necesidades', equipmentStepTarget, recommendationStepTarget, '/resultado-kit'][step - 1];
+              const labels = ['Provincia', 'Equipos', 'Kits', 'Resultado'];
               const canReturn = step < flowStep;
               return (
                 <button
@@ -399,8 +398,7 @@ export default function App() {
               { label: 'Provincia', target: '/necesidades', step: 1 },
               { label: 'Equipos', target: equipmentStepTarget, step: 2 },
               { label: 'Kits', target: recommendationStepTarget, step: 3 },
-              { label: 'Comprobar', target: '/comprobar', step: 4 },
-              { label: 'Resultado', target: '/resultado-kit', step: 5 },
+              { label: 'Resultado', target: '/resultado-kit', step: 4 },
             ] as Array<{ label: string; target: string; step?: number }>).map((item) => {
               const canReturn = item.step === undefined || item.step < flowStep;
               const isCurrent = item.step === flowStep;
@@ -438,8 +436,7 @@ export default function App() {
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}
             {route.path === '/necesidades' && <NeedsWizard navigate={navigate} />}
             {route.path === '/recomendar' && <Recommendations key={`${route.hogar ?? 'actual'}-${route.exigir24}`} navigate={navigate} householdId={route.hogar ?? undefined} requireBlackout={route.exigir24} />}
-            {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} returnPath={safeReturnPath(route.desde) ?? undefined} />}
-            {route.path === '/resultado-kit' && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
+            {(route.path === '/comprobar' || route.path === '/resultado-kit') && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
             {route.path === '/oferta' && <EquipmentBoundary><OfferCheck navigate={navigate} /></EquipmentBoundary>}
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
