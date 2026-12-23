@@ -26,8 +26,10 @@ interface ShowcaseFeatured {
   description: string;
 }
 
-/** Sube tus fotos a public/images/equipos/ y añade aquí una entrada por ID del catálogo.
- * Usa rutas relativas como `images/equipos/nombre.webp` (sin `/` ni `public/`) y un alt descriptivo.
+/** Fotos reales para el escaparate y las tarjetas del recomendador.
+ * Sube cada archivo a public/images/equipos/ y añade aquí una entrada por ID de equipo.
+ * Usa rutas relativas como `images/equipos/modelo.webp` (sin `/` ni `public/`).
+ * Las tarjetas nunca reutilizan la foto de otro modelo: si falta, muestran un marcador neutro.
  */
 export const SHOWCASE_PHOTOS: Record<string, { src: string; alt: string }> = {};
 
