@@ -110,15 +110,14 @@ El bloque inicial reúne el título, la acción para iniciar o retomar, los paso
 
 ## Navegación y estructura implementadas
 
-La experiencia principal de kits tiene cinco etapas:
+La experiencia principal de kits tiene cuatro etapas:
 
 | Etapa | Ruta | Propósito |
 | --- | --- | --- |
 | Provincia | `/necesidades` | Elegir dónde se necesitan los equipos. |
-| Equipos | `/hogar?nuevo=kit` | Editar la vivienda. Los cinco equipos esenciales aparecen seleccionados al crearla. |
+| Equipos | `/hogar?nuevo=kit` | Editar la vivienda. Los cinco equipos esenciales aparecen seleccionados al crearla. También se puede activar la prueba opcional de 24 h sin red. |
 | Kits | `/recomendar` | Comparar configuraciones para todos los equipos seleccionados. |
-| Comprobar | `/comprobar` | Verificar el kit elegido y, de forma opcional, exigir una prueba continua de 24 h sin red. |
-| Resultado | `/resultado-kit` | Consultar los resultados de la comprobación. |
+| Resultado | `/resultado-kit` | Al seleccionar un kit, la comprobación se ejecuta automáticamente y muestra aquí su resultado. `/comprobar` se conserva como alias para enlaces antiguos. |
 
 El progreso aparece sólo en las rutas del flujo y permite volver a etapas anteriores. El usuario puede conservar y administrar varias viviendas desde el menú secundario.
 
@@ -126,7 +125,7 @@ Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`
 
 ### Kits recomendados
 
-`/recomendar` requiere una provincia y una vivienda con equipos seleccionados. Presenta una opción principal y otras configuraciones no dominadas para esa misma selección, kits comerciales cerrados, «Otros modelos» y una sección independiente con los kits que superaron 48 h simuladas sin red, con batería inicial llena y sin aporte solar.
+`/recomendar` requiere una provincia y una vivienda con equipos seleccionados. Presenta una opción principal y otras configuraciones no dominadas para esa misma selección, kits comerciales cerrados y «Otros modelos». La prueba opcional de 24 h sin red sólo se añade cuando la persona la solicita; no existe una evaluación universal de 48 h ni una sección de certificación de apagón.
 
 - Las tarjetas de kit muestran la composición física y, cuando existe una cesta completa, un total por moneda.
 - Si un kit combina vendedores, el resumen identifica qué proveedor aporta paneles, batería, inversor o estación.
@@ -134,7 +133,7 @@ Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`
 - Los precios no se toman de las fichas técnicas. Una ficha con varias ofertas no recibe un precio único arbitrario en la tarjeta de catálogo: se muestra el número de ofertas y el detalle abre la lista por vendedor.
 - Los paquetes comerciales completos se presentan como una unidad indivisible.
 - «Otros modelos» muestra hasta seis alternativas distintas ordenadas por balance energético orientativo y proximidad al tamaño del kit principal. No representa una segunda frontera Pareto.
-- La certificación de más de 24 h se muestra sólo cuando la simulación de 48 h sin red, sin aporte solar y con batería inicial llena, cubre todos los equipos seleccionados y las actividades de cocina. No es una categoría de consumo ni una garantía universal.
+- Al seleccionar una tarjeta, se abre directamente el resultado. La comprobación final mantiene las verificaciones eléctricas y de escenarios; no hay una pantalla de «Comprobar mi kit» entre recomendaciones y resultado.
 
 El resultado es orientativo, no un presupuesto vinculante ni una confirmación de stock. La explicación «Cómo seleccionamos estos kits» detalla las comprobaciones físicas, la simulación, las heurísticas y los límites de búsqueda.
 
