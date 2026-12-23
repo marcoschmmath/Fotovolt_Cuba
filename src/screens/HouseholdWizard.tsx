@@ -105,12 +105,6 @@ export function HouseholdWizard({
 
       {step === 1 && (
         <>
-        {recommendAfterAppliances && (
-          <label className="rec-kit-blackout-option">
-            <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
-            <span><strong>Exigir 24 horas continuas sin red</strong><small>La búsqueda solo mostrará kits que superen una simulación de 24 horas con todos los equipos seleccionados.</small></span>
-          </label>
-        )}
         <StepAppliances
           household={draft}
           appliances={draft.appliances}
@@ -137,6 +131,12 @@ export function HouseholdWizard({
           onNext={() => recommendAfterAppliances ? finishRecommendationSetup() : goTo(2)}
           nextLabel={recommendAfterAppliances ? 'Ver kits recomendados' : undefined}
           onLearn={learn}
+          beforeAction={recommendAfterAppliances ? (
+            <label className="rec-kit-blackout-option">
+              <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
+              <span><strong>Exigir 24 horas continuas sin red</strong><small>La búsqueda solo mostrará kits que superen una simulación de 24 horas con todos los equipos seleccionados.</small></span>
+            </label>
+          ) : undefined}
         />
         </>
       )}
