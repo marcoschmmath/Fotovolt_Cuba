@@ -95,7 +95,9 @@ describe('vitrina pública', () => {
   it('mantiene la selección en el catálogo y crea una casa antes de comprobar el kit completo', async () => {
     await render();
 
-    const selectedIds = ['ver-panel-trina-500', 'ver-batt-must-5', 'ver-inv-deye-5'];
+    // El catálogo actual no publica inversores modulares con ficha apta para verificación.
+    // Una estación integrada ocupa los espacios de batería e inversor sin descomponerse.
+    const selectedIds = ['ver-panel-trina-500', 'ecoflow-delta-2-us'];
     for (const id of selectedIds) {
       const item = SHOWCASE.find((candidate) => candidate.id === id);
       expect(item).toBeDefined();
