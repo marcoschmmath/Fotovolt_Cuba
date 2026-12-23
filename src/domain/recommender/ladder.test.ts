@@ -49,10 +49,10 @@ describe('compatibilidad interna de la secuencia de recomendaciones', () => {
     expect(householdForTier(profile, 'blackout').appliances.map(({ id }) => id))
       .toEqual(profile.appliances.map(({ id }) => id));
   });
-  it('la cobertura completa no exige por sí sola superar 24 h sin red', () => {
+  it('la recomendación no añade una evaluación adicional de autonomía sin red', () => {
     const results = recommendAll(fridgeOnly(), catalog, params);
     expect(results[2].kit).not.toBeNull();
-    expect(results[2].kit!.blackoutAssessment).toBeDefined();
+    expect(Object.hasOwn(results[2].kit!, 'blackoutAssessment')).toBe(false);
   }, 60_000);
   it('la secuencia incremental coincide con el cálculo completo', () => {
     const sequence = createRecommendationSequence(house(), catalog, params);
