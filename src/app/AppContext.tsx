@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppState, SimulationSnapshot } from '../domain/persistence/storage';
 import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
+import type { CustomKitSelection } from '../domain/catalog/customKit';
 import { createInitialState, loadState, saveState, uid } from '../domain/persistence/storage';
 
 interface AppContextValue {
@@ -9,6 +10,8 @@ interface AppContextValue {
   equipmentReady: boolean;
   kitCheckResult: KitCheckResult | null;
   setKitCheckResult: (result: KitCheckResult | null) => void;
+  customKitSelection: CustomKitSelection | null;
+  setCustomKitSelection: (selection: CustomKitSelection | null) => void;
   prepareEquipment: (addDefaults: (current: AppState) => AppState) => void;
   patch: (value: Partial<AppState> | ((current: AppState) => Partial<AppState>)) => void;
   /** Guarda una foto del resultado actual (nunca se recalcula sola). */
@@ -24,6 +27,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [persistenceError, setPersistenceError] = useState(false);
   // Resultado transitorio del último chequeo: no forma parte del catálogo persistente.
   const [kitCheckResult, setKitCheckResult] = useState<KitCheckResult | null>(null);
+  // Mantiene la cesta al entrar en el editor de casa y volver al catálogo.
+  const [customKitSelection, setCustomKitSelection] = useState<CustomKitSelection | null>(null);
 
   // Persistencia con debounce: antes se serializaba TODO el estado en cada
   // tecla. 350 ms es imperceptible al escribir y evita escribir por pulsación.
@@ -41,6 +46,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       equipmentReady,
       kitCheckResult,
       setKitCheckResult,
+      customKitSelection,
+      setCustomKitSelection,
       prepareEquipment: (addDefaults) => setSession((current) => current.equipmentReady ? current : {
         state: addDefaults(current.state), equipmentReady: true,
       }),
@@ -59,10 +66,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         })),
       reset: () => {
         setKitCheckResult(null);
+        setCustomKitSelection(null);
         setSession({ state: createInitialState(), equipmentReady: false });
       },
     }),
-    [state, persistenceError, equipmentReady, kitCheckResult],
+    [state, persistenceError, equipmentReady, kitCheckResult, customKitSelection],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
