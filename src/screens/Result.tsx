@@ -315,7 +315,11 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           <span className="eyebrow verdict__label">RESULTADO DEL SISTEMA</span>
           <p className="verdict__context">{household.name} · {system.name}</p>
           <h1 id="result-verdict-title">{verdict.title}</h1>
-          <p><strong>Evaluación con {gridHours} h de corriente al día.</strong> {verdict.text}</p>
+          <p>
+          {system.requireBlackout
+            ? <><strong>Prueba de 24 horas sin red.</strong> {verdict.text}</>
+            : <><strong>Evaluación con {gridHours} h de corriente al día.</strong> {verdict.text}</>}
+        </p>
         </div>
 
         <div className="result-overview__kit">
