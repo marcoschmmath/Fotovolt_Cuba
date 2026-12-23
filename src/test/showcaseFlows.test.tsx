@@ -44,12 +44,6 @@ const click = async (element: HTMLElement) => {
   });
   await act(() => vi.dynamicImportSettled());
 };
-const waitForResultHeading = async () => {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (host.textContent?.includes('Tu kit es compatible')) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-};
 const heading = () => host.querySelector('main h1')?.textContent;
 
 describe('vitrina pública', () => {
@@ -139,7 +133,7 @@ describe('vitrina pública', () => {
     try {
       await click(checkButton!);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
-      await waitForResultHeading();
+      expect(host.textContent).toContain('Tu kit es compatible con los equipos seleccionados!');
     } finally {
       vi.unstubAllGlobals();
     }
