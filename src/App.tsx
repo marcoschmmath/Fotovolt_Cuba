@@ -149,12 +149,27 @@ function headerTitle(path: string, analysis?: string | null): string {
 }
 
 /** La flecha vuelve al paso anterior del mismo recorrido, no al flujo legado. */
-function backTarget({ path, id, desde, kit, hogar, analisis, nuevo, exigir24 }: ReturnType<typeof parse>): string {
+function backTarget({ path, id, desde, kit, hogar, analisis, nuevo, exigir24, customKit }: ReturnType<typeof parse>): string {
   if (path === '/resultado' && analisis) return `/resultado${id ? `?id=${id}` : ''}`;
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
   if (path === '/resultado-kit' || path === '/comprobar') return safeReturnPath(desde) ?? (hogar ? `/recomendar?hogar=${hogar}` : '/necesidades');
   if (path === '/necesidades') return '/';
+  if (path === '/hogar' && nuevo === 'kit' && customKit) {
+    const params = new URLSearchParams({
+      kitcustom: '1',
+      kitpanel: customKit.panelId,
+      kitpanelcount: String(customKit.panelCount),
+    });
+    if (customKit.powerStationId) {
+      params.set('kitstation', customKit.powerStationId);
+    } else {
+      params.set('kitbattery', customKit.batteryId ?? '');
+      params.set('kitbatterycount', String(customKit.batteryCount ?? 1));
+      params.set('kitinverter', customKit.inverterId ?? '');
+    }
+    return `/equipos?${params.toString()}`;
+  }
   if (path === '/hogar' && nuevo === 'kit') return '/necesidades';
   if (path === '/recomendar') return (hogar ? `/hogar?id=${hogar}&nuevo=kit` : '/hogar?nuevo=kit') + (exigir24 ? '&exigir24=1' : '');
   if (path === '/comprobar') {
@@ -460,7 +475,7 @@ export default function App() {
             {route.path === '/oferta' && <EquipmentBoundary><OfferCheck navigate={navigate} /></EquipmentBoundary>}
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
-            {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} />}
+            {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} initialCustomKit={route.customKit} />}
             {route.path === '/contacto' && <Contact installationId={route.id ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
           </ScreenBoundary>
         )}
