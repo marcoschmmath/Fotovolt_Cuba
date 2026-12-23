@@ -8,6 +8,7 @@ import { HouseholdManager } from './screens/HouseholdManager';
 import { currentSelection } from './app/selection';
 import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
+import type { CustomKitSelection } from './domain/catalog/customKit';
 import { ScreenBoundary } from './ui/ScreenBoundary';
 import { EquipmentBoundary } from './app/EquipmentBoundary';
 import { THEME_META, useTheme } from './app/theme';
@@ -53,6 +54,19 @@ const parse = (hash: string) => {
   const [path, query = ''] = hash.replace(/^#/, '').split('?');
   const params = new URLSearchParams(query);
   const pasoRaw = Number(params.get('paso'));
+  const customKit: CustomKitSelection | undefined = params.get('kitcustom') === '1'
+    ? {
+        panelId: params.get('kitpanel') ?? '',
+        panelCount: Number(params.get('kitpanelcount') ?? 1),
+        ...(params.get('kitstation')
+          ? { powerStationId: params.get('kitstation')! }
+          : {
+              batteryId: params.get('kitbattery') ?? '',
+              batteryCount: Number(params.get('kitbatterycount') ?? 1),
+              inverterId: params.get('kitinverter') ?? '',
+            }),
+      }
+    : undefined;
   return {
     path: path || '/',
     id: params.get('id'),
@@ -69,6 +83,7 @@ const parse = (hash: string) => {
     tema: params.get('tema'),
     desde: params.get('desde'),
     paso: Number.isInteger(pasoRaw) && pasoRaw >= 1 ? pasoRaw : undefined,
+    customKit,
   };
 };
 
@@ -435,7 +450,7 @@ export default function App() {
         {isHome && <Home navigate={navigate} />}
         {!isHome && (
           <ScreenBoundary key={route.path}>
-            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.nuevo ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} recommendAfterAppliances={route.nuevo === 'kit'} initialRequireBlackout={route.exigir24} />}
+            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.nuevo ?? ''}-${route.customKit ? 'personalizado' : 'normal'}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} recommendAfterAppliances={route.nuevo === 'kit'} initialRequireBlackout={route.exigir24} customKitSelection={route.customKit} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}
