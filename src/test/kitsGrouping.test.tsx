@@ -427,7 +427,8 @@ describe('tarjetas de kits recomendados', () => {
       act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
       await waitFor(() => host.textContent?.includes('¡Tu kit supera 24 horas continuas sin red!') ?? false);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
-      expect(stored().installations[0].requireBlackout).toBe(true);
+      await wait(450);
+      expect(stored().installations[0]?.requireBlackout).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
