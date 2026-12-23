@@ -85,7 +85,7 @@ Este contrato debe permanecer explícito:
 
 - El selector de provincia debe estar accesible desde el menú secundario de móvil y escritorio.
 - El menú secundario también permite revisar una oferta, abrir Mis equipos y administrar viviendas.
-- Los destinos principales de navegación y el progreso de cinco etapas (provincia, equipos, kits, comprobar, resultado) deben seguir coherentes con `src/App.tsx`.
+- Los destinos principales de navegación y el progreso de cuatro etapas (provincia, equipos, kits, resultado) deben seguir coherentes con `src/App.tsx`. La ruta histórica `/comprobar` debe abrir Resultado como alias, no una pantalla separada.
 - Mantener accesibles Aprender, Equipos, Instalador y las herramientas avanzadas.
 - No prometer sincronización o disponibilidad comercial que el producto no implemente.
 - El build Android incluye los recursos de app y el catálogo/ofertas versionados; los enlaces externos, WhatsApp y compartir mediante KV necesitan conexión.
