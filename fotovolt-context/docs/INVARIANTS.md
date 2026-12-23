@@ -17,10 +17,10 @@ La implementación principal está en `src/domain/recommender/meets.ts` y compar
 
 - Todos los kits recomendados deben superar los 24 escenarios de retorno de red: ventanas de 3 horas con comienzo en cada hora.
 - Cada escenario debe tener balance válido, atender la demanda, no dejar comidas sin atender y recuperar el SOC inicial.
-- Cada kit recibe una evaluación independiente de 48 horas continuas sin red, con SOC inicial del 100 % y sin aporte solar. En ese escenario se exige atender todos los equipos y comidas seleccionados, pero no recuperar el SOC inicial porque no hay recarga externa.
-- Sólo los kits cuya evaluación independiente supera el balance y no dejan energía ni comidas sin atender aparecen certificados en la pantalla de recomendaciones.
-- En Comprobar, la persona puede exigir por separado una prueba continua de 24 horas como condición adicional; no se activa por una etiqueta histórica.
-- La búsqueda y la pantalla de comprobación deben utilizar el mismo constructor/evaluador; no duplicar hora inicial, SOC, reserva o reglas de cocina.
+- La prueba continua de 24 horas sin red es opcional y sólo se ejecuta cuando la persona la activa junto con la selección de equipos, antes de buscar recomendaciones.
+- Si se activa, esa prueba forma parte del requisito de recomendación y sólo se conservan kits que cubran todos los equipos y actividades seleccionados.
+- No se añade una evaluación automática de autonomía ni un distintivo de certificación a los kits que no hayan solicitado esa condición.
+- La recomendación y la comprobación final deben utilizar el mismo constructor/evaluador; no duplicar hora inicial, SOC, reserva o reglas de cocina.
 
 ## 3. Selección de cargas
 
