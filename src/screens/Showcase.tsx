@@ -336,7 +336,7 @@ export function Showcase({ navigate, itemId, kitId, explain }: {
                     ) : (
                       <CatalogLink to={equipmentPath(item.id)} navigate={navigate} className="btn btn--primary">Ver ficha, fotos y precios <Icon name="chevron" size={18} /></CatalogLink>
                     )}
-                    <button type="button" className="btn btn--outline" disabled={!canAdd(item)} onClick={() => addToCart(item)}>
+                    <button type="button" data-add-kit={item.id} className="btn btn--outline" disabled={!canAdd(item)} onClick={() => addToCart(item)}>
                       <Icon name="plus" size={17} /> {isSelected(item) ? 'En tu kit' : 'Añadir al kit'}
                     </button>
                   </div>
@@ -447,7 +447,7 @@ function EquipmentCard({
         </div>
       </CatalogLink>
       <div className="showcase__card-footer">
-        <button type="button" className="btn btn--outline" disabled={!canAddToKit} onClick={onAddToKit}>
+        <button type="button" data-add-kit={item.id} className="btn btn--outline" disabled={!canAddToKit} onClick={onAddToKit}>
           <Icon name="plus" size={16} /> {isAddedToKit ? 'En tu kit' : item.kind === 'powerStation' ? 'Añadir estación al kit' : 'Añadir al kit'}
         </button>
         {!canAddToKit && <small>Ficha técnica no disponible para comprobar este modelo.</small>}
