@@ -29,7 +29,6 @@ La recomendación estándar comprueba todos los horarios de retorno de la red. L
 - Si está desactivada, esa condición no se exige ni se presenta una certificación independiente de autonomía.
 - La prueba de 24 horas no constituye una garantía de autonomía real frente a consumos, radiación, temperatura o condiciones distintas a las modeladas.
 
-No existe una evaluación de 48 horas ni un distintivo universal de apagón.
 
 ## 3. Filtro rápido de capacidad de batería
 
