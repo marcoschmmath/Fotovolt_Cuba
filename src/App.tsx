@@ -155,7 +155,7 @@ function backTarget({ path, id, desde, kit, hogar, analisis, nuevo, exigir24 }: 
 export default function App() {
   useEffect(prepareOfflineFlow, []);
   const { route, navigate } = useHashRoute();
-  const { state, persistenceError, patch } = useApp();
+  const { state, persistenceError, patch, setKitCheckResult } = useApp();
   const [theme, setTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
@@ -281,13 +281,18 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn--primary topbar__cta"
-                onClick={() => navigate(!state.province
-                  ? '/necesidades'
-                  : isHome && selection.installation
-                    ? `/resultado-kit?id=${selection.installation.id}&desde=${encodeURIComponent('/recomendar?hogar=' + selection.installation.householdProfileId + (selection.installation.requireBlackout ? '&exigir24=1' : ''))}`
-                    : isHome && selection.household
-                      ? `/recomendar?hogar=${selection.household.id}`
-                      : '/hogar?nuevo=kit')}
+                onClick={() => {
+                  if (!state.province) {
+                    navigate('/necesidades');
+                  } else if (isHome && selection.installation) {
+                    setKitCheckResult(null);
+                    navigate(`/resultado-kit?id=${selection.installation.id}&desde=${encodeURIComponent('/recomendar?hogar=' + selection.installation.householdProfileId + (selection.installation.requireBlackout ? '&exigir24=1' : ''))}`);
+                  } else if (isHome && selection.household) {
+                    navigate(`/recomendar?hogar=${selection.household.id}`);
+                  } else {
+                    navigate('/hogar?nuevo=kit');
+                  }
+                }}
               >
                 {isHome ? (selection.installation ? 'Ver resultado del kit' : 'Encontrar mi kit') : 'Nuevo kit'}
               </button>
