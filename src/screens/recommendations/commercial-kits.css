@@ -29,7 +29,7 @@
 .commercial-kit-card__seller,.commercial-kit-card__description { margin: 0; color: var(--muted); font-size: .72rem; line-height: 1.35; }
 .commercial-kit-card__components { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .commercial-kit-card__components > summary { padding: .5rem 0; color: var(--accent-text); cursor: pointer; font-size: .72rem; font-weight: 750; }
-.commercial-kit-card__parts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; margin: .2rem 0; padding: .5rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.commercial-kit-card__parts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; margin: .2rem 0 .55rem; padding: .35rem 0 0; }
 .commercial-kit-card__parts div { min-width: 0; }
 .commercial-kit-card__parts dt { color: var(--muted); font-size: .62rem; }
 .commercial-kit-card__parts dd { margin: .12rem 0 0; font-size: .68rem; font-weight: 700; overflow-wrap: anywhere; }
