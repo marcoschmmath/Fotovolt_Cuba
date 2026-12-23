@@ -42,7 +42,7 @@ function storeRecommendationCache(key: string, results: Recommendation[]): void 
 }
 
 function RecommendationsScreen({ navigate, householdId, requireBlackout = false }: { navigate: (path: string) => void; householdId?: string; requireBlackout?: boolean }) {
-  const { state, patch } = useApp();
+  const { state, patch, setKitCheckResult } = useApp();
   const household = state.households.find((item) => item.id === (householdId ?? state.activeHouseholdId)) ?? null;
   const { panels, batteries, inverters, powerStations } = state;
   const selectedProvince = state.province;
@@ -155,7 +155,7 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
     tiers: REQUESTED_TIERS,
     choice: { kit, tier: 'essential' as const },
   }));
-  const commercialKits = (recommendation?.commercialKits ?? []).filter(({ kit }) => !requireBlackout || kit.blackoutAssessment?.passed);
+  const commercialKits = recommendation?.commercialKits ?? [];
   const omittedKeys = useMemo(
     () => recommendedKits.map((kit) => kitKey(kit)),
     [results],
@@ -213,7 +213,8 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
         activeHouseholdId: household.id,
         activeInstallationId: existing.id,
       }));
-      navigate('/comprobar?id=' + existing.id + '&desde=' + encodeURIComponent(returnPath));
+      setKitCheckResult(null);
+      navigate('/resultado-kit?id=' + existing.id + '&desde=' + encodeURIComponent(returnPath));
       return;
     }
 
@@ -248,7 +249,8 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
       activeHouseholdId: household.id,
       activeInstallationId: id,
     }));
-    navigate('/comprobar?id=' + id + '&desde=' + encodeURIComponent(returnPath));
+    setKitCheckResult(null);
+    navigate('/resultado-kit?id=' + id + '&desde=' + encodeURIComponent(returnPath));
   };
 
   return (
@@ -340,7 +342,6 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
                 <CommercialKitCard
                   offer={offer}
                   status={kit.status}
-                  blackoutPassed={Boolean(kit.blackoutAssessment?.passed)}
                   onSelect={() => select({ kit }, offer.id)}
                 />
               </li>
