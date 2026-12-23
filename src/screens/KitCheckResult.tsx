@@ -1,9 +1,13 @@
+import { useEffect, useState } from 'react';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
 import { useApp } from '../app/AppContext';
 import type { Recommendation } from '../domain/recommender/recommend';
 import { groupRecommendations, kitKey } from '../domain/recommender/groups';
 import { uid } from '../domain/persistence/storage';
 import type { Kit } from '../domain/recommender/meets';
+import { equipmentIdsWithOffersInProvince } from '../domain/catalog/showcase';
+import type { CatalogInput } from '../domain/recommender/candidateGeneration';
+import type { KitCheckWorkerRequest, KitCheckWorkerResponse } from '../domain/recommender/kitCheck.worker';
 import { COMMERCIAL_KITS, type CommercialKit } from '../domain/catalog/commercialKits';
 import { CommercialKitSummary } from './recommendations/CommercialKitSummary';
 import { Button, Note, fmt, fmtKwh, fmtW } from '../ui/components';
@@ -81,6 +85,8 @@ function SelectedKit({ kit, commercialOffer }: { kit: Kit; commercialOffer: Comm
     </section>
   );
 }
+type ResultCheckState = { kind: 'checking' } | { kind: 'searching'; reason: string };
+
 function KitCheckResultView({
   navigate,
   installationId,
@@ -107,15 +113,95 @@ function KitCheckResultView({
   const inverter = powerStation?.inverter ??
     (system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null);
 
-  if (!kitCheckResult || !system || !household || !panel || !battery || !inverter) {
+  const [checkState, setCheckState] = useState<ResultCheckState>({ kind: 'checking' });
+
+  useEffect(() => {
+    if (kitCheckResult || !system || !household || !panel || !battery || !inverter) return;
+
+    setCheckState({ kind: 'checking' });
+    const eligibleIds = state.province ? equipmentIdsWithOffersInProvince(state.province) : new Set<string>();
+    const catalog: CatalogInput = {
+      panels: state.panels.filter((item) => eligibleIds.has(item.id)),
+      batteries: state.batteries.filter((item) => eligibleIds.has(item.id)),
+      inverters: state.inverters.filter((item) => eligibleIds.has(item.id)),
+      powerStations: state.powerStations.filter((item) => eligibleIds.has(item.id)),
+    };
+    const request: KitCheckWorkerRequest = {
+      household,
+      system,
+      panel,
+      battery,
+      inverter,
+      catalog,
+      province: state.province,
+    };
+
+    let worker: Worker | null = null;
+    const setError = (message: string) => setKitCheckResult({ kind: 'error', message });
+    try {
+      worker = new Worker(
+        new URL('../domain/recommender/kitCheck.worker.ts', import.meta.url),
+        { type: 'module' },
+      );
+      worker.onmessage = (event: MessageEvent<KitCheckWorkerResponse>) => {
+        const message = event.data;
+        if (message.type === 'searching') {
+          setCheckState({ kind: 'searching', reason: message.reason });
+          return;
+        }
+        worker?.terminate();
+        if (message.type === 'passed') {
+          setKitCheckResult({
+            kind: 'passed',
+            dailyKwh: message.dailyKwh,
+            continuousW: message.continuousW,
+            peakW: message.peakW,
+            blackoutPassed: message.blackoutPassed,
+            blackoutRequired: message.blackoutRequired,
+          });
+        } else if (message.type === 'failed') {
+          setKitCheckResult({
+            kind: 'failed',
+            reason: message.reason,
+            recommendations: message.recommendations,
+          });
+        } else {
+          setError(message.message);
+        }
+      };
+      worker.onerror = () => {
+        worker?.terminate();
+        setError('El proceso de comprobación se interrumpió. Vuelve a intentarlo.');
+      };
+      worker.postMessage(request);
+    } catch (error) {
+      worker?.terminate();
+      setError(error instanceof Error ? error.message : 'Este navegador no pudo iniciar el proceso de comprobación.');
+    }
+
+    return () => worker?.terminate();
+  }, [
+    kitCheckResult,
+    system,
+    household,
+    panel,
+    battery,
+    inverter,
+    state.province,
+    state.panels,
+    state.batteries,
+    state.inverters,
+    state.powerStations,
+    setKitCheckResult,
+  ]);
+
+  if (!system || !household || !panel || !battery || !inverter) {
     return (
       <div className="stack kit-check-result-screen">
-        <Note level="warning" title="No encontramos una comprobación reciente">
-          Abre de nuevo el kit y ejecuta la comprobación. El resultado se mantiene durante esta sesión.
+        <Note level="warning" title="No encontramos el kit o la vivienda">
+          Vuelve a las recomendaciones y selecciona un kit para consultar sus resultados.
         </Note>
-        <Button full onClick={() => navigate(system ? `/comprobar?id=${system.id}` : '/necesidades')}>
-          Volver a comprobar
-        </Button>
+        <Button full onClick={() => navigate('/necesidades')}>Buscar un kit</Button>
       </div>
     );
   }
@@ -128,16 +214,25 @@ function KitCheckResultView({
     inverter,
     ...(powerStation ? { powerStation } : {}),
   };
+
+  if (!kitCheckResult) {
+    return (
+      <div className="stack kit-check-result-screen">
+        <ScreenHeading label="RESULTADO DEL KIT" icon="check-circle" title="Preparando el resultado de tu kit" />
+        <SelectedKit kit={kit} commercialOffer={commercialOffer} />
+        <div className="kit-check-status" role="status" aria-live="polite">
+          <strong>{checkState.kind === 'searching' ? 'Buscando una configuración que se ajuste mejor…' : 'Comprobando la compatibilidad de tu kit…'}</strong>
+          <span>{checkState.kind === 'searching' ? checkState.reason : 'Estamos verificando los equipos seleccionados y el comportamiento del sistema.'}</span>
+        </div>
+      </div>
+    );
+  }
   const alternativeGroups = kitCheckResult.kind === 'failed'
     ? groupRecommendations(kitCheckResult.recommendations)
       .filter(({ result }) => result.kit && kitKey(result.kit) !== kitKey(kit))
     : [];
   const [featuredAlternative, ...otherAlternatives] = alternativeGroups;
   const contact = PUBLIC_INSTALLER_CONTACT;
-
-  function checkPath() {
-    return `/comprobar?id=${system!.id}&desde=${encodeURIComponent(fromPath)}`;
-  }
 
   function chooseAlternative(recommendation: Recommendation) {
     if (!recommendation.kit) return;
@@ -169,7 +264,7 @@ function KitCheckResultView({
       activeInstallationId: id,
     }));
     setKitCheckResult(null);
-    navigate(`/comprobar?id=${id}&desde=${encodeURIComponent(fromPath)}`);
+    navigate(`/resultado-kit?id=${id}&desde=${encodeURIComponent(fromPath)}`);
   }
 
   const contactActions = phoneConfigured(contact.phone) ? (
@@ -186,14 +281,14 @@ function KitCheckResultView({
   );
 
   const title = kitCheckResult.kind === 'passed'
-    ? kitCheckResult.blackoutPassed
+    ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
       ? '¡Tu kit supera 24 horas continuas sin red!'
       : '¡Tu kit es compatible con los equipos seleccionados!'
     : kitCheckResult.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'
       : 'No pudimos comprobar el kit';
   const description = kitCheckResult.kind === 'passed'
-    ? kitCheckResult.blackoutPassed
+    ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
       ? 'La simulación mantuvo todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
       : 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
     : kitCheckResult.kind === 'failed'
@@ -218,13 +313,11 @@ function KitCheckResultView({
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
             <div>
               <div className="kit-check-result__headline-row">
-                <strong className="kit-check-result__headline">{kitCheckResult.blackoutPassed
+                <strong className="kit-check-result__headline">{kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
                   ? '¡Superó la prueba de 24 horas continuas sin red!'
                   : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
                 <InfoTip label="Más información sobre este resultado" align="end">
-                  {!kitCheckResult.blackoutPassed && (
-                    <p>Si necesitas más autonomía durante apagones prolongados, podemos valorar una batería de mayor capacidad.</p>
-                  )}
+
                   <p>Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.</p>
                 </InfoTip>
               </div>
@@ -301,7 +394,7 @@ function KitCheckResultView({
       {kitCheckResult.kind === 'error' && (
         <section className="kit-check-result" aria-live="assertive">
           <p>{kitCheckResult.message}</p>
-          <Button full onClick={() => navigate(checkPath())}>Volver a comprobar</Button>
+          <Button full onClick={() => setKitCheckResult(null)}>Volver a intentar</Button>
         </section>
       )}
 
@@ -315,7 +408,7 @@ function KitCheckResultView({
         </Button>
         {kitCheckResult.kind !== 'error' && (
           <div className="kit-check-result-navigation__secondary">
-            <Button full variant="outline" onClick={() => navigate(checkPath())}>Modificar equipos</Button>
+            <Button full variant="outline" onClick={() => navigate(`/hogar?id=${household.id}&nuevo=kit${system.requireBlackout ? '&exigir24=1' : ''}`)}>Modificar equipos</Button>
             <Button full variant="quiet" onClick={() => navigate(fromPath)}>Volver a los kits</Button>
           </div>
         )}
