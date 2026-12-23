@@ -158,7 +158,6 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   }
 
   const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter, ...(powerStation ? { powerStation } : {}) };
-  const blackoutRequired = system.requireBlackout === true;
   const fullSystem = system;
 
   function showResult(result: KitCheckResult) {
@@ -255,6 +254,9 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       />
 
       <SelectedKit kit={selectedKit} navigate={navigate} commercialOffer={commercialOffer} />
+      <Button full onClick={checkSelectedKit} disabled={check.kind === 'checking' || check.kind === 'searching'}>
+        Comprobar compatibilidad
+      </Button>
 
       {check.kind === 'checking' && (
         <div className="kit-check-status" role="status">
