@@ -156,6 +156,10 @@ describe('tarjetas de kits recomendados', () => {
       host.querySelector('#rec-kit-compatible-title') ? 'Opción' : 'Recomendado',
     );
     expect(feature.textContent).toContain('Equipo de prueba');
+    const expectedPhotoSlots = feature.dataset.kitType === 'power-station' ? 2 : 3;
+    expect(feature.querySelectorAll('.kit-photo-strip__item')).toHaveLength(expectedPhotoSlots);
+    expect(feature.querySelector('.kit-photo-strip')).not.toBeNull();
+    expect(feature.querySelector('.rec-kit__main > button')?.textContent).toContain('Ver Kit');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
     expect(feature.textContent).not.toContain('Más comodidad');
     expect(feature.textContent).not.toContain('Equilibrio energético');
@@ -335,6 +339,8 @@ describe('tarjetas de kits recomendados', () => {
     await waitFor(() => host.querySelector('.commercial-kit-card button') !== null);
 
     const card = host.querySelector<HTMLElement>('.commercial-kit-card')!;
+    expect(card.querySelector('.kit-photo-strip')).not.toBeNull();
+    expect(card.querySelectorAll('.kit-photo-strip__item')).toHaveLength(3);
     expect(card.textContent).toContain('Paquete cerrado');
     expect(card.textContent).toContain('Precio total del paquete');
     act(() => card.querySelector<HTMLButtonElement>('button')!.click());
@@ -365,6 +371,8 @@ describe('tarjetas de kits recomendados', () => {
     });
     expect(host.textContent).toContain('Precio total del paquete');
     expect(host.textContent).toContain('La Habana');
+    expect(host.querySelectorAll('.kit-photo-strip__item')).toHaveLength(3);
+    expect(host.querySelector('button')?.textContent).toContain('Ver Kit');
     act(() => host.querySelector<HTMLButtonElement>('button')!.click());
     expect(selected).toBe(true);
   });

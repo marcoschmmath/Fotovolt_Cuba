@@ -2,6 +2,7 @@ import type { CommercialKit } from '../../domain/catalog/commercialKits';
 import { provinceName } from '../../domain/geography/provinces';
 import { Button, fmt, fmtW } from '../../ui/components';
 import { Icon } from '../../ui/icons';
+import { KitPhotoStrip } from './KitPhotoStrip';
 
 function power(value: number): string {
   return value >= 1000 ? fmt(value / 1000, 2) + ' kWp' : fmtW(value);
@@ -16,9 +17,7 @@ export function CommercialKitCard({ offer, status, onSelect }: {
   const { kit } = offer;
   return (
     <article className="commercial-kit-card" data-commercial-kit-id={offer.id}>
-      <div className="commercial-kit-card__mark" aria-hidden="true">
-        <Icon name="layers" size={28} />
-      </div>
+      <KitPhotoStrip kit={kit} />
       <div className="commercial-kit-card__body">
         <div className="commercial-kit-card__heading">
           <div>
@@ -39,7 +38,9 @@ export function CommercialKitCard({ offer, status, onSelect }: {
           <p className="commercial-kit-card__province">Oferta para {offer.provinces.map(provinceName).join(', ')}</p>
         )}
         <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · equipos seleccionados</p>
-        <dl className="commercial-kit-card__parts">
+        <details className="commercial-kit-card__components">
+          <summary>Ver componentes incluidos</summary>
+          <dl className="commercial-kit-card__parts">
           {kit.powerStation ? (
             <div>
               <dt><Icon name="power-station" size={14} /> Estación de energía</dt>
@@ -52,12 +53,13 @@ export function CommercialKitCard({ offer, status, onSelect }: {
             </>
           )}
           <div><dt>Paneles</dt><dd>{kit.panel.brand} · {kit.panelCount} × {power(kit.panel.powerW)}</dd></div>
-        </dl>
+          </dl>
+        </details>
         <p className="commercial-kit-card__notice">
           <Icon name="lock" size={14} /> La oferta completa fue comprobada como una sola configuración; sus piezas no se combinan con otros kits.
         </p>
         {offer.status === 'sample' && <span className="commercial-kit-card__sample">Muestra de catálogo</span>}
-        <Button full onClick={onSelect}>Ver resultado del paquete</Button>
+        <Button full onClick={onSelect}>Ver Kit</Button>
       </div>
     </article>
   );

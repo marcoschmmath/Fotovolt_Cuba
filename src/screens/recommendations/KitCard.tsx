@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { RecommendedKit } from '../../domain/recommender/recommend';
 import { Button, fmt, fmtW } from '../../ui/components';
-import { Icon } from '../../ui/icons';
+import { KitPhotoStrip } from './KitPhotoStrip';
 
 interface KitCardProps {
   kit: RecommendedKit;
@@ -71,23 +71,7 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
       data-kit-key={[panel.id, panelCount, battery.id, batteryCount, inverter.id, powerStation?.id ?? ''].join('|')}
       data-model-key={[panel.id, battery.id, inverter.id, powerStation?.id ?? ''].join('|')}
     >
-      <div className={'rec-kit__visual' + (powerStation ? ' rec-kit__visual--station' : '')} aria-hidden="true">
-        {powerStation ? (
-          <>
-            <Icon name="power-station" size={39} className="rec-kit__visual-power-station" data-icon="power-station" />
-            <div className="rec-kit__visual-parts">
-              <Icon name="solar-panel" size={19} data-icon="solar-panel" />
-            </div>
-          </>
-        ) : (
-          <>
-            <Icon name="solar-panel" size={36} className="rec-kit__visual-panel" />
-            <div className="rec-kit__visual-parts">
-              <Icon name="battery" size={25} /><Icon name="inverter" size={25} />
-            </div>
-          </>
-        )}
-      </div>
+      <KitPhotoStrip kit={kit} />
 
       <div className="rec-kit__main">
         <header className="rec-kit__header">
@@ -107,28 +91,27 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
           ))}
         </dl>
 
-        <footer className="rec-kit__footer">
-          {prices.length > 0 && (
-            <div className="rec-kit__price">
-              {prices.map((option) => (
-                <div key={option.currency}>
-                  <p>{option.currency} {fmt(option.amount, Number.isInteger(option.amount) ? 0 : 2)}</p>
-                  <small>{priceSourceSummary(option)}</small>
-                </div>
-              ))}
-            </div>
-          )}
-          <Button
-            variant="primary"
-            onClick={onSelect}
-            aria-label={'Ver resultado de ' + productName}
-            aria-describedby={heading}
-            icon="chevron"
-            trailing
-          >
-            Ver resultado
-          </Button>
-        </footer>
+        <div className="rec-kit__offer">
+          <div className="rec-kit__offer-copy">
+            <span className="rec-kit__offer-label">OFERTA</span>
+            <p>{prices.length > 0
+              ? [...new Set(prices.flatMap((option) => option.sellers))].join(' · ') || 'Precio registrado en catálogo'
+              : 'Consulta disponibilidad y precio con el vendedor'}</p>
+          </div>
+          <div className="rec-kit__price">
+            {prices.length > 0 ? prices.map((option) => (
+              <div key={option.currency}>
+                <span>{option.currency}</span>
+                <strong>{fmt(option.amount, Number.isInteger(option.amount) ? 0 : 2)}</strong>
+              </div>
+            )) : <strong>Precio a consultar</strong>}
+          </div>
+        </div>
+        <Button full variant="primary" onClick={onSelect}
+          aria-label={'Ver kit ' + productName} aria-describedby={heading}
+          icon="chevron" trailing>
+          Ver Kit
+        </Button>
       </div>
     </article>
   );
