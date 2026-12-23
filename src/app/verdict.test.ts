@@ -61,6 +61,36 @@ describe('systemVerdict', () => {
     expect(systemVerdict(outcome({ diagnostics: [{ ...unverified, code }] }), 'verified').tone).toBe('good');
   });
 
+  it('muestra la autonomía de 24 horas sólo cuando fue exigida y superada', () => {
+    const blackout = {
+      coverage: 1,
+      unservedKwh: 0,
+      cookingMealsUnmet: 0,
+      balanceValid: true,
+    } as BehaviorOutcome['blackout'];
+    const result = systemVerdict(outcome({ blackout }), 'verified', true);
+    expect(result).toMatchObject({
+      tone: 'good',
+      title: '¡Tu kit puede mantener tu casa con electricidad durante al menos 24 horas sin red!',
+    });
+    expect(result.text).toContain('24 horas continuas sin conexión a la red.');
+
+    const ordinaryResult = systemVerdict(outcome({ blackout }), 'verified');
+    expect(ordinaryResult.title).toBe('Cubre los escenarios ensayados con retorno de red');
+  });
+
+  it('no anuncia 24 horas si la prueba solicitada deja cargas sin cubrir', () => {
+    const blackout = {
+      coverage: 0.8,
+      unservedKwh: 0.4,
+      cookingMealsUnmet: 0,
+      balanceValid: true,
+    } as BehaviorOutcome['blackout'];
+    const result = systemVerdict(outcome({ blackout }), 'verified', true);
+    expect(result.tone).toBe('warn');
+    expect(result.title).toBe('No supera la prueba de 24 horas sin red');
+  });
+
   it('delimita el resultado positivo a los escenarios con retorno; no avala el apagón', () => {
     const verdict = systemVerdict(outcome(), 'verified');
     expect(verdict.tone).toBe('good');
