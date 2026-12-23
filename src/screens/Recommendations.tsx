@@ -203,7 +203,7 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
       item.batteryId === kit.battery.id && item.batteryCount === kit.batteryCount &&
       item.inverterId === kit.inverter.id && item.powerStationId === kit.powerStation?.id &&
       item.commercialKitOfferId === commercialKitOfferId);
-    const returnPath = '/recomendar?hogar=' + household.id;
+    const returnPath = '/recomendar?hogar=' + household.id + (requireBlackout ? '&exigir24=1' : '');
 
     if (existing) {
       patch((current) => ({
