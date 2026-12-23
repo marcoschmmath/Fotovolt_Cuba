@@ -178,12 +178,14 @@ export default function App() {
   const flowHouseholdId = route.hogar
     ?? state.installations.find((item) => item.id === route.id)?.householdProfileId
     ?? selection.household?.id;
+  const flowRequireBlackout = route.exigir24
+    || state.installations.find((item) => item.id === route.id)?.requireBlackout === true;
   const equipmentStepTarget = (flowHouseholdId
     ? `/hogar?id=${encodeURIComponent(flowHouseholdId)}&nuevo=kit`
-    : '/hogar?nuevo=kit') + (route.exigir24 ? '&exigir24=1' : '');
-  const recommendationStepTarget = flowHouseholdId
+    : '/hogar?nuevo=kit') + (flowRequireBlackout ? '&exigir24=1' : '');
+  const recommendationStepTarget = (flowHouseholdId
     ? `/recomendar?hogar=${encodeURIComponent(flowHouseholdId)}`
-    : '/recomendar';
+    : '/recomendar') + (flowRequireBlackout ? '&exigir24=1' : '');
   const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path)
     || (route.path === '/hogar' && route.nuevo === 'kit');
   const secondaryLinks = [
