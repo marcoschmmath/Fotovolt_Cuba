@@ -282,7 +282,7 @@ function KitCheckResultView({
 
   const title = kitCheckResult.kind === 'passed'
     ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
-      ? '¡Tu kit supera 24 horas continuas sin red!'
+      ? '¡Tu kit puede mantener tu casa con electricidad durante al menos 24 horas sin red!'
       : '¡Tu kit es compatible con los equipos seleccionados!'
     : kitCheckResult.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'
@@ -314,7 +314,7 @@ function KitCheckResultView({
             <div>
               <div className="kit-check-result__headline-row">
                 <strong className="kit-check-result__headline">{kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
-                  ? '¡Superó la prueba de 24 horas continuas sin red!'
+                  ? '¡Tu casa puede tener electricidad durante al menos 24 horas sin red!'
                   : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
                 <InfoTip label="Más información sobre este resultado" align="end">
 
