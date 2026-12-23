@@ -186,12 +186,16 @@ function KitCheckResultView({
   );
 
   const title = kitCheckResult.kind === 'passed'
-    ? '¡Tu kit es compatible con los equipos seleccionados!'
+    ? kitCheckResult.blackoutPassed
+      ? '¡Tu kit supera 24 horas continuas sin red!'
+      : '¡Tu kit es compatible con los equipos seleccionados!'
     : kitCheckResult.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'
       : 'No pudimos comprobar el kit';
   const description = kitCheckResult.kind === 'passed'
-    ? 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
+    ? kitCheckResult.blackoutPassed
+      ? 'La simulación mantuvo todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
+      : 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
     : kitCheckResult.kind === 'failed'
       ? 'La configuración seleccionada no cubre todos los equipos que marcaste.'
       : 'Se produjo un problema durante el cálculo.';
