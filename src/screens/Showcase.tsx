@@ -108,8 +108,9 @@ function CustomKitCart({
   const complete = Boolean(panel && (station || (battery && inverter)));
   const progress = (panel ? 1 : 0) + (station ? 2 : (battery ? 1 : 0) + (inverter ? 1 : 0));
   const kit = complete ? cartKit(state, cart) : null;
-  const offers = state.province
-    ? [...OFFERS, ...state.offers].filter((offer) => offer.provinces.includes(state.province))
+  const selectedProvince = state.province;
+  const offers = selectedProvince
+    ? [...OFFERS, ...state.offers].filter((offer) => offer.provinces.includes(selectedProvince))
     : [];
   const prices = kit ? kitPrices(kit, offers) : [];
   const name = (item?: { brand: string; model: string }) => item ? `${item.brand} ${item.model}` : 'Todavía no seleccionado';
