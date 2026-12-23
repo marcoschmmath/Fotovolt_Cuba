@@ -330,7 +330,7 @@ describe('tarjetas de kits recomendados', () => {
     await wait(450);
 
     const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('Comprobar este kit'));
+      .find((button) => button.textContent?.includes('Comprobar compatibilidad'));
     vi.stubGlobal('Worker', class {
       onmessage: ((event: MessageEvent) => void) | null = null;
       onerror: ((event: ErrorEvent) => void) | null = null;
