@@ -159,7 +159,7 @@ Para la vivienda, con todos los equipos y actividades seleccionados:
 7. Simular primero la mayor cantidad FV válida de cada combinación superviviente. Si falla, no probar cantidades menores de esa misma combinación.
 8. Si cumple, localizar por bisección la menor cantidad válida que cumple.
 9. En cada kit, recorrer los escenarios obligatorios y detenerse en el primer fallo. No ejecutar el resto de escenarios de un kit ya rechazado.
-10. Ejecutar diagnósticos adicionales (por ejemplo, la evaluación informativa de 48 h) sólo para kits que puedan llegar a mostrarse, y reutilizar resultados si ya se calcularon como requisito. La evaluación comercial se ejecuta después de reducir ofertas a su frontera Pareto.
+10. Añadir la prueba de 24 h sin red sólo cuando la persona activa explícitamente esa condición. La evaluación comercial se ejecuta después de reducir ofertas a su frontera Pareto.
 
 Los límites actuales son `RECOMMENDER_LIMITS.maxPanels` y `RECOMMENDER_LIMITS.maxBatteries`. Para baterías, el máximo residencial se fija en **5 módulos** (antes el límite de búsqueda era 8). Es una decisión de alcance del producto, no una afirmación de que un banco de más de cinco módulos sea eléctricamente inválido: en una vivienda habitual, bancos mayores pueden exigir un espacio dedicado, más inversión y una complejidad de instalación que no suele estar justificada. Si un proyecto requiere más capacidad, debe tratarse como un diseño residencial especial/comercial y no ampliarse silenciosamente el espacio de búsqueda estándar.
 
