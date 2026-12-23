@@ -14,7 +14,7 @@ const HomeEnergy = lazy(() => import('./home/HomeEnergy'));
  * el diseño manual y la edición antigua ya no compiten como rutas principales.
  */
 export function Home({ navigate }: { navigate: (path: string) => void }) {
-  const { state, patch } = useApp();
+  const { state, patch, setKitCheckResult } = useApp();
   const households = state.households;
   const current = currentSelection(state);
   const home = current.household;
@@ -55,7 +55,7 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
           </h1>
           <p>Elige qué mantener encendido y encuentra kits pensados para tu casa.</p>
           <div className="home-simulator__actions">
-            <button type="button" className="btn home-hero__cta" onClick={() => navigate(primaryPath)}>
+            <button type="button" className="btn home-hero__cta" onClick={() => { if (selectedKit) setKitCheckResult(null); navigate(primaryPath); }}>
               <Icon name="play" size={19} className="home-hero__play" />
               <span>{primaryLabel}</span>
               <Icon name="chevron" size={20} />
