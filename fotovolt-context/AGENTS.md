@@ -21,7 +21,7 @@ La interfaz debe hablar a personas sin formación técnica. Los resultados son e
 ## Producto y UX
 
 - Mobile-first, con escritorio completo. La navegación principal incluye Inicio, Kits, Equipos, Aprender e Instalador en la barra superior; la barra inferior omite Aprender y el menú secundario se mantiene accesible también en escritorio.
-- El flujo de recomendación tiene Provincia → Equipos → Kits → Comprobar → Resultado. La selección de provincia es obligatoria antes de editar la vivienda.
+- El flujo de recomendación tiene Provincia → Equipos → Kits → Resultado. La provincia es obligatoria para filtrar ofertas. Los equipos se seleccionan antes de recomendar, y la prueba opcional de 24 h sin red se activa en esa misma pantalla. Al elegir un kit, la comprobación se ejecuta directamente en Resultado.
 - Una vivienda nueva empieza con Nevera, Ventilador, Bombillas LED, Carga de teléfonos móviles y Router seleccionados. La persona puede añadir o quitar equipos.
 - El motor utiliza todos los equipos y actividades seleccionados; los identificadores antiguos se conservan sólo para leer datos históricos y no filtran cargas.
 - Mantén accesibles las herramientas avanzadas de vivienda, instalación y simulación, y la administración de viviendas.
@@ -59,7 +59,7 @@ Este contrato es obligatorio:
 
 - Usa `src/domain/recommender/` como única fuente de verdad. No implementes filtrado o Pareto en componentes visuales.
 - Los candidatos deben pasar compatibilidad eléctrica, configuración FV/strings y todos los escenarios obligatorios.
-- Los 24 escenarios horarios de retorno de red forman la comprobación base. Cada kit recibe además una evaluación independiente de 48 h continuas sin red, sin aporte solar y con batería inicial llena; los que la superan se muestran en la sección de certificación. En Comprobar, la persona puede exigir por separado una prueba de 24 h como requisito adicional.
+- Los 24 escenarios horarios de retorno de red forman la comprobación base. No hay evaluación independiente de 48 h ni una certificación automática de autonomía. La prueba continua de 24 h sin red sólo se ejecuta cuando la persona la activa expresamente antes de recomendar.
 - La frontera compara Wp FV, energía AC útil de batería, potencia AC continua y coste sólo si es comparable.
 - El coste se calcula desde ofertas completas por moneda. Nunca se mezclan USD y CUP ni se inventa un tipo de cambio.
 - Las estaciones y los kits modulares se conservan como arquitecturas distintas.
