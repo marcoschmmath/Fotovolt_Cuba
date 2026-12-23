@@ -45,7 +45,6 @@ workerScope.onmessage = (event) => {
       result.totals.cookingMealsUnmet === 0 &&
       recoversInitialSoc(result.totals.finalSoc, evaluator.initialSoc),
     );
-    const recommendationScope = kitCheckRecommendationScope(system);
     const blackoutRequired = recommendationScope.requireBlackout;
     const blackoutPass = blackoutRequired
       ? (() => {
