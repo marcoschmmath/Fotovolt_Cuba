@@ -37,20 +37,6 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
       : 'Configuración orientativa';
 
   const prices = kit.prices ?? (price ? [{ amount: price.amount, currency: price.currency, components: [], sellers: [] }] : []);
-  const priceSourceSummary = (option: typeof prices[number]) => {
-    const labels = option.components.map((component) => {
-      const label = component.equipmentId === kit.panel.id
-        ? 'Paneles'
-        : powerStation
-          ? 'Estación'
-          : component.equipmentId === kit.battery.id
-            ? 'Batería'
-            : 'Inversor';
-      return `${label}: ${component.seller}`;
-    });
-    return labels.length ? labels.join(' · ') : option.sellers.join(', ');
-  };
-
   const specs = powerStation
     ? [
         { key: 'battery', label: 'Capacidad integrada', value: fmt(battery.nominalKwh, 2) + ' kWh' },
