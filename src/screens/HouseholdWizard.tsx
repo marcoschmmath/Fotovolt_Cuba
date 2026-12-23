@@ -17,6 +17,7 @@ import { loadText } from '../ui/applianceText';
 import { learnPath, type LearnTopicId } from '../domain/learn/topics';
 import { StepAppliances } from './wizard/StepAppliances';
 import { StepHabits } from './wizard/StepHabits';
+import './recommendations/kits.css';
 
 const LABELS = ['Equipos', 'Costumbres', 'Revisar'];
 
@@ -26,11 +27,13 @@ export function HouseholdWizard({
   householdId,
   initialStep,
   recommendAfterAppliances = false,
+  initialRequireBlackout = false,
 }: {
   navigate: (path: string) => void;
   householdId?: string;
   initialStep?: number;
   recommendAfterAppliances?: boolean;
+  initialRequireBlackout?: boolean;
 }) {
   const { state, patch } = useApp();
   // Se fija al entrar: el autoguardado crea el registro y no debe convertir
@@ -42,6 +45,7 @@ export function HouseholdWizard({
   );
   const [step, setStep] = useState(() => Math.min(Math.max(initialStep ?? 1, 1), LABELS.length));
   const [saved, setSaved] = useState('');
+  const [requireBlackout, setRequireBlackout] = useState(initialRequireBlackout);
   const params = useMemo(() => state.installations[0]?.params ?? { ...DEFAULT_PARAMS }, [state.installations]);
   const energy = useMemo(() => householdEnergySummary(draft, params), [draft, params]);
   const nightKwh = useMemo(() => nightEssentialKwh(draft, params), [draft, params]);
@@ -84,7 +88,7 @@ export function HouseholdWizard({
 
   function finishRecommendationSetup() {
     const record = persist(draft);
-    navigate(`/recomendar?hogar=${encodeURIComponent(record.id)}`);
+    navigate(`/recomendar?hogar=${encodeURIComponent(record.id)}${requireBlackout ? '&exigir24=1' : ''}`);
   }
 
   const hasSystem = state.installations.some((i) => i.householdProfileId === draft.id);
@@ -97,9 +101,16 @@ export function HouseholdWizard({
 
   return (
     <div className="stack wizard-page household-wizard">
-      <Stepper step={step} labels={LABELS} onStep={goTo} canGoTo={(target) => Boolean(existing) || target <= step} />
+      {!recommendAfterAppliances && <Stepper step={step} labels={LABELS} onStep={goTo} canGoTo={(target) => Boolean(existing) || target <= step} />}
 
       {step === 1 && (
+        <>
+        {recommendAfterAppliances && (
+          <label className="rec-kit-blackout-option">
+            <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
+            <span><strong>Exigir 24 horas continuas sin red</strong><small>La búsqueda solo mostrará kits que superen una simulación de 24 horas con todos los equipos seleccionados.</small></span>
+          </label>
+        )}
         <StepAppliances
           household={draft}
           appliances={draft.appliances}
@@ -127,6 +138,7 @@ export function HouseholdWizard({
           nextLabel={recommendAfterAppliances ? 'Ver kits recomendados' : undefined}
           onLearn={learn}
         />
+        </>
       )}
 
       {step === 2 && (
