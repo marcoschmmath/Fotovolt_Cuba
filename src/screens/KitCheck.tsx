@@ -179,7 +179,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       powerStations: state.powerStations.filter((item) => eligibleIds.has(item.id)),
     };
     const request: KitCheckWorkerRequest = {
-      household,
+      household: household!,
       system: fullSystem,
       panel: panel!,
       battery: battery!,
