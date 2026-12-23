@@ -21,7 +21,7 @@ function Verdict({ home, installation, fallback }: {
     ...electricalDemand(active.household ?? home, installation.params),
     ...applianceVoltageRequirements((active.household ?? home).appliances), params: installation.params,
   });
-  return `${systemVerdict(evaluation.behaviors.usual, check.status).title}.`;
+  return `${systemVerdict(evaluation.behaviors.usual, check.status, installation.requireBlackout === true).title}.`;
 }
 
 export default function HomeVerdict(props: Parameters<typeof Verdict>[0]) {
