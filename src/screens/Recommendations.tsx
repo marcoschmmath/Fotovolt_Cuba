@@ -1,6 +1,6 @@
 import { ScreenHeading } from '../ui/ScreenHeading';
 import { EquipmentBoundary } from '../app/EquipmentBoundary';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import type { RecommendationTierId } from '../domain/household/tiers';
 import { kitKey, kitModelKey } from '../domain/recommender/groups';
