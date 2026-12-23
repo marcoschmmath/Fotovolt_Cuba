@@ -226,7 +226,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(window.location.hash).toBe('#/necesidades');
   });
 
-  it('muestra cinco pasos y permite volver de los kits a la selección de equipos', async () => {
+  it('muestra cuatro pasos y permite volver de los kits a la selección de equipos', async () => {
     await mountApp('#/');
     expect(host.querySelector('.workflow-progress')).toBeNull();
     expect(host.querySelector('.home-hero__image')).not.toBeNull();
@@ -234,7 +234,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     await mountApp('#/necesidades');
     let progress = host.querySelector<HTMLElement>('.workflow-progress');
     expect(progress?.textContent).toContain('Provincia');
-    expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(5);
+    expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(4);
     expect(progress?.querySelector<HTMLButtonElement>('.workflow-progress__labels button')?.disabled).toBe(false);
 
     await mountApp('#/recomendar?hogar=h1');
@@ -245,8 +245,11 @@ describe('Solar Cell Design — tema y navegación', () => {
     await click(equipmentStep!);
     expect(window.location.hash).toBe('#/hogar?id=h1&nuevo=kit');
 
-    await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');
-    expect(host.querySelector('.workflow-progress')).toBeNull();
+    await mountApp('#/resultado-kit?id=inst-mxmf0ime-qroit7&desde=%2Frecomendar%3Fhogar%3Dh1');
+    progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.textContent).toContain('Etapa 4 de 4');
+    expect(progress?.textContent).toContain('Resultado');
+    expect(progress?.textContent).not.toContain('Comprobar');
   });
 
   it('monta la navegación inferior en el viewport y mantiene sus cuatro destinos', async () => {
