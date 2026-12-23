@@ -33,6 +33,17 @@ interface ShowcaseFeatured {
  */
 export const SHOWCASE_PHOTOS: Record<string, { src: string; alt: string }> = {};
 
+/**
+ * Fotos de conjuntos modulares batería + inversor apilados físicamente.
+ * La clave es stackedEquipmentPhotoKey(batteryId, inverterId); la foto representa
+ * ambos equipos como un conjunto comercial, sin convertirlos en una estación integrada.
+ */
+export const STACKED_EQUIPMENT_PHOTOS: Record<string, { src: string; alt: string }> = {};
+
+export function stackedEquipmentPhotoKey(batteryId: string, inverterId: string): string {
+  return `${batteryId}::${inverterId}`;
+}
+
 export const SHOWCASE_EXPLANATIONS: Record<ShowcaseKind, { description: string; example: string }> = {
   panel: {
     description: 'Convierte la luz en electricidad. Además de los vatios, importan la tensión y la corriente del conjunto para que el inversor pueda aprovecharlo.',

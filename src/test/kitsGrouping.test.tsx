@@ -328,6 +328,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(card.querySelector('h3')?.textContent).toContain('Estación de energía EcoFlow');
     expect(card.querySelector('[data-icon="power-station"]')).not.toBeNull();
     expect(card.querySelector('[data-icon="solar-panel"]')).not.toBeNull();
+    expect(card.querySelector('.kit-photo-strip')?.getAttribute('data-photo-count')).toBe('2');
     expect(card.querySelector('[data-icon="battery"]')).toBeNull();
     expect(card.querySelector('[data-icon="inverter"]')).toBeNull();
     expect(card.textContent).toContain('Capacidad integrada');

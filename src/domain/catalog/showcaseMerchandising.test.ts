@@ -6,6 +6,8 @@ import {
   SHOWCASE_FEATURED,
   SHOWCASE_KITS,
   SHOWCASE_PHOTOS,
+  STACKED_EQUIPMENT_PHOTOS,
+  stackedEquipmentPhotoKey,
 } from './showcaseMerchandising';
 import { VERIFIED_INVERTERS } from './verifiedEquipment';
 
@@ -37,6 +39,14 @@ describe('merchandising del catálogo público', () => {
       'post-inv-felicity-5-110',
       'post-batt-felicity-11-7',
     ]);
+  });
+
+  it('permite una única foto para el conjunto físico de batería e inversor apilados', () => {
+    const batteryId = 'battery-stack-test';
+    const inverterId = 'inverter-stack-test';
+    const key = stackedEquipmentPhotoKey(batteryId, inverterId);
+    expect(key).toBe(`${batteryId}::${inverterId}`);
+    expect(STACKED_EQUIPMENT_PHOTOS[key]).toBeUndefined();
   });
 
   it('admite fotos relativas de equipos del catálogo y explica todas las categorías', () => {

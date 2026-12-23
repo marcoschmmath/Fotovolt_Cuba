@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Kit } from '../../domain/recommender/meets';
-import { SHOWCASE_PHOTOS } from '../../domain/catalog/showcaseMerchandising';
+import { SHOWCASE_PHOTOS, STACKED_EQUIPMENT_PHOTOS, stackedEquipmentPhotoKey } from '../../domain/catalog/showcaseMerchandising';
 import { Icon, type IconName } from '../../ui/icons';
 
 interface PhotoItem {
@@ -8,7 +8,6 @@ interface PhotoItem {
   label: string;
   model: string;
   icon: IconName;
-  wide?: boolean;
 }
 
 function ProductPhoto({ item }: { item: PhotoItem }) {
@@ -35,18 +34,30 @@ function ProductPhoto({ item }: { item: PhotoItem }) {
 
 /** Fotos de componentes concretos, asociadas por ID de catálogo. */
 export function KitPhotoStrip({ kit }: { kit: Kit }) {
+  const stackedPhotoKey = stackedEquipmentPhotoKey(kit.battery.id, kit.inverter.id);
+  const stackedPhoto = STACKED_EQUIPMENT_PHOTOS[stackedPhotoKey];
   const items: PhotoItem[] = kit.powerStation
     ? [
-        { id: kit.powerStation.id, label: 'Estación de energía', model: `${kit.powerStation.brand} · ${kit.powerStation.model}`, icon: 'power-station', wide: true },
+        { id: kit.powerStation.id, label: 'Estación de energía', model: `${kit.powerStation.brand} · ${kit.powerStation.model}`, icon: 'power-station' },
         { id: kit.panel.id, label: 'Panel solar', model: `${kit.panel.brand} · ${kit.panel.powerW} W`, icon: 'solar-panel' },
       ]
-    : [
-        { id: kit.battery.id, label: 'Batería', model: `${kit.battery.brand} · ${kit.battery.model}`, icon: 'battery' },
-        { id: kit.inverter.id, label: 'Inversor', model: `${kit.inverter.brand} · ${kit.inverter.model}`, icon: 'inverter' },
-        { id: kit.panel.id, label: 'Panel solar', model: `${kit.panel.brand} · ${kit.panel.powerW} W`, icon: 'solar-panel' },
-      ];
+    : stackedPhoto
+      ? [
+          {
+            id: stackedPhotoKey,
+            label: 'Batería + inversor',
+            model: `${kit.battery.brand} · ${kit.battery.model} + ${kit.inverter.brand} · ${kit.inverter.model}`,
+            icon: 'battery',
+          },
+          { id: kit.panel.id, label: 'Panel solar', model: `${kit.panel.brand} · ${kit.panel.powerW} W`, icon: 'solar-panel' },
+        ]
+      : [
+          { id: kit.battery.id, label: 'Batería', model: `${kit.battery.brand} · ${kit.battery.model}`, icon: 'battery' },
+          { id: kit.inverter.id, label: 'Inversor', model: `${kit.inverter.brand} · ${kit.inverter.model}`, icon: 'inverter' },
+          { id: kit.panel.id, label: 'Panel solar', model: `${kit.panel.brand} · ${kit.panel.powerW} W`, icon: 'solar-panel' },
+        ];
 
-  return <div className="kit-photo-strip" role="list" aria-label="Componentes del kit">
+  return <div className="kit-photo-strip" data-photo-count={items.length} role="list" aria-label="Componentes del kit">
     {items.map((item) => <ProductPhoto item={item} key={item.id} />)}
   </div>;
 }

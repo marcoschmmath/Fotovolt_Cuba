@@ -56,6 +56,9 @@
   border-radius: 14px 14px 0 0;
   background: var(--surface-subtle);
 }
+.kit-photo-strip[data-photo-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .kit-photo-strip__item {
   display: grid;
   align-content: start;
@@ -73,7 +76,6 @@
   overflow: hidden;
   background: transparent;
 }
-.kit-photo-strip__media--wide { height: clamp(88px, 27vw, 120px); }
 .kit-photo-strip__media img {
   display: block;
   width: 100%;
