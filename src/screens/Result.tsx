@@ -256,7 +256,7 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
       : state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh) ?? 0) * row.system.batteryCount,
   }));
 
-  const verdict = systemVerdict(outcome, technicalCheck?.status ?? 'partial');
+  const verdict = systemVerdict(outcome, technicalCheck?.status ?? 'partial', system.requireBlackout === true);
 
   const isBlackout = view === 'blackout';
   const selected = isBlackout
