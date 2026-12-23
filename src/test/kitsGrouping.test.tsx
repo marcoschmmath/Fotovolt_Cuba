@@ -217,10 +217,11 @@ describe('tarjetas de kits recomendados', () => {
     expect(window.location.hash).toMatch(/^#\/comprobar\?id=/);
 
     const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('Comprobar este kit'));
+      .find((button) => button.textContent?.includes('Comprobar compatibilidad'));
     expect(checkButton).toBeDefined();
     expect(host.querySelector('.kit-check-result-screen')).toBeNull();
-    expect(host.textContent).toContain('Ajusta los equipos de tu casa');
+    expect(host.textContent).toContain('Comprueba la compatibilidad de tu kit');
+    expect(host.querySelector('.household-equipment')).toBeNull();
 
     // Happy DOM no ejecuta módulos Worker: simulamos la respuesta terminal.
     vi.stubGlobal('Worker', class {
@@ -509,17 +510,16 @@ describe('tarjetas de kits recomendados', () => {
 
   it('la prueba de 24 horas es opcional y no se hereda de parámetros antiguos', async () => {
     mock.sameKit = true;
-    await start(withHome(), '#/recomendar?hogar=h1&perfil=whole');
+    await start(withHome(), '#/recomendar?hogar=h1&exigir24=1');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
     act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
     await wait(450);
 
-    const checkbox = host.querySelector<HTMLInputElement>('.kit-check-autonomy input');
-    expect(checkbox?.checked).toBe(false);
-    expect(checkbox?.disabled).toBe(false);
-    expect(host.textContent).toContain('Exigir una prueba de 24 horas continuas sin red');
-    expect(stored().installations[0].requireBlackout).toBe(false);
+    expect(host.querySelector('.kit-check-autonomy')).toBeNull();
+    expect(host.querySelector('.household-equipment')).toBeNull();
+    expect(host.textContent).toContain('Comprueba la compatibilidad de tu kit');
+    expect(stored().installations[0].requireBlackout).toBe(true);
   }, 30_000);
 
   it('al volver desde Aprender conserva la vivienda seleccionada', async () => {
