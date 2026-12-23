@@ -258,7 +258,7 @@ describe('tarjetas de kits recomendados', () => {
     }
   }, 45_000);
 
-  it('continúa en la comprobación desde Inicio para un kit creado por el recomendador', async () => {
+  it('continúa en el resultado desde Inicio para un kit creado por el recomendador', async () => {
     await start(withHome(), '#/recomendar?perfil=comfort');
     await waitFor(() => host.querySelector('.rec-kit--featured') !== null);
 
@@ -461,6 +461,6 @@ describe('tarjetas de kits recomendados', () => {
     await wait(450);
     const [installation] = stored().installations;
     expect(installation.recommendationTier).toBeUndefined();
-    expect(window.location.hash).toBe(`#/comprobar?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
+    expect(window.location.hash).toBe(`#/resultado-kit?id=${installation.id}&desde=%2Frecomendar%3Fhogar%3Dh1`);
   }, 30_000);
 });
