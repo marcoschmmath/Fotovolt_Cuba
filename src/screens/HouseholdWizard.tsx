@@ -4,6 +4,7 @@ import { KitPromo } from '../ui/KitPromo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
+import { createCustomKitInstallation, type CustomKitSelection } from '../domain/catalog/customKit';
 import { createEssentialHouseholdProfile } from '../domain/household/quickProfiles';
 import { householdEnergySummary } from '../domain/calculator/loads';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
@@ -28,14 +29,16 @@ export function HouseholdWizard({
   initialStep,
   recommendAfterAppliances = false,
   initialRequireBlackout = false,
+  customKitSelection,
 }: {
   navigate: (path: string) => void;
   householdId?: string;
   initialStep?: number;
   recommendAfterAppliances?: boolean;
   initialRequireBlackout?: boolean;
+  customKitSelection?: CustomKitSelection;
 }) {
-  const { state, patch } = useApp();
+  const { state, patch, setKitCheckResult } = useApp();
   // Se fija al entrar: el autoguardado crea el registro y no debe convertir
   // una casa nueva en «edición» a mitad del recorrido.
   const [existing] = useState(() => (householdId ? state.households.find((h) => h.id === householdId) ?? null : null));
@@ -88,6 +91,21 @@ export function HouseholdWizard({
 
   function finishRecommendationSetup() {
     const record = persist(draft);
+    if (customKitSelection) {
+      const system = createCustomKitInstallation(state, record.id, customKitSelection);
+      if (!system) {
+        setSaved('No pudimos preparar el kit con los modelos seleccionados. Vuelve al catálogo y revisa tu selección.');
+        return;
+      }
+      patch((current) => ({
+        installations: [...current.installations, system],
+        activeHouseholdId: record.id,
+        activeInstallationId: system.id,
+      }));
+      setKitCheckResult(null);
+      navigate(`/resultado-kit?id=${encodeURIComponent(system.id)}&desde=${encodeURIComponent('/equipos')}`);
+      return;
+    }
     navigate(`/recomendar?hogar=${encodeURIComponent(record.id)}${requireBlackout ? '&exigir24=1' : ''}`);
   }
 
@@ -129,9 +147,9 @@ export function HouseholdWizard({
           }
           startOpen={!existing}
           onNext={() => recommendAfterAppliances ? finishRecommendationSetup() : goTo(2)}
-          nextLabel={recommendAfterAppliances ? 'Ver kits recomendados' : undefined}
+          nextLabel={recommendAfterAppliances ? (customKitSelection ? 'Comprobar mi kit' : 'Ver kits recomendados') : undefined}
           onLearn={learn}
-          beforeAction={recommendAfterAppliances ? (
+          beforeAction={recommendAfterAppliances && !customKitSelection ? (
             <label className="rec-kit-blackout-option">
               <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
               <span><strong>Exigir 24 horas continuas sin red</strong><small>La búsqueda solo mostrará kits que superen una simulación de 24 horas con todos los equipos seleccionados.</small></span>
