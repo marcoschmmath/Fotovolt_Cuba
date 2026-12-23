@@ -1,7 +1,7 @@
 # Separación entre landing y aplicación
 
 - `/` es la landing pública: explica el servicio, ayuda a entender el simulador y dirige a las acciones principales.
-- `/app/` es la aplicación React. Sus rutas hash incluyen Necesidades (`#/necesidades`), Kits (`#/recomendar`), Comprobar (`#/comprobar`), Resultado del kit (`#/resultado-kit`), Catálogo (`#/equipos`), Mis equipos (`#/catalogo`), Aprender (`#/aprender`) e Instalador (`#/contacto`). Las herramientas avanzadas de vivienda, instalación y simulación también se conservan.
+- `/app/` es la aplicación React. Sus rutas hash incluyen Provincia (`#/necesidades`), Equipos (`#/hogar?nuevo=kit`), Kits (`#/recomendar`), Resultado del kit (`#/resultado-kit`), Catálogo (`#/equipos`), Mis equipos (`#/catalogo`), Aprender (`#/aprender`) e Instalador (`#/contacto`). Al seleccionar un kit, la comprobación se ejecuta directamente en Resultado. La ruta histórica `#/comprobar` se conserva como alias para enlaces guardados. Las herramientas avanzadas de vivienda, instalación y simulación también se conservan.
 - Los enlaces históricos `/#/...` redirigen a su equivalente bajo `/app/#/...`.
 - La PWA y el service worker de la aplicación quedan limitados a `/app/`. El worker heredado de alcance raíz se retira para que no controle la landing ni las funciones `/api/`.
 - Los recursos públicos que necesita la app se exponen también bajo `/app/images/`, `/app/fonts/` y `/app/icons/` mediante las reglas de `public/_redirects`.
