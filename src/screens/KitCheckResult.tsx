@@ -115,8 +115,8 @@ function KitPriceSummary({
     <section className="kit-price-summary" aria-labelledby="kit-price-summary-title">
       <div className="kit-price-summary__head">
         <div>
-          <span className="eyebrow">Precio de los equipos</span>
-          <h2 id="kit-price-summary-title">¿Cuánto cuesta este kit?</h2>
+          
+          <h2 id="kit-price-summary-title">Precio del kit</h2>
         </div>
         <ProvinceSelector id="kit-result-province" value={province} onChange={onProvinceChange} label="Provincia" compact />
       </div>
@@ -145,7 +145,7 @@ function KitPriceSummary({
             : 'Selecciona una provincia para consultar las ofertas de esa zona. No mezclamos precios de provincias ni convertimos entre USD y CUP.'}
         </p>
       )}
-      {prices.length > 0 && <p className="field__hint">Son precios orientativos de catálogo, no un presupuesto ni una confirmación de existencias. Confirma vigencia, vendedor y disponibilidad antes de comprar.</p>}
+      {prices.length > 0 && <p className="field__hint">Precio orientativo. Confírmalo con el vendedor.</p>}
     </section>
   );
 }
@@ -353,7 +353,7 @@ function KitCheckResultView({
 
   const title = kitCheckResult.kind === 'passed'
     ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
-      ? '¡Tu kit puede mantener tu casa con electricidad durante al menos 24 horas sin red!'
+      ? 'En la simulación, tu kit aguanta 24 horas seguidas de apagón'
       : '¡Tu kit es compatible con los equipos seleccionados!'
     : kitCheckResult.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'

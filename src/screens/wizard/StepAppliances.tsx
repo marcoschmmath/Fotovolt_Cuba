@@ -507,7 +507,7 @@ export function StepAppliances({
 
       {!simpleMode && (
         <p className="field__hint">
-          Empezamos con nevera, ventilador, bombillas LED, móviles y router seleccionados. Añade o quita cualquier equipo según lo que quieras respaldar; una selección más pequeña puede reducir el tamaño del sistema.
+          Marca los aparatos y luces que quieres mantener funcionando. Con menos aparatos, el sistema puede ser más pequeño.
         </p>
       )}
 

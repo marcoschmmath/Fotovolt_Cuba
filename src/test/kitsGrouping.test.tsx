@@ -159,7 +159,7 @@ describe('tarjetas de kits recomendados', () => {
     const expectedPhotoSlots = feature.dataset.kitType === 'power-station' ? 2 : 3;
     expect(feature.querySelectorAll('.kit-photo-strip__item')).toHaveLength(expectedPhotoSlots);
     expect(feature.querySelector('.kit-photo-strip')).not.toBeNull();
-    expect(feature.querySelector('.rec-kit__main > button')?.textContent).toContain('Ver Kit');
+    expect(feature.querySelector('.rec-kit__main > button')?.textContent).toContain('Ver resultado');
     expect(feature.querySelectorAll('dt')).toHaveLength(3);
     expect(feature.textContent).not.toContain('Más comodidad');
     expect(feature.textContent).not.toContain('Equilibrio energético');
@@ -373,7 +373,7 @@ describe('tarjetas de kits recomendados', () => {
     expect(host.textContent).toContain('Precio total del paquete');
     expect(host.textContent).toContain('La Habana');
     expect(host.querySelectorAll('.kit-photo-strip__item')).toHaveLength(3);
-    expect(host.querySelector('button')?.textContent).toContain('Ver Kit');
+    expect(host.querySelector('button')?.textContent).toContain('Ver resultado');
     act(() => host.querySelector<HTMLButtonElement>('button')!.click());
     expect(selected).toBe(true);
   });
@@ -434,7 +434,7 @@ describe('tarjetas de kits recomendados', () => {
     });
     try {
       act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
-      await waitFor(() => host.textContent?.includes('¡Tu kit puede mantener tu casa con electricidad durante al menos 24 horas sin red!') ?? false);
+      await waitFor(() => host.textContent?.includes('En la simulación, tu kit aguanta 24 horas seguidas de apagón') ?? false);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
       await wait(450);
       expect(stored().installations[0]?.requireBlackout).toBe(true);

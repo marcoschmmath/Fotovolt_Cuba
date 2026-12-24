@@ -37,6 +37,7 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
       : 'Configuración orientativa';
 
   const prices = kit.prices ?? (price ? [{ amount: price.amount, currency: price.currency, components: [], sellers: [] }] : []);
+  const sellers = [...new Set(prices.flatMap((option) => option.sellers))];
   const specs = powerStation
     ? [
         { key: 'battery', label: 'Capacidad integrada', value: fmt(battery.nominalKwh, 2) + ' kWh' },
@@ -80,9 +81,7 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
         <div className="rec-kit__offer">
           <div className="rec-kit__offer-copy">
             <span className="rec-kit__offer-label">OFERTA</span>
-            <p>{prices.length > 0
-              ? [...new Set(prices.flatMap((option) => option.sellers))].join(' · ') || 'Precio registrado en catálogo'
-              : 'Consulta disponibilidad y precio con el vendedor'}</p>
+            {sellers.length > 0 && <p>{sellers.join(' · ')}</p>}
           </div>
           <div className="rec-kit__price">
             {prices.length > 0 ? prices.map((option) => (
@@ -96,7 +95,7 @@ export function KitCard({ kit, feature = false, featureLabel = 'Recomendado', on
         <Button full variant="primary" onClick={onSelect}
           aria-label={'Ver kit ' + productName} aria-describedby={heading}
           icon="chevron" trailing>
-          Ver Kit
+          Ver resultado
         </Button>
       </div>
     </article>

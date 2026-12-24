@@ -189,8 +189,8 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
   if (!household) {
     return (
       <div className="stack kits-screen">
-        <Note level="info">Selecciona los equipos que quieres mantener funcionando para calcular los kits con esa demanda.</Note>
-        <Button onClick={() => navigate('/hogar?nuevo=kit')}>Seleccionar equipos</Button>
+        <Note level="info">Elige qué quieres mantener funcionando para ver qué kits sirven para tu casa.</Note>
+        <Button onClick={() => navigate('/hogar?nuevo=kit')}>Elegir qué mantener encendido</Button>
       </div>
     );
   }
@@ -262,7 +262,7 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
         infoLabel="Cómo seleccionamos estos kits"
         info={methodInfo}
       >
-        Opciones orientativas calculadas para los equipos que seleccionaste en {household.name}.
+        Opciones para tu casa.
       </ScreenHeading>
       <Button
         variant="quiet"
@@ -277,7 +277,7 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
         <div className="rec-loading" role="status" aria-live="polite">
           <div className="rec-loading__icon" aria-hidden="true"><Icon name="solar-panel" size={23} /></div>
           <div className="rec-loading__copy">
-            <strong>{results.length === 0 ? 'Buscando kits para los equipos seleccionados...' : 'Comprobando otras opciones...'}</strong>
+            <strong>{results.length === 0 ? 'Buscando kits para lo que quieres mantener encendido...' : 'Comprobando otras opciones...'}</strong>
             <span>Estamos comparando equipos y verificando su compatibilidad.</span>
             <div className="rec-loading__track" aria-hidden="true"><span /></div>
           </div>
@@ -302,7 +302,7 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
             <section className="rec-kit-section" aria-labelledby="rec-kit-compatible-title">
               <header className="rec-kit-section__header">
                 <div className="rec-kit-section__title">
-                  <h2 id="rec-kit-compatible-title">Otras configuraciones igualmente válidas</h2>
+                  <h2 id="rec-kit-compatible-title">Otras opciones que también sirven</h2>
                   <InfoTip label="Más información sobre estas configuraciones">
                     <p>Todas cumplen las comprobaciones. Cada una representa un equilibrio distinto entre potencia FV, energía útil de batería, potencia del inversor y coste cuando es comparable.</p>
                   </InfoTip>
@@ -334,7 +334,7 @@ function RecommendationsScreen({ navigate, householdId, requireBlackout = false 
         <section className="commercial-kits-section" aria-labelledby="commercial-kits-title">
           <header>
             <h2 id="commercial-kits-title">Kits completos de vendedores</h2>
-            <p>Evaluados como paquetes cerrados para todos los equipos seleccionados. Sus componentes no se desarman ni se combinan con otros kits.</p>
+            <p>Se venden completos.</p>
           </header>
           <ul className="commercial-kits-list">
             {commercialKits.map(({ offer, kit }) => (

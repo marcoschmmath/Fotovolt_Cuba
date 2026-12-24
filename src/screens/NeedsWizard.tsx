@@ -9,8 +9,8 @@ export function NeedsWizard({ navigate }: { navigate: (path: string) => void }) 
   return (
     <div className="needs-page">
       <header className="needs-page__intro">
-        <h1>¿En qué provincia necesitas conseguir los equipos?</h1>
-        <p>Selecciona la provincia donde comprarás. Así solo compararemos ofertas disponibles en esa zona.</p>
+        <h1>¿En qué provincia vas a comprar?</h1>
+        <p>Solo compararemos ofertas de esa zona.</p>
       </header>
 
       <section className="needs-page__province" aria-label="Provincia de compra">
@@ -24,8 +24,8 @@ export function NeedsWizard({ navigate }: { navigate: (path: string) => void }) 
 
       {state.province ? (
         <div className="needs-page__title">
-          <h2>Ahora vamos a configurar tu casa</h2>
-          <p>Los equipos básicos aparecerán seleccionados para empezar. Puedes añadir o quitar cualquiera antes de buscar kits.</p>
+          <h2>¿Qué quieres mantener encendido?</h2>
+          <p>Los básicos ya vienen marcados. Añade o quita los que quieras.</p>
         </div>
       ) : (
         <p className="needs-page__province-hint" role="status">Selecciona una provincia para continuar.</p>
@@ -33,7 +33,7 @@ export function NeedsWizard({ navigate }: { navigate: (path: string) => void }) 
 
       <div className="needs-page__footer">
         <Button full disabled={!state.province} onClick={() => navigate('/hogar?nuevo=kit')} icon="chevron" trailing>
-          Seleccionar equipos
+          Elegir qué mantener encendido
         </Button>
       </div>
     </div>

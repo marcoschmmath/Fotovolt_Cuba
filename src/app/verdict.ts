@@ -43,7 +43,7 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
     }
     return {
       tone: 'good',
-      title: '¡Tu kit puede mantener tu casa con electricidad durante al menos 24 horas sin red!',
+      title: 'En la simulación, tu kit aguanta 24 horas seguidas de apagón',
       text: 'La simulación mantuvo todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.',
     };
   }

@@ -33,8 +33,8 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
   const primaryLabel = selectedKit
     ? 'Ver resultado del kit'
     : home
-      ? 'Revisar equipos de esta vivienda'
-      : state.province ? 'Seleccionar equipos' : 'Encontrar mi kit';
+      ? 'Revisar lo que quieres mantener encendido en esta casa'
+      : state.province ? 'Elegir qué mantener encendido' : 'Encontrar mi kit';
 
 
   return (

@@ -153,7 +153,7 @@ export function HouseholdWizard({
           beforeAction={recommendAfterAppliances && !customKitSelection ? (
             <label className="rec-kit-blackout-option">
               <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
-              <span><strong>Exigir 24 horas continuas sin red</strong><small>La búsqueda solo mostrará kits que superen una simulación de 24 horas con todos los equipos seleccionados.</small></span>
+              <span><strong>Que el kit aguante un apagón de 24 horas</strong><small>Esto puede reducir las opciones disponibles.</small></span>
             </label>
           ) : undefined}
         />

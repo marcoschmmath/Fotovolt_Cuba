@@ -121,7 +121,7 @@ function CustomKitCart({
         <div>
           <span className="showcase__eyebrow"><Icon name="layers" size={17} /> Tu selección</span>
           <h2 id="showcase-cart-title">Arma tu kit personalizado</h2>
-          <p>Agrega un modelo de cada componente. No saldrás del catálogo hasta completar el kit.</p>
+          <p>Elige paneles y batería con inversor, o una estación.</p>
         </div>
         <strong className="showcase-cart__progress">{progress}/3</strong>
       </div>
@@ -153,7 +153,7 @@ function CustomKitCart({
           <strong>{station ? `${station.brand} ${station.model} · integrado` : name(inverter)}</strong>
           {inverter && <small>{inverter.ratedW.toLocaleString('es-CU')} W nominales</small>}
           {station && <small>Incluido en la estación de energía</small>}
-          {!inverter && !station && <small>No hay inversores modulares con ficha verificada disponibles ahora. Puedes elegir una estación integrada.</small>}
+          {!inverter && !station && <small>{SHOWCASE.some((item) => item.kind === 'inverter') ? 'Elige un inversor.' : 'No hay inversores disponibles ahora. Puedes elegir una estación.'}</small>}
         </article>
       </div>
 
@@ -168,7 +168,7 @@ function CustomKitCart({
             </select>
           </label>
         ) : (
-          <p className="showcase-cart__new-house">Al continuar crearás una casa nueva, con los equipos esenciales marcados. Podrás editarlos antes de comprobar el kit.</p>
+          <p className="showcase-cart__new-house">Crearemos una casa nueva con lo básico marcado. Podrás cambiarlo.</p>
         )}
       </div>
 

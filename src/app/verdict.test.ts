@@ -71,7 +71,7 @@ describe('systemVerdict', () => {
     const result = systemVerdict(outcome({ blackout }), 'verified', true);
     expect(result).toMatchObject({
       tone: 'good',
-      title: '¡Tu kit puede mantener tu casa con electricidad durante al menos 24 horas sin red!',
+      title: 'En la simulación, tu kit aguanta 24 horas seguidas de apagón',
     });
     expect(result.text).toContain('24 horas continuas sin conexión a la red.');
 

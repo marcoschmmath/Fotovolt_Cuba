@@ -37,7 +37,7 @@ export function CommercialKitCard({ offer, status, onSelect }: {
         {offer.provinces.length > 0 && (
           <p className="commercial-kit-card__province">Oferta para {offer.provinces.map(provinceName).join(', ')}</p>
         )}
-        <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong> · equipos seleccionados</p>
+        <p className="commercial-kit-card__evaluation"><strong>{status === "verified" ? "Simulación superada" : "Simulación superada con datos parciales"}</strong></p>
         <details className="commercial-kit-card__components">
           <summary>Ver componentes incluidos</summary>
           <dl className="commercial-kit-card__parts">
@@ -56,10 +56,10 @@ export function CommercialKitCard({ offer, status, onSelect }: {
           </dl>
         </details>
         <p className="commercial-kit-card__notice">
-          <Icon name="lock" size={14} /> La oferta completa fue comprobada como una sola configuración; sus piezas no se combinan con otros kits.
+          <Icon name="lock" size={14} /> Se vende como un solo kit.
         </p>
         {offer.status === 'sample' && <span className="commercial-kit-card__sample">Muestra de catálogo</span>}
-        <Button full onClick={onSelect}>Ver Kit</Button>
+        <Button full onClick={onSelect}>Ver resultado</Button>
       </div>
     </article>
   );
