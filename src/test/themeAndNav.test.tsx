@@ -276,7 +276,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(continueButton.disabled).toBe(false);
 
     expect(host.querySelectorAll('.needs-option')).toHaveLength(0);
-    expect(host.textContent).toContain('Ahora vamos a configurar tu casa');
+    expect(host.textContent).toContain('¿Qué quieres mantener encendido?');
 
     await click(continueButton);
     expect(window.location.hash).toBe('#/hogar?nuevo=kit');
