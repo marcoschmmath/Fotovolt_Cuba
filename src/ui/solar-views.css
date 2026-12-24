@@ -47,3 +47,16 @@
   .topbar__inner { gap: .4rem; padding-inline: max(.5rem, env(safe-area-inset-left, 0px)) max(.5rem, env(safe-area-inset-right, 0px)); }
   .topbar__name strong, .topbar__name small { white-space: normal; }
 }
+
+/* Título compacto para la selección de lo que se quiere mantener encendido. */
+.screen-heading--compact-title {
+  gap: .4rem;
+  padding: .85rem 1rem;
+}
+.screen-heading--compact-title h1 {
+  max-width: none;
+  font-size: clamp(.95rem, 4.65vw, 1.25rem);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+}

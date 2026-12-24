@@ -498,6 +498,7 @@ export function StepAppliances({
           label={simpleMode ? '05 / Comprobar kit' : '01 / Mi casa · Equipos'}
           icon="plug"
           title={simpleMode ? 'Ajusta los equipos de tu casa' : '¿Qué quieres mantener encendido?'}
+          className={simpleMode ? undefined : 'screen-heading--compact-title'}
         >
           {simpleMode
             ? 'Partimos de una estimación. Quita lo que no tienes y añade los equipos que sí utilizas.'
@@ -505,11 +506,6 @@ export function StepAppliances({
         </ScreenHeading>
       )}
 
-      {!simpleMode && (
-        <p className="field__hint">
-          Marca los aparatos y luces que quieres mantener funcionando. Con menos aparatos, el sistema puede ser más pequeño.
-        </p>
-      )}
 
       <div className="household-equipment">
         {simpleMode ? <>{mine}{picker}</> : startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
