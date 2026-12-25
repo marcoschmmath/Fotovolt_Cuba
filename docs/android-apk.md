@@ -2,6 +2,8 @@
 
 La APK empaqueta la misma aplicación React que se publica en `/app/`, con sus archivos dentro del instalador. No necesita abrir la web ni registrar la PWA para ejecutar el catálogo y el simulador.
 
+La pantalla Inicio de la aplicación no muestra la fotografía de portada de la landing pública, ni en `/app/` ni en la APK. Ambas versiones de la aplicación comparten la misma composición; la fotografía y los efectos de scroll pertenecen sólo a la landing pública `/`.
+
 ## Qué funciona sin Internet
 
 - Catálogo público y fichas de paneles, baterías, inversores y estaciones integradas.

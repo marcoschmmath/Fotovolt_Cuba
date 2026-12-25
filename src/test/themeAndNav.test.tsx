@@ -229,7 +229,7 @@ describe('Solar Cell Design — tema y navegación', () => {
   it('muestra cuatro pasos y permite volver de los kits a la selección de equipos', async () => {
     await mountApp('#/');
     expect(host.querySelector('.workflow-progress')).toBeNull();
-    expect(host.querySelector('.home-hero__image')).not.toBeNull();
+    expect(host.querySelector('.home-hero__image')).toBeNull();
 
     await mountApp('#/necesidades');
     let progress = host.querySelector<HTMLElement>('.workflow-progress');

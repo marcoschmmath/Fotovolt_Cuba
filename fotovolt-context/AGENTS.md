@@ -63,7 +63,7 @@ Este contrato es obligatorio:
 - La frontera compara Wp FV, energía AC útil de batería, potencia AC continua y coste sólo si es comparable.
 - El coste se calcula desde ofertas completas por moneda. Nunca se mezclan USD y CUP ni se inventa un tipo de cambio.
 - Las estaciones y los kits modulares se conservan como arquitecturas distintas.
-- «Otros modelos» es una lista complementaria limitada a seis, no otra frontera Pareto.
+- «Otros modelos» admite hasta quince alternativas distintas. Es un máximo, no una cantidad garantizada, y no constituye otra frontera Pareto.
 - Consulta siempre `docs/recommender-decisions.md` antes de modificar filtros, objetivos, poda o criterios de selección.
 
 ## Persistencia

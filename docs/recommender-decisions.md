@@ -343,14 +343,14 @@ La pantalla de kits incluye una explicación desplegable y discreta, «Cómo sel
 
 ### Búsqueda complementaria «Otros modelos»
 
-El buscador de alternativas usa los mismos filtros eléctricos y de dimensionamiento estándar, y cada opción que conserva debe superar la simulación temporal. Su orden es deliberadamente heurístico: favorece un balance energético diario estimado y la cercanía de las potencias nominales (FV, batería e inversor) al kit principal. No calcula otra frontera Pareto y se detiene al encontrar seis alternativas distintas. Este límite restringe el número de tarjetas, no la compatibilidad física ni el catálogo. La interfaz lo identifica como búsqueda complementaria para no confundirlo con las opciones no dominadas de la frontera principal.
+El buscador de alternativas usa los mismos filtros eléctricos y de dimensionamiento estándar, y cada opción que conserva debe superar la simulación temporal. Su orden es deliberadamente heurístico: favorece un balance energético diario estimado y la cercanía de las potencias nominales (FV, batería e inversor) al kit principal. No calcula otra frontera Pareto y se detiene al encontrar hasta quince alternativas distintas. Es un máximo de presentación, no una cantidad garantizada: pueden aparecer menos si el catálogo provincial no contiene suficientes modelos diferentes que sean técnicamente elegibles y superen las comprobaciones. Este límite no modifica la compatibilidad física ni la frontera Pareto principal.
 
 ## 13. Por implementar
 
 - **Derating térmico específico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles.
 - **Validación FV después de armonizar:** el filtro energético ahora integra el mismo perfil conservador por intervalo que el simulador y reutiliza el resultado por pareja panel–inversor. Queda medir con catálogos reales si el nuevo mínimo descarta candidatos válidos o aumenta de forma apreciable el tiempo de búsqueda; no añadir simulaciones temporales para esa validación.
 - **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones.
-- **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria limitada a seis kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto.
+- **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria de hasta quince kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto. La cantidad efectiva depende del catálogo y de los filtros de compatibilidad.
 - **Límites de búsqueda configurables:** evaluar si maxPanels y maxBatteries deben depender del tipo de instalación y catálogo.
 
 ### Invariantes para las siguientes iteraciones

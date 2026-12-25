@@ -99,7 +99,7 @@ En escritorio el menú lateral se posiciona bajo la cabecera y puede desplazarse
 
 ## Portada de Inicio
 
-El bloque inicial reúne el título, la acción para iniciar o retomar, los pasos del recorrido y «Ya tengo una oferta». Si hay una instalación seleccionada, incluye el acceso al reproductor. «Recomiéndame un kit» aparece inmediatamente después de los pasos si la vivienda seleccionada tiene al menos un equipo registrado. La portada sigue la altura de su contenido, sin reservar una pantalla completa para la simulación. Los datos guardados siguen en ese flujo; después de una línea divisoria, «Equipos y servicios» muestra dos tarjetas equivalentes para Catálogo y Aprende. El contacto tiene un bloque independiente con el logo existente y los canales configurados; «Administrar casas» cierra Inicio en un acordeón discreto. No hay ilustración en la portada; el diagrama interactivo se conserva en Simulación.
+El bloque inicial reúne el título, la acción para iniciar o retomar, los pasos del recorrido y «Ya tengo una oferta». Si hay una instalación seleccionada, incluye el acceso al reproductor. «Recomiéndame un kit» aparece inmediatamente después de los pasos si la vivienda seleccionada tiene al menos un equipo registrado. La portada sigue la altura de su contenido, sin reservar una pantalla completa para la simulación. Los datos guardados siguen en ese flujo; después de una línea divisoria, «Equipos y servicios» muestra dos tarjetas equivalentes para Catálogo y Aprende. El contacto tiene un bloque independiente con el logo existente y los canales configurados; «Administrar casas» cierra Inicio en un acordeón discreto. El inicio de `/app/` no muestra fotografía de portada ni en navegador ni en Android, para mantener ambas versiones iguales. La landing pública `/` conserva su fotografía independiente; el diagrama interactivo se mantiene en Simulación.
 
 ## Contraste, responsive y recursos offline
 
@@ -132,7 +132,7 @@ Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`
 - USD y CUP se muestran por separado; no se aplica conversión automática.
 - Los precios no se toman de las fichas técnicas. Una ficha con varias ofertas no recibe un precio único arbitrario en la tarjeta de catálogo: se muestra el número de ofertas y el detalle abre la lista por vendedor.
 - Los paquetes comerciales completos se presentan como una unidad indivisible.
-- «Otros modelos» muestra hasta seis alternativas distintas ordenadas por balance energético orientativo y proximidad al tamaño del kit principal. No representa una segunda frontera Pareto.
+- «Otros modelos» muestra hasta quince alternativas distintas, si existen candidatos compatibles, ordenadas por balance energético orientativo y proximidad al tamaño del kit principal. No representa una segunda frontera Pareto.
 - Al seleccionar una tarjeta, se abre directamente el resultado. La comprobación final mantiene las verificaciones eléctricas y de escenarios; no hay una pantalla de «Comprobar mi kit» entre recomendaciones y resultado.
 
 El resultado es orientativo, no un presupuesto vinculante ni una confirmación de stock. La explicación «Cómo seleccionamos estos kits» detalla las comprobaciones físicas, la simulación, las heurísticas y los límites de búsqueda.
