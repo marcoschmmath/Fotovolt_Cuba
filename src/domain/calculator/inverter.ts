@@ -85,7 +85,10 @@ export function checkInverterBank(options: InverterBankOptions): Diagnostic[] {
   if ((options.unassignedVoltageCount ?? 0) > 0) {
     add(diagnostics, 'info', 'APPLIANCE_VOLTAGE_UNKNOWN', `Falta seleccionar 110 V o 220 V en ${options.unassignedVoltageCount} equipo(s).`);
   }
-  if (inverter.acVoltages.length === 0) {
+  const outputDescription = inverter.acOutputDescription ?? '';
+  if (/trif[aá]sica|230\\s*\\/\\s*400/i.test(outputDescription)) {
+    add(diagnostics, 'error', 'AC_PHASE_UNSUPPORTED', `La ficha describe una salida ${outputDescription}; esta app sólo dimensiona salidas domésticas monofásicas o split-phase de 110/220 V.`);
+  } else if (inverter.acVoltages.length === 0) {
     add(diagnostics, 'info', 'AC_VOLTAGE_UNKNOWN', 'El vendedor no indicó si la salida admite 110 V, 220 V o ambas. Compruébalo antes de instalar.');
   } else {
     for (const voltage of requiredVoltages) {
