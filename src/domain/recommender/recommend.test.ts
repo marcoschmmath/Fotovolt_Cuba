@@ -969,7 +969,8 @@ describe('filtro provincial de equipos recomendables', () => {
     expect(result.kit?.status).toBe('partial');
   });
 
-  it('no deja vacío el nivel esencial habitual en La Habana cuando hay ofertas QA de equipos convencionales', () => {
+  it('incluye el catálogo provisional de La Habana al recomendar una selección ampliada de cargas', () => {
+    const prepared = withCatalogEquipment(createInitialState());
     const allowed = equipmentIdsWithOffersInProvince('la-habana');
     const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');
     const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
@@ -977,25 +978,25 @@ describe('filtro provincial de equipos recomendables', () => {
         testOnly.has(item.id) ? { ...item, isDemo: true } : item,
       );
     const habanaCatalog = {
-      panels: selected([...DEMO_PANELS, ...VERIFIED_PANELS]),
-      batteries: selected([...DEMO_BATTERIES, ...VERIFIED_BATTERIES]),
-      inverters: selected([...DEMO_INVERTERS, ...VERIFIED_INVERTERS]),
+      panels: selected(prepared.panels),
+      batteries: selected(prepared.batteries),
+      inverters: selected(prepared.inverters),
+      powerStations: selected(prepared.powerStations),
     };
 
-    const result = recommend(
-      createEssentialHouseholdProfile(),
-      habanaCatalog,
-      params,
-      'essential',
-    );
+    // Estos modelos tienen ofertas QA en La Habana y deben llegar al motor,
+    // aunque sean fichas provisionales marcadas como DEMO.
+    expect(habanaCatalog.batteries.some((item) => item.id === 'post-batt-felicity-4-38')).toBe(true);
+    expect(habanaCatalog.inverters.some((item) => item.id === 'post-inv-must-6')).toBe(true);
+    expect(habanaCatalog.powerStations.some((item) => item.id === 'ecoflow-delta-2-max-us')).toBe(true);
 
-    expect(result.kit, result.reason ?? 'No se generó una recomendación aunque la razón fue null').not.toBeNull();
+    // house() contiene nevera, TV y arrocera: más cargas que la selección
+    // esencial inicial. La provincia no se relaja y el catálogo sí se amplía.
+    const result = recommend(house(), habanaCatalog, params, 'essential');
+
+    expect(result.kit, result.reason ?? 'No se generó recomendación con equipos disponibles en La Habana').not.toBeNull();
     expect(result.compatibleKits?.length).toBeGreaterThan(0);
-    expect(result.kit?.powerStation).toBeUndefined();
-    expect(result.kit?.battery.id).toBe('demo-batt-1-2');
-    expect(result.kit?.inverter.id).toBe('demo-inv-1000');
     expect(result.kit?.status).toBe('partial');
     expect(result.compatibleKits?.every((kit) => kit.status === 'partial')).toBe(true);
   });
-
 });
