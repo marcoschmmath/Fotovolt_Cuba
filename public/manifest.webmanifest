@@ -38,7 +38,7 @@
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon.svg",
+      "src": "/app/icons/fotovolt-cuba-logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

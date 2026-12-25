@@ -11,7 +11,7 @@ const CORE = [
   'manifest.webmanifest',
   'images/chavez-mark.webp',
   'fonts/space-grotesk.woff2',
-  'icons/icon.svg',
+  'icons/fotovolt-cuba-logo.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',

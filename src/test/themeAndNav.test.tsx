@@ -62,6 +62,13 @@ describe('Solar Cell Design — tema y navegación', () => {
     host.remove();
   });
 
+  it('muestra el nuevo logotipo de Fotovolt Cuba en el encabezado', async () => {
+    await mountApp();
+    const logo = host.querySelector<HTMLImageElement>('.topbar__mark img');
+    expect(logo?.getAttribute('src')).toBe('/app/icons/fotovolt-cuba-logo.svg');
+    expect(logo?.getAttribute('alt')).toBe('');
+  });
+
   it('usa el tema Claro por defecto, cambia a Negro y persiste en localStorage', async () => {
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('white');

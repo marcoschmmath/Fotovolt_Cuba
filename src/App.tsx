@@ -265,7 +265,7 @@ export default function App() {
               className={`topbar__brand ${isHome ? 'is-visible-mobile' : 'is-desktop-only'}`}
               onClick={() => navigate('/')}
             >
-              <span className="topbar__mark" aria-hidden="true"><Icon name="sun" size={19} /></span>
+              <span className="topbar__mark" aria-hidden="true"><img src="/app/icons/fotovolt-cuba-logo.svg" alt="" width="38" height="38" /></span>
               <span className="topbar__name">
                 <strong>Fotovolt Cuba</strong>
                 <small>Simulador fotovoltaico</small>
