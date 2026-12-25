@@ -24,8 +24,8 @@ function provisionalEquipment<T>(kind: ShowcaseKind): T[] {
         : /trif[aá]sica/.test(normalized)
           ? []
           : [
-              ...(/\\b(110|120)\\b/.test(normalized) ? [110 as const] : []),
-              ...(/\\b(220|230|240)\\b/.test(normalized) ? [220 as const] : []),
+              ...(normalized.includes('110') || normalized.includes('120') ? [110 as const] : []),
+              ...(normalized.includes('220') || normalized.includes('230') || normalized.includes('240') ? [220 as const] : []),
             ];
       return { ...spec, acVoltages, acOutputDescription: description, isDemo: true };
     }) as unknown as T[];
