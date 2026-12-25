@@ -13,7 +13,21 @@ function provisionalEquipment<T>(kind: ShowcaseKind): T[] {
     .filter((item) => item.kind === kind)
     .map((item) => {
       const { kind: _kind, ...spec } = item;
-      return { ...spec, isDemo: true };
+      if (kind !== 'inverter') return { ...spec, isDemo: true };
+
+      // La ficha descriptiva puede indicar 110 V o split-phase 120/240 V,
+      // aunque el escaparate no siempre tenga un array normalizado.
+      const description = 'acOutputDescription' in item ? item.acOutputDescription ?? '' : '';
+      const normalized = description.toLowerCase();
+      const acVoltages = Array.isArray((spec as { acVoltages?: unknown }).acVoltages)
+        ? (spec as { acVoltages: Array<110 | 220> }).acVoltages
+        : /trif[aá]sica/.test(normalized)
+          ? []
+          : [
+              ...(/\\b(110|120)\\b/.test(normalized) ? [110 as const] : []),
+              ...(/\\b(220|230|240)\\b/.test(normalized) ? [220 as const] : []),
+            ];
+      return { ...spec, acVoltages, acOutputDescription: description, isDemo: true };
     }) as unknown as T[];
 }
 
