@@ -153,14 +153,14 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
     completeBattery(station.battery) &&
     completeInverter(station.inverter, station.provisionalSpecs === true) &&
     mpptComplete(station.inverter) &&
-    Array.isArray(station.inverter.acVoltages) && station.inverter.acVoltages.length > 0;
+    Array.isArray(station.inverter.acVoltages);
 
   return {
     panels: catalog.panels.filter(completePanel),
     batteries: catalog.batteries.filter(completeBattery),
     inverters: catalog.inverters.filter((inverter) =>
       completeInverter(inverter) && mpptComplete(inverter) &&
-      Array.isArray(inverter.acVoltages) && inverter.acVoltages.length > 0,
+      Array.isArray(inverter.acVoltages),
     ),
     powerStations: (catalog.powerStations ?? []).filter(completePowerStation),
   };
