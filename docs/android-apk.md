@@ -46,6 +46,19 @@ La publicación definitiva no necesita Android Studio ni una compilación local.
 - `ANDROID_SIGNING_KEY`: contenido Base64 de la clave privada PEM.
 - `ANDROID_SIGNING_CERT`: contenido Base64 del certificado X.509 PEM.
 
+
+Genera ambos archivos una sola vez, en una carpeta privada **fuera del repositorio**. En Linux puedes usar:
+
+```bash
+umask 077
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out fotovolt-release-key.pem
+openssl req -new -x509 -key fotovolt-release-key.pem -out fotovolt-release-cert.pem -days 36500 -sha256 -subj "/CN=Fotovolt Cuba Android Release/"
+base64 -w0 fotovolt-release-key.pem
+base64 -w0 fotovolt-release-cert.pem
+```
+
+Copia la primera salida Base64 en el secreto `ANDROID_SIGNING_KEY` y la segunda en `ANDROID_SIGNING_CERT`. En GitHub, abre **Settings → Secrets and variables → Actions → New repository secret** para crear cada uno. No pegues esos valores en el repositorio, en un issue, en un artefacto ni en una conversación. Conserva los dos archivos originales en un respaldo seguro y no vuelvas a generar otra clave para publicar una actualización.
+
 La clave privada y el certificado se generan una sola vez con OpenSSL y se guardan fuera del repositorio. No subas los archivos originales ni los Base64 al Git, no los adjuntes a los artefactos de Actions y no los compartas. Conserva una copia de respaldo segura: todas las actualizaciones deben usar la misma clave de firma. Si se pierde, no podrás firmar actualizaciones compatibles con la instalación existente.
 
 El workflow realiza estas operaciones al recibir una etiqueta de versión `v*`:
