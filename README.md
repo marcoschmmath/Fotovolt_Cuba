@@ -80,6 +80,8 @@ Los enlaces de simulación compartida son un flujo distinto: envían un JSON só
 
 La versión inicial prevista es **0.1.0** (prelanzamiento). Se define en `package.json` y se muestra en el menú secundario de la aplicación. La APK publicada toma su `versionName` de la etiqueta de GitHub (por ejemplo, `v0.1.0`); el workflow genera un `versionCode` creciente para Android. Mantén alineados `package.json` y la etiqueta de cada publicación.
 
+La identidad visual usa `assets/brand/logo.svg` como fuente vectorial única. `bun run dev` y `bun run build` generan los iconos PWA desde esa fuente; `bun run android:setup` genera también los iconos adaptativos nativos de Android. El favicon de la landing y el icono de `/app/` usan el mismo símbolo, sin el logotipo del instalador.
+
 
 - Bun 1.4.5 o la versión fijada por los workflows.
 - Git.
