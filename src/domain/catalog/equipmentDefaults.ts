@@ -13,6 +13,7 @@ function provisionalEquipment<T>(kind: ShowcaseKind): T[] {
     .filter((item) => item.kind === kind)
     .map((item) => {
       const { kind: _kind, ...spec } = item;
+      void _kind;
       if (kind !== 'inverter') return { ...spec, isDemo: true };
 
       // La ficha descriptiva puede indicar 110 V o split-phase 120/240 V,
