@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF52C"/>
+      <stop offset="1" stop-color="#FFB000"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#BCEEFF"/>
+      <stop offset="1" stop-color="#63BFFF"/>
+    </linearGradient>
+  </defs>
+  <g fill="#FFDF16">
+    <path d="M493 150h38l18 124h-74z"/>
+    <path d="M292 214l34-22 88 139-42 28z"/>
+    <path d="M732 192l34 22-80 145-42-28z"/>
+    <path d="M202 389l12-38 154 62-15 43z"/>
+    <path d="M810 351l12 38-151 67-15-43z"/>
+  </g>
+  <path d="M280 610a232 232 0 0 1 464 0z" fill="url(#sun)"/>
+  <path d="M190 650Q512 535 834 650" fill="none" stroke="#E8F8FF" stroke-width="27" stroke-linecap="round"/>
+  <g fill="url(#panel)" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round">
+    <path d="M294 672h174l-21 73H274z"/>
+    <path d="M485 672h174l18 73H468z"/>
+    <path d="M676 672h174l39 73H693z"/>
+    <path d="M247 765h190l-29 84H216z"/>
+    <path d="M456 765h198l22 84H434z"/>
+    <path d="M674 765h190l49 84H697z"/>
+  </g>
+</svg>
