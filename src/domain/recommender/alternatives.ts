@@ -11,7 +11,7 @@ export type KitChoice = Pick<Recommendation, 'tier'> & { kit: RecommendedKit };
 
 // Define qué tamaños merece la pena comparar, no qué kits son técnicamente válidos.
 /** LÍMITE DE PRESENTACIÓN: máximo de tarjetas adicionales, no límite físico. */
-const MAX_OPTIONS = 6;
+const MAX_OPTIONS = 15;
 const models = (kit: Kit) => kitModelKey(kit);
 const relativeDifference = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
 
