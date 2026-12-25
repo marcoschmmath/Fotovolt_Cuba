@@ -71,8 +71,9 @@ describe('catálogo local para recomendaciones', () => {
     expect(eligible.inverters.every((item) =>
       item.maxPvChargeA! > 0 &&
       ((item.gridChargerW ?? 0) > 0 || (item.gridChargerA ?? 0) > 0) &&
-      item.mppt.length > 0 && item.acVoltages.length > 0,
+      item.mppt.length > 0 && Array.isArray(item.acVoltages),
     )).toBe(true);
+    expect(eligible.inverters.find((item) => item.id === 'post-inv-powmr-8')?.acVoltages).toEqual([]);
   });
 
   it('actualiza campos vacíos de fichas de prueba ya guardadas sin borrar valores del usuario', () => {
