@@ -4,6 +4,7 @@ import { withCatalogEquipment } from './equipmentDefaults';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from './demoEquipment';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
 import { eligibleCatalog } from '../recommender/recommend';
+import { EXTRA_EQUIPMENT } from './showcase';
 
 describe('catálogo local para recomendaciones', () => {
   it('incluye fichas verificadas y equipos demo antes de las plantillas genéricas', () => {
@@ -18,9 +19,24 @@ describe('catálogo local para recomendaciones', () => {
       .toEqual([...VERIFIED_INVERTERS, ...DEMO_INVERTERS]);
     expect(prepared.inverters[0].mppt[0]).not.toBe(VERIFIED_INVERTERS[0].mppt[0]);
 
-    expect(prepared.panels.filter((item) => item.isDemo)).toHaveLength(DEMO_PANELS.length);
-    expect(prepared.batteries.filter((item) => item.isDemo)).toHaveLength(DEMO_BATTERIES.length + 1);
-    expect(prepared.inverters.filter((item) => item.isDemo)).toHaveLength(DEMO_INVERTERS.length + 4);
+    // El escaparate provisional forma parte del mismo catálogo técnico que
+    // recibe el recomendador; cada ficha se mantiene marcada como DEMO.
+    for (const item of EXTRA_EQUIPMENT) {
+      const collection = item.kind === 'panel' ? prepared.panels
+        : item.kind === 'battery' ? prepared.batteries
+          : item.kind === 'inverter' ? prepared.inverters : prepared.powerStations;
+      expect(collection.some((entry) => entry.id === item.id && entry.isDemo === true)).toBe(true);
+    }
+
+    expect(prepared.panels.filter((item) => item.isDemo)).toHaveLength(
+      DEMO_PANELS.length + EXTRA_EQUIPMENT.filter((item) => item.kind === 'panel').length,
+    );
+    expect(prepared.batteries.filter((item) => item.isDemo)).toHaveLength(
+      DEMO_BATTERIES.length + 1 + EXTRA_EQUIPMENT.filter((item) => item.kind === 'battery').length,
+    );
+    expect(prepared.inverters.filter((item) => item.isDemo)).toHaveLength(
+      DEMO_INVERTERS.length + 4 + EXTRA_EQUIPMENT.filter((item) => item.kind === 'inverter').length,
+    );
     expect(DEMO_INVERTERS.filter((item) => item.ratedW <= 1000)).toHaveLength(4);
   });
 
@@ -30,16 +46,25 @@ describe('catálogo local para recomendaciones', () => {
       panels: prepared.panels,
       batteries: prepared.batteries,
       inverters: prepared.inverters,
+      powerStations: prepared.powerStations,
     });
 
-    expect(eligible.panels).toHaveLength(VERIFIED_PANELS.length + DEMO_PANELS.length);
-    expect(eligible.batteries).toHaveLength(VERIFIED_BATTERIES.length + DEMO_BATTERIES.length);
+    expect(eligible.panels).toHaveLength(
+      VERIFIED_PANELS.length + DEMO_PANELS.length + EXTRA_EQUIPMENT.filter((item) => item.kind === 'panel').length,
+    );
+    expect(eligible.batteries).toHaveLength(
+      VERIFIED_BATTERIES.length + DEMO_BATTERIES.length + EXTRA_EQUIPMENT.filter((item) => item.kind === 'battery').length,
+    );
     expect(eligible.batteries.every((battery) => (battery.maxDischargeA ?? 0) > 0)).toBe(true);
     expect(eligible.batteries.find((battery) => battery.id === 'ver-batt-srne-5')?.isDemo).toBe(true);
 
     // Las fichas que recibieron hipótesis temporales se marcan isDemo y
     // se incluyen completas para probar el motor, nunca como verificadas.
-    expect(eligible.inverters).toHaveLength(VERIFIED_INVERTERS.length + DEMO_INVERTERS.length);
+    expect(eligible.inverters).toHaveLength(
+      VERIFIED_INVERTERS.length + DEMO_INVERTERS.length + EXTRA_EQUIPMENT.filter((item) => item.kind === 'inverter').length,
+    );
+    expect(eligible.powerStations).toHaveLength(prepared.powerStations.length);
+    expect(eligible.inverters.some((item) => item.id === 'post-inv-powmr-8')).toBe(true);
     expect(eligible.inverters.some((item) => item.id === 'ver-inv-srne-10')).toBe(true);
     expect(eligible.inverters.some((item) => item.id === 'ver-inv-deye-5')).toBe(true);
     expect(eligible.inverters.every((item) => item.isDemo === true)).toBe(true);
