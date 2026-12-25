@@ -4,6 +4,8 @@ La APK empaqueta la misma aplicación React que se publica en `/app/`, con sus a
 
 La pantalla Inicio de la aplicación no muestra la fotografía de portada de la landing pública, ni en `/app/` ni en la APK. Ambas versiones de la aplicación comparten la misma composición; la fotografía y los efectos de scroll pertenecen sólo a la landing pública `/`.
 
+El icono de Fotovolt Cuba se mantiene de forma independiente al logotipo del instalador. `assets/brand/logo.svg` es la fuente vectorial; `bun run android:setup` usa `@capawesome/capacitor-assets` para generar los recursos adaptativos y heredados de Android. Los iconos PWA se generan antes del servidor local y del build web, con la misma fuente.
+
 ## Qué funciona sin Internet
 
 - Catálogo público y fichas de paneles, baterías, inversores y estaciones integradas.
