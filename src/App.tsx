@@ -399,6 +399,10 @@ export default function App() {
               ))}
             </div>
             <HouseholdManager />
+            <div className="app-version" aria-label={`Versión ${__APP_VERSION__}`}>
+              <span>Fotovolt Cuba</span>
+              <strong>v{__APP_VERSION__}</strong>
+            </div>
           </div>
         </div>
       )}

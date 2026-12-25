@@ -76,6 +76,10 @@ El esquema actual de estado es v10, con clave `calculadora-solar-cuba:v10`. Las 
 Los enlaces de simulación compartida son un flujo distinto: envían un JSON sólo después del consentimiento del usuario y usan Cloudflare Pages Functions/KV con caducidad de 24 horas. Consulta [docs/temporary-simulation-sharing.md](docs/temporary-simulation-sharing.md).
 
 ## Requisitos y desarrollo
+## Versión de la aplicación
+
+La versión inicial prevista es **0.1.0** (prelanzamiento). Se define en `package.json` y se muestra en el menú secundario de la aplicación. La APK publicada toma su `versionName` de la etiqueta de GitHub (por ejemplo, `v0.1.0`); el workflow genera un `versionCode` creciente para Android. Mantén alineados `package.json` y la etiqueta de cada publicación.
+
 
 - Bun 1.4.5 o la versión fijada por los workflows.
 - Git.

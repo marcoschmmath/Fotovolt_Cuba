@@ -59,7 +59,7 @@ base64 -w0 fotovolt-release-cert.pem
 
 Copia la primera salida Base64 en el secreto `ANDROID_SIGNING_KEY` y la segunda en `ANDROID_SIGNING_CERT`. En GitHub, abre **Settings → Secrets and variables → Actions → New repository secret** para crear cada uno. No pegues esos valores en el repositorio, en un issue, en un artefacto ni en una conversación. Conserva los dos archivos originales en un respaldo seguro y no vuelvas a generar otra clave para publicar una actualización.
 
-La clave privada y el certificado se generan una sola vez con OpenSSL y se guardan fuera del repositorio. No subas los archivos originales ni los Base64 al Git, no los adjuntes a los artefactos de Actions y no los compartas. Conserva una copia de respaldo segura: todas las actualizaciones deben usar la misma clave de firma. Si se pierde, no podrás firmar actualizaciones compatibles con la instalación existente.
+La creación de la clave es un paso de configuración inicial. Como ya está generada y los secretos están guardados en GitHub, no repitas el proceso ni sustituyas esos secretos. Conserva una copia de respaldo segura de los archivos originales: todas las actualizaciones deben usar la misma clave de firma. Si se pierde, no podrás firmar actualizaciones compatibles con la instalación existente.
 
 El workflow realiza estas operaciones al recibir una etiqueta de versión `v*`:
 
@@ -70,18 +70,19 @@ El workflow realiza estas operaciones al recibir una etiqueta de versión `v*`:
 5. Alinea, firma y verifica la APK.
 6. Crea una GitHub Release y adjunta el archivo `fotovolt-cuba.apk`.
 
-El número de versión visible se toma de la etiqueta (por ejemplo, `v1.0.0`) y el `versionCode` aumenta usando el número de ejecución de GitHub Actions.
+El número de versión visible dentro de la APK (`versionName`) se toma de la etiqueta, sin la `v` inicial. La primera versión prevista es `v0.1.0`, que instala como **0.1.0**. El `versionCode` interno aumenta usando el número de ejecución de GitHub Actions. La versión de desarrollo que aparece en el menú se toma de `package.json`; mantén ese valor alineado con la etiqueta.
 
-**Publica una versión solamente después de fusionar a `master` los cambios que deseas distribuir.** Desde una copia local actualizada de `master`, crea y sube una etiqueta nueva:
+**La clave de firma ya está configurada en los secretos del repositorio. No vuelvas a generar otra clave.** Para publicar desde la web de GitHub (sin terminal):
 
-```bash
-git switch master
-git pull --ff-only origin master
-git tag -a v1.0.0 -m "Fotovolt Cuba v1.0.0"
-git push origin v1.0.0
-```
+1. Primero fusiona a `master` el PR con la versión que vas a distribuir.
+2. Abre la pestaña **Releases** del repositorio y pulsa **Draft a new release**.
+3. En **Choose a tag**, escribe `v0.1.0` y elige **Create new tag: v0.1.0 on publish**.
+4. En **Target**, selecciona `master` y comprueba que apunta al commit fusionado que deseas publicar.
+5. Escribe el título `Fotovolt Cuba 0.1.0`, genera las notas y pulsa **Publish release**.
 
-Usa una etiqueta nueva para cada versión (por ejemplo, `v1.0.1`, `v1.1.0`). No reutilices una etiqueta publicada. La ejecución aparecerá en **Actions**; al terminar correctamente, la APK firmada estará en **Releases**.
+GitHub crea la etiqueta y ejecuta el workflow. Como la Release ya existe, el workflow adjunta automáticamente `fotovolt-cuba.apk` cuando termina la firma. Si la ejecución falla, revisa **Actions → Verify application** antes de volver a intentar. No crees dos etiquetas iguales ni publiques una versión sobre un commit que no esté en `master`.
+
+Para próximas publicaciones usa etiquetas nuevas: `v0.1.1` para correcciones, `v0.2.0` para cambios funcionales y `v1.0.0` cuando se considere estable.
 
 El landing ya apunta al enlace estable:
 

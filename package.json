@@ -1,7 +1,7 @@
 {
   "name": "calculadora-solar-cuba",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Calculadora y simulador energético de instalaciones fotovoltaicas para viviendas en Cuba",
   "scripts": {
