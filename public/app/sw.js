@@ -13,7 +13,7 @@ const CORE = [
   'fonts/space-grotesk.woff2',
   'icons/icon-192.png',
   'icons/icon-512.png',
-  'icons/icon-maskable.png',
+  'icons/icon-maskable-512.png',
   ...BUILD_ASSETS,
 ];
 
