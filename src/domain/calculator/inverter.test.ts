@@ -32,6 +32,18 @@ describe('compatibilidad del inversor', () => {
     expect(check.diagnostics.some((d) => d.code === 'AC_OUTPUT_220_MISSING' && d.message.includes('no tiene salida de 220 V'))).toBe(true);
   });
 
+  it('rechaza una ficha que declara salida trifásica fuera del esquema doméstico', () => {
+    const check = checkInverterCompatibility({
+      ...base,
+      inverter: inverter({
+        acVoltages: [],
+        acOutputDescription: '230/400 V AC trifásica',
+      }),
+    });
+    expect(check.compatible).toBe(false);
+    expect(check.diagnostics.some((item) => item.code === 'AC_PHASE_UNSUPPORTED' && item.level === 'error')).toBe(true);
+  });
+
   it('rechaza potencia continua y arranque insuficientes', () => {
     const check = checkInverterCompatibility({
       ...base,
