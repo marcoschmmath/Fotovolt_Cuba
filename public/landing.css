@@ -256,3 +256,112 @@ footer{background:#fff;color:#354d69;border-top:1px solid var(--line);padding:48
   .android-quick__inner{padding:14px;border-radius:14px}
   .android-quick__link{margin-left:53px}
 }
+
+
+/* Scroll motion: preserve the existing layout and reveal its current content. */
+html { scroll-padding-top: 18px; }
+
+.motion-enabled [data-reveal] {
+  opacity: 0;
+  filter: blur(5px);
+  transform: translate3d(0, 30px, 0) scale(.99);
+  transition:
+    opacity .72s cubic-bezier(.22, 1, .36, 1),
+    transform .82s cubic-bezier(.22, 1, .36, 1),
+    filter .72s ease;
+  will-change: opacity, transform, filter;
+}
+.motion-enabled [data-reveal="left"] {
+  transform: translate3d(-34px, 0, 0) scale(.99);
+}
+.motion-enabled [data-reveal="right"] {
+  transform: translate3d(34px, 0, 0) scale(.99);
+}
+.motion-enabled [data-reveal].is-visible {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+.motion-enabled [data-reveal-stagger] > [data-reveal] {
+  transition-delay: calc(var(--reveal-index, 0) * 85ms);
+}
+
+.hero-media img {
+  transform: translate3d(0, var(--hero-parallax, 0px), 0) scale(1.045);
+  transition: transform .18s linear;
+  will-change: transform;
+}
+.hero-media-badge {
+  animation: landing-badge-float 5.8s ease-in-out infinite;
+}
+.hero:before {
+  animation: landing-orbit-drift 28s ease-in-out infinite alternate;
+}
+.step-card {
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .step-card:hover {
+    transform: translateY(-5px);
+    border-color: #c8dcf4;
+    box-shadow: 0 18px 38px rgba(28, 69, 114, .09);
+  }
+}
+.android-phone {
+  animation: landing-phone-float 6.4s ease-in-out infinite;
+}
+.android-offline-chip {
+  animation: landing-chip-float 5.2s ease-in-out infinite;
+}
+.faq-grid details[open] p {
+  animation: landing-faq-enter .32s ease both;
+}
+
+@keyframes landing-badge-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes landing-orbit-drift {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(-10px, -8px, 0) rotate(7deg); }
+}
+@keyframes landing-phone-float {
+  0%, 100% { transform: translateY(0) rotate(5deg); }
+  50% { transform: translateY(-9px) rotate(3.5deg); }
+}
+@keyframes landing-chip-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes landing-faq-enter {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 800px) {
+  .hero-media img {
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hero-media img,
+  .hero-media-badge,
+  .hero:before,
+  .android-phone,
+  .android-offline-chip {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .motion-enabled [data-reveal] {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+}
