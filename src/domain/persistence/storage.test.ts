@@ -478,6 +478,16 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
       sourceUrl: 'https://example.test/station',
       isReference: false,
     };
+    const stationUnknownAc: PowerStationSpec = {
+      ...station,
+      id: 'station-persisted-unknown-ac',
+      inverter: {
+        ...station.inverter,
+        id: 'station-persisted-unknown-ac-inverter',
+        acVoltages: [],
+        acOutputDescription: 'Salida AC no declarada',
+      },
+    };
     const household = { id: 'home-station', name: 'Casa estación', appliances: [] };
     const installation = {
       id: 'install-station',
@@ -499,7 +509,7 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
       ...base,
       households: [household as never],
       installations: [installation as AppState['installations'][number]],
-      powerStations: [station],
+      powerStations: [station, stationUnknownAc],
       offers: [{
         id: 'station-commercial-offer',
         equipmentId: station.id,
@@ -515,6 +525,9 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
     expect(savedStation?.battery.nominalKwh).toBe(2.4);
     expect(savedStation?.inverter.maxPvInputW).toBe(1200);
     expect(savedStation && 'price' in savedStation).toBe(false);
+    const savedUnknownAc = restored.powerStations.find((item) => item.id === stationUnknownAc.id);
+    expect(savedUnknownAc?.inverter.acVoltages).toEqual([]);
+    expect(savedUnknownAc?.inverter.acOutputDescription).toBe('Salida AC no declarada');
     expect(restored.offers).toContainEqual(expect.objectContaining({
       equipmentId: station.id,
       seller: 'Vendedor de estaciones',
@@ -579,6 +592,24 @@ describe('persistencia del estado y ofertas comerciales (v10)', () => {
     expect(restored?.gridChargerW).toBe(2000);
     expect(restored?.maxPvChargeA).toBe(200);
     expect(restored?.gridChargerA).toBe(120);
+  });
+
+  it('conserva una salida AC desconocida en inversores provisionales', () => {
+    const inverter = {
+      ...createInitialState().inverters[0],
+      id: 'inv-ac-unknown',
+      acVoltages: [],
+      acOutputDescription: 'Salida AC pendiente de verificar',
+      isDemo: true,
+    };
+    storage.setItem(KEY_V3, JSON.stringify({
+      version: 3, households: [], installations: [], inverters: [inverter],
+    }));
+
+    const restored = loadState().inverters.find((item) => item.id === inverter.id);
+    expect(restored?.acVoltages).toEqual([]);
+    expect(restored?.acOutputDescription).toBe('Salida AC pendiente de verificar');
+    expect(restored?.isDemo).toBe(true);
   });
 
   it('elimina la capacidad de exportación de los datos antiguos', () => {
