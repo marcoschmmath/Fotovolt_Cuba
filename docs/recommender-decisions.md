@@ -378,6 +378,16 @@ La fuente de verdad técnica y la fuente de verdad comercial son entidades disti
 
 Las ofertas publicadas son datos versionados en el repositorio. Las ofertas que una persona registra desde «Mis equipos» se guardan en `AppState.offers` del dispositivo. Son dos fuentes que se combinan al presentar la vitrina y al preparar el catálogo del recomendador. No hay sincronización automática entre dispositivos.
 
+### Equipos provisionales para QA
+
+`withCatalogEquipment()` incorpora al catálogo técnico los equipos verificados, DEMO, estaciones y modelos provisionales definidos en `EXTRA_EQUIPMENT`. Los modelos provisionales conservan los parámetros de prueba y quedan marcados como DEMO; cualquier kit que use uno de ellos se presenta como parcial, nunca como una ficha verificada. Esta inclusión permite probar el recomendador con un catálogo más amplio antes de sustituir las hipótesis por fichas definitivas.
+
+La provincia sigue siendo un filtro obligatorio: la pantalla sólo entrega al motor los equipos que tienen una oferta —incluida una oferta QA sin precio— en la provincia elegida. La ficha técnica por sí sola no habilita un SKU en otra provincia.
+
+Un límite AC desconocido puede pasar a simulación con estado parcial, sin asumir 110/220 V. Si la descripción declara una salida trifásica 230/400 V, se rechaza para el esquema doméstico que maneja la app. La persistencia conserva tanto el array AC vacío como la descripción, para no convertir un dato desconocido en una compatibilidad inventada.
+
+La ampliación del catálogo no elimina los controles necesarios para construir candidatos: siguen siendo necesarios los datos eléctricos utilizados por dimensionamiento y strings. Los campos ausentes se completan para QA sólo cuando existe una hipótesis provisional explícita; no se convierten silenciosamente en datos de fabricante.
+
 ## 15. Provincia, cesta de precios y vigencia
 
 La provincia es una condición de selección comercial, no una característica eléctrica de la vivienda ni del equipo:
