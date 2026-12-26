@@ -817,11 +817,12 @@
     height: 2.35rem;
   }
   .kit-check-result-screen--flat .kit-check-equipment__open {
-    font-size: 0;
+    gap: .12rem;
+    font-size: .64rem;
   }
   .kit-check-result-screen--flat .kit-check-equipment__open svg {
-    width: 18px;
-    height: 18px;
+    width: 15px;
+    height: 15px;
   }
   .kit-check-result-screen--flat .kit-check-result__metrics > div {
     padding-inline: .25rem;
