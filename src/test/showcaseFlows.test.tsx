@@ -157,7 +157,7 @@ describe('vitrina pública', () => {
     try {
       await click(checkButton!);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
-      expect(host.textContent).toContain('Tu kit es compatible con los equipos seleccionados!');
+      expect(host.textContent).toContain('Tu kit es compatible y cubre el consumo estimado de tu hogar!');
     } finally {
       vi.unstubAllGlobals();
     }
