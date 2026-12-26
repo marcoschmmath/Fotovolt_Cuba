@@ -516,14 +516,9 @@ describe('tarjetas de kits recomendados', () => {
       onmessage: ((event: MessageEvent) => void) | null = null;
       onerror: ((event: ErrorEvent) => void) | null = null;
       postMessage() {
+        // A propósito no respondemos: el diagnóstico debe aparecer antes de
+        // que termine la búsqueda asíncrona de configuraciones completas.
         workerCalls += 1;
-        this.onmessage?.({
-          data: {
-            type: 'failed',
-            reason: 'Hay una restricción eléctrica que necesita otra configuración.',
-            recommendations: [],
-          },
-        } as MessageEvent);
       }
       terminate() {}
     });
