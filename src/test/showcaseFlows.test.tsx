@@ -75,7 +75,20 @@ describe('vitrina pública', () => {
 
     expect(heading()).toContain('Panel QA 500 W');
     expect(host.textContent).toContain('Características');
-    expect(host.textContent).toContain('Equipo sintético de demostración');
+    expect(host.textContent).toContain('Ficha completamente sintética');
+  });
+
+  it('abre la ficha de un equipo recomendado sin mostrar el montador y permite volver al resultado', async () => {
+    const id = 'demo-panel-500-ecoflow';
+    await render(`#/equipos?id=${id}&origen=kit&desde=%2Fresultado-kit%3Fid%3Dinst-demo`);
+
+    expect(host.querySelector('.showcase-cart')).toBeNull();
+    expect(host.textContent).not.toContain('Arma tu kit personalizado');
+    expect(host.textContent).not.toContain('Añadir al kit personalizado');
+    expect(host.textContent).toContain('Consultar este equipo');
+
+    await click(link('Volver al resultado del kit'));
+    expect(window.location.hash).toBe('#/resultado-kit?id=inst-demo');
   });
 
   it('muestra la foto registrada y vuelve a la ilustración cuando falla', async () => {
