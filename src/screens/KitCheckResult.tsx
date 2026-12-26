@@ -405,8 +405,8 @@ function KitCheckResultView({
 
   const title = kitCheckResult.kind === 'passed'
     ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
-      ? 'En la simulación, tu kit aguanta 24 horas seguidas de apagón'
-      : '¡Tu kit es compatible con los equipos seleccionados!'
+      ? '¡Tu kit cubre el consumo estimado y mantiene tu casa con electricidad durante al menos 24 horas sin red!'
+      : '¡Tu kit es compatible y cubre el consumo estimado de tu hogar!'
     : kitCheckResult.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'
       : 'No pudimos comprobar el kit';
@@ -420,25 +420,18 @@ function KitCheckResultView({
 
   return (
     <div className="stack kit-check-result-screen kit-check-result-screen--flat">
-      <ScreenHeading
-        label={kitCheckResult.kind === 'passed' ? 'TU KIT SOLAR' : kitCheckResult.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
-        icon={kitCheckResult.kind === 'passed' ? 'check-circle' : 'warning'}
-        title={title}
-        infoLabel="Más información sobre este resultado"
-        info={<p>{description}</p>}
-      />
-
-{kitCheckResult.kind === 'passed' && (
+      {kitCheckResult.kind === 'passed' ? (
         <section className="kit-check-result kit-check-result--passed" aria-live="polite">
           <div className="kit-check-result__summary">
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
             <div>
               <div className="kit-check-result__headline-row">
-                <strong className="kit-check-result__headline">{kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
-                  ? '¡Tu casa puede tener electricidad durante al menos 24 horas sin red!'
-                  : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
+                <div className="kit-check-result__heading">
+                  <span className="kit-check-result__eyebrow">TU KIT SOLAR</span>
+                  <h1 className="kit-check-result__headline">{title}</h1>
+                </div>
                 <InfoTip label="Más información sobre este resultado" align="end">
-
+                  <p>{description}</p>
                   <p>Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.</p>
                 </InfoTip>
               </div>
@@ -451,6 +444,14 @@ function KitCheckResultView({
           </div>
           <p className="kit-check-result__disclaimer">Estimación orientativa. El instalador debe verificar los datos y las conexiones reales antes de instalar.</p>
         </section>
+      ) : (
+        <ScreenHeading
+          label={kitCheckResult.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
+          icon="warning"
+          title={title}
+          infoLabel="Más información sobre este resultado"
+          info={<p>{description}</p>}
+        />
       )}
 
       <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} returnPath={resultReturnPath} />
