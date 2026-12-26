@@ -202,12 +202,14 @@ function CustomKitCart({
 }
 
 /** Catálogo público: la cesta vive mientras se exploran fichas y modelos. */
-export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit }: {
+export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit, readOnly = false, returnPath }: {
   navigate: (path: string) => void;
   itemId?: string;
   kitId?: string;
   explain?: boolean;
   initialCustomKit?: CustomKitSelection;
+  readOnly?: boolean;
+  returnPath?: string;
 }) {
   const { state, patch, setKitCheckResult, customKitSelection, setCustomKitSelection } = useApp();
   const commercialOffers = [...OFFERS, ...state.offers];
@@ -314,17 +316,19 @@ export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit }:
       : undefined;
     if (kit) return <div className="stack showcase"><CustomKitCart {...cartProps} /><KitDetail kit={kit} navigate={navigate} /></div>;
     if (item && kitId === undefined) return (
-      <div className="stack showcase">
-        <CustomKitCart {...cartProps} />
+      <div className={`stack showcase ${readOnly ? 'showcase--kit-equipment' : ''}`}>
+        {!readOnly && <CustomKitCart {...cartProps} />}
         <EquipmentDetail
-          key={`${item.id}-${explain}`}
+          key={`${item.id}-${explain}-${readOnly}`}
           item={item}
           offers={commercialOffers}
           navigate={navigate}
           explain={explain}
-          canAddToKit={canAdd(item)}
+          readOnly={readOnly}
+          returnPath={returnPath}
+          canAddToKit={!readOnly && canAdd(item)}
           isAddedToKit={isSelected(item)}
-          onAddToKit={() => addToCart(item)}
+          onAddToKit={readOnly ? undefined : () => addToCart(item)}
         />
       </div>
     );
