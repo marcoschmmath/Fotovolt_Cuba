@@ -526,6 +526,7 @@ describe('tarjetas de kits recomendados', () => {
     try {
       await start(state, '#/resultado-kit?id=kit-electrical-check');
       await waitFor(() => host.querySelector('.result-blocked__hero') !== null);
+      expect(workerCalls).toBe(1);
 
       expect(host.textContent).toContain('Esta combinación de equipos no es compatible');
       expect(host.textContent).toContain('Potencia continua insuficiente');
@@ -543,6 +544,7 @@ describe('tarjetas de kits recomendados', () => {
         applyButton!.click();
       });
       await waitFor(() => workerCalls >= 2);
+      await wait(450); // la persistencia de AppContext usa debounce
 
       const persisted = JSON.parse(window.localStorage.getItem(KEY)!);
       const updatedSystem = persisted.installations.find((item: { id: string }) => item.id === 'kit-electrical-check');
