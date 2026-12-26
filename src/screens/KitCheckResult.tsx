@@ -107,7 +107,7 @@ function SelectedKit({
           return (
             <CatalogLink
               key={part.kind}
-              to={equipmentPath(part.id)}
+              to={equipmentPath(part.id, false, `/resultado-kit?id=${encodeURIComponent(system.id)}`)}
               navigate={navigate}
               className={`kit-check-equipment kit-check-equipment--${tone} kit-check-equipment--link`}
               aria-label={`Ver ficha técnica de ${part.brand} ${part.model}`}
@@ -328,13 +328,57 @@ function KitCheckResultView({
     return (
       <div className="stack kit-check-result-screen kit-check-result-screen--flat">
         <ScreenHeading label="RESULTADO DEL KIT" icon="check-circle" title="Preparando el resultado de tu kit" />
-        <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} />
+        {kitCheckResult.kind === 'passed' && (
+        <section className="kit-check-result kit-check-result--passed" aria-live="polite">
+          <div className="kit-check-result__summary">
+            <span className="kit-check-result__icon" aria-hidden="true">✓</span>
+            <div>
+              <div className="kit-check-result__headline-row">
+                <strong className="kit-check-result__headline">{kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
+                  ? '¡Tu casa puede tener electricidad durante al menos 24 horas sin red!'
+                  : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
+                <InfoTip label="Más información sobre este resultado" align="end">
+
+                  <p>Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.</p>
+                </InfoTip>
+              </div>
+              <div className="kit-check-result__metrics">
+                <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
+                <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.continuousW)}</strong></div>
+                <div><span>Pico de diseño con arranques</span><strong>{fmtW(kitCheckResult.peakW)}</strong></div>
+              </div>
+            </div>
+          </div>
+          <p className="kit-check-result__disclaimer">Estimación orientativa. El instalador debe verificar los datos y las conexiones reales antes de instalar.</p>
+        </section>
+      )}
+
+      <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} />
         <KitPriceSummary
           kit={kit}
           province={state.province}
           offers={[...OFFERS, ...state.offers]}
           onProvinceChange={(province) => patch({ province })}
         />
+
+      {kitCheckResult.kind === 'passed' && (
+      <section className="kit-check-contact" aria-label="Contacto del instalador">
+        <div className="kit-check-contact__intro">
+          <span className="kit-check-contact__eyebrow">¿Listo para dar el siguiente paso?</span>
+          <h2>Instalemos tu sistema solar</h2>
+          <p>Te ayudamos a revisar los equipos y preparar la instalación para tu vivienda.</p>
+        </div>
+        <div className="kit-check-contact__identity">
+          <img src={import.meta.env.BASE_URL + 'images/chavez-mark.webp'} width={256} height={112} alt={`Logo de ${contact.businessName}`} />
+          <div className="kit-check-contact__brand-copy">
+            <strong>{contact.businessName}</strong>
+            <span>Instalación y asesoramiento fotovoltaico</span>
+            <small>{contact.installerName} · {contact.zones}</small>
+          </div>
+        </div>
+        {contactActions}
+      </section>
+      )}
         <div className="kit-check-status" role="status" aria-live="polite">
           <strong>{checkState.kind === 'searching' ? 'Buscando una configuración que se ajuste mejor…' : 'Comprobando la compatibilidad de tu kit…'}</strong>
           <span>{checkState.kind === 'searching' ? checkState.reason : 'Estamos verificando los equipos seleccionados y el comportamiento del sistema.'}</span>
@@ -427,47 +471,6 @@ function KitCheckResultView({
           offers={[...OFFERS, ...state.offers]}
           onProvinceChange={(province) => patch({ province })}
         />
-
-      {kitCheckResult.kind === 'passed' && (
-        <section className="kit-check-result kit-check-result--passed" aria-live="polite">
-          <div className="kit-check-result__summary">
-            <span className="kit-check-result__icon" aria-hidden="true">✓</span>
-            <div>
-              <div className="kit-check-result__headline-row">
-                <strong className="kit-check-result__headline">{kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
-                  ? '¡Tu casa puede tener electricidad durante al menos 24 horas sin red!'
-                  : '¡Tu kit cubre el consumo estimado de tu hogar!'}</strong>
-                <InfoTip label="Más información sobre este resultado" align="end">
-
-                  <p>Es una estimación, no una certificación eléctrica. Antes de instalar, el instalador debe confirmar las potencias de placa, los arranques, las tensiones y las conexiones reales.</p>
-                </InfoTip>
-              </div>
-              <div className="kit-check-result__metrics">
-                <div><span>Consumo diario</span><strong>{fmtKwh(kitCheckResult.dailyKwh)}</strong></div>
-                <div><span>Potencia simultánea</span><strong>{fmtW(kitCheckResult.continuousW)}</strong></div>
-                <div><span>Pico de diseño con arranques</span><strong>{fmtW(kitCheckResult.peakW)}</strong></div>
-              </div>
-            </div>
-          </div>
-          <p className="kit-check-result__disclaimer">Estimación orientativa. El instalador debe verificar los datos y las conexiones reales antes de instalar.</p>
-          <section className="kit-check-contact" aria-label="Contacto del instalador">
-            <div className="kit-check-contact__intro">
-              <span className="kit-check-contact__eyebrow">¿Listo para dar el siguiente paso?</span>
-              <h2>Instalemos tu sistema solar</h2>
-              <p>Te ayudamos a revisar los equipos y preparar la instalación para tu vivienda.</p>
-            </div>
-            <div className="kit-check-contact__identity">
-              <img src={import.meta.env.BASE_URL + 'images/chavez-mark.webp'} width={256} height={112} alt={`Logo de ${contact.businessName}`} />
-              <div className="kit-check-contact__brand-copy">
-                <strong>{contact.businessName}</strong>
-                <span>Instalación y asesoramiento fotovoltaico</span>
-                <small>{contact.installerName} · {contact.zones}</small>
-              </div>
-            </div>
-            {contactActions}
-          </section>
-        </section>
-      )}
 
       {kitCheckResult.kind === 'failed' && (
         <>
