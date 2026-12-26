@@ -269,6 +269,177 @@ describe('alternativas de compatibilidad eléctrica', () => {
     expect(replacement?.provisional).toBe(true);
   });
 
+  it('puede recomendar un inversor anunciado localmente marcado como provisional, pero no uno sintético', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const panel = { ...base.panel, isDemo: false, isReference: false };
+    const battery = {
+      ...base.battery,
+      maxDischargeW: 20_000,
+      maxDischargeA: 300,
+      isDemo: false,
+      isReference: false,
+    };
+    const selectedInverter = {
+      ...base.inverter,
+      id: 'selected-inverter-5kw',
+      ratedW: 5000,
+      maxDischargeA: 100,
+      surgeW: 16000,
+      surgeSeconds: 5,
+      isDemo: false,
+      isReference: false,
+    };
+    const provisionalCandidate = {
+      ...selectedInverter,
+      id: 'advertised-provisional-inverter',
+      brand: 'MUST',
+      model: '6 kW anunciado · modelo por confirmar',
+      ratedW: 8000,
+      maxDischargeA: 200,
+      isDemo: true,
+      note: 'DATOS PROVISIONALES PARA PRUEBAS: ficha incompleta; confirmar placa.',
+    };
+    const syntheticCandidate = {
+      ...provisionalCandidate,
+      id: 'synthetic-demo-inverter',
+      note: 'FICHA SINTÉTICA TEMPORAL: equipo creado sólo para pruebas.',
+    };
+    const household = house({
+      appliances: [appliance({
+        id: 'large-load',
+        name: 'Carga elevada',
+        voltage: 220,
+        powerW: 5500,
+        hoursPerDay: 2,
+        schedule: 'both',
+        priority: 'critical',
+        surgeFactor: 1,
+        dutyCycle: 1,
+      })],
+      activities: [],
+    });
+    const system: SystemConfiguration = {
+      id: 'partial-repair-system',
+      householdProfileId: household.id,
+      name: 'Kit de prueba',
+      panelId: panel.id,
+      panelCount: base.panelCount,
+      batteryId: battery.id,
+      batteryCount: base.batteryCount,
+      inverterId: selectedInverter.id,
+      installationType: 'hybrid',
+      params,
+      origin: 'user',
+      createdAt: '',
+      updatedAt: '',
+    };
+    const alternatives = findElectricalAlternatives({
+      household,
+      system,
+      panel,
+      battery,
+      inverter: selectedInverter,
+      panels: [panel],
+      batteries: [battery],
+      inverters: [selectedInverter, provisionalCandidate, syntheticCandidate],
+      params,
+    });
+    const inverterReplacement = alternatives.find((item) => item.kind === 'inverter');
+
+    expect(inverterReplacement).toBeDefined();
+    expect(inverterReplacement?.changes.inverterId).toBe(provisionalCandidate.id);
+    expect(inverterReplacement?.provisional).toBe(true);
+    expect(alternatives.some((item) => item.changes.inverterId === syntheticCandidate.id)).toBe(false);
+  });
+
+  it('propone una cantidad menor de los mismos paneles cuando resuelve el límite de entrada PV', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const panel = {
+      ...base.panel,
+      id: 'panel-200w-partial-check',
+      powerW: 200,
+      vmppV: 20,
+      imppA: 10,
+      vocV: 24,
+      iscA: 11,
+      tempCoeffVoc: -0.00275,
+      tempCoeffPmpp: -0.0035,
+      noct: 45,
+      isDemo: false,
+      isReference: false,
+    };
+    const battery = {
+      ...base.battery,
+      nominalV: 48,
+      maxDischargeW: 7680,
+      maxDischargeA: 150,
+      isDemo: false,
+      isReference: false,
+    };
+    const inverter = {
+      ...base.inverter,
+      id: 'inverter-limited-pv-input',
+      ratedW: 5000,
+      surgeW: 10000,
+      surgeSeconds: 5,
+      maxPvInputW: 1600,
+      maxPvVoltageV: 250,
+      mppt: [{ minVoltageV: 50, maxVoltageV: 250, maxCurrentA: 15, maxPowerW: 1600 }],
+      batteryVoltageV: 48,
+      acVoltages: [110, 220] as Array<110 | 220>,
+      isDemo: false,
+      isReference: false,
+    };
+    const household = house({
+      appliances: [appliance({
+        id: 'small-load',
+        name: 'Carga pequeña',
+        voltage: 220,
+        powerW: 100,
+        hoursPerDay: 4,
+        schedule: 'both',
+        surgeFactor: 1,
+        dutyCycle: 1,
+      })],
+      activities: [],
+    });
+    const system: SystemConfiguration = {
+      id: 'panel-count-repair',
+      householdProfileId: household.id,
+      name: 'Kit con demasiada entrada PV',
+      panelId: panel.id,
+      panelCount: 10,
+      batteryId: battery.id,
+      batteryCount: 1,
+      inverterId: inverter.id,
+      installationType: 'hybrid',
+      params,
+      origin: 'user',
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    const alternatives = findElectricalAlternatives({
+      household,
+      system,
+      panel,
+      battery,
+      inverter,
+      panels: [panel],
+      batteries: [battery],
+      inverters: [inverter],
+      params,
+      maxPanels: 20,
+    });
+    const adjustment = alternatives.find((item) => item.kind === 'panel-count');
+
+    expect(adjustment).toBeDefined();
+    expect(adjustment?.changes.panelCount).toBe(8);
+    expect(adjustment?.title).toBe('Ajustar a 8 paneles');
+    expect(adjustment?.detail).toContain('8 ×');
+    expect(adjustment?.detail).toContain('1600 Wp');
+  });
+
   it('no conserva componentes de un sistema modular que no estén ofrecidos en la provincia', () => {
     const base = recommend(house(), catalog, params, 'normal').kit!;
     const panel = { ...base.panel, isDemo: false, isReference: false };

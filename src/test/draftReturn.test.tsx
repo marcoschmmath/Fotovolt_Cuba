@@ -162,6 +162,33 @@ describe('asistente de sistema y enlaces rápidos a Aprender', () => {
     expect(JSON.parse(window.localStorage.getItem(KEY)!).installations).toEqual([]);
   });
 
+  it('al cambiar el inversor desde la revisión vuelve directamente y conserva batería y paneles', async () => {
+    await start('#/oferta');
+    await reachOfferPanelStep();
+    await click(button('Revisar compatibilidad'));
+
+    expect(host.textContent).toContain('Revisemos los equipos');
+    expect(host.textContent).toContain('Batería de prueba 4,8 kWh / 48 V');
+    expect(host.textContent).toContain('JAM72S30-550');
+
+    await click(button('Cambiar inversor'));
+    expect(host.textContent).toContain('¿Qué equipo principal te ofrecen?');
+    await chooseOfferItem('inversor', 'Híbrido de prueba 1 kW / 24 V', 'Híbrido de prueba 1 kW / 24 V');
+
+    expect(button('Volver a revisar compatibilidad')).toBeTruthy();
+    await click(button('Volver a revisar compatibilidad'));
+
+    // No obliga a repetir la batería ni los paneles y vuelve a calcular los límites.
+    expect(host.textContent).toContain('Revisemos los equipos');
+    expect(host.textContent).toContain('Híbrido de prueba 1 kW / 24 V');
+    expect(host.textContent).toContain('Batería de prueba 4,8 kWh / 48 V');
+    expect(host.textContent).toContain('JAM72S30-550');
+    expect(host.textContent).toContain('Incompatible');
+    expect(host.textContent).toContain('No continúes con esta combinación');
+    expect(host.textContent).not.toContain('¿Qué batería incluye?');
+    expect(host.textContent).not.toContain('¿Qué paneles incluye?');
+  });
+
   it('sin visitar Aprender el asistente empieza con 0 paneles', async () => {
     await start('#/instalacion?hogar=h1');
     expect(panelCount()).toBe('0');

@@ -378,6 +378,17 @@ La fuente de verdad técnica y la fuente de verdad comercial son entidades disti
 
 Las ofertas publicadas son datos versionados en el repositorio. Las ofertas que una persona registra desde «Mis equipos» se guardan en `AppState.offers` del dispositivo. Son dos fuentes que se combinan al presentar la vitrina y al preparar el catálogo del recomendador. No hay sincronización automática entre dispositivos.
 
+### Diagnóstico eléctrico y recomendador parcial desde el resultado del kit
+
+La pantalla `/resultado-kit` debe ejecutar y mostrar la comprobación eléctrica local sin esperar a que termine la búsqueda de configuraciones completas del worker. Cuando hay restricciones físicas conocidas, presenta los mismos diagnósticos (`Diagnostic`) que la pantalla general `/resultado`: código, componente/parámetro afectado y explicación concreta.
+
+El recomendador parcial utiliza `findElectricalAlternatives()` y sólo propone cambios de un componente cada vez (modelo de panel, cantidad de paneles, batería, inversor o estación integrada). Cada alternativa debe superar **toda** la comprobación eléctrica, no sólo el parámetro que originó el error. El detalle debe incluir el número de paneles y la potencia FV total de la nueva combinación cuando corresponda.
+
+- El catálogo candidato siempre se filtra por las ofertas de la provincia seleccionada; no se amplía la disponibilidad para fabricar una solución.
+- Se permiten como candidatos los anuncios locales expresamente marcados como provisionales, siempre que tengan los datos necesarios y superen la comprobación. Deben llevar una advertencia visible; las fichas DEMO sintéticas y los elementos de referencia siguen excluidos.
+- Aplicar una alternativa modifica el kit actual y dispara de nuevo la comprobación completa. Pasar los límites eléctricos no garantiza cobertura energética: el worker debe volver a simular todos los horarios de retorno de red y, cuando se haya solicitado, la prueba de 24 horas sin red.
+- Si no existe una modificación individual que resuelva todos los límites, la interfaz no debe presentar una sustitución parcial como compatible. Puede conservar la búsqueda de configuraciones completas y ofrecer el editor manual.
+
 ### Equipos provisionales para QA
 
 `withCatalogEquipment()` incorpora al catálogo técnico los equipos verificados, DEMO, estaciones y modelos provisionales definidos en `EXTRA_EQUIPMENT`. Los modelos provisionales conservan los parámetros de prueba y quedan marcados como DEMO; cualquier kit que use uno de ellos se presenta como parcial, nunca como una ficha verificada. Esta inclusión permite probar el recomendador con un catálogo más amplio antes de sustituir las hipótesis por fichas definitivas.

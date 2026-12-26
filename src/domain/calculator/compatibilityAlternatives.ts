@@ -32,8 +32,9 @@ export interface ElectricalAlternativeInput {
 
 const MAX_BATTERIES = 5;
 
-function isSelectableCatalogItem(item: { isDemo?: boolean; isReference?: boolean }): boolean {
-  return !item.isDemo && !item.isReference;
+function isSelectableCatalogItem(item: { isDemo?: boolean; isReference?: boolean; note?: string }): boolean {
+  const isAdvertisedProvisionalListing = item.note?.includes('DATOS PROVISIONALES PARA PRUEBAS:') === true;
+  return !item.isReference && (!item.isDemo || isAdvertisedProvisionalListing);
 }
 
 function keyOf(changes: ElectricalAlternative['changes']): string {
