@@ -436,7 +436,11 @@ describe('tarjetas de kits recomendados', () => {
     });
     try {
       act(() => host.querySelector<HTMLElement>('.rec-kit--featured button')!.click());
-      await waitFor(() => host.textContent?.includes('En la simulación, tu kit aguanta 24 horas seguidas de apagón') ?? false);
+      await waitFor(() => host.textContent?.includes('¡Tu kit cubre el consumo estimado y mantiene tu casa con electricidad durante al menos 24 horas sin red!') ?? false);
+      expect(host.querySelector('.kit-check-result__headline')?.textContent).toBe(
+        '¡Tu kit cubre el consumo estimado y mantiene tu casa con electricidad durante al menos 24 horas sin red!',
+      );
+      expect(host.querySelector('.screen-head.screen-heading')).toBeNull();
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
       await wait(450);
       expect(stored().installations[0]?.requireBlackout).toBe(true);
