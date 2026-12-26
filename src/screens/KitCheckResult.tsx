@@ -344,7 +344,7 @@ function KitCheckResultView({
     params: system.params,
   });
   const electricalErrors = technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level === 'error');
-  const isElectricalFailure = kitCheckResult?.kind === 'failed' && technicalCheck.status === 'incompatible';
+  const isElectricalFailure = technicalCheck.status === 'incompatible';
   const provincialOffers = [...OFFERS, ...state.offers];
   // El generador prueba cambios de un componente cada vez y exige que la
   // combinación completa supere el mismo comprobador eléctrico.
@@ -363,7 +363,7 @@ function KitCheckResultView({
       })
     : [];
 
-  if (!kitCheckResult) {
+  if (!kitCheckResult && !isElectricalFailure) {
     return (
       <div className="stack kit-check-result-screen kit-check-result-screen--flat">
         <ScreenHeading label="RESULTADO DEL KIT" icon="check-circle" title="Preparando el resultado de tu kit" />
@@ -385,7 +385,7 @@ function KitCheckResultView({
       </div>
     );
   }
-  const alternativeGroups = kitCheckResult.kind === 'failed'
+  const alternativeGroups = kitCheckResult?.kind === 'failed'
     ? groupRecommendations(kitCheckResult.recommendations)
       .filter(({ result }) => result.kit && kitKey(result.kit) !== kitKey(kit))
     : [];
@@ -454,24 +454,24 @@ function KitCheckResultView({
     <Button full onClick={() => navigate('/contacto')}>Contactar al instalador</Button>
   );
 
-  const title = kitCheckResult.kind === 'passed'
+  const title = kitCheckResult?.kind === 'passed'
     ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
       ? '¡Tu kit cubre el consumo estimado y mantiene tu casa con electricidad durante al menos 24 horas sin red!'
       : '¡Tu kit es compatible y cubre el consumo estimado de tu hogar!'
-    : kitCheckResult.kind === 'failed'
+    : kitCheckResult?.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'
       : 'No pudimos comprobar el kit';
-  const description = kitCheckResult.kind === 'passed'
+  const description = kitCheckResult?.kind === 'passed'
     ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
       ? 'La simulación mantuvo todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
       : 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
-    : kitCheckResult.kind === 'failed'
+    : kitCheckResult?.kind === 'failed'
       ? 'La configuración seleccionada no cubre todos los equipos que marcaste.'
       : 'Se produjo un problema durante el cálculo.';
 
   return (
     <div className="stack kit-check-result-screen kit-check-result-screen--flat">
-      {kitCheckResult.kind === 'passed' ? (
+      {kitCheckResult?.kind === 'passed' ? (
         <section className="kit-check-result kit-check-result--passed" aria-live="polite">
           <div className="kit-check-result__summary">
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
@@ -497,7 +497,7 @@ function KitCheckResultView({
         </section>
       ) : isElectricalFailure ? null : (
         <ScreenHeading
-          label={kitCheckResult.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
+          label={kitCheckResult?.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
           icon="warning"
           title={title}
           infoLabel="Más información sobre este resultado"
@@ -576,6 +576,12 @@ function KitCheckResultView({
       )}
 
       <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} returnPath={resultReturnPath} />
+        {!kitCheckResult && isElectricalFailure && checkState.kind === 'searching' && (
+          <div className="kit-check-status" role="status" aria-live="polite">
+            <strong>Buscando además una configuración completa…</strong>
+            <span>{checkState.reason}</span>
+          </div>
+        )}
         <KitPriceSummary
           kit={kit}
           province={state.province}
@@ -583,7 +589,7 @@ function KitCheckResultView({
           onProvinceChange={(province) => patch({ province })}
         />
 
-{kitCheckResult.kind === 'passed' && (
+{kitCheckResult?.kind === 'passed' && (
       <section className="kit-check-contact" aria-label="Contacto del instalador">
         <div className="kit-check-contact__intro">
           <span className="kit-check-contact__eyebrow">¿Listo para dar el siguiente paso?</span>
@@ -602,7 +608,7 @@ function KitCheckResultView({
       </section>
       )}
 
-      {kitCheckResult.kind === 'failed' && !isElectricalFailure && (
+      {kitCheckResult?.kind === 'failed' && !isElectricalFailure && (
         <>
           <section className="kit-check-result kit-check-result--failed" aria-live="polite">
             <strong>La simulación no cubre todos los equipos seleccionados</strong>
@@ -645,7 +651,7 @@ function KitCheckResultView({
         </>
       )}
 
-      {kitCheckResult.kind === 'failed' && isElectricalFailure && alternativeGroups.length > 0 && (
+      {kitCheckResult?.kind === 'failed' && isElectricalFailure && alternativeGroups.length > 0 && (
         <details className="kit-check-result__more">
           <summary>Ver kits completos alternativos ({alternativeGroups.length})</summary>
           <ul className="rec-kit-list">
@@ -658,7 +664,7 @@ function KitCheckResultView({
         </details>
       )}
 
-      {kitCheckResult.kind === 'error' && (
+      {kitCheckResult?.kind === 'error' && (
         <section className="kit-check-result" aria-live="assertive">
           <p>{kitCheckResult.message}</p>
           <Button full onClick={() => setKitCheckResult(null)}>Volver a intentar</Button>
@@ -670,12 +676,20 @@ function KitCheckResultView({
           <strong>Tu siguiente paso</strong>
           <span>Continúa explorando o ajusta tu selección.</span>
         </div>
-        <Button full icon="grid" onClick={() => navigate(`/resultado?id=${system.id}`)}>
-          Ver gráficas y detalles del sistema
+        <Button
+          full
+          icon={isElectricalFailure ? 'settings' : 'grid'}
+          onClick={() => navigate(isElectricalFailure
+            ? `/instalacion?id=${encodeURIComponent(system.id)}`
+            : `/resultado?id=${system.id}`)}
+        >
+          {isElectricalFailure ? 'Cambiar equipos manualmente' : 'Ver gráficas y detalles del sistema'}
         </Button>
-        {kitCheckResult.kind !== 'error' && (
+        {kitCheckResult?.kind !== 'error' && (
           <div className="kit-check-result-navigation__secondary">
-            <Button full variant="outline" onClick={() => navigate(`/hogar?id=${household.id}&nuevo=kit${system.requireBlackout ? '&exigir24=1' : ''}`)}>Modificar equipos</Button>
+            {!isElectricalFailure && (
+              <Button full variant="outline" onClick={() => navigate(`/hogar?id=${household.id}&nuevo=kit${system.requireBlackout ? '&exigir24=1' : ''}`)}>Modificar equipos</Button>
+            )}
             <Button full variant="quiet" onClick={() => navigate(fromPath)}>Volver a los kits</Button>
           </div>
         )}
