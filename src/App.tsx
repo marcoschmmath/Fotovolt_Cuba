@@ -73,6 +73,7 @@ const parse = (hash: string) => {
     kit: params.get('kit'),
     perfil: params.get('perfil'),
     vista: params.get('vista'),
+    origen: params.get('origen'),
     analisis: params.get('analisis'),
     scenario: params.get('escenario'),
     gridHours: params.get('red') ? Number(params.get('red')) : undefined,
@@ -178,7 +179,8 @@ function backTarget({ path, id, desde, kit, hogar, analisis, nuevo, exigir24, cu
     if (hogar) return `/recomendar?hogar=${hogar}`;
     return '/necesidades';
   }
-  if (path === '/equipos' && (id !== null || kit !== null)) return '/equipos';
+  if (path === '/equipos' && id !== null) return safeReturnPath(desde) ?? '/equipos';
+  if (path === '/equipos' && kit !== null) return '/equipos';
   return '/';
 }
 
@@ -479,7 +481,7 @@ export default function App() {
             {route.path === '/oferta' && <EquipmentBoundary><OfferCheck navigate={navigate} /></EquipmentBoundary>}
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
-            {route.path === '/equipos' && <EquipmentBoundary><Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} initialCustomKit={route.customKit} /></EquipmentBoundary>}
+            {route.path === '/equipos' && <EquipmentBoundary><Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} initialCustomKit={route.customKit} readOnly={route.origen === 'kit'} returnPath={safeReturnPath(route.desde) ?? undefined} /></EquipmentBoundary>}
             {route.path === '/contacto' && <Contact installationId={route.id ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
           </ScreenBoundary>
         )}
