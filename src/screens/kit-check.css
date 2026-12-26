@@ -918,3 +918,12 @@
     padding: .5rem .35rem;
   }
 }
+
+
+/* Diagnóstico eléctrico en la pantalla automática del kit. */
+.kit-check-result-screen--flat .result-blocked__hero,
+.kit-check-result-screen--flat .result-blocked__issues,
+.kit-check-result-screen--flat .result-blocked__alternatives {
+  width: 100%;
+  min-width: 0;
+}

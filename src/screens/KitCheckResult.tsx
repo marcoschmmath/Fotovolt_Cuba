@@ -5,8 +5,11 @@ import type { Recommendation } from '../domain/recommender/recommend';
 import { groupRecommendations, kitKey } from '../domain/recommender/groups';
 import { uid } from '../domain/persistence/storage';
 import type { Kit } from '../domain/recommender/meets';
-import { equipmentIdsWithOffersInProvince, OFFERS } from '../domain/catalog/showcase';
+import { equipmentIdsWithOffersInProvince, filterEquipmentByProvince, OFFERS } from '../domain/catalog/showcase';
 import { kitPrices } from '../domain/recommender/kitPrice';
+import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
+import { electricalDemand } from '../domain/calculator/loads';
+import { compatibilityParameter, findElectricalAlternatives, type ElectricalAlternative } from '../domain/calculator/compatibilityAlternatives';
 import type { Offer } from '../domain/catalog/offers';
 import { ProvinceSelector } from '../ui/ProvinceSelector';
 import type { CatalogInput } from '../domain/recommender/candidateGeneration';
@@ -328,7 +331,39 @@ function KitCheckResultView({
 
   const resultReturnPath = `/resultado-kit?id=${encodeURIComponent(system.id)}`;
 
-  if (!kitCheckResult) {
+  // Igual que en /resultado, comprobar restricciones físicas antes de mostrar
+  // el estado del kit. Esta verificación es local y no espera al worker.
+  const technicalCheck = checkInverterCompatibility({
+    inverter,
+    battery,
+    panel,
+    panelCount: system.panelCount,
+    batteryCount: system.batteryCount,
+    ...electricalDemand(household, system.params),
+    ...applianceVoltageRequirements(household.appliances),
+    params: system.params,
+  });
+  const electricalErrors = technicalCheck.diagnostics.filter((diagnostic) => diagnostic.level === 'error');
+  const isElectricalFailure = technicalCheck.status === 'incompatible';
+  const provincialOffers = [...OFFERS, ...state.offers];
+  // El generador prueba cambios de un componente cada vez y exige que la
+  // combinación completa supere el mismo comprobador eléctrico.
+  const electricalAlternatives: ElectricalAlternative[] = isElectricalFailure
+    ? findElectricalAlternatives({
+        household,
+        system,
+        panel,
+        battery,
+        inverter,
+        panels: filterEquipmentByProvince(state.panels, state.province, provincialOffers),
+        batteries: filterEquipmentByProvince(state.batteries, state.province, provincialOffers),
+        inverters: filterEquipmentByProvince(state.inverters, state.province, provincialOffers),
+        powerStations: filterEquipmentByProvince(state.powerStations, state.province, provincialOffers),
+        params: system.params,
+      })
+    : [];
+
+  if (!kitCheckResult && !isElectricalFailure) {
     return (
       <div className="stack kit-check-result-screen kit-check-result-screen--flat">
         <ScreenHeading label="RESULTADO DEL KIT" icon="check-circle" title="Preparando el resultado de tu kit" />
@@ -350,7 +385,7 @@ function KitCheckResultView({
       </div>
     );
   }
-  const alternativeGroups = kitCheckResult.kind === 'failed'
+  const alternativeGroups = kitCheckResult?.kind === 'failed'
     ? groupRecommendations(kitCheckResult.recommendations)
       .filter(({ result }) => result.kit && kitKey(result.kit) !== kitKey(kit))
     : [];
@@ -390,6 +425,26 @@ function KitCheckResultView({
     navigate(`/resultado-kit?id=${id}&desde=${encodeURIComponent(fromPath)}`);
   }
 
+// Capturar el ID ya validado fuera del callback de actualización.
+  // TypeScript no conserva el narrowing de system dentro de closures.
+  const activeSystemId = system.id;
+
+  function applyElectricalAlternative(alternative: ElectricalAlternative) {
+    const now = new Date().toISOString();
+    patch((current) => ({
+      installations: current.installations.map((installation) => installation.id === activeSystemId
+        ? {
+            ...installation,
+            ...alternative.changes,
+            commercialKitOfferId: undefined,
+            updatedAt: now,
+          }
+        : installation),
+    }));
+    setKitCheckResult(null);
+    navigate(`/resultado-kit?id=${encodeURIComponent(activeSystemId)}&desde=${encodeURIComponent(fromPath)}`);
+  }
+
   const contactActions = phoneConfigured(contact.phone) ? (
     <div className="kit-check-contact__actions">
       <button className="btn btn--primary" type="button" onClick={() => navigate(`/contacto?id=${encodeURIComponent(system.id)}`)}>
@@ -403,24 +458,24 @@ function KitCheckResultView({
     <Button full onClick={() => navigate('/contacto')}>Contactar al instalador</Button>
   );
 
-  const title = kitCheckResult.kind === 'passed'
+  const title = kitCheckResult?.kind === 'passed'
     ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
       ? '¡Tu kit cubre el consumo estimado y mantiene tu casa con electricidad durante al menos 24 horas sin red!'
       : '¡Tu kit es compatible y cubre el consumo estimado de tu hogar!'
-    : kitCheckResult.kind === 'failed'
+    : kitCheckResult?.kind === 'failed'
       ? 'Este kit necesita una configuración diferente'
       : 'No pudimos comprobar el kit';
-  const description = kitCheckResult.kind === 'passed'
+  const description = kitCheckResult?.kind === 'passed'
     ? kitCheckResult.blackoutRequired && kitCheckResult.blackoutPassed
       ? 'La simulación mantuvo todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
       : 'La simulación superó las comprobaciones para los equipos y hábitos que confirmaste.'
-    : kitCheckResult.kind === 'failed'
+    : kitCheckResult?.kind === 'failed'
       ? 'La configuración seleccionada no cubre todos los equipos que marcaste.'
       : 'Se produjo un problema durante el cálculo.';
 
   return (
     <div className="stack kit-check-result-screen kit-check-result-screen--flat">
-      {kitCheckResult.kind === 'passed' ? (
+      {kitCheckResult?.kind === 'passed' ? (
         <section className="kit-check-result kit-check-result--passed" aria-live="polite">
           <div className="kit-check-result__summary">
             <span className="kit-check-result__icon" aria-hidden="true">✓</span>
@@ -444,9 +499,9 @@ function KitCheckResultView({
           </div>
           <p className="kit-check-result__disclaimer">Estimación orientativa. El instalador debe verificar los datos y las conexiones reales antes de instalar.</p>
         </section>
-      ) : (
+      ) : isElectricalFailure ? null : (
         <ScreenHeading
-          label={kitCheckResult.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
+          label={kitCheckResult?.kind === 'failed' ? 'AJUSTE RECOMENDADO' : 'ESTADO DEL KIT'}
           icon="warning"
           title={title}
           infoLabel="Más información sobre este resultado"
@@ -454,7 +509,83 @@ function KitCheckResultView({
         />
       )}
 
+      {isElectricalFailure && (
+        <>
+          <section className="result-blocked__hero" aria-labelledby="kit-check-blocked-title">
+            <span className="eyebrow">COMPATIBILIDAD ELÉCTRICA</span>
+            <h1 id="kit-check-blocked-title">Esta combinación de equipos no es compatible</h1>
+            <p>Detuvimos la comprobación porque hay límites eléctricos que no se cumplen. Revisa los puntos indicados antes de evaluar la cobertura energética del kit.</p>
+            <div className="result-blocked__kit">
+              <strong>{system.panelCount} × {panel.brand} {panel.model}</strong>
+              {powerStation
+                ? <span>{powerStation.brand} {powerStation.model} · batería e inversor integrados</span>
+                : <>
+                    <span>{system.batteryCount} × {battery.brand} {battery.model}</span>
+                    <span>{inverter.brand} {inverter.model}</span>
+                  </>}
+            </div>
+          </section>
+
+          <section className="result-blocked__issues" aria-labelledby="kit-check-blocked-issues">
+            <div className="result-section-heading">
+              <span className="eyebrow">QUÉ NO CUMPLE</span>
+              <h2 id="kit-check-blocked-issues">{electricalErrors.length} {electricalErrors.length === 1 ? 'incompatibilidad' : 'incompatibilidades'} detectadas</h2>
+            </div>
+            {electricalErrors.map((diagnostic, index) => {
+              const detail = compatibilityParameter(diagnostic.code);
+              return (
+                <article className="result-blocked__issue" key={`${diagnostic.code}-${index}`}>
+                  <div className="result-blocked__issue-tags">
+                    <span>{detail.equipment}</span>
+                    <span>Parámetro: {detail.parameter}</span>
+                  </div>
+                  <p>{diagnostic.message}</p>
+                </article>
+              );
+            })}
+          </section>
+
+          <section className="result-blocked__alternatives" aria-labelledby="kit-check-partial-repair">
+            <div className="result-section-heading">
+              <span className="eyebrow">RECOMENDADOR PARCIAL</span>
+              <h2 id="kit-check-partial-repair">Cambios que corrigen la incompatibilidad</h2>
+              <p>Probamos sustituciones de un solo equipo o ajustes en la cantidad de paneles, manteniendo el resto del kit. Cada opción que aparece supera la comprobación eléctrica completa. Después de aplicarla, volveremos a comprobar también el consumo y los escenarios de energía.</p>
+            </div>
+            {electricalAlternatives.length > 0 ? (
+              <div className="result-blocked__options">
+                {electricalAlternatives.map((alternative) => (
+                  <article className="result-blocked__option" key={alternative.key}>
+                    <div className="result-blocked__option-heading">
+                      <strong>{alternative.title}</strong>
+                      {alternative.provisional && <span className="result-blocked__provisional">Datos provisionales</span>}
+                    </div>
+                    <p>{alternative.detail}</p>
+                    {alternative.provisional && (
+                      <small>Esta opción supera la comprobación con los datos guardados, que son provisionales. Confirma el modelo exacto y su placa antes de comprar o instalar.</small>
+                    )}
+                    <Button full variant="outline" onClick={() => applyElectricalAlternative(alternative)}>
+                      Aplicar cambio y volver a comprobar
+                    </Button>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="result-blocked__empty">
+                <p>No encontramos en el catálogo de esta provincia una sustitución individual con datos suficientes que resuelva todos los límites eléctricos detectados.</p>
+                <p>No mostramos como compatibles equipos que no hayan superado la comprobación ni combinaciones que requieran cambiar varias piezas a la vez.</p>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
       <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} returnPath={resultReturnPath} />
+        {!kitCheckResult && isElectricalFailure && checkState.kind === 'searching' && (
+          <div className="kit-check-status" role="status" aria-live="polite">
+            <strong>Buscando además una configuración completa…</strong>
+            <span>{checkState.reason}</span>
+          </div>
+        )}
         <KitPriceSummary
           kit={kit}
           province={state.province}
@@ -462,7 +593,7 @@ function KitCheckResultView({
           onProvinceChange={(province) => patch({ province })}
         />
 
-{kitCheckResult.kind === 'passed' && (
+{kitCheckResult?.kind === 'passed' && (
       <section className="kit-check-contact" aria-label="Contacto del instalador">
         <div className="kit-check-contact__intro">
           <span className="kit-check-contact__eyebrow">¿Listo para dar el siguiente paso?</span>
@@ -481,16 +612,16 @@ function KitCheckResultView({
       </section>
       )}
 
-      {kitCheckResult.kind === 'failed' && (
+      {kitCheckResult?.kind === 'failed' && !isElectricalFailure && (
         <>
           <section className="kit-check-result kit-check-result--failed" aria-live="polite">
-            <strong>Necesita una configuración diferente</strong>
+            <strong>La simulación no cubre todos los equipos seleccionados</strong>
             <p>{kitCheckResult.reason}</p>
           </section>
 
           {featuredAlternative && featuredAlternative.result.kit && (
             <section className="kit-check-result-alternative" aria-labelledby="kit-check-alternative-title">
-              <h2 id="kit-check-alternative-title">Una alternativa que puede ajustarse mejor</h2>
+              <h2 id="kit-check-alternative-title">Una configuración completa que puede ajustarse mejor</h2>
               <KitCard
                 feature
                 kit={featuredAlternative.result.kit}
@@ -501,7 +632,7 @@ function KitCheckResultView({
 
           {otherAlternatives.length > 0 && (
             <details className="kit-check-result__more">
-              <summary>Ver otras alternativas ({otherAlternatives.length})</summary>
+              <summary>Ver otras configuraciones completas ({otherAlternatives.length})</summary>
               <ul className="rec-kit-list">
                 {otherAlternatives.map(({ result }) => result.kit && (
                   <li key={kitKey(result.kit)}>
@@ -524,7 +655,20 @@ function KitCheckResultView({
         </>
       )}
 
-      {kitCheckResult.kind === 'error' && (
+      {kitCheckResult?.kind === 'failed' && isElectricalFailure && alternativeGroups.length > 0 && (
+        <details className="kit-check-result__more">
+          <summary>Ver kits completos alternativos ({alternativeGroups.length})</summary>
+          <ul className="rec-kit-list">
+            {alternativeGroups.map(({ result }) => result.kit && (
+              <li key={kitKey(result.kit)}>
+                <KitCard kit={result.kit} onSelect={() => chooseAlternative(result)} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {kitCheckResult?.kind === 'error' && (
         <section className="kit-check-result" aria-live="assertive">
           <p>{kitCheckResult.message}</p>
           <Button full onClick={() => setKitCheckResult(null)}>Volver a intentar</Button>
@@ -536,12 +680,20 @@ function KitCheckResultView({
           <strong>Tu siguiente paso</strong>
           <span>Continúa explorando o ajusta tu selección.</span>
         </div>
-        <Button full icon="grid" onClick={() => navigate(`/resultado?id=${system.id}`)}>
-          Ver gráficas y detalles del sistema
+        <Button
+          full
+          icon={isElectricalFailure ? 'settings' : 'grid'}
+          onClick={() => navigate(isElectricalFailure
+            ? `/instalacion?id=${encodeURIComponent(system.id)}`
+            : `/resultado?id=${system.id}`)}
+        >
+          {isElectricalFailure ? 'Cambiar equipos manualmente' : 'Ver gráficas y detalles del sistema'}
         </Button>
-        {kitCheckResult.kind !== 'error' && (
+        {kitCheckResult?.kind !== 'error' && (
           <div className="kit-check-result-navigation__secondary">
-            <Button full variant="outline" onClick={() => navigate(`/hogar?id=${household.id}&nuevo=kit${system.requireBlackout ? '&exigir24=1' : ''}`)}>Modificar equipos</Button>
+            {!isElectricalFailure && (
+              <Button full variant="outline" onClick={() => navigate(`/hogar?id=${household.id}&nuevo=kit${system.requireBlackout ? '&exigir24=1' : ''}`)}>Modificar equipos</Button>
+            )}
             <Button full variant="quiet" onClick={() => navigate(fromPath)}>Volver a los kits</Button>
           </div>
         )}

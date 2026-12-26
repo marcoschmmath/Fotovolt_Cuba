@@ -11,6 +11,8 @@ import { COMMERCIAL_KITS } from '../domain/catalog/commercialKits';
 import { POWER_STATIONS } from '../domain/catalog/powerStations';
 import type { RecommendedKit } from '../domain/recommender/recommend';
 import { createInitialState, type AppState } from '../domain/persistence/storage';
+import { withCatalogEquipment } from '../domain/catalog/equipmentDefaults';
+import { systemParams } from '../domain/system/types';
 import { DEFAULT_COOKING, defaultCookingActivities, type HouseholdProfile } from '../domain/household/types';
 import { appliance } from './fixtures';
 
@@ -468,6 +470,89 @@ describe('tarjetas de kits recomendados', () => {
     expect(host.querySelectorAll('.rec-kit--featured')).toHaveLength(1);
     expect(host.querySelector('.rec-kit-certification__list')).toBeNull();
   }, 30_000);
+
+  it('muestra el diagnóstico eléctrico automáticamente y permite reparar un componente', async () => {
+    const state = withCatalogEquipment(createInitialState());
+    const panel = state.panels.find((item) => item.id === 'ver-panel-ja-420')!;
+    const battery = state.batteries.find((item) => item.id === 'post-batt-felicity-11-7')!;
+    const inverter = state.inverters.find((item) => item.id === 'post-inv-felicity-5-110')!;
+    const household: HouseholdProfile = {
+      ...home,
+      appliances: [appliance({
+        id: 'large-load',
+        name: 'Carga elevada',
+        voltage: 110,
+        powerW: 5514,
+        hoursPerDay: 2,
+        schedule: 'both',
+        priority: 'critical',
+        surgeFactor: 1,
+        dutyCycle: 1,
+      })],
+      activities: [],
+    };
+    state.province = 'la-habana';
+    state.households = [household];
+    state.activeHouseholdId = household.id;
+    state.installations = [{
+      id: 'kit-electrical-check',
+      householdProfileId: household.id,
+      name: 'Kit de prueba',
+      panelId: panel.id,
+      panelCount: 9,
+      batteryId: battery.id,
+      batteryCount: 1,
+      inverterId: inverter.id,
+      installationType: 'hybrid',
+      params: systemParams(),
+      origin: 'user',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    }];
+    state.activeInstallationId = 'kit-electrical-check';
+
+    let workerCalls = 0;
+    vi.stubGlobal('Worker', class {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      postMessage() {
+        // A propósito no respondemos: el diagnóstico debe aparecer antes de
+        // que termine la búsqueda asíncrona de configuraciones completas.
+        workerCalls += 1;
+      }
+      terminate() {}
+    });
+
+    try {
+      await start(state, '#/resultado-kit?id=kit-electrical-check');
+      await waitFor(() => host.querySelector('.result-blocked__hero') !== null);
+      expect(workerCalls).toBe(1);
+
+      expect(host.textContent).toContain('Esta combinación de equipos no es compatible');
+      expect(host.textContent).toContain('Potencia continua insuficiente');
+      expect(host.textContent).toContain('Corriente de descarga estimada');
+      expect(host.querySelectorAll('.result-blocked__issue')).toHaveLength(2);
+      expect(host.textContent).toContain('RECOMENDADOR PARCIAL');
+      expect(host.textContent).toContain('Cambiar a Felicitysolar');
+      expect(host.textContent).toContain('9 × JA Solar');
+      expect(host.textContent).toContain('Datos provisionales');
+      expect(host.querySelector('.screen-head.screen-heading')).toBeNull();
+
+      const applyButton = host.querySelector<HTMLButtonElement>('.result-blocked__option button');
+      expect(applyButton).not.toBeNull();
+      await act(async () => {
+        applyButton!.click();
+      });
+      await waitFor(() => workerCalls >= 2);
+      await wait(450); // la persistencia de AppContext usa debounce
+
+      const persisted = JSON.parse(window.localStorage.getItem(KEY)!);
+      const updatedSystem = persisted.installations.find((item: { id: string }) => item.id === 'kit-electrical-check');
+      expect(updatedSystem.inverterId).not.toBe(inverter.id);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 45_000);
 
   it('una instalación nueva no guarda un nivel de consumo heredado', async () => {
     mock.sameKit = true;

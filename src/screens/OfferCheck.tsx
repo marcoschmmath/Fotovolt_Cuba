@@ -225,6 +225,7 @@ type OfferCheckDraft = {
   catalogSelection?: OfferCatalogSelection;
   manualModes?: OfferManualModes;
   equipmentMode?: OfferEquipmentMode;
+  returnToReview?: boolean;
 };
 
 /**
@@ -251,6 +252,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const [step, setStep] = useState(() => restored?.flowVersion === 2
     ? Math.min(5, Math.max(1, restored.step ?? 1))
     : restored?.step === 2 ? 5 : 1);
+  const [returnToReview, setReturnToReview] = useState(() => restored?.returnToReview === true);
   const [catalogSelection, setCatalogSelection] = useState<OfferCatalogSelection>(() =>
     restored?.catalogSelection ?? { panels: '', batteries: '', inverters: '', powerStations: '' },
   );
@@ -275,8 +277,8 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
   const params = useMemo(() => systemParams(), []);
 
   useEffect(() => {
-    stashDraft('/oferta', { householdId, form, household, step, flowVersion: 2, catalogSelection, manualModes, equipmentMode });
-  }, [householdId, form, household, step, catalogSelection, manualModes, equipmentMode]);
+    stashDraft('/oferta', { householdId, form, household, step, flowVersion: 2, catalogSelection, manualModes, equipmentMode, returnToReview });
+  }, [householdId, form, household, step, catalogSelection, manualModes, equipmentMode, returnToReview]);
 
   function goToStep(next: number) {
     setStep(next);
@@ -284,6 +286,25 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
     setToast('');
     setSavedId(null);
     window.scrollTo?.({ top: 0, behavior: 'auto' });
+  }
+
+  function editEquipmentStep(target: number) {
+    setReturnToReview(true);
+    goToStep(target);
+  }
+
+  function continueEquipmentStep(next: number) {
+    const destination = returnToReview ? 4 : next;
+    setReturnToReview(false);
+    goToStep(destination);
+  }
+
+  function handleStepperStep(target: number) {
+    if (step >= 4 && target < 4) {
+      editEquipmentStep(target);
+      return;
+    }
+    goToStep(target);
   }
 
   function chooseHousehold(id: string) {
@@ -581,7 +602,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
       <Stepper
         step={step}
         labels={['Inversor o estación', equipmentMode === 'station' ? 'Batería integrada' : 'Batería', 'Paneles', 'Revisión', 'Tu casa']}
-        onStep={goToStep}
+        onStep={handleStepperStep}
         canGoTo={(target) => target <= step && (target !== 5 || equipmentReport?.status !== 'incompatible')}
       />
 
@@ -662,8 +683,10 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
             : 'Selecciona un inversor o introduce su potencia continua, entrada PV máxima y tensión de batería.'}</p>}
           <div className="action-bar"><div className="action-bar__buttons">
             <Button variant="quiet" onClick={() => navigate('/')}>Cancelar</Button>
-            <Button icon="chevron" trailing disabled={!canContinueInverter} onClick={() => goToStep(2)}>
-              {equipmentMode === 'station' ? 'Continuar a batería integrada' : 'Continuar a batería'}
+            <Button icon="chevron" trailing disabled={!canContinueInverter} onClick={() => continueEquipmentStep(2)}>
+              {returnToReview
+                ? 'Volver a revisar compatibilidad'
+                : equipmentMode === 'station' ? 'Continuar a batería integrada' : 'Continuar a batería'}
             </Button>
           </div></div>
         </>
@@ -729,7 +752,9 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
           )}
           <div className="action-bar"><div className="action-bar__buttons">
             <Button variant="quiet" onClick={() => goToStep(1)}>Volver al inversor</Button>
-            <Button icon="chevron" trailing disabled={!canContinueBattery} onClick={() => goToStep(3)}>Continuar a paneles</Button>
+            <Button icon="chevron" trailing disabled={!canContinueBattery} onClick={() => continueEquipmentStep(3)}>
+              {returnToReview ? 'Volver a revisar compatibilidad' : 'Continuar a paneles'}
+            </Button>
           </div></div>
         </>
       )}
@@ -773,7 +798,9 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
           {!canContinuePanel && <p className="field__hint" role="status">Selecciona un panel o introduce su potencia nominal.</p>}
           <div className="action-bar"><div className="action-bar__buttons">
             <Button variant="quiet" onClick={() => goToStep(2)}>Volver a batería / estación</Button>
-            <Button icon="chevron" trailing disabled={!canContinuePanel || !canContinueOffer} onClick={() => goToStep(4)}>Revisar compatibilidad</Button>
+            <Button icon="chevron" trailing disabled={!canContinuePanel || !canContinueOffer} onClick={() => continueEquipmentStep(4)}>
+              Revisar compatibilidad
+            </Button>
           </div></div>
         </>
       )}
@@ -789,7 +816,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
                 <span className="field__hint">ESTACIÓN DE ENERGÍA · UNIDAD INTEGRADA</span>
                 <strong>{selectedPowerStation.brand} · {selectedPowerStation.model}</strong>
                 <span>{fmtKwh(selectedPowerStation.battery.nominalKwh)} · salida {fmtW(selectedPowerStation.inverter.ratedW)} · entrada FV {fmtW(selectedPowerStation.inverter.maxPvInputW)}</span>
-                <Button variant="quiet" onClick={() => goToStep(1)}>Cambiar estación</Button>
+                <Button variant="quiet" onClick={() => editEquipmentStep(1)}>Cambiar estación</Button>
               </Panel>
             ) : (
               <>
@@ -797,13 +824,13 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
                   <span className="field__hint">INVERSOR</span>
                   <strong>{form.inverterBrand || 'Inversor'} · {form.inverterModel || 'Modelo manual'}</strong>
                   <span>{fmtW(form.inverterRatedW)} · banco {form.inverterBatteryVoltageV || '—'} V · 1 unidad</span>
-                  <Button variant="quiet" onClick={() => goToStep(1)}>Cambiar inversor</Button>
+                  <Button variant="quiet" onClick={() => editEquipmentStep(1)}>Cambiar inversor</Button>
                 </Panel>
                 <Panel tone="paper">
                   <span className="field__hint">BATERÍA</span>
                   <strong>{form.batteryBrand || 'Batería'} · {form.batteryModel || 'Modelo manual'}</strong>
                   <span>{form.batteryCount} × {fmtKwh(form.batteryKwhEach)} · {form.batteryV || '—'} V por módulo</span>
-                  <Button variant="quiet" onClick={() => goToStep(2)}>Cambiar batería</Button>
+                  <Button variant="quiet" onClick={() => editEquipmentStep(2)}>Cambiar batería</Button>
                 </Panel>
               </>
             )}
@@ -811,7 +838,7 @@ export function OfferCheck({ navigate }: { navigate: (path: string) => void }) {
               <span className="field__hint">PANELES</span>
               <strong>{form.panelBrand || 'Panel'} · {form.panelModel || 'Modelo manual'}</strong>
               <span>{form.panelCount} × {fmtW(form.panelW)} · {fmtW(form.panelCount * form.panelW)} instalados</span>
-              <Button variant="quiet" onClick={() => goToStep(3)}>Cambiar paneles</Button>
+              <Button variant="quiet" onClick={() => editEquipmentStep(3)}>Cambiar paneles</Button>
             </Panel>
           </div>
           <Panel tone="paper" className="offer-equipment-verification">
