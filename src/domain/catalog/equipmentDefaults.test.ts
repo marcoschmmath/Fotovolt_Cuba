@@ -58,6 +58,19 @@ describe('catálogo local para recomendaciones', () => {
     expect(eligible.batteries.every((battery) => (battery.maxDischargeA ?? 0) > 0)).toBe(true);
     expect(eligible.batteries.find((battery) => battery.id === 'ver-batt-srne-5')?.isDemo).toBe(true);
 
+    // Todas las baterías provisionales deben superar el filtro técnico con
+    // eficiencias explícitamente hipotéticas, sin perder la marca DEMO.
+    const provisionalBatteries = EXTRA_EQUIPMENT.filter((item) => item.kind === 'battery');
+    for (const item of provisionalBatteries) {
+      const battery = eligible.batteries.find((candidate) => candidate.id === item.id);
+      expect(battery).toMatchObject({
+        chargeEff: 0.95,
+        dischargeEff: 0.95,
+        isDemo: true,
+      });
+      expect(battery?.note).toContain('DATOS PROVISIONALES PARA PRUEBAS');
+    }
+
     // Las fichas que recibieron hipótesis temporales se marcan isDemo y
     // se incluyen completas para probar el motor, nunca como verificadas.
     expect(eligible.inverters).toHaveLength(
