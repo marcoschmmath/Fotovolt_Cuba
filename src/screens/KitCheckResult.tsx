@@ -425,10 +425,14 @@ function KitCheckResultView({
     navigate(`/resultado-kit?id=${id}&desde=${encodeURIComponent(fromPath)}`);
   }
 
+// Capturar el ID ya validado fuera del callback de actualización.
+  // TypeScript no conserva el narrowing de system dentro de closures.
+  const activeSystemId = system.id;
+
   function applyElectricalAlternative(alternative: ElectricalAlternative) {
     const now = new Date().toISOString();
     patch((current) => ({
-      installations: current.installations.map((installation) => installation.id === system.id
+      installations: current.installations.map((installation) => installation.id === activeSystemId
         ? {
             ...installation,
             ...alternative.changes,
@@ -438,7 +442,7 @@ function KitCheckResultView({
         : installation),
     }));
     setKitCheckResult(null);
-    navigate(`/resultado-kit?id=${encodeURIComponent(system.id)}&desde=${encodeURIComponent(fromPath)}`);
+    navigate(`/resultado-kit?id=${encodeURIComponent(activeSystemId)}&desde=${encodeURIComponent(fromPath)}`);
   }
 
   const contactActions = phoneConfigured(contact.phone) ? (
