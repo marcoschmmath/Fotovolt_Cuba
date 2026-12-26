@@ -269,6 +269,89 @@ describe('alternativas de compatibilidad eléctrica', () => {
     expect(replacement?.provisional).toBe(true);
   });
 
+  it('puede recomendar un inversor anunciado localmente marcado como provisional, pero no uno sintético', () => {
+    const base = recommend(house(), catalog, params, 'normal').kit!;
+    const panel = { ...base.panel, isDemo: false, isReference: false };
+    const battery = {
+      ...base.battery,
+      maxDischargeW: 20_000,
+      maxDischargeA: 300,
+      isDemo: false,
+      isReference: false,
+    };
+    const selectedInverter = {
+      ...base.inverter,
+      id: 'selected-inverter-5kw',
+      ratedW: 5000,
+      maxDischargeA: 100,
+      surgeW: 16000,
+      surgeSeconds: 5,
+      isDemo: false,
+      isReference: false,
+    };
+    const provisionalCandidate = {
+      ...selectedInverter,
+      id: 'advertised-provisional-inverter',
+      brand: 'MUST',
+      model: '6 kW anunciado · modelo por confirmar',
+      ratedW: 8000,
+      maxDischargeA: 200,
+      isDemo: true,
+      note: 'DATOS PROVISIONALES PARA PRUEBAS: ficha incompleta; confirmar placa.',
+    };
+    const syntheticCandidate = {
+      ...provisionalCandidate,
+      id: 'synthetic-demo-inverter',
+      note: 'FICHA SINTÉTICA TEMPORAL: equipo creado sólo para pruebas.',
+    };
+    const household = house({
+      appliances: [appliance({
+        id: 'large-load',
+        name: 'Carga elevada',
+        voltage: 220,
+        powerW: 5500,
+        hoursPerDay: 2,
+        schedule: 'both',
+        priority: 'critical',
+        surgeFactor: 1,
+        dutyCycle: 1,
+      })],
+      activities: [],
+    });
+    const system: SystemConfiguration = {
+      id: 'partial-repair-system',
+      householdProfileId: household.id,
+      name: 'Kit de prueba',
+      panelId: panel.id,
+      panelCount: base.panelCount,
+      batteryId: battery.id,
+      batteryCount: base.batteryCount,
+      inverterId: selectedInverter.id,
+      installationType: 'hybrid',
+      params,
+      origin: 'user',
+      createdAt: '',
+      updatedAt: '',
+    };
+    const alternatives = findElectricalAlternatives({
+      household,
+      system,
+      panel,
+      battery,
+      inverter: selectedInverter,
+      panels: [panel],
+      batteries: [battery],
+      inverters: [selectedInverter, provisionalCandidate, syntheticCandidate],
+      params,
+    });
+    const inverterReplacement = alternatives.find((item) => item.kind === 'inverter');
+
+    expect(inverterReplacement).toBeDefined();
+    expect(inverterReplacement?.changes.inverterId).toBe(provisionalCandidate.id);
+    expect(inverterReplacement?.provisional).toBe(true);
+    expect(alternatives.some((item) => item.changes.inverterId === syntheticCandidate.id)).toBe(false);
+  });
+
   it('no conserva componentes de un sistema modular que no estén ofrecidos en la provincia', () => {
     const base = recommend(house(), catalog, params, 'normal').kit!;
     const panel = { ...base.panel, isDemo: false, isReference: false };
