@@ -12,7 +12,7 @@ const day = (iso: string) => iso.split('-').reverse().join('/');
 
 type Navigate = (path: string) => void;
 
-export function EquipmentDetail({ item, offers, navigate, explain, canAddToKit = false, isAddedToKit = false, onAddToKit }: { item: ShowcaseItem; offers: readonly Offer[]; navigate: Navigate; explain?: boolean; canAddToKit?: boolean; isAddedToKit?: boolean; onAddToKit?: () => void }) {
+export function EquipmentDetail({ item, offers, navigate, explain, canAddToKit = false, isAddedToKit = false, onAddToKit, readOnly = false, returnPath }: { item: ShowcaseItem; offers: readonly Offer[]; navigate: Navigate; explain?: boolean; canAddToKit?: boolean; isAddedToKit?: boolean; onAddToKit?: () => void; readOnly?: boolean; returnPath?: string }) {
   const clipboard = useClipboard();
   const { rows, missing } = datasheet(item);
   const name = `${item.brand} ${item.model}`;
@@ -31,10 +31,12 @@ export function EquipmentDetail({ item, offers, navigate, explain, canAddToKit =
         </dl>}
         <div className="showcase__product-actions">
           <ContactLink message={`Hola, vi el equipo ${name} en Fotovolt Cuba. ¿Me puedes orientar sobre disponibilidad y si encaja con mi vivienda?`}>Consultar este equipo</ContactLink>
-          <Button icon="plus" variant="outline" disabled={!canAddToKit || !onAddToKit} onClick={onAddToKit}>
-            {isAddedToKit ? 'En tu kit' : 'Añadir al kit personalizado'}
-          </Button>
-          {!canAddToKit && <small className="field__hint">Este modelo todavía no tiene una ficha técnica utilizable para comprobar un kit.</small>}
+          {!readOnly && <>
+            <Button icon="plus" variant="outline" disabled={!canAddToKit || !onAddToKit} onClick={onAddToKit}>
+              {isAddedToKit ? 'En tu kit' : 'Añadir al kit personalizado'}
+            </Button>
+            {!canAddToKit && <small className="field__hint">Este modelo todavía no tiene una ficha técnica utilizable para comprobar un kit.</small>}
+          </>}
         </div>
       </div>
     </header>
@@ -57,7 +59,12 @@ export function EquipmentDetail({ item, offers, navigate, explain, canAddToKit =
     </section>
   );
 
-  return <div className="stack showcase-detail">
+  return <div className={`stack showcase-detail ${readOnly ? 'showcase-detail--kit-readonly' : ''}`}>
+    {readOnly && returnPath && (
+      <CatalogLink className="showcase-detail__return" to={returnPath} navigate={navigate}>
+        Volver al resultado del kit
+      </CatalogLink>
+    )}
     {explain ? <>{how}{related}</> : <>{intro}{related}{how}</>}
     {!explain && <>
       {item.provisionalSpecs && <section className="check check--warn">
