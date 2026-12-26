@@ -221,11 +221,13 @@ describe('tarjetas de kits recomendados', () => {
     try {
       const main = host.querySelector<HTMLElement>('.rec-kit--featured')!;
       act(() => main.querySelector<HTMLButtonElement>('button')!.click());
-      await waitFor(() => host.textContent?.includes('¡Tu kit es compatible con los equipos seleccionados!') ?? false);
+      await waitFor(() => host.textContent?.includes('¡Tu kit es compatible y cubre el consumo estimado de tu hogar!') ?? false);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
       expect(host.querySelector('.kit-check-result-screen')).not.toBeNull();
       expect(host.querySelector('.kit-check')).toBeNull();
-      expect(host.textContent).toContain('¡Tu kit cubre el consumo estimado de tu hogar!');
+      expect(host.textContent).toContain('¡Tu kit es compatible y cubre el consumo estimado de tu hogar!');
+      expect(host.querySelectorAll('.kit-check-result__headline')).toHaveLength(1);
+      expect(host.querySelector('.screen-head.screen-heading')).toBeNull();
       expect(host.textContent).toContain('Consumo diario');
       expect(host.textContent).toContain('Potencia simultánea');
       expect(host.textContent).toContain('Pico de diseño con arranques');
