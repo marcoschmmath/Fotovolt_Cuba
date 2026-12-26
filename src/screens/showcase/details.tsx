@@ -19,6 +19,7 @@ export function EquipmentDetail({ item, offers, navigate, explain, canAddToKit =
   const explanation = SHOWCASE_EXPLANATIONS[item.kind];
   const featured = SHOWCASE_FEATURED.find(({ equipmentId }) => equipmentId === item.id);
   const kits = kitsForEquipment(item.id);
+  const currentEquipmentPath = equipmentPath(item.id, explain, readOnly ? returnPath : undefined);
   const intro = (
     <header className="showcase__product">
       <EquipmentMedia item={item} eager />
@@ -47,8 +48,8 @@ export function EquipmentDetail({ item, offers, navigate, explain, canAddToKit =
       {explain ? <h1 id="equipment-how">Cómo funciona</h1> : <h2 id="equipment-how">Cómo funciona</h2>}
       <p>{explanation.description}</p>
       <p><strong>Por ejemplo:</strong> {explanation.example}</p>
-      <CatalogLink className="source-link" to={learnPath('sistema', equipmentPath(item.id, explain))} navigate={navigate}>Aprender cómo se conectan los equipos</CatalogLink>
-      {explain && <CatalogLink className="btn btn--quiet" to={equipmentPath(item.id)} navigate={navigate}>Ver ficha, fotos y precios</CatalogLink>}
+      <CatalogLink className="source-link" to={learnPath('sistema', currentEquipmentPath)} navigate={navigate}>Aprender cómo se conectan los equipos</CatalogLink>
+      {explain && <CatalogLink className="btn btn--quiet" to={equipmentPath(item.id, false, readOnly ? returnPath : undefined)} navigate={navigate}>Ver ficha, fotos y precios</CatalogLink>}
     </section>
   );
   const related = kits.length > 0 && (
