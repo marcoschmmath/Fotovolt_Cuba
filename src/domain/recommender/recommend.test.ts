@@ -437,7 +437,7 @@ describe('alternativas de compatibilidad eléctrica', () => {
     expect(adjustment?.changes.panelCount).toBe(8);
     expect(adjustment?.title).toBe('Ajustar a 8 paneles');
     expect(adjustment?.detail).toContain('8 ×');
-    expect(adjustment?.detail).toContain('1.600 Wp');
+    expect(adjustment?.detail).toContain('1600 Wp');
   });
 
   it('no conserva componentes de un sistema modular que no estén ofrecidos en la provincia', () => {
