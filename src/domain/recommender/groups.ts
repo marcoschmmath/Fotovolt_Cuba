@@ -1,15 +1,15 @@
 /**
- * Agrupa los niveles que acaban en el mismo resultado para mostrarlo una sola
- * vez: tres tarjetas idénticas no ayudan a decidir nada.
+ * Agrupa resultados internos equivalentes. El identificador heredado no se
+ * presenta como una categoría de consumo en la interfaz.
  */
-import { TIER_IDS, TIER_INFO, type RecommendationTierId } from '../household/tiers';
+import type { RecommendationTierId } from '../household/tiers';
 import type { Kit } from './meets';
 import { recommendationKits, type Recommendation } from './recommend';
 
 export interface RecommendationGroup {
-  /** Niveles que comparten este resultado, del más pequeño al más grande. */
+  /** Identificadores internos de compatibilidad que comparten este resultado. */
   tiers: RecommendationTierId[];
-  /** Resultado del nivel MÁS GRANDE del grupo: es el que cubre a todos. */
+  /** Resultado calculado para la vivienda completa. */
   result: Recommendation;
 }
 
@@ -30,7 +30,7 @@ function sameOutcome(a: Recommendation, b: Recommendation): boolean {
   return false;
 }
 
-/** Fusiona niveles consecutivos con el mismo kit (o con el mismo motivo de no haber kit). */
+/** Fusiona resultados internos consecutivos con el mismo kit. */
 export function groupRecommendations(results: Recommendation[]): RecommendationGroup[] {
   const groups: RecommendationGroup[] = [];
   for (const result of results) {
@@ -45,22 +45,11 @@ export function groupRecommendations(results: Recommendation[]): RecommendationG
   return groups;
 }
 
-const lower = (tier: RecommendationTierId) => {
-  const label = TIER_INFO[tier].label;
-  return label.charAt(0).toLowerCase() + label.slice(1);
-};
-
-/** «Casa normal», «Lo imprescindible y casa normal» o «Tu kit recomendado» si es el mismo para todo. */
-export function groupTitle(tiers: RecommendationTierId[]): string {
-  if (tiers.length === 1) return TIER_INFO[tiers[0]].label;
-  if (tiers.length === TIER_IDS.length) return 'Tu kit recomendado';
-  const names = tiers.map(lower);
-  return `${TIER_INFO[tiers[0]].label} y ${names.slice(1).join(' y ')}`;
+/** Rótulo único: los identificadores restantes son sólo compatibilidad interna. */
+export function groupTitle(_tiers: RecommendationTierId[]): string {
+  return 'Equipos seleccionados';
 }
 
-export function groupDescription(tiers: RecommendationTierId[]): string {
-  const highest = TIER_INFO[tiers[tiers.length - 1]].description;
-  if (tiers.length === 1) return highest;
-  if (tiers.length === TIER_IDS.length) return `Con tu catálogo, el mismo kit sirve para los tres niveles. ${highest}`;
-  return `Con tu catálogo, el mismo kit sirve para ${tiers.map(lower).join(' y ')}. ${highest}`;
+export function groupDescription(_tiers: RecommendationTierId[]): string {
+  return 'Configuración evaluada para todos los equipos seleccionados en la vivienda.';
 }

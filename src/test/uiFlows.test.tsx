@@ -163,7 +163,7 @@ describe('guardar ofertas', () => {
     await click(button('Continuar a tu casa'));
     const picker = [...host.querySelectorAll<HTMLButtonElement>('.pick')];
     expect(picker.find((item) => item.textContent?.includes('Nevera'))?.getAttribute('aria-pressed')).toBe('true');
-    expect(picker.find((item) => item.textContent?.includes('Televisión'))?.getAttribute('aria-pressed')).toBe('false');
+    expect(picker.find((item) => item.textContent?.includes('Televisión'))?.getAttribute('aria-pressed')).toBe('true');
     expect(host.textContent).toContain('Vivienda de referencia');
   });
 

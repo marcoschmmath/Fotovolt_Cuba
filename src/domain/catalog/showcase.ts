@@ -1,12 +1,11 @@
 /**
- * Catálogo público de equipos. LO EDITAS TÚ y se publica con cada despliegue.
- * No usa cuentas ni servidor, y nada de aquí entra en los cálculos.
+ * Catálogo público de equipos. Se publica con cada despliegue.
  *
- * - Los paneles y baterías verificados aparecen solos; los inversores verificados
- *   solo se publican si declaran salida 110 V además de los demás datos.
- * - Equipos nuevos: añádelos a EXTRA_EQUIPMENT. Basta con id, kind, brand y model;
- *   lo que falte se muestra como «Ficha incompleta».
- * - Precios de vendedores: añádelos a OFFERS usando el id del equipo.
+ * - Los equipos con ficha verificada se muestran con sus datos de fabricante.
+ * - EXTRA_EQUIPMENT también puede aportar candidatos DEMO al recomendador:
+ *   se marcan como provisionales y sus valores inferidos no son especificaciones
+ *   verificadas ni deben usarse para decidir compras o instalaciones.
+ * - Precios y disponibilidad por provincia se registran en OFFERS.
  */
 import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../core/types';
 import { CUBAN_PROVINCES, type CubanProvince } from '../geography/provinces';
@@ -31,9 +30,9 @@ export type ShowcaseItem = (
 
 /**
  * Anuncios de Energía Solar Cuba (Rivaldo Martínez Pérez), vistos el 11-12-2026.
- * Los datos no confirmados por una ficha exacta se dejan ausentes; la nota explica
- * qué afirma el vendedor y qué identificación falta. Estos registros son del
- * escaparate comercial: no se incorporan al catálogo técnico del recomendador.
+ * Los datos no confirmados por una ficha exacta se identifican en la nota. Los
+ * registros con hipótesis explícitas también se incorporan al motor como DEMO
+ * para probar recomendaciones; nunca se presentan como fichas verificadas.
  */
 const EXTRA_EQUIPMENT_BASE: ShowcaseItem[] = [
   {
@@ -181,10 +180,10 @@ const EXTRA_EQUIPMENT_BASE: ShowcaseItem[] = [
 ];
 
 /**
- * Completar las fichas del escaparate para poder comparar sus magnitudes durante
- * las pruebas. Las publicaciones no identifican el SKU con certeza en muchos
- * casos; los valores que no aparecen en una ficha exacta son hipótesis visibles
- * en UI y nunca entran al recomendador ni se presentan como datos verificados.
+ * Completar las fichas del escaparate para probar el motor con candidatos DEMO.
+ * Los datos inferidos son hipótesis visibles en UI, no especificaciones de
+ * fabricante. Las eficiencias de batería no declaradas usan 0,95 como supuesto
+ * de simulación, igual que las baterías sintéticas DEMO; nunca como dato verificado.
  */
 type ProvisionalCompletion =
   Partial<PanelSpec> & Partial<BatterySpec> & Partial<InverterSpec> & {
@@ -326,8 +325,17 @@ const PROVISIONAL_COMPLETIONS: Record<string, ProvisionalCompletion> = {
   },
 };
 
+const PROVISIONAL_BATTERY_EFFICIENCY = 0.95;
+
 export const EXTRA_EQUIPMENT: ShowcaseItem[] = EXTRA_EQUIPMENT_BASE.map((item) => ({
   ...item,
+  ...(item.kind === 'battery'
+    ? {
+        // Hipótesis común de simulación; la ficha comercial no declara eficiencia.
+        chargeEff: PROVISIONAL_BATTERY_EFFICIENCY,
+        dischargeEff: PROVISIONAL_BATTERY_EFFICIENCY,
+      }
+    : {}),
   ...PROVISIONAL_COMPLETIONS[item.id],
   provisionalSpecs: true,
   note: [

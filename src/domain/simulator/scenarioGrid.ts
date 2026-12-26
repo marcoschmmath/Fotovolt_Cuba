@@ -212,9 +212,15 @@ function evaluationSetup(input: EvaluationInput) {
   };
 }
 
-function runScenario(input: EvaluationInput, scenario: GridReturnScenario, mode: CookingMode, setup: ReturnType<typeof evaluationSetup>): SimulationResult {
+function runScenario(
+  input: EvaluationInput,
+  scenario: GridReturnScenario,
+  mode: CookingMode,
+  setup: ReturnType<typeof evaluationSetup>,
+): SimulationResult {
   const bridge: BridgeInput = { ...input, gridAvailable: scenario.available };
-  return simulate(buildEnergySystemConfig(bridge), { ...setup, cooking: { ...setup.cooking, mode } });
+  const config = buildEnergySystemConfig(bridge);
+  return simulate(config, { ...setup, cooking: { ...setup.cooking, mode } });
 }
 
 /**

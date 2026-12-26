@@ -25,61 +25,6 @@ const kitKey = (kit: Kit) =>
   [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id, kit.powerStation?.id ?? ''].join('|');
 
 
-/** Resultado explícito de la prueba de autonomía continua sin red durante 24 h. */
-export interface BlackoutAssessment {
-  passed: boolean;
-  coverage: number;
-  unservedKwh: number;
-  cookingMealsUnmet: number;
-  balanceValid: boolean;
-  initialSoc: number;
-  finalSoc: number;
-  minSoc: number;
-}
-
-/**
- * Todos los kits que se muestran al usuario reciben esta evaluación,
- * independientemente del nivel que los haya generado. No exige recuperar el
- * SOC inicial: durante un apagón de 24 h no existe una fuente externa para ello.
- */
-export function assessBlackout(
-  household: HouseholdProfile,
-  params: DesignParams,
-  kit: Kit,
-): BlackoutAssessment {
-  const system: SystemConfiguration = {
-    id: 'candidato-apagon',
-    householdProfileId: household.id,
-    name: '',
-    panelId: kit.panel.id,
-    panelCount: kit.panelCount,
-    batteryId: kit.battery.id,
-    batteryCount: kit.batteryCount,
-    inverterId: kit.inverter.id,
-    ...(kit.powerStation ? { powerStationId: kit.powerStation.id } : {}),
-    installationType: 'hybrid',
-    params,
-    origin: 'user',
-    createdAt: '',
-    updatedAt: '',
-  };
-  const evaluator = createScenarioEvaluator({ household, system, ...kit });
-  const result = evaluator.simulate(blackoutScenario(params), 'usual');
-  const { totals, valid } = result;
-  const passed = valid && totals.demandKwh > 0 &&
-    !hasUnservedEnergy(totals.unservedKwh) && totals.cookingMealsUnmet === 0;
-  return {
-    passed,
-    coverage: totals.coverage,
-    unservedKwh: totals.unservedKwh,
-    cookingMealsUnmet: totals.cookingMealsUnmet,
-    balanceValid: valid,
-    initialSoc: evaluator.initialSoc,
-    finalSoc: totals.finalSoc,
-    minSoc: totals.minSoc,
-  };
-}
-
 /**
  * Devuelve un comprobador «¿este kit cumple?» con salida en el primer
  * escenario que falla. Comparte el MISMO evaluador que `evaluateSystem`, de
@@ -92,9 +37,8 @@ export function assessBlackout(
  */
 export function createRequirement(household: HouseholdProfile, params: DesignParams, requireBlackout: boolean) {
   const returnScenarios = gridReturnScenarios(params);
-  // Los 24 horarios de retorno son siempre el criterio base. Sólo el nivel
-  // más amplio exige además superar el apagón total; los kits de los otros
-  // niveles reciben esa evaluación por separado para informar al usuario.
+  // Los 24 horarios de retorno son siempre el criterio base. La prueba
+  // continua de 24 h sólo se añade aquí cuando se solicita expresamente.
   const order: GridReturnScenario[] = requireBlackout
     ? [...returnScenarios, blackoutScenario(params)]
     : [...returnScenarios];
@@ -135,7 +79,7 @@ export function createRequirement(household: HouseholdProfile, params: DesignPar
       const covered = totals.demandKwh > 0 &&
         !hasUnservedEnergy(totals.unservedKwh) &&
         totals.cookingMealsUnmet === 0;
-      // Un apagón total exige cubrir el día; no se exige recuperar el SOC sin red.
+      // Un apagón total exige cubrir la demanda; no se exige recuperar el SOC sin red.
       const sustainable = scenario.id === BLACKOUT_SCENARIO_ID ||
         recoversInitialSoc(totals.finalSoc, evaluator.initialSoc);
 

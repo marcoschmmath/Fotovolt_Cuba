@@ -1,18 +1,17 @@
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../calculator/inverter';
 import { electricalDemand } from '../calculator/loads';
 import type { DesignParams } from '../core/types';
-import { householdForTier } from '../household/tiers';
 import type { HouseholdProfile } from '../household/types';
 import { kitKey, kitModelKey } from './groups';
 import { kitPrices } from './kitPrice';
-import { assessBlackout, createRequirement, type Kit } from './meets';
+import { createRequirement, type Kit } from './meets';
 import { assessBatteryBalance, electricalCandidates, eligibleCatalog, kitSize, type CatalogInput, type Recommendation, type RecommendedKit } from './recommend';
 
 export type KitChoice = Pick<Recommendation, 'tier'> & { kit: RecommendedKit };
 
 // Define qué tamaños merece la pena comparar, no qué kits son técnicamente válidos.
 /** LÍMITE DE PRESENTACIÓN: máximo de tarjetas adicionales, no límite físico. */
-const MAX_OPTIONS = 6;
+const MAX_OPTIONS = 15;
 const models = (kit: Kit) => kitModelKey(kit);
 const relativeDifference = (value: number, baseline: number) => Math.abs(value - baseline) / baseline;
 
@@ -24,9 +23,10 @@ export function* alternativeSearch(
   reference: KitChoice,
   omitted: ReadonlySet<string> = new Set(),
   omittedModels: ReadonlySet<string> = new Set(),
+  requireBlackout = false,
 ): Generator<void, KitChoice[]> {
   const { tier, kit: main } = reference;
-  const profile = householdForTier(household, tier);
+  const profile = household;
   const size = kitSize(main);
   const eligible = eligibleCatalog(catalog);
   // La alternativa no debe limitarse a equipos ±25 % del kit fallido:
@@ -49,7 +49,7 @@ export function* alternativeSearch(
     });
   }).sort((a, b) => Number(b.balance.preferred) - Number(a.balance.preferred) || a.kit.batteryCount - b.kit.batteryCount || a.distance - b.distance || a.kit.inverter.ratedW - b.kit.inverter.ratedW);
 
-  const { check } = createRequirement(profile, params, tier === 'blackout');
+  const { check } = createRequirement(profile, params, requireBlackout);
   const demand = electricalDemand(profile, params);
   const voltage = applianceVoltageRequirements(profile.appliances);
   const seen = new Set(omitted);
@@ -76,7 +76,6 @@ export function* alternativeSearch(
       prices,
       price: prices.length === 1 ? { amount: prices[0].amount, currency: prices[0].currency } : undefined,
       batteryBalance: balance,
-      blackoutAssessment: assessBlackout(profile, params, kit),
     } });
     if (alternatives.length === MAX_OPTIONS) break;
   }

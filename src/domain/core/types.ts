@@ -145,6 +145,8 @@ export interface InverterSpec {
    */
   gridChargerW?: number;
   acVoltages: Array<110 | 220>;
+  /** Descripción de salida AC cuando el dato no cabe en las clases domésticas 110/220 V. */
+  acOutputDescription?: string;
   /** Enlace a la ficha o fuente del fabricante, cuando existe. */
   sourceUrl?: string;
   /** Elemento inventado sólo para validar flujos de prueba; no es producto comercial. */

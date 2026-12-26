@@ -8,6 +8,7 @@ import { HouseholdManager } from './screens/HouseholdManager';
 import { currentSelection } from './app/selection';
 import { isLearnTopic, safeReturnPath } from './domain/learn/topics';
 import type { AppState } from './domain/persistence/storage';
+import type { CustomKitSelection } from './domain/catalog/customKit';
 import { ScreenBoundary } from './ui/ScreenBoundary';
 import { EquipmentBoundary } from './app/EquipmentBoundary';
 import { THEME_META, useTheme } from './app/theme';
@@ -24,12 +25,11 @@ const Contact = lazy(() => import('./screens/Contact').then((m) => ({ default: m
 const OfferCheck = lazy(() => import('./screens/OfferCheck').then((m) => ({ default: m.OfferCheck })));
 const Recommendations = lazy(() => import('./screens/Recommendations').then((m) => ({ default: m.Recommendations })));
 const NeedsWizard = lazy(() => import('./screens/NeedsWizard').then((m) => ({ default: m.NeedsWizard })));
-const KitCheck = lazy(() => import('./screens/KitCheck').then((m) => ({ default: m.KitCheck })));
 const KitCheckResultScreen = lazy(() => import('./screens/KitCheckResult').then((m) => ({ default: m.KitCheckResultScreen })));
 
 /**
  * Navegación principal del recorrido comercial nuevo:
- * Inicio → Kits → Equipos / Aprender / Instalador.
+ * Inicio → provincia → equipos → kits / Aprender / Instalador.
  * El editor de vivienda, el diseño manual y la simulación detallada siguen
  * disponibles como herramientas avanzadas en el menú secundario.
  */
@@ -38,10 +38,12 @@ const NAV: Array<{ label: string; icon: IconName; activePaths: string[]; to: (st
   {
     label: 'Kits',
     icon: 'calculator',
-    activePaths: ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'],
+    activePaths: ['/necesidades', '/hogar', '/recomendar', '/comprobar', '/resultado-kit'],
     to: (state) => state.province && currentSelection(state).household
-      ? `/recomendar?hogar=${currentSelection(state).household!.id}`
-      : '/necesidades',
+      ? `/hogar?id=${currentSelection(state).household!.id}&nuevo=kit`
+      : state.province
+        ? '/hogar?nuevo=kit'
+        : '/necesidades',
   },
   { label: 'Equipos', icon: 'catalog', activePaths: ['/equipos'], to: () => '/equipos' },
   { label: 'Aprender', icon: 'spark', activePaths: ['/aprender'], to: () => '/aprender' },
@@ -52,6 +54,19 @@ const parse = (hash: string) => {
   const [path, query = ''] = hash.replace(/^#/, '').split('?');
   const params = new URLSearchParams(query);
   const pasoRaw = Number(params.get('paso'));
+  const customKit: CustomKitSelection | undefined = params.get('kitcustom') === '1'
+    ? {
+        panelId: params.get('kitpanel') ?? '',
+        panelCount: Number(params.get('kitpanelcount') ?? 1),
+        ...(params.get('kitstation')
+          ? { powerStationId: params.get('kitstation')! }
+          : {
+              batteryId: params.get('kitbattery') ?? '',
+              batteryCount: Number(params.get('kitbatterycount') ?? 1),
+              inverterId: params.get('kitinverter') ?? '',
+            }),
+      }
+    : undefined;
   return {
     path: path || '/',
     id: params.get('id'),
@@ -64,9 +79,11 @@ const parse = (hash: string) => {
     cookingMode: params.get('cocina') === 'flexible' ? 'flexible' as const : 'usual' as const,
     hogar: params.get('hogar'),
     nuevo: params.get('nuevo'),
+    exigir24: params.get('exigir24') === '1',
     tema: params.get('tema'),
     desde: params.get('desde'),
     paso: Number.isInteger(pasoRaw) && pasoRaw >= 1 ? pasoRaw : undefined,
+    customKit,
   };
 };
 
@@ -120,8 +137,8 @@ function headerTitle(path: string, analysis?: string | null): string {
     '/resultado': 'Resultado',
     '/oferta': 'Revisar una oferta',
     '/recomendar': 'Kits recomendados',
-    '/necesidades': '¿Qué necesitas?',
-    '/comprobar': 'Comprobar mi kit',
+    '/necesidades': 'Provincia',
+    '/comprobar': 'Resultado del kit',
     '/resultado-kit': 'Resultado del kit',
     '/catalogo': 'Mis equipos',
     '/equipos': 'Catálogo de equipos',
@@ -132,13 +149,29 @@ function headerTitle(path: string, analysis?: string | null): string {
 }
 
 /** La flecha vuelve al paso anterior del mismo recorrido, no al flujo legado. */
-function backTarget({ path, id, desde, kit, hogar, perfil, analisis }: ReturnType<typeof parse>): string {
+function backTarget({ path, id, desde, kit, hogar, analisis, nuevo, exigir24, customKit }: ReturnType<typeof parse>): string {
   if (path === '/resultado' && analisis) return `/resultado${id ? `?id=${id}` : ''}`;
   if (path === '/aprender') return safeReturnPath(desde) ?? '/';
   if (path === '/simulacion' && id) return `/resultado?id=${id}`;
-  if (path === '/resultado-kit') return id ? `/comprobar?id=${id}&desde=${encodeURIComponent(desde ?? '/necesidades')}` : '/necesidades';
+  if (path === '/resultado-kit' || path === '/comprobar') return safeReturnPath(desde) ?? (hogar ? `/recomendar?hogar=${hogar}` : '/necesidades');
   if (path === '/necesidades') return '/';
-  if (path === '/recomendar') return perfil ? '/necesidades' : hogar ? '/' : '/necesidades';
+  if (path === '/hogar' && nuevo === 'kit' && customKit) {
+    const params = new URLSearchParams({
+      kitcustom: '1',
+      kitpanel: customKit.panelId,
+      kitpanelcount: String(customKit.panelCount),
+    });
+    if (customKit.powerStationId) {
+      params.set('kitstation', customKit.powerStationId);
+    } else {
+      params.set('kitbattery', customKit.batteryId ?? '');
+      params.set('kitbatterycount', String(customKit.batteryCount ?? 1));
+      params.set('kitinverter', customKit.inverterId ?? '');
+    }
+    return `/equipos?${params.toString()}`;
+  }
+  if (path === '/hogar' && nuevo === 'kit') return '/necesidades';
+  if (path === '/recomendar') return (hogar ? `/hogar?id=${hogar}&nuevo=kit` : '/hogar?nuevo=kit') + (exigir24 ? '&exigir24=1' : '');
   if (path === '/comprobar') {
     if (desde) return safeReturnPath(desde) ?? '/necesidades';
     if (kit) return `/recomendar?kit=${kit}`;
@@ -152,7 +185,7 @@ function backTarget({ path, id, desde, kit, hogar, perfil, analisis }: ReturnTyp
 export default function App() {
   useEffect(prepareOfflineFlow, []);
   const { route, navigate } = useHashRoute();
-  const { state, persistenceError, patch } = useApp();
+  const { state, persistenceError, patch, setKitCheckResult } = useApp();
   const [theme, setTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
@@ -164,13 +197,26 @@ export default function App() {
   // El progreso acompaña solo las pantallas de configuración; Inicio y Resultados
   // conservan su propio diseño y navegación, sin duplicar indicadores.
   const flowRoutes: Record<string, number> = {
-    '/necesidades': 1, '/hogar': 1,
-    '/recomendar': 2, '/instalacion': 2,
-    '/comprobar': 3, '/simulacion': 3,
+    '/necesidades': 1,
+    '/recomendar': 3,
+    '/comprobar': 4,
+    '/resultado-kit': 4,
   };
-  const flowStep = flowRoutes[route.path];
+  const flowStep = route.path === '/hogar' && route.nuevo === 'kit' ? 2 : flowRoutes[route.path];
   const showWorkflowProgress = flowStep !== undefined;
-  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path);
+  const flowHouseholdId = route.hogar
+    ?? state.installations.find((item) => item.id === route.id)?.householdProfileId
+    ?? selection.household?.id;
+  const flowRequireBlackout = route.exigir24
+    || state.installations.find((item) => item.id === route.id)?.requireBlackout === true;
+  const equipmentStepTarget = (flowHouseholdId
+    ? `/hogar?id=${encodeURIComponent(flowHouseholdId)}&nuevo=kit`
+    : '/hogar?nuevo=kit') + (flowRequireBlackout ? '&exigir24=1' : '');
+  const recommendationStepTarget = (flowHouseholdId
+    ? `/recomendar?hogar=${encodeURIComponent(flowHouseholdId)}`
+    : '/recomendar') + (flowRequireBlackout ? '&exigir24=1' : '');
+  const isKitFlow = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit', '/resultado'].includes(route.path)
+    || (route.path === '/hogar' && route.nuevo === 'kit');
   const secondaryLinks = [
     { label: 'Revisar una oferta', desc: 'Comprueba un kit que ya estás valorando', icon: 'shield' as IconName, to: '/oferta' },
     { label: 'Mis equipos', desc: 'Equipos guardados y fichas manuales', icon: 'layers' as IconName, to: '/catalogo' },
@@ -219,7 +265,7 @@ export default function App() {
               className={`topbar__brand ${isHome ? 'is-visible-mobile' : 'is-desktop-only'}`}
               onClick={() => navigate('/')}
             >
-              <span className="topbar__mark" aria-hidden="true"><Icon name="sun" size={19} /></span>
+              <span className="topbar__mark" aria-hidden="true"><img src="/app/icons/fotovolt-cuba-logo.svg" alt="" width="38" height="38" /></span>
               <span className="topbar__name">
                 <strong>Fotovolt Cuba</strong>
                 <small>Simulador fotovoltaico</small>
@@ -265,15 +311,20 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn--primary topbar__cta"
-                onClick={() => navigate(!state.province
-                  ? '/necesidades'
-                  : isHome && selection.installation?.recommendationTier
-                    ? `/comprobar?id=${selection.installation.id}`
-                    : isHome && selection.household
-                      ? `/recomendar?hogar=${selection.household.id}`
-                      : '/necesidades')}
+                onClick={() => {
+                  if (!state.province) {
+                    navigate('/necesidades');
+                  } else if (isHome && selection.installation) {
+                    setKitCheckResult(null);
+                    navigate(`/resultado-kit?id=${selection.installation.id}&desde=${encodeURIComponent('/recomendar?hogar=' + selection.installation.householdProfileId + (selection.installation.requireBlackout ? '&exigir24=1' : ''))}`);
+                  } else if (isHome && selection.household) {
+                    navigate(`/recomendar?hogar=${selection.household.id}`);
+                  } else {
+                    navigate('/hogar?nuevo=kit');
+                  }
+                }}
               >
-                {isHome ? (selection.installation?.recommendationTier ? 'Comprobar mi kit' : 'Encontrar mi kit') : 'Nuevo kit'}
+                {isHome ? (selection.installation ? 'Ver resultado del kit' : 'Encontrar mi kit') : 'Nuevo kit'}
               </button>
             )}
 
@@ -348,6 +399,10 @@ export default function App() {
               ))}
             </div>
             <HouseholdManager />
+            <div className="app-version" aria-label={`Versión ${__APP_VERSION__}`}>
+              <span>Fotovolt Cuba</span>
+              <strong>v{__APP_VERSION__}</strong>
+            </div>
           </div>
         </div>
       )}
@@ -360,8 +415,8 @@ export default function App() {
           </div>
           <div className="workflow-progress__track" aria-label="Etapas completadas">
             {([1, 2, 3, 4] as const).map((step) => {
-              const target = ['/necesidades', '/recomendar', '/comprobar', '/resultado-kit'][step - 1];
-              const labels = ['Necesidades', 'Kits', 'Comprobar', 'Resultado'];
+              const target = ['/necesidades', equipmentStepTarget, recommendationStepTarget, '/resultado-kit'][step - 1];
+              const labels = ['Provincia', 'Equipos', 'Kits', 'Resultado'];
               const canReturn = step < flowStep;
               return (
                 <button
@@ -379,9 +434,9 @@ export default function App() {
           <div className="workflow-progress__labels">
             {([
               { label: 'Inicio', target: '/' },
-              { label: 'Necesidades', target: '/necesidades', step: 1 },
-              { label: 'Kits', target: '/recomendar', step: 2 },
-              { label: 'Comprobar', target: '/comprobar', step: 3 },
+              { label: 'Provincia', target: '/necesidades', step: 1 },
+              { label: 'Equipos', target: equipmentStepTarget, step: 2 },
+              { label: 'Kits', target: recommendationStepTarget, step: 3 },
               { label: 'Resultado', target: '/resultado-kit', step: 4 },
             ] as Array<{ label: string; target: string; step?: number }>).map((item) => {
               const canReturn = item.step === undefined || item.step < flowStep;
@@ -414,18 +469,17 @@ export default function App() {
         {isHome && <Home navigate={navigate} />}
         {!isHome && (
           <ScreenBoundary key={route.path}>
-            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.perfil ?? ''}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} quickProfileId={route.perfil ?? undefined} />}
+            {route.path === '/hogar' && <HouseholdWizard key={`${route.id ?? 'nueva'}-${route.nuevo ?? ''}-${route.customKit ? 'personalizado' : 'normal'}`} navigate={navigate} householdId={route.id ?? undefined} initialStep={route.paso} recommendAfterAppliances={route.nuevo === 'kit'} initialRequireBlackout={route.exigir24} customKitSelection={route.customKit} />}
             {route.path === '/instalacion' && <SystemWizard key={`${route.id ?? 'nueva'}-${route.hogar ?? ''}`} navigate={navigate} installationId={route.id ?? undefined} initialHouseholdId={route.hogar ?? undefined} />}
             {route.path === '/simulacion' && <Simulation navigate={navigate} installationId={route.id ?? undefined} fixedScenarioId={route.scenario ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
             {route.path === '/resultado' && <Result key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} analysisSection={route.analisis === 'power' || route.analisis === 'battery' || route.analisis === 'loads' ? route.analisis : undefined} />}
-            {route.path === '/necesidades' && <NeedsWizard navigate={navigate} initialProfile={route.perfil ?? undefined} />}
-            {route.path === '/recomendar' && <Recommendations key={route.hogar ?? route.perfil ?? ''} navigate={navigate} householdId={route.hogar ?? undefined} quickProfileId={route.perfil ?? undefined} />}
-            {route.path === '/comprobar' && <KitCheck key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} returnPath={safeReturnPath(route.desde) ?? undefined} />}
-            {route.path === '/resultado-kit' && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
+            {route.path === '/necesidades' && <NeedsWizard navigate={navigate} />}
+            {route.path === '/recomendar' && <Recommendations key={`${route.hogar ?? 'actual'}-${route.exigir24}`} navigate={navigate} householdId={route.hogar ?? undefined} requireBlackout={route.exigir24} />}
+            {(route.path === '/comprobar' || route.path === '/resultado-kit') && <KitCheckResultScreen key={route.id ?? 'actual'} navigate={navigate} installationId={route.id ?? undefined} fromPath={safeReturnPath(route.desde) ?? '/necesidades'} />}
             {route.path === '/oferta' && <EquipmentBoundary><OfferCheck navigate={navigate} /></EquipmentBoundary>}
             {route.path === '/catalogo' && <Catalog />}
             {route.path === '/aprender' && <Learn navigate={navigate} topic={isLearnTopic(route.tema) ? route.tema : undefined} from={safeReturnPath(route.desde) ?? undefined} />}
-            {route.path === '/equipos' && <Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} />}
+            {route.path === '/equipos' && <EquipmentBoundary><Showcase navigate={navigate} itemId={route.id ?? undefined} kitId={route.kit ?? undefined} explain={route.vista === 'funciona'} initialCustomKit={route.customKit} /></EquipmentBoundary>}
             {route.path === '/contacto' && <Contact installationId={route.id ?? undefined} gridHours={route.gridHours} cookingMode={route.cookingMode} />}
           </ScreenBoundary>
         )}

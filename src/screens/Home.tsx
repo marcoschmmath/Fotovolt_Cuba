@@ -14,32 +14,32 @@ const HomeEnergy = lazy(() => import('./home/HomeEnergy'));
  * el diseño manual y la edición antigua ya no compiten como rutas principales.
  */
 export function Home({ navigate }: { navigate: (path: string) => void }) {
-  const { state, patch } = useApp();
+  const { state, patch, setKitCheckResult } = useApp();
   const households = state.households;
   const current = currentSelection(state);
   const home = current.household;
-  const selectedKit = current.installation?.recommendationTier
+  const selectedKit = current.installation && current.installation.panelCount > 0 && current.installation.batteryCount > 0
     ? current.installation
     : null;
 
+  const selectedKitReturnPath = selectedKit
+    ? `/recomendar?hogar=${selectedKit.householdProfileId}${selectedKit.requireBlackout ? '&exigir24=1' : ''}`
+    : '';
   const primaryPath = selectedKit
-    ? `/comprobar?id=${selectedKit.id}`
+    ? `/resultado-kit?id=${selectedKit.id}&desde=${encodeURIComponent(selectedKitReturnPath)}`
     : home
-      ? `/recomendar?hogar=${home.id}`
-      : '/necesidades';
+      ? `/hogar?id=${home.id}&nuevo=kit`
+      : state.province ? '/hogar?nuevo=kit' : '/necesidades';
   const primaryLabel = selectedKit
-    ? 'Comprobar mi kit'
+    ? 'Ver resultado del kit'
     : home
-      ? 'Ver kits para esta vivienda'
-      : 'Encontrar mi kit';
+      ? 'Revisar lo que quieres mantener encendido en esta casa'
+      : state.province ? 'Elegir qué mantener encendido' : 'Encontrar mi kit';
 
 
   return (
     <div className="stack home">
       <section className="home-simulator" aria-labelledby="home-title">
-        {import.meta.env.MODE !== 'android' && (
-          <img className="home-hero__image" src="/app/images/solar-home-hero.webp" alt="Casa equipada con paneles solares en el techo" />
-        )}
         <div className="home-hero">
           <span className="home-hero__badge">
             <Icon name="bolt" size={17} />
@@ -50,9 +50,9 @@ export function Home({ navigate }: { navigate: (path: string) => void }) {
               ? <>Encuentra el kit solar para <span className="home-hero__accent">{home.name}</span></>
               : <>Que los apagones no decidan por <span className="home-hero__accent">tu casa.</span></>}
           </h1>
-          <p>Elige qué mantener encendido y comprueba tu kit.</p>
+          <p>Elige qué mantener encendido y encuentra kits pensados para tu casa.</p>
           <div className="home-simulator__actions">
-            <button type="button" className="btn home-hero__cta" onClick={() => navigate(primaryPath)}>
+            <button type="button" className="btn home-hero__cta" onClick={() => { if (selectedKit) setKitCheckResult(null); navigate(primaryPath); }}>
               <Icon name="play" size={19} className="home-hero__play" />
               <span>{primaryLabel}</span>
               <Icon name="chevron" size={20} />

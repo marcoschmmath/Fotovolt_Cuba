@@ -4,12 +4,11 @@ import { KitPromo } from '../ui/KitPromo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { DEFAULT_PARAMS } from '../domain/core/defaults';
-import { APPLIANCE_TEMPLATES, templateToAppliance } from '../domain/catalog/appliances';
+import { createCustomKitInstallation, type CustomKitSelection } from '../domain/catalog/customKit';
+import { createEssentialHouseholdProfile } from '../domain/household/quickProfiles';
 import { householdEnergySummary } from '../domain/calculator/loads';
-import type { HouseholdProfile } from '../domain/household/types';
 import { hasCookingAppliances } from '../domain/catalog/appliances';
-import { DEFAULT_COOKING, defaultCookingActivities } from '../domain/household/types';
-import { createQuickHouseholdProfile, type QuickProfileId } from '../domain/household/quickProfiles';
+import type { HouseholdProfile } from '../domain/household/types';
 import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { uid } from '../domain/persistence/storage';
 import { formatHour } from '../ui/charts';
@@ -19,51 +18,37 @@ import { loadText } from '../ui/applianceText';
 import { learnPath, type LearnTopicId } from '../domain/learn/topics';
 import { StepAppliances } from './wizard/StepAppliances';
 import { StepHabits } from './wizard/StepHabits';
+import './recommendations/kits.css';
 
 const LABELS = ['Equipos', 'Costumbres', 'Revisar'];
-
-/** Carga doméstica habitual que se añade como estimación editable en hogares nuevos. */
-function defaultHouseholdAppliances(): HouseholdProfile['appliances'] {
-  const mobileCharging = APPLIANCE_TEMPLATES.find((item) => item.name === 'Carga de teléfonos móviles');
-  return mobileCharging ? [templateToAppliance(mobileCharging, uid('app'))] : [];
-}
 
 /** Workflow A — vivienda independiente de cualquier instalación fotovoltaica. */
 export function HouseholdWizard({
   navigate,
   householdId,
   initialStep,
-  quickProfileId,
+  recommendAfterAppliances = false,
+  initialRequireBlackout = false,
+  customKitSelection,
 }: {
   navigate: (path: string) => void;
   householdId?: string;
   initialStep?: number;
-  quickProfileId?: string;
+  recommendAfterAppliances?: boolean;
+  initialRequireBlackout?: boolean;
+  customKitSelection?: CustomKitSelection;
 }) {
-  const { state, patch } = useApp();
+  const { state, patch, setKitCheckResult, setCustomKitSelection } = useApp();
   // Se fija al entrar: el autoguardado crea el registro y no debe convertir
   // una casa nueva en «edición» a mitad del recorrido.
   const [existing] = useState(() => (householdId ? state.households.find((h) => h.id === householdId) ?? null : null));
-  const [quickProfile] = useState<QuickProfileId | null>(() =>
-    quickProfileId && ['essential', 'comfort', 'whole'].includes(quickProfileId)
-      ? quickProfileId as QuickProfileId
-      : null,
-  );
   const [draft, setDraft] = useState<HouseholdProfile>(
     () =>
-      existing ?? (quickProfile ? createQuickHouseholdProfile(quickProfile) : {
-        id: uid('hogar'),
-        name: 'Mi vivienda',
-        appliances: defaultHouseholdAppliances(),
-        cooking: { ...DEFAULT_COOKING },
-        activities: defaultCookingActivities(),
-        night: { essentialIds: [] },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      }),
+      existing ?? createEssentialHouseholdProfile(),
   );
   const [step, setStep] = useState(() => Math.min(Math.max(initialStep ?? 1, 1), LABELS.length));
   const [saved, setSaved] = useState('');
+  const [requireBlackout, setRequireBlackout] = useState(initialRequireBlackout);
   const params = useMemo(() => state.installations[0]?.params ?? { ...DEFAULT_PARAMS }, [state.installations]);
   const energy = useMemo(() => householdEnergySummary(draft, params), [draft, params]);
   const nightKwh = useMemo(() => nightEssentialKwh(draft, params), [draft, params]);
@@ -104,13 +89,26 @@ export function HouseholdWizard({
     window.scrollTo?.({ top: 0 });
   }
 
-  function finishQuickCustomization() {
-    if (!quickProfile) return;
+  function finishRecommendationSetup() {
     const record = persist(draft);
-    navigate(`/recomendar?hogar=${encodeURIComponent(record.id)}&perfil=${quickProfile}`);
+    if (customKitSelection) {
+      const system = createCustomKitInstallation(state, record.id, customKitSelection);
+      if (!system) {
+        setSaved('No pudimos preparar el kit con los modelos seleccionados. Vuelve al catálogo y revisa tu selección.');
+        return;
+      }
+      patch((current) => ({
+        installations: [...current.installations, system],
+        activeHouseholdId: record.id,
+        activeInstallationId: system.id,
+      }));
+      setKitCheckResult(null);
+      setCustomKitSelection(null);
+      navigate(`/resultado-kit?id=${encodeURIComponent(system.id)}&desde=${encodeURIComponent('/equipos')}`);
+      return;
+    }
+    navigate(`/recomendar?hogar=${encodeURIComponent(record.id)}${requireBlackout ? '&exigir24=1' : ''}`);
   }
-
-  const isQuickCustomization = !existing && quickProfile !== null;
 
   const hasSystem = state.installations.some((i) => i.householdProfileId === draft.id);
 
@@ -122,9 +120,10 @@ export function HouseholdWizard({
 
   return (
     <div className="stack wizard-page household-wizard">
-      <Stepper step={step} labels={LABELS} onStep={goTo} canGoTo={(target) => Boolean(existing) || target <= step} />
+      {!recommendAfterAppliances && <Stepper step={step} labels={LABELS} onStep={goTo} canGoTo={(target) => Boolean(existing) || target <= step} />}
 
       {step === 1 && (
+        <>
         <StepAppliances
           household={draft}
           appliances={draft.appliances}
@@ -148,10 +147,17 @@ export function HouseholdWizard({
             })
           }
           startOpen={!existing}
-          onNext={() => isQuickCustomization ? finishQuickCustomization() : goTo(2)}
-          nextLabel={isQuickCustomization ? 'Ver kits para estos equipos' : undefined}
+          onNext={() => recommendAfterAppliances ? finishRecommendationSetup() : goTo(2)}
+          nextLabel={recommendAfterAppliances ? (customKitSelection ? 'Comprobar mi kit' : 'Ver kits recomendados') : undefined}
           onLearn={learn}
+          beforeAction={recommendAfterAppliances && !customKitSelection ? (
+            <label className="rec-kit-blackout-option">
+              <input type="checkbox" checked={requireBlackout} onChange={(event) => setRequireBlackout(event.currentTarget.checked)} />
+              <span><strong>Que el kit aguante un apagón de 24 horas</strong><small>Esto puede reducir las opciones disponibles.</small></span>
+            </label>
+          ) : undefined}
         />
+        </>
       )}
 
       {step === 2 && (

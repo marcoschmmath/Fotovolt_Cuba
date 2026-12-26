@@ -5,7 +5,7 @@ import type { TechnicalVerificationStatus } from '../domain/calculator/inverter'
 export type VerdictTone = 'good' | 'warn' | 'bad';
 
 /** Resume los escenarios con red; las estimaciones habituales no son una advertencia. */
-export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerificationStatus): { tone: VerdictTone; title: string; text: string } {
+export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerificationStatus, requireBlackout = false): { tone: VerdictTone; title: string; text: string } {
   if (status === 'incompatible') {
     return { tone: 'bad', title: 'No lo instales así todavía', text: 'Hay una incompatibilidad eléctrica que corregir. La cobertura simulada no sustituye esta comprobación.' };
   }
@@ -27,6 +27,25 @@ export function systemVerdict(outcome: BehaviorOutcome, status: TechnicalVerific
   }
   if (!outcome.energySustainable) {
     return { tone: 'warn', title: 'La batería no se recupera', text: 'La demanda se cubre ese día, pero en algún escenario de retorno de red la batería termina por debajo de su carga inicial. No se puede dar por repetible ese día.' };
+  }
+  if (requireBlackout) {
+    const blackoutPassed = outcome.blackout.balanceValid &&
+      !hasUnservedEnergy(outcome.blackout.unservedKwh) &&
+      outcome.blackout.cookingMealsUnmet === 0;
+    if (!blackoutPassed) {
+      return {
+        tone: 'warn',
+        title: 'No supera la prueba de 24 horas sin red',
+        text: outcome.blackout.balanceValid
+          ? 'Durante la simulación de 24 horas sin conexión a la red quedaron equipos o actividades sin cubrir.'
+          : 'No se pudo validar el balance energético de la simulación de 24 horas sin red.',
+      };
+    }
+    return {
+      tone: 'good',
+      title: 'En la simulación, tu kit aguanta 24 horas seguidas de apagón',
+      text: 'La simulación mantuvo todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.',
+    };
   }
   return { tone: 'good', title: 'Cubre los escenarios ensayados con retorno de red', text: 'La demanda simulada se cubre y la batería recupera su carga inicial en los horarios evaluados.' };
 }

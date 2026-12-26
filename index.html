@@ -5,17 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f2f8ff" />
     <meta name="color-scheme" content="light" />
-    <meta name="description" content="Encuentra el sistema fotovoltaico adecuado para tu vivienda en Cuba. Calcula tus necesidades, compara paneles, baterías e inversores y comprueba un kit antes de comprar." />
+    <meta name="description" content="Elige tu provincia, selecciona los equipos de tu hogar y compara kits solares. Comprueba su compatibilidad y autonomía antes de comprar." />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://fotovolt-cuba.pages.dev/" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/icons/fotovolt-cuba-logo.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/icons/icon-48.png" />
     <link rel="preload" as="image" href="/images/solar-home-tropical.webp" fetchpriority="high" />
     <title>Fotovolt Cuba | Energía solar pensada para tu hogar</title>
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CU" />
     <meta property="og:site_name" content="Fotovolt Cuba" />
     <meta property="og:title" content="Que los apagones no apaguen tu vida | Fotovolt Cuba" />
-    <meta property="og:description" content="Calcula qué sistema solar necesita tu casa y comprueba si un kit es adecuado para tu consumo." />
+    <meta property="og:description" content="Selecciona los equipos de tu hogar, compara kits disponibles en tu provincia y comprueba una configuración antes de comprar." />
     <meta property="og:url" content="https://fotovolt-cuba.pages.dev/" />
     <meta property="og:image" content="https://fotovolt-cuba.pages.dev/images/solar-home-tropical.webp" />
     <meta property="og:image:width" content="800" />
@@ -51,13 +52,13 @@
     <header class="site-header">
       <div class="wrap header-inner">
         <a class="brand" href="/" aria-label="Fotovolt Cuba, inicio">
-          <span class="brand-mark" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg></span>
+          <span class="brand-mark" aria-hidden="true"><img src="/icons/fotovolt-cuba-logo.svg" alt="" width="40" height="40" /></span>
           <span>Fotovolt Cuba<small>Energía para tu hogar</small></span>
         </a>
         <nav class="main-nav" id="main-nav" aria-label="Navegación principal">
           <a href="#como-funciona">Cómo funciona</a>
           <a href="#componentes">El sistema solar</a>
-          <a href="#soluciones">Qué puedes comprobar</a>
+          <a href="#aprender">Aprender</a>
           <a href="#preguntas">Preguntas frecuentes</a>
           <a href="/app/#/contacto">Hablar con un instalador</a>
         </nav>
@@ -71,10 +72,10 @@
     <main id="contenido">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-grid">
-          <div class="hero-content">
+          <div class="hero-content" data-reveal="left">
             <span class="eyebrow">Energía solar pensada para Cuba</span>
             <h1 id="hero-title">Que los apagones no apaguen <em>tu vida.</em></h1>
-            <p class="hero-copy">Descubre qué sistema fotovoltaico necesita tu casa. Define lo que quieres mantener encendido, compara configuraciones y comprueba un kit antes de tomar una decisión.</p>
+            <p class="hero-copy">Elige tu provincia, marca los equipos que quieres mantener funcionando, compara kits y comprueba si una configuración se ajusta a tu casa.</p>
             <div class="hero-actions">
               <a class="button button-primary" href="/app/#/necesidades">Calcular mi sistema <span aria-hidden="true">→</span></a>
               <a class="button button-ghost" href="/app/#/oferta">Ya tengo una oferta <span aria-hidden="true">↗</span></a>
@@ -86,7 +87,7 @@
             </div>
             <p class="hero-note">Empieza con una estimación y ajusta los datos de tu vivienda cuando los conozcas. ¿Prefieres hablar primero? <a href="/app/#/contacto">Contacta con el instalador</a>.</p>
           </div>
-          <figure class="hero-media">
+          <figure class="hero-media" data-reveal="right">
             <img src="/images/solar-home-tropical.webp" alt="Casa tropical iluminada por el sol con paneles fotovoltaicos instalados en el tejado" width="800" height="533" fetchpriority="high" decoding="async" />
             <figcaption class="hero-media-badge"><span aria-hidden="true">☀</span> Energía solar para tu hogar</figcaption>
           </figure>
@@ -94,58 +95,69 @@
       </section>
 
       <section class="trust-strip" aria-label="Qué puedes hacer">
-        <div class="wrap trust-inner">
-          <div class="trust-item"><span class="trust-icon" aria-hidden="true">⌂</span><span>Parte de las necesidades de tu hogar</span></div>
-          <div class="trust-item"><span class="trust-icon" aria-hidden="true">◈</span><span>Compara configuraciones de equipos</span></div>
-          <div class="trust-item"><span class="trust-icon" aria-hidden="true">✓</span><span>Revisa la compatibilidad de un kit</span></div>
+        <div class="wrap trust-inner" data-reveal-stagger>
+          <div class="trust-item" data-reveal="up"><span class="trust-icon" aria-hidden="true">⌂</span><span>Parte de las necesidades de tu hogar</span></div>
+          <div class="trust-item" data-reveal="up"><span class="trust-icon" aria-hidden="true">◈</span><span>Compara configuraciones de equipos</span></div>
+          <div class="trust-item" data-reveal="up"><span class="trust-icon" aria-hidden="true">✓</span><span>Revisa la compatibilidad de un kit</span></div>
+        </div>
+      </section>
+
+      <section class="android-quick" aria-label="Aplicación para Android">
+        <div class="wrap android-quick__inner" data-reveal="up">
+          <span class="android-quick__icon" aria-hidden="true">↗</span>
+          <div class="android-quick__copy">
+            <strong>¿Prefieres llevar el simulador en tu teléfono?</strong>
+            <p>Conoce la versión para Android y sus funciones sin conexión.</p>
+          </div>
+          <a class="android-quick__link" href="#android">Ver la app para Android <span aria-hidden="true">↓</span></a>
         </div>
       </section>
 
       <section class="section" id="como-funciona">
         <div class="wrap">
-          <div class="section-head">
-            <div class="section-kicker">Un proceso más claro</div>
-            <h2>Antes de comprar, entiende qué necesita tu casa.</h2>
-            <p>No tienes que llegar con todos los datos técnicos. Empieza por tus necesidades y avanza paso a paso hacia una configuración que puedas revisar.</p>
+          <div class="section-head" data-reveal="up">
+            <div class="section-kicker">Así funciona el recorrido</div>
+            <h2>De tu casa a kits fotovoltaicos pensados para tus necesidades.</h2>
+            <p>Selecciona los equipos que quieres mantener encendidos, compara opciones calculadas para esa selección y consulta el resultado del kit que elijas.</p>
           </div>
-          <div class="steps">
-            <article class="step-card">
+          <div class="steps flow-steps" data-reveal-stagger>
+            <article class="step-card" data-reveal="up">
               <span class="step-number">01</span>
-              <h3>Define tus prioridades</h3>
-              <p>Indica qué equipos necesitas mantener funcionando: desde los esenciales hasta una parte mayor de la vivienda.</p>
+              <h3>Configura los equipos de tu casa</h3>
+              <p>Nevera, ventilador, bombillas LED, móviles y router aparecen marcados al empezar. Puedes añadir o quitar equipos y, si lo necesitas, exigir la prueba opcional de 24 horas continuas sin red.</p>
             </article>
-            <article class="step-card">
+            <article class="step-card" data-reveal="up">
               <span class="step-number">02</span>
-              <h3>Explora opciones de kits</h3>
-              <p>Consulta alternativas con paneles, baterías e inversores, y revisa cómo se ajustan a las necesidades declaradas.</p>
+              <h3>Revisa kits fotovoltaicos pensados en tus necesidades</h3>
+              <p>Explora configuraciones con paneles, baterías e inversores, estaciones de energía y paquetes comerciales comparados para los equipos que seleccionaste.</p>
             </article>
-            <article class="step-card">
+            <article class="step-card" data-reveal="up">
               <span class="step-number">03</span>
-              <h3>Comprueba antes de decidir</h3>
-              <p>Revisa una configuración concreta, identifica posibles incompatibilidades y comparte los datos con el instalador.</p>
+              <h3>Consulta el resultado de tu kit</h3>
+              <p>Al seleccionar una opción, la aplicación comprueba su compatibilidad y te muestra el resultado, con los datos principales y los siguientes pasos.</p>
             </article>
           </div>
+          <p class="section-footnote">La prueba de 24 horas sin red es opcional. Si la activas al configurar tu vivienda, se convierte en un requisito adicional para las recomendaciones.</p>
         </div>
       </section>
 
-
       <section class="section section-photo-showcase" id="componentes" aria-labelledby="componentes-title">
         <div class="wrap">
-          <div class="section-head">
+          <div class="section-head" data-reveal="up">
             <div class="section-kicker">Cada pieza tiene su función</div>
             <h2>Una buena instalación trabaja como un conjunto.</h2>
             <p>Generación, almacenamiento y montaje deben pensarse juntos. Estas son algunas de las piezas que conviene entender antes de elegir un sistema.</p>
           </div>
-          <div class="photo-grid">
-            <article class="photo-card">
+          <div class="photo-grid" data-reveal-stagger>
+            <article class="photo-card" data-reveal="up">
               <div class="photo-frame"><img src="https://images.unsplash.com/photo-1658298775754-5839ffd434cc?auto=format&fit=crop&w=1200&q=85" alt="Paneles fotovoltaicos alineados sobre una cubierta bajo el cielo" loading="lazy" decoding="async" width="1200" height="800" /></div>
               <div class="photo-copy"><span>01 · GENERACIÓN</span><h3>Paneles solares</h3><p>Captan la energía del sol y determinan, junto con su orientación y las condiciones del sitio, cuánto puede producir el sistema.</p><small>Imagen ilustrativa · Unsplash</small></div>
             </article>
-            <article class="photo-card">
+            <article class="photo-card" data-reveal="up">
               <div class="photo-frame"><img src="https://images.unsplash.com/photo-1780445392417-68b9dccc45f2?auto=format&fit=crop&w=1200&q=85" alt="Batería doméstica y equipo de almacenamiento de energía solar montados en una pared" loading="lazy" decoding="async" width="1200" height="800" /></div>
               <div class="photo-copy"><span>02 · RESPALDO Y CONVERSIÓN</span><h3>Batería e inversor</h3><p>La batería almacena energía para usarla más tarde; el inversor convierte la corriente continua en alterna y gestiona su suministro a los equipos de la vivienda.</p><small>Imagen ilustrativa · Unsplash</small></div>
             </article>
-            <article class="photo-card">
+            <article class="photo-card" data-reveal="up">
               <div class="photo-frame"><img src="https://images.unsplash.com/photo-1624397640148-949b1732bb0a?auto=format&fit=crop&w=1200&q=85" alt="Técnico instalando paneles solares en una cubierta bajo un cielo despejado" loading="lazy" decoding="async" width="1200" height="800" /></div>
               <div class="photo-copy"><span>03 · INSTALACIÓN</span><h3>Montaje profesional</h3><p>Una instalación segura requiere revisar estructura, protecciones, cableado y compatibilidad de todos los componentes.</p><small>Imagen ilustrativa · Unsplash</small></div>
             </article>
@@ -155,37 +167,24 @@
 
       <section class="section section-soft" id="soluciones">
         <div class="wrap split">
-          <div class="split-copy">
-            <div class="section-kicker">No todos los hogares son iguales</div>
-            <h2>Tu sistema debe responder a tu forma de vivir.</h2>
-            <p>Una nevera y algunas luces no plantean las mismas necesidades que una vivienda que también quiere usar aire acondicionado, bomba de agua o equipos de cocina.</p>
+          <div class="split-copy" data-reveal="left">
+            <div class="section-kicker">Una selección que sí representa tu casa</div>
+            <h2>El kit se calcula con los equipos que tú eliges.</h2>
+            <p>Una vivienda que solo respalda su nevera tiene necesidades distintas a otra que también incluye aire acondicionado, bomba de agua o cocina eléctrica. La aplicación utiliza directamente la selección de equipos de tu casa.</p>
             <ul class="feature-list">
-              <li><span class="feature-mark">✓</span><span><b>Empieza por lo importante</b>Selecciona un nivel de cobertura como punto de partida, sin perder la posibilidad de personalizar tus equipos.</span></li>
-              <li><span class="feature-mark">✓</span><span><b>Ten en cuenta el conjunto</b>La batería, el inversor y los paneles cumplen funciones distintas y deben evaluarse en conjunto.</span></li>
-              <li><span class="feature-mark">✓</span><span><b>Revisa los datos reales</b>Las estimaciones iniciales orientan; las fichas y consumos confirmados permiten una comprobación más fiable.</span></li>
+              <li><span class="feature-mark">✓</span><span><b>Empieza con una base editable</b>Nevera, ventilador, bombillas LED, móviles y router aparecen seleccionados; puedes modificarlos libremente.</span></li>
+              <li><span class="feature-mark">✓</span><span><b>Compara el sistema completo</b>Paneles, batería e inversor se evalúan en conjunto, junto con las necesidades y los horarios de uso que declares.</span></li>
+              <li><span class="feature-mark">✓</span><span><b>Ten en cuenta dónde comprarás</b>La provincia seleccionada determina qué ofertas comerciales entran en la comparación.</span></li>
             </ul>
             <a class="button button-primary" style="background:#2456ce;color:#fff" href="/app/#/necesidades">Empezar mi cálculo <span aria-hidden="true">→</span></a>
           </div>
         </div>
       </section>
 
-      <section class="section">
-        <div class="wrap">
-          <div class="section-head">
-            <div class="section-kicker">Empieza por tu nivel de consumo</div>
-            <h2>Desde lo esencial hasta una mayor cobertura.</h2>
-            <p>Elige un perfil inicial que se acerque a tu objetivo. Después podrás revisar y editar los equipos de tu vivienda.</p>
-          </div>
-          <div class="levels">
-            <article class="level-card"><span class="level-tag">Nivel 01</span><h3>Lo esencial</h3><p>Prioriza nevera, ventiladores, iluminación, teléfonos y conexión a internet.</p></article>
-            <article class="level-card"><span class="level-tag">Nivel 02</span><h3>Más comodidad</h3><p>Añade equipos de uso habitual como televisión, ordenador y cocina eléctrica según tus necesidades.</p></article>
-            <article class="level-card"><span class="level-tag">Nivel 03 · Máxima cobertura</span><h3>Más de 24 horas de respaldo y casi toda la casa encendida</h3><p>Una solución de alta capacidad para mantener en marcha gran parte de la vivienda, incluidos climatización, bomba de agua, lavadora y otros equipos, dimensionada según tu consumo.</p></article>
-          </div>
-        </div>
-      </section>
+
 
       <section class="offer-band">
-        <div class="wrap offer-inner">
+        <div class="wrap offer-inner" data-reveal="up">
           <div>
             <span class="eyebrow">¿Ya estás valorando un kit?</span>
             <h2>No compres a ciegas.</h2>
@@ -198,7 +197,7 @@
       <section class="section android-download" id="android" aria-labelledby="android-download-title">
         <div class="wrap">
           <div class="android-download-card">
-            <div class="android-download-copy">
+            <div class="android-download-copy" data-reveal="left">
               <div class="section-kicker">Fotovolt Cuba para Android</div>
               <h2 id="android-download-title">Accede a tu simulador incluso cuando no tengas Internet.</h2>
               <p>Instala la aplicación en tu teléfono y lleva contigo las herramientas de Fotovolt Cuba. Una vez instalada, podrás consultar el catálogo, configurar viviendas y ejecutar simulaciones sin depender de una conexión.</p>
@@ -215,7 +214,7 @@
                 <small>La descarga directa quedará activa cuando publiquemos la primera versión firmada.</small>
               </div>
             </div>
-            <div class="android-download-art" aria-hidden="true">
+            <div class="android-download-art" data-reveal="right" aria-hidden="true">
               <div class="android-phone">
                 <div class="android-phone-camera"></div>
                 <div class="android-phone-screen">
@@ -229,28 +228,68 @@
               <span class="android-offline-chip">● Disponible sin conexión</span>
             </div>
           </div>
-          <p class="android-download-note">Necesitarás Internet para descargar o actualizar la APK, abrir enlaces externos, utilizar WhatsApp y compartir simulaciones mediante enlaces temporales. El catálogo y los cálculos del simulador funcionan localmente.</p>
+          <p class="android-download-note" data-reveal="up">Necesitarás Internet para descargar o actualizar la APK, abrir enlaces externos, utilizar WhatsApp y compartir simulaciones mediante enlaces temporales. El catálogo y los cálculos del simulador funcionan localmente.</p>
+        </div>
+      </section>
+
+      <section class="section section-soft" id="aprender" aria-labelledby="aprender-title">
+        <div class="wrap">
+          <div class="section-head" data-reveal="up">
+            <div class="section-kicker">Aprende energía solar</div>
+            <h2 id="aprender-title">Entiende lo que estás eligiendo.</h2>
+            <p>La aplicación incluye una sección para aprender con explicaciones sencillas, ejemplos y herramientas interactivas. Puedes consultarla antes de configurar tu casa o mientras revisas un kit.</p>
+          </div>
+          <div class="steps learn-topics" data-reveal-stagger>
+            <article class="step-card" data-reveal="up">
+              <span class="step-number">01</span>
+              <h3>Lee el consumo de tus equipos</h3>
+              <p>Aprende a interpretar las etiquetas y a convertir kWh por año, mes o día.</p>
+              <a class="learn-topic-cta" href="/app/#/aprender?tema=etiquetas">Aprender sobre consumo <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="step-card" data-reveal="up">
+              <span class="step-number">02</span>
+              <h3>Entiende la electricidad</h3>
+              <p>Distingue potencia, energía, voltaje y corriente con ejemplos cotidianos.</p>
+              <a class="learn-topic-cta" href="/app/#/aprender?tema=basico">Aprender conceptos básicos <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="step-card" data-reveal="up">
+              <span class="step-number">03</span>
+              <h3>Conoce tu kit solar</h3>
+              <p>Descubre cómo trabajan juntos los paneles, la batería y el inversor.</p>
+              <a class="learn-topic-cta" href="/app/#/aprender?tema=sistema">Conocer los componentes <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="step-card" data-reveal="up">
+              <span class="step-number">04</span>
+              <h3>Comprende la autonomía</h3>
+              <p>Explora qué afecta a la duración de una batería, los picos de arranque y el uso de la nevera.</p>
+              <a class="learn-topic-cta" href="/app/#/aprender?tema=uso">Aprender sobre autonomía <span aria-hidden="true">→</span></a>
+            </article>
+          </div>
+          <div class="learn-section-action" data-reveal="up">
+            <a class="button button-primary" href="/app/#/aprender">Explorar toda la sección Aprender <span aria-hidden="true">→</span></a>
+          </div>
         </div>
       </section>
 
       <section class="section" id="preguntas">
         <div class="wrap">
-          <div class="section-head">
+          <div class="section-head" data-reveal="up">
             <div class="section-kicker">Resolvemos tus dudas</div>
             <h2>Preguntas frecuentes</h2>
             <p>Lo que conviene saber antes de empezar a dimensionar una instalación.</p>
           </div>
-          <div class="faq-grid">
-            <details><summary>¿Puedo usar el simulador sin Internet?</summary><p>Sí. En la aplicación Android instalada podrás consultar el catálogo incluido, crear y editar viviendas, probar configuraciones y ejecutar simulaciones sin conexión. WhatsApp, enlaces externos y el envío de simulaciones sí requieren Internet.</p></details>
-            <details><summary>¿Necesito conocer el consumo exacto de mi vivienda?</summary><p>No para empezar. Puedes utilizar un perfil orientativo y editar después los equipos que conoces. Cuanto más precisos sean los datos, más útil será la comprobación.</p></details>
-            <details><summary>¿Puedo revisar un kit que ya me ofrecieron?</summary><p>Sí. Entra en «Ya tengo una oferta» para introducir los componentes de una configuración que estás valorando y comprobarla con tus necesidades.</p></details>
-            <details><summary>¿El resultado garantiza que mi instalación funcionará en cualquier situación?</summary><p>No. La simulación es una herramienta de orientación y comprobación basada en los datos introducidos. Antes de comprar o instalar, hay que confirmar las fichas técnicas, las condiciones reales del sitio y el diseño eléctrico con un profesional.</p></details>
-            <details><summary>¿Puedo cambiar los equipos después de obtener una recomendación?</summary><p>Sí. Puedes revisar los equipos de la vivienda y volver a comprobar una configuración con las cargas que hayas seleccionado.</p></details>
+          <div class="faq-grid" data-reveal-stagger>
+            <details data-reveal="up"><summary>¿Puedo usar el simulador sin Internet?</summary><p>Sí. En la aplicación Android instalada podrás consultar el catálogo incluido, crear y editar viviendas, probar configuraciones y ejecutar simulaciones sin conexión. WhatsApp, enlaces externos y el envío de simulaciones sí requieren Internet.</p></details>
+            <details data-reveal="up"><summary>¿Cómo se define el consumo de mi vivienda?</summary><p>Seleccionas los equipos concretos que quieres mantener funcionando y el cálculo utiliza esa misma selección. Para empezar aparecen marcados nevera, ventilador, bombillas LED, móviles y router, pero puedes añadir o quitar cualquier equipo.</p></details>
+            <details data-reveal="up"><summary>¿Qué significa exigir 24 horas sin red?</summary><p>Es una condición opcional que puedes activar al configurar tu vivienda. Cuando está activa, las recomendaciones deben superar una simulación continua de 24 horas sin conexión a la red.</p></details>
+            <details data-reveal="up"><summary>¿Puedo revisar un kit que ya me ofrecieron?</summary><p>Sí. Entra en «Ya tengo una oferta» para introducir los componentes de una configuración que estás valorando y comprobarla con tus necesidades.</p></details>
+            <details data-reveal="up"><summary>¿El resultado garantiza que mi instalación funcionará en cualquier situación?</summary><p>No. La simulación es una herramienta de orientación y comprobación basada en los datos introducidos. Antes de comprar o instalar, hay que confirmar las fichas técnicas, las condiciones reales del sitio y el diseño eléctrico con un profesional.</p></details>
+            <details data-reveal="up"><summary>¿Puedo cambiar los equipos que seleccioné?</summary><p>Sí. Vuelve a la selección de tu vivienda, añade o quita equipos y genera de nuevo las recomendaciones. Los kits se calculan para la selección actual.</p></details>
           </div>
         </div>
       </section>
 
-      <section class="final-cta">
+      <section class="final-cta" data-reveal="up">
         <div class="wrap">
           <div class="section-kicker">Tu próxima decisión, con más claridad</div>
           <h2>Empieza por tu casa. Nosotros te ayudamos a ordenar las opciones.</h2>
@@ -262,17 +301,17 @@
 
     <footer>
       <div class="wrap">
-        <div class="footer-main">
+        <div class="footer-main" data-reveal="up">
           <div class="footer-brand">
-            <a class="brand" href="/" aria-label="Fotovolt Cuba, inicio"><span class="brand-mark" aria-hidden="true">☼</span><span>Fotovolt Cuba<small>Energía para tu hogar</small></span></a>
+            <a class="brand" href="/" aria-label="Fotovolt Cuba, inicio"><span class="brand-mark" aria-hidden="true"><img src="/icons/fotovolt-cuba-logo.svg" alt="" width="40" height="40" /></span><span>Fotovolt Cuba<small>Energía para tu hogar</small></span></a>
             <p>Una forma más clara de explorar sistemas fotovoltaicos para viviendas en Cuba. Compara, revisa y pregunta antes de decidir.</p>
           </div>
           <div class="footer-links">
-            <div><strong>Explora</strong><a href="/app/#/necesidades">Calcular mi sistema</a><a href="/app/#/oferta">Comprobar una oferta</a><a href="/app/#/equipos">Catálogo de equipos</a></div>
+            <div><strong>Explora</strong><a href="/app/#/necesidades">Calcular mi sistema</a><a href="/app/#/oferta">Comprobar una oferta</a><a href="/app/#/equipos">Catálogo de equipos</a><a href="/app/#/aprender">Aprender energía solar</a></div>
             <div><strong>Contacto</strong><a href="/app/#/contacto">Hablar con el instalador</a><a href="#android">Aplicación para Android</a><a href="#preguntas">Preguntas frecuentes</a></div>
           </div>
         </div>
-        <div class="footer-bottom"><span>© <span id="year">2026</span> Fotovolt Cuba. Todos los derechos reservados.</span><span>La información de la simulación no sustituye una evaluación técnica in situ.</span></div>
+        <div class="footer-bottom" data-reveal="up"><span>© <span id="year">2026</span> Fotovolt Cuba. Todos los derechos reservados.</span><span>La información de la simulación no sustituye una evaluación técnica in situ.</span></div>
       </div>
     </footer>
     <script>
@@ -290,6 +329,62 @@
       }));
       const year = document.getElementById('year');
       if (year) year.textContent = String(new Date().getFullYear());
+    </script>
+
+    <script>
+      // Motion is progressive: if the browser cannot observe scroll or the
+      // visitor requests reduced motion, the landing remains fully visible.
+      (function () {
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduceMotion || !('IntersectionObserver' in window)) return;
+
+        const revealNodes = Array.from(document.querySelectorAll('[data-reveal]'));
+        if (!revealNodes.length) return;
+
+        document.querySelectorAll('[data-reveal-stagger]').forEach((group) => {
+          Array.from(group.children).forEach((child, index) => {
+            if (child.matches('[data-reveal]')) {
+              child.style.setProperty('--reveal-index', String(index));
+            }
+          });
+        });
+
+        document.documentElement.classList.add('motion-enabled');
+        const observer = new IntersectionObserver((entries, currentObserver) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-visible');
+            currentObserver.unobserve(entry.target);
+          });
+        }, {
+          rootMargin: '0px 0px -8% 0px',
+          threshold: 0.12,
+        });
+        revealNodes.forEach((node) => observer.observe(node));
+
+        // A restrained parallax on the existing hero photograph adds depth
+        // while scrolling. It is disabled for touch pointers and small screens.
+        const hero = document.querySelector('.hero');
+        const heroImage = document.querySelector('.hero-media img');
+        if (!hero || !heroImage || !window.matchMedia('(pointer: fine)').matches) return;
+
+        let frame = 0;
+        const updateHeroParallax = () => {
+          if (frame) return;
+          frame = window.requestAnimationFrame(() => {
+            const rect = hero.getBoundingClientRect();
+            const progress = Math.min(1, Math.max(0,
+              (window.innerHeight - rect.top) / (window.innerHeight + rect.height)
+            ));
+            const offset = (progress - 0.5) * -16;
+            heroImage.style.setProperty('--hero-parallax', offset.toFixed(1) + 'px');
+            frame = 0;
+          });
+        };
+        window.addEventListener('scroll', updateHeroParallax, { passive: true });
+        window.addEventListener('resize', updateHeroParallax, { passive: true });
+        updateHeroParallax();
+      })();
     </script>
   </body>
 </html>

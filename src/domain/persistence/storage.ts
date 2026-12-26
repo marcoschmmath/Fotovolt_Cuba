@@ -204,7 +204,12 @@ function sanitizeInverter(value: unknown): InverterSpec {
     maxChargeA: Math.max(0, numIn(s.maxChargeA, d.maxChargeA, 0, 500)),
     maxDischargeA: Math.max(0, numIn(s.maxDischargeA, d.maxDischargeA, 0, 500)),
     mppt: mppt.length ? mppt : d.mppt.map((m) => ({ ...m })),
-    acVoltages: acVoltages.length ? acVoltages : [...d.acVoltages],
+    // Un array vacío explícito significa "salida AC desconocida"; sólo usamos
+    // el valor por defecto si el dato no existía en el registro guardado.
+    acVoltages: Array.isArray(s.acVoltages) ? acVoltages : [...d.acVoltages],
+    ...(typeof s.acOutputDescription === 'string'
+      ? { acOutputDescription: limitName(s.acOutputDescription) }
+      : {}),
   };
 }
 
@@ -246,7 +251,7 @@ function sanitizePowerStation(value: unknown): PowerStationSpec | null {
     !inverter.mppt.every((mppt) => isRecord(mppt) &&
       positiveFields(mppt, ['maxVoltageV', 'minVoltageV', 'maxCurrentA', 'maxPowerW']) &&
       (mppt.maxVoltageV as number) > (mppt.minVoltageV as number)) ||
-    !Array.isArray(inverter.acVoltages) || inverter.acVoltages.length === 0 ||
+    !Array.isArray(inverter.acVoltages) ||
     !inverter.acVoltages.every((voltage) => voltage === 110 || voltage === 220)
   ) return null;
 
@@ -260,6 +265,7 @@ function sanitizePowerStation(value: unknown): PowerStationSpec | null {
     battery: cleanBattery,
     inverter: cleanInverter,
     ...(typeof station.sourceUrl === 'string' ? { sourceUrl: station.sourceUrl } : {}),
+    ...(typeof station.acOutputDescription === 'string' ? { acOutputDescription: limitName(station.acOutputDescription) } : {}),
     isReference: station.id.startsWith('ref-'),
     isDemo: station.isDemo === true,
     provisionalSpecs: station.provisionalSpecs === true,

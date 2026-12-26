@@ -1,6 +1,6 @@
 # Provincias y ofertas del catálogo
 
-La provincia es una preferencia global de compra, independiente de las viviendas y de los niveles de consumo. Se guarda en el estado de la aplicación (`state.province`) y se puede cambiar desde el menú secundario o el flujo de necesidades. El recomendador no se ejecuta hasta que se ha seleccionado una provincia.
+La provincia es una preferencia global de compra, independiente de las viviendas y de los equipos seleccionados. Se guarda en el estado de la aplicación (`state.province`) y se puede cambiar desde el menú secundario o el flujo de necesidades. El recomendador no se ejecuta hasta que se ha seleccionado una provincia.
 
 ## Ficha técnica y oferta comercial
 

@@ -1,12 +1,46 @@
 import type { AppState } from '../persistence/storage';
+import type { BatterySpec, InverterSpec, PanelSpec, PowerStationSpec } from '../core/types';
 import { VERIFIED_BATTERIES, VERIFIED_INVERTERS, VERIFIED_PANELS } from './verifiedEquipment';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from './demoEquipment';
 import { POWER_STATIONS } from './powerStations';
+import { EXTRA_EQUIPMENT, type ShowcaseKind } from './showcase';
+
+// Los modelos provisionales del escaparate también deben participar en las
+// pruebas técnicas. Se conservan sus valores provisionales y se marcan DEMO:
+// el recomendador puede simularlos, pero nunca tratarlos como fichas verificadas.
+function provisionalEquipment<T>(kind: ShowcaseKind): T[] {
+  return EXTRA_EQUIPMENT
+    .filter((item) => item.kind === kind)
+    .map((item) => {
+      const { kind: _kind, ...spec } = item;
+      void _kind;
+      if (kind !== 'inverter') return { ...spec, isDemo: true };
+
+      // La ficha descriptiva puede indicar 110 V o split-phase 120/240 V,
+      // aunque el escaparate no siempre tenga un array normalizado.
+      const description = 'acOutputDescription' in item ? item.acOutputDescription ?? '' : '';
+      const normalized = description.toLowerCase();
+      const acVoltages = Array.isArray((spec as { acVoltages?: unknown }).acVoltages)
+        ? (spec as { acVoltages: Array<110 | 220> }).acVoltages
+        : /trif[aá]sica/.test(normalized)
+          ? []
+          : [
+              ...(normalized.includes('110') || normalized.includes('120') ? [110 as const] : []),
+              ...(normalized.includes('220') || normalized.includes('230') || normalized.includes('240') ? [220 as const] : []),
+            ];
+      return { ...spec, acVoltages, acOutputDescription: description, isDemo: true };
+    }) as unknown as T[];
+}
+
+const PROVISIONAL_PANELS = provisionalEquipment<PanelSpec>('panel');
+const PROVISIONAL_BATTERIES = provisionalEquipment<BatterySpec>('battery');
+const PROVISIONAL_INVERTERS = provisionalEquipment<InverterSpec>('inverter');
+const PROVISIONAL_POWER_STATIONS = provisionalEquipment<PowerStationSpec>('powerStation');
 
 /**
- * Prepara el catálogo local con fichas verificadas y equipos sintéticos de
- * demostración. Los sintéticos se marcan isDemo para que nunca se confundan
- * con inventario real y se puedan retirar antes del lanzamiento comercial.
+ * Prepara el catálogo técnico con fichas verificadas, equipos DEMO y modelos
+ * provisionales del escaparate. Estos últimos se marcan isDemo para que puedan
+ * probar el recomendador sin confundirse con fichas verificadas.
  */
 export function withCatalogEquipment(state: AppState): AppState {
   function merge<T extends { id: string; isDemo?: boolean; note?: string }>(stored: T[], defaults: readonly T[], copy: (item: T) => T): T[] {
@@ -60,12 +94,12 @@ export function withCatalogEquipment(state: AppState): AppState {
   }
   return {
     ...state,
-    panels: merge(state.panels, [...VERIFIED_PANELS, ...DEMO_PANELS], (panel) => ({ ...panel })),
-    batteries: merge(state.batteries, [...VERIFIED_BATTERIES, ...DEMO_BATTERIES], (battery) => ({ ...battery })),
-    inverters: merge(state.inverters, [...VERIFIED_INVERTERS, ...DEMO_INVERTERS], (inverter) => ({
+    panels: merge(state.panels, [...VERIFIED_PANELS, ...DEMO_PANELS, ...PROVISIONAL_PANELS], (panel) => ({ ...panel })),
+    batteries: merge(state.batteries, [...VERIFIED_BATTERIES, ...DEMO_BATTERIES, ...PROVISIONAL_BATTERIES], (battery) => ({ ...battery })),
+    inverters: merge(state.inverters, [...VERIFIED_INVERTERS, ...DEMO_INVERTERS, ...PROVISIONAL_INVERTERS], (inverter) => ({
       ...inverter, mppt: inverter.mppt.map((mppt) => ({ ...mppt })),
     })),
-    powerStations: merge(state.powerStations, POWER_STATIONS, (station) => ({
+    powerStations: merge(state.powerStations, [...POWER_STATIONS, ...PROVISIONAL_POWER_STATIONS], (station) => ({
       ...station,
       battery: { ...station.battery },
       inverter: { ...station.inverter, mppt: station.inverter.mppt.map((mppt) => ({ ...mppt })) },

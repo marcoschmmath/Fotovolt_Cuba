@@ -2,29 +2,33 @@
 
 > Documento funcional de referencia. Distingue las reglas confirmadas del comportamiento técnico actual y de los puntos que requieren una decisión explícita. No sustituye las fichas de fabricante ni la validación eléctrica de una instalación.
 
-## 1. Niveles de cobertura
+## 1. Selección única de equipos
 
-Los niveles indican **qué cargas se pretende mantener**, no una potencia mínima de inversor ni una autonomía implícita.
+El recomendador calcula cada kit para **todos los equipos y actividades que la persona dejó seleccionados en la vivienda**. No recorta cargas ni comidas según prioridades internas, una etiqueta o un perfil previo. Añadir o quitar un equipo en la vivienda cambia la demanda que recibe el motor.
 
-| ID interno | Etiqueta de cobertura | Conjunto de cargas |
-| --- | --- | --- |
-| `essential` | Lo imprescindible / Lo esencial en el perfil rápido | Equipos críticos y los marcados como esenciales por la noche. Las comidas siguen siendo obligatorias si no hay combustible alternativo o la familia eligió no sustituir nunca la cocina eléctrica; si sí existe esa alternativa, el nivel puede conservar sólo las actividades de comida marcadas como esenciales. |
-| `normal` | Rutina diaria / Más comodidad en el perfil rápido | Equipos críticos e importantes; excluye sólo los equipos discrecionales. Mantiene las actividades de cocina del hogar. |
-| `blackout` | 24 horas sin red | Todos los equipos y comidas seleccionados, más la condición adicional de una simulación continua de 24 h sin red. |
+Una vivienda nueva se crea mediante `createEssentialHouseholdProfile()` en `src/domain/household/quickProfiles.ts`. La selección inicial contiene:
 
-La implementación de la selección de cargas está en `src/domain/household/tiers.ts`, mediante `householdForTier()`. Los perfiles rápidos se convierten a estos IDs en `src/screens/Recommendations.tsx`; las etiquetas pueden ser distintas sin cambiar el contrato interno.
+- Nevera
+- Ventilador
+- Bombillas LED
+- Carga de teléfonos móviles
+- Router
 
-Cada nivel se calcula de forma independiente. No se fuerza un aumento porcentual de batería, inversor o paneles entre niveles. Un mismo kit puede satisfacer más de un nivel y la interfaz agrupa resultados idénticos; la cobertura se demuestra con las cargas y simulaciones correspondientes, no mediante escalones artificiales de potencia.
+Los cinco aparecen marcados y la persona puede editar la lista completa antes de abrir las recomendaciones. Las cargas y actividades de cocina que permanezcan seleccionadas se conservan sin transformar.
 
-## 2. Autonomía de 24 horas y escenarios de red
+El campo histórico `recommendationTier` puede seguir presente en instalaciones guardadas para compatibilidad con versiones anteriores, pero no determina qué equipos se simulan ni cómo se dimensiona un kit. `householdForTier()` es actualmente un adaptador de compatibilidad que devuelve la vivienda sin filtrar cargas. La interfaz nueva solicita una sola búsqueda con la selección real.
 
-La autonomía sin red es una condición obligatoria del nivel `blackout`, cuyo nombre visible es «24 horas sin red»:
+## 2. Escenarios de red y prueba opcional de 24 horas
 
-- Los niveles `essential` y `normal` se validan frente a los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio.
-- El nivel `blackout` incluye todos los equipos y comidas seleccionados y, además, exige superar una simulación continua de 24 h sin conexión a la red.
-- La regla se deriva del identificador interno del nivel: una bandera `requireBlackout: false` no puede desactivarla.
-- La misma condición se aplica en la búsqueda principal, las alternativas, la instalación guardada y la comprobación de instalaciones antiguas.
-- Se mantiene el ID interno `blackout` y el perfil rápido histórico `whole` para no romper enlaces ni instalaciones existentes.
+Todos los kits recomendados deben superar los 24 escenarios horarios de retorno de red. Cada escenario representa una ventana diaria de red de 3 horas, desplazada a cada hora de inicio; cada uno debe cubrir la demanda y comidas y recuperar el SOC inicial al retornar la red.
+
+La recomendación estándar comprueba todos los horarios de retorno de la red. La prueba continua de 24 horas sin red es adicional y opcional:
+
+- La persona puede activarla antes de buscar recomendaciones, junto con la selección de equipos de su vivienda.
+- Si está activa, el motor añade una simulación continua de 24 horas sin conexión a la red y sólo conserva kits que cubren todos los equipos y actividades seleccionados.
+- Si está desactivada, esa condición no se exige ni se presenta una certificación independiente de autonomía.
+- La prueba de 24 horas no constituye una garantía de autonomía real frente a consumos, radiación, temperatura o condiciones distintas a las modeladas.
+
 
 ## 3. Filtro rápido de capacidad de batería
 
@@ -32,7 +36,7 @@ El filtro previo a la simulación debe ser barato y conservador. Su objetivo es 
 
 Para un modelo de batería y un inversor dados:
 
-- `E_n`: energía AC consumida durante la noche por el perfil del nivel.
+- `E_n`: energía AC consumida durante la noche por todos los equipos seleccionados.
 - `C_b`: capacidad nominal de una batería, en kWh.
 - `f_u`: fracción utilizable, calculada con el SOC mínimo efectivo común al simulador.
 - `eta_b`: eficiencia de descarga de la batería.
@@ -143,9 +147,9 @@ La implementación actual usa un único valor de `params.hsp` y un factor de seg
 
 ## 5. Orden de evaluación y salida temprana
 
-Para cada perfil:
+Para la vivienda, con todos los equipos y actividades seleccionados:
 
-1. Construir el conjunto de cargas del nivel y calcular demanda eléctrica y energía.
+1. Construir la demanda eléctrica y la energía de todos los equipos y actividades que permanecen seleccionados en la vivienda.
 2. Por cada inversor y modelo de batería, calcular `N_b` y `N_b,max` con fórmulas cerradas. Generar sólo `N_b, ..., min(5, N_b,max)`; si el mínimo supera el máximo estándar, descartar esa combinación de la recomendación ordinaria.
 3. Comprobar compatibilidad del inversor y banco. Ante el primer diagnóstico de incompatibilidad, descartar inmediatamente esa combinación.
 4. Calcular el máximo FV por potencia y el mínimo FV energético como máximo de los mínimos de cobertura diaria y recuperación del banco.
@@ -154,7 +158,7 @@ Para cada perfil:
 7. Simular primero la mayor cantidad FV válida de cada combinación superviviente. Si falla, no probar cantidades menores de esa misma combinación.
 8. Si cumple, localizar por bisección la menor cantidad válida que cumple.
 9. En cada kit, recorrer los escenarios obligatorios y detenerse en el primer fallo. No ejecutar el resto de escenarios de un kit ya rechazado.
-10. Ejecutar diagnósticos adicionales (por ejemplo, la evaluación informativa de 24 h) sólo para kits que puedan llegar a mostrarse, y reutilizar resultados si ya se calcularon como requisito.
+10. Añadir la prueba de 24 h sin red sólo cuando la persona activa explícitamente esa condición. La evaluación comercial se ejecuta después de reducir ofertas a su frontera Pareto.
 
 Los límites actuales son `RECOMMENDER_LIMITS.maxPanels` y `RECOMMENDER_LIMITS.maxBatteries`. Para baterías, el máximo residencial se fija en **5 módulos** (antes el límite de búsqueda era 8). Es una decisión de alcance del producto, no una afirmación de que un banco de más de cinco módulos sea eléctricamente inválido: en una vivienda habitual, bancos mayores pueden exigir un espacio dedicado, más inversión y una complejidad de instalación que no suele estar justificada. Si un proyecto requiere más capacidad, debe tratarse como un diseño residencial especial/comercial y no ampliarse silenciosamente el espacio de búsqueda estándar.
 
@@ -258,7 +262,7 @@ No existe una regla universal según la cual un inversor correctamente especific
 
 Por tanto, el 80 % se adopta aquí como **criterio conservador de dimensionamiento del recomendador**, para reservar capacidad frente a variaciones de carga y condiciones térmicas. No se presenta como requisito normativo, como límite físico universal ni como garantía de que el equipo durará más. La ficha/manual del modelo concreto prevalece: si declara una curva de reducción térmica, debe dimensionarse usando la potencia disponible a la temperatura de instalación. Una instalación mal ventilada o expuesta a temperaturas superiores a las admitidas puede requerir una reserva mayor. Referencias consultadas: [manual Vertiv eSure](https://www.vertiv.com/4a6f64/globalassets/products/critical-power/dc-power-systems/netsure-inverter-series/um1i1201000.pdf) y [guía de selección de Victron](https://www.victronenergy.com/inverters-chargers/help-me-choose).
 
-La regla de selección es preferir el inversor compatible de menor potencia nominal. Un modelo mayor sólo debe mantenerse como alternativa cuando aporte una ventaja verificable que el menor no pueda ofrecer (por ejemplo, una configuración FV/MPPT necesaria o una capacidad de carga/descarga relevante). No se establece un máximo arbitrario en kW ni se limita el inversor por el nombre del nivel de cobertura.
+La regla de selección es preferir el inversor compatible de menor potencia nominal. Un modelo mayor sólo debe mantenerse como alternativa cuando aporte una ventaja verificable que el menor no pueda ofrecer (por ejemplo, una configuración FV/MPPT necesaria o una capacidad de carga/descarga relevante). No se establece un máximo arbitrario en kW ni se crean límites de inversor asociados a perfiles de consumo.
 
 ## 11. Frontera de Pareto física y económica
 
@@ -339,14 +343,14 @@ La pantalla de kits incluye una explicación desplegable y discreta, «Cómo sel
 
 ### Búsqueda complementaria «Otros modelos»
 
-El buscador de alternativas usa los mismos filtros eléctricos y de dimensionamiento estándar, y cada opción que conserva debe superar la simulación temporal. Su orden es deliberadamente heurístico: favorece un balance energético diario estimado y la cercanía de las potencias nominales (FV, batería e inversor) al kit principal. No calcula otra frontera Pareto y se detiene al encontrar seis alternativas distintas. Este límite restringe el número de tarjetas, no la compatibilidad física ni el catálogo. La interfaz lo identifica como búsqueda complementaria para no confundirlo con las opciones no dominadas de la frontera principal.
+El buscador de alternativas usa los mismos filtros eléctricos y de dimensionamiento estándar, y cada opción que conserva debe superar la simulación temporal. Su orden es deliberadamente heurístico: favorece un balance energético diario estimado y la cercanía de las potencias nominales (FV, batería e inversor) al kit principal. No calcula otra frontera Pareto y se detiene al encontrar hasta quince alternativas distintas. Es un máximo de presentación, no una cantidad garantizada: pueden aparecer menos si el catálogo provincial no contiene suficientes modelos diferentes que sean técnicamente elegibles y superen las comprobaciones. Este límite no modifica la compatibilidad física ni la frontera Pareto principal.
 
 ## 13. Por implementar
 
 - **Derating térmico específico:** incorporar la potencia continua disponible según temperatura ambiente, ventilación, altitud y curva del fabricante cuando esos datos estén disponibles.
 - **Validación FV después de armonizar:** el filtro energético ahora integra el mismo perfil conservador por intervalo que el simulador y reutiliza el resultado por pareja panel–inversor. Queda medir con catálogos reales si el nuevo mínimo descarta candidatos válidos o aumenta de forma apreciable el tiempo de búsqueda; no añadir simulaciones temporales para esa validación.
 - **Catálogo y datos incompletos:** revisar si exigir datos del cargador de red excluye inversores válidos para sistemas donde no se necesita carga AC; mantener el estado parcial cuando falten especificaciones.
-- **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria limitada a seis kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto.
+- **Frontera de «Otros modelos»:** decidir si en el futuro se desea mostrar una segunda frontera Pareto dentro de las alternativas. Por ahora son una lista complementaria de hasta quince kits, ordenada por cercanía al principal y balance diario orientativo; no es el resultado de una segunda frontera Pareto. La cantidad efectiva depende del catálogo y de los filtros de compatibilidad.
 - **Límites de búsqueda configurables:** evaluar si maxPanels y maxBatteries deben depender del tipo de instalación y catálogo.
 
 ### Invariantes para las siguientes iteraciones
@@ -373,6 +377,16 @@ La fuente de verdad técnica y la fuente de verdad comercial son entidades disti
 **Invariante:** las fichas técnicas no contienen `price`, `currency` ni `seller`. Cambiar el precio de un vendedor no debe crear una ficha técnica duplicada ni alterar los límites eléctricos de un modelo.
 
 Las ofertas publicadas son datos versionados en el repositorio. Las ofertas que una persona registra desde «Mis equipos» se guardan en `AppState.offers` del dispositivo. Son dos fuentes que se combinan al presentar la vitrina y al preparar el catálogo del recomendador. No hay sincronización automática entre dispositivos.
+
+### Equipos provisionales para QA
+
+`withCatalogEquipment()` incorpora al catálogo técnico los equipos verificados, DEMO, estaciones y modelos provisionales definidos en `EXTRA_EQUIPMENT`. Los modelos provisionales conservan los parámetros de prueba y quedan marcados como DEMO; cualquier kit que use uno de ellos se presenta como parcial, nunca como una ficha verificada. Esta inclusión permite probar el recomendador con un catálogo más amplio antes de sustituir las hipótesis por fichas definitivas.
+
+La provincia sigue siendo un filtro obligatorio: la pantalla sólo entrega al motor los equipos que tienen una oferta —incluida una oferta QA sin precio— en la provincia elegida. La ficha técnica por sí sola no habilita un SKU en otra provincia.
+
+Un límite AC desconocido puede pasar a simulación con estado parcial, sin asumir 110/220 V. Si la descripción declara una salida trifásica 230/400 V, se rechaza para el esquema doméstico que maneja la app. La persistencia conserva tanto el array AC vacío como la descripción, para no convertir un dato desconocido en una compatibilidad inventada.
+
+La ampliación del catálogo no elimina los controles necesarios para construir candidatos: siguen siendo necesarios los datos eléctricos utilizados por dimensionamiento y strings. Los campos ausentes se completan para QA sólo cuando existe una hipótesis provisional explícita; no se convierten silenciosamente en datos de fabricante.
 
 ## 15. Provincia, cesta de precios y vigencia
 

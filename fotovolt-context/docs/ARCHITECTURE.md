@@ -1,6 +1,6 @@
 # Arquitectura de Fotovolt Cuba
 
-> Mapa contrastado con la implementación de la rama de trabajo del PR #11, revisión 22-12-2026. Los nombres de archivo y las responsabilidades se comprobaron en el código de esa revisión; el código de la rama que se esté modificando sigue siendo la autoridad.
+> Mapa contrastado con la implementación de la rama de trabajo del PR #13, revisión 22-12-2026. Los nombres de archivo y las responsabilidades se comprobaron en el código de esa revisión; el código de la rama que se esté modificando sigue siendo la autoridad.
 
 ## 1. Capas y dependencias
 
@@ -15,7 +15,7 @@ src/App.tsx
   └─ ui/
 
 domain/
-  household/  perfiles y niveles de cobertura
+  household/  viviendas, cargas y selección editable
   core/       tipos técnicos y parámetros
   catalog/    fichas, estaciones, ofertas y paquetes cerrados
   geography/  provincias cubanas
@@ -64,7 +64,7 @@ Una `PowerStationSpec` es una unidad integrada: contiene su `BatterySpec` y `Inv
 | Montaje y rutas hash | `src/main.tsx`, `src/App.tsx` |
 | Estado y contexto compartido | `src/app/AppContext.tsx` |
 | Tipos técnicos y parámetros | `src/domain/core/types.ts`, `core/defaults.ts` |
-| Perfil del hogar/niveles | `src/domain/household/types.ts`, `household/tiers.ts`, `quickProfiles.ts` |
+| Vivienda y selección de equipos | `src/domain/household/types.ts`, `quickProfiles.ts`; compatibilidad histórica en `household/tiers.ts` |
 | Equipos técnicos | `src/domain/catalog/verifiedEquipment.ts`, `powerStations.ts` |
 | Vitrina y ofertas | `src/domain/catalog/showcase.ts`, `catalog/offers.ts` |
 | Paquetes cerrados | `src/domain/catalog/commercialKits.ts` |
@@ -86,13 +86,13 @@ Una `PowerStationSpec` es una unidad integrada: contiene su `BatterySpec` y `Inv
 
 El recomendador recibe `CatalogInput`: fichas técnicas filtradas por provincia y las ofertas comerciales válidas para esa misma provincia. El flujo está en `recommend.ts` y `candidateGeneration.ts`; la interfaz no debe recrearlo.
 
-La búsqueda genera pares de batería/inversor modulares y pares integrados de cada estación. El banco modular usa una cantidad mínima por demanda nocturna/potencia y una cota estándar diaria, hasta cinco módulos. La estación integrada se considera como una unidad fija. El campo FV se filtra por potencia, strings y el mínimo energético conservador. La simulación verifica los 24 escenarios de red y añade el apagón total para `blackout`.
+La búsqueda genera pares de batería/inversor modulares y pares integrados de cada estación para la vivienda completa, sin filtrar equipos por perfiles. El banco modular usa una cantidad mínima por demanda nocturna/potencia y una cota estándar diaria, hasta cinco módulos. La estación integrada se considera como una unidad fija. El campo FV se filtra por potencia, strings y el mínimo energético conservador. Todos los kits deben superar los 24 escenarios horarios de retorno de red. La simulación continua de 24 h sin red sólo se añade cuando la persona activa expresamente ese requisito; no existe certificación automática de 48 h.
 
 `kitPrices()` construye un total por moneda desde `Offer`, exige precio para cada SKU, puede combinar vendedores y conserva el desglose. USD y CUP nunca se convierten. La frontera Pareto incorpora el coste sólo si existe una única moneda completa y comparable. Las estaciones y los kits modulares mantienen fronteras de arquitectura independientes.
 
 ## 6. Pruebas de referencia
 
-- `src/domain/recommender/recommend.test.ts`: niveles, selección, Pareto, búsqueda contra fuerza bruta y paquetes cerrados.
+- `src/domain/recommender/recommend.test.ts`: cargas seleccionadas, escenarios horarios de red, prueba opcional de 24 h, Pareto, búsqueda contra fuerza bruta y paquetes cerrados.
 - `src/domain/recommender/kitPrice.test.ts`: ofertas de vendedores distintos, monedas, estaciones y precios incompletos.
 - `src/domain/recommender/alternatives.test.ts`: alternativas y ofertas comerciales.
 - `src/domain/catalog/showcase.test.ts`: filtros por provincia.

@@ -1,6 +1,6 @@
 import { ScreenHeading } from '../../ui/ScreenHeading';
 import { MAX_NAME_LENGTH } from '../../domain/core/names';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { APPLIANCE_TEMPLATES, CLASS_CATEGORY, CLASS_LABELS, applianceClass, templateToAppliance, type ApplianceClass, type ApplianceTemplate } from '../../domain/catalog/appliances';
 import { estimatedApplianceVoltage } from '../../domain/core/applianceVoltage';
 import type { Appliance, DesignParams, Priority, Schedule } from '../../domain/core/types';
@@ -233,11 +233,11 @@ function ApplianceEditor({ appliance, params, onChange, onRemove, onLearn }: { a
               <NumberField label="Ciclo de trabajo" value={appliance.dutyCycle} min={0} max={1} step={0.05} onChange={(v) => onChange({ dutyCycle: v })} hint="1 = siempre encendido" />
             </div>
             <div style={{ marginTop: '.6rem' }}>
-              <span className="field__label">Perfil de consumo</span>
+              <span className="field__label">Comportamiento del consumo</span>
               <Segmented
                 value={appliance.profile}
                 options={[{ value: 'constant', label: 'Constante' }, { value: 'cyclic', label: 'Cíclico' }, { value: 'modulated', label: 'Variable' }]}
-                label="Perfil de consumo"
+                label="Comportamiento del consumo"
                 onChange={(v) => onChange({ profile: v })}
               />
             </div>
@@ -263,6 +263,7 @@ export function StepAppliances({
   hideHeading = false,
   onBack,
   nextLabel,
+  beforeAction,
 }: {
   appliances: Appliance[];
   params: DesignParams;
@@ -280,6 +281,8 @@ export function StepAppliances({
   onBack?: () => void;
   /** Texto alternativo para el botón principal de este paso. */
   nextLabel?: string;
+  /** Contenido opcional junto a la selección, antes de continuar. */
+  beforeAction?: ReactNode;
   /** Abre «Aprender» en un tema; la pantalla que lo pasa decide a dónde se vuelve. */
   onLearn?: (topic: LearnTopicId) => void;
   household?: HouseholdProfile;
@@ -495,6 +498,7 @@ export function StepAppliances({
           label={simpleMode ? '05 / Comprobar kit' : '01 / Mi casa · Equipos'}
           icon="plug"
           title={simpleMode ? 'Ajusta los equipos de tu casa' : '¿Qué quieres mantener encendido?'}
+          className={simpleMode ? undefined : 'screen-heading--compact-title'}
         >
           {simpleMode
             ? 'Partimos de una estimación. Quita lo que no tienes y añade los equipos que sí utilizas.'
@@ -502,11 +506,6 @@ export function StepAppliances({
         </ScreenHeading>
       )}
 
-      {!simpleMode && (
-        <p className="field__hint">
-          Los equipos preseleccionados son sólo un ejemplo. Desmarca lo que no quieras respaldar; puedes dejar únicamente la nevera para buscar un sistema más económico.
-        </p>
-      )}
 
       <div className="household-equipment">
         {simpleMode ? <>{mine}{picker}</> : startOpen ? <>{picker}{mine}</> : <>{mine}{picker}</>}
@@ -523,6 +522,8 @@ export function StepAppliances({
           Algunos aires acondicionados se estimaron a partir de BTU/h. Si puedes, pon la potencia que dice la placa.
         </Note>
       )}
+
+      {beforeAction}
 
       <div className="action-bar">
         <p className="action-bar__summary" aria-live="polite">

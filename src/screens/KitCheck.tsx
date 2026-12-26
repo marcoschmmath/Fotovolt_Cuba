@@ -5,10 +5,7 @@ import type { KitCheckWorkerRequest, KitCheckWorkerResponse } from '../domain/re
 import type { KitCheckResult } from '../domain/recommender/kitCheckResult';
 import { Button, Note, fmt, fmtW } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { InfoTip } from '../ui/InfoTip';
 import { ScreenHeading } from '../ui/ScreenHeading';
-import { StepAppliances } from './wizard/StepAppliances';
-import type { HouseholdProfile } from '../domain/household/types';
 import type { Kit } from '../domain/recommender/meets';
 import type { PowerStationSpec } from '../domain/core/types';
 import { COMMERCIAL_KITS, type CommercialKit } from '../domain/catalog/commercialKits';
@@ -125,7 +122,7 @@ function SelectedKit({ kit, navigate, commercialOffer }: {
   );
 }
 function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (path: string) => void; installationId?: string; returnPath?: string }) {
-  const { state, patch, setKitCheckResult } = useApp();
+  const { state, setKitCheckResult } = useApp();
   const system = state.installations.find((item) => item.id === installationId) ?? null;
   const commercialOffer = system?.commercialKitOfferId
     ? COMMERCIAL_KITS.find((offer) => offer.id === system.commercialKitOfferId) ?? null
@@ -141,11 +138,6 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
     (system ? state.batteries.find((item) => item.id === system.batteryId) ?? null : null);
   const inverter = powerStation?.inverter ??
     (system ? state.inverters.find((item) => item.id === system.inverterId) ?? null : null);
-  const [appliances, setAppliances] = useState(() => household?.appliances ?? []);
-  const [activities, setActivities] = useState(() => household?.activities ?? []);
-  const [requireBlackout, setRequireBlackout] = useState(() =>
-    system?.recommendationTier === 'blackout' || system?.requireBlackout === true,
-  );
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
   const workerRef = useRef<Worker | null>(null);
 
@@ -160,25 +152,13 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
         <Note level="warning" title="No encontramos el kit o la vivienda">
           Vuelve a las recomendaciones y selecciona un kit para continuar.
         </Note>
-        <Button full onClick={() => navigate('/necesidades')}>Buscar un kit</Button>
+        <Button full onClick={() => navigate('/hogar?nuevo=kit')}>Buscar un kit</Button>
       </div>
     );
   }
 
   const selectedKit: Kit = { panel, panelCount: system.panelCount, battery, batteryCount: system.batteryCount, inverter, ...(powerStation ? { powerStation } : {}) };
-  const blackoutTier = system.recommendationTier === 'blackout';
-  const blackoutRequired = blackoutTier || requireBlackout;
-
-  function saveHouseholdAndSystem(fullHousehold: HouseholdProfile) {
-    const fullSystem = { ...system!, requireBlackout: blackoutRequired, updatedAt: new Date().toISOString() };
-    patch((current) => ({
-      households: current.households.map((item) => item.id === fullHousehold.id ? fullHousehold : item),
-      installations: current.installations.map((item) => item.id === fullSystem.id ? fullSystem : item),
-      activeHouseholdId: fullHousehold.id,
-      activeInstallationId: fullSystem.id,
-    }));
-    return fullSystem;
-  }
+  const fullSystem = system;
 
   function showResult(result: KitCheckResult) {
     setKitCheckResult(result);
@@ -191,13 +171,6 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
     if (workerRef.current) return;
 
     setKitCheckResult(null);
-    const fullHousehold: HouseholdProfile = {
-      ...household!,
-      appliances,
-      activities,
-      updatedAt: new Date().toISOString(),
-    };
-    const fullSystem = saveHouseholdAndSystem(fullHousehold);
     const eligibleIds = state.province ? equipmentIdsWithOffersInProvince(state.province) : new Set<string>();
     const catalog: CatalogInput = {
       panels: state.panels.filter((item) => eligibleIds.has(item.id)),
@@ -206,7 +179,7 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
       powerStations: state.powerStations.filter((item) => eligibleIds.has(item.id)),
     };
     const request: KitCheckWorkerRequest = {
-      household: fullHousehold,
+      household: household!,
       system: fullSystem,
       panel: panel!,
       battery: battery!,
@@ -275,56 +248,15 @@ function KitCheckScreen({ navigate, installationId, returnPath }: { navigate: (p
   return (
     <div className="stack wizard-page kit-check">
       <ScreenHeading
-        label="05 / Comprobar kit"
+        label="04 / Comprobar kit"
         icon="check-circle"
-        title="Ajusta los equipos de tu casa"
-        infoLabel="Más información sobre los equipos"
-        info={(
-          <>
-            <p>Esta es una lista estimada para empezar. Añade los equipos que tienes y quita los que no utilizas.</p>
-            <p>Usamos consumos medios y asumimos 110 V en los equipos habituales y 220 V en los aires acondicionados. El instalador debe confirmar los datos reales antes de instalar.</p>
-          </>
-        )}
+        title="Comprueba la compatibilidad de tu kit"
       />
 
       <SelectedKit kit={selectedKit} navigate={navigate} commercialOffer={commercialOffer} />
-
-      <section className="kit-check-autonomy">
-        <label>
-          <input type="checkbox" checked={blackoutRequired}
-            disabled={blackoutTier || check.kind === 'checking' || check.kind === 'searching'}
-            onChange={(event) => {
-              setRequireBlackout(event.currentTarget.checked);
-              setKitCheckResult(null);
-              setCheck({ kind: 'idle' });
-            }} />
-          <strong>{blackoutTier ? 'Este nivel exige 24 horas sin red' : 'Exigir 24 horas continuas sin red'}</strong>
-        </label>
-        <InfoTip label="Más información sobre las 24 horas sin red" align="end">
-          <p>{blackoutTier
-            ? 'Este nivel solo es válido si mantiene todos los equipos seleccionados durante 24 horas continuas sin conexión a la red.'
-            : 'Desactivado por defecto: se comprueban los horarios habituales de retorno de la corriente. Actívalo si necesitas mantener las cargas seleccionadas durante un día completo sin red.'}</p>
-        </InfoTip>
-      </section>
-
-      <StepAppliances
-        household={{ ...household, appliances, activities }}
-        appliances={appliances}
-        onActivitiesChange={setActivities}
-        params={system.params}
-        simpleMode
-        startOpen
-        hideHeading
-        onChange={(change) => {
-          workerRef.current?.terminate();
-          workerRef.current = null;
-          setAppliances((current) => typeof change === 'function' ? change(current) : change);
-          setKitCheckResult(null);
-          setCheck({ kind: 'idle' });
-        }}
-        nextDisabled={Boolean(workerRef.current) || check.kind === 'checking' || check.kind === 'searching'}
-        onNext={checkSelectedKit}
-      />
+      <Button full onClick={checkSelectedKit} disabled={check.kind === 'checking' || check.kind === 'searching'}>
+        Comprobar compatibilidad
+      </Button>
 
       {check.kind === 'checking' && (
         <div className="kit-check-status" role="status">

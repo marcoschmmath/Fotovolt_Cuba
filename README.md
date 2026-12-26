@@ -6,14 +6,15 @@ Los resultados son estimaciones del modelo y dependen de la calidad de los datos
 
 ## Funcionalidades actuales
 
-- Flujo guiado **Necesidades → Kits → Comprobar → Resultado**, con accesos a las herramientas avanzadas de vivienda, instalación y simulación.
-- Tres niveles de cobertura independientes: `essential` (lo imprescindible), `normal` (rutina diaria) y `blackout` (24 horas sin red). No son bandas de potencia ni obligan a aumentar artificialmente el tamaño del sistema.
+- Flujo guiado **Provincia → equipos de la vivienda → Kits → Resultado**, con accesos a las herramientas avanzadas de instalación y simulación.
+- Una vivienda nueva parte con nevera, ventilador, bombillas LED, móviles y router seleccionados. La persona puede añadir o quitar equipos antes de calcular; el recomendador utiliza exactamente esa selección.
 - Selector de provincia persistente. La búsqueda de kits no comienza hasta que se elige dónde se necesitan los equipos.
-- Recomendador local ejecutado en Web Worker, con filtros eléctricos, comprobación de strings/MPPT, dimensionamiento FV conservador y simulación de escenarios horarios de red. El nivel `blackout` añade la prueba continua de 24 h sin red.
-- Frontera de Pareto para configuraciones no dominadas, separada entre kits modulares y estaciones integradas. «Otros modelos» es una búsqueda complementaria de hasta seis opciones, no una segunda frontera Pareto.
+- Recomendador local ejecutado en Web Worker, con filtros eléctricos, comprobación de strings/MPPT, dimensionamiento FV conservador y simulación de escenarios horarios de red. La prueba continua de 24 horas sin red sólo se exige cuando la persona activa esa opción antes de buscar kits. Al seleccionar una recomendación, la comprobación final se ejecuta directamente y abre el resultado.
+- Frontera de Pareto para configuraciones no dominadas, separada entre kits modulares y estaciones integradas. «Otros modelos» es una búsqueda complementaria de hasta quince opciones adicionales, si existen suficientes modelos distintos que superen los filtros técnicos y la simulación; no es una segunda frontera Pareto.
 - Estaciones de energía portátiles como productos integrados: su batería e inversor internos no se sustituyen ni se cobran dos veces.
 - Paquetes comerciales completos conservados como ofertas cerradas: se comprueban como unidad y no se descomponen en componentes sueltos.
 - Catálogo público con fichas técnicas, ofertas por vendedor y precios publicados, y biblioteca local «Mis equipos» para añadir o editar equipos y registrar ofertas privadas/locales.
+- El catálogo permite armar un kit personalizado sin salir de la página. El flujo puede usar paneles y una estación integrada; la selección modular separada necesita inversores con especificaciones verificadas, que aún deben incorporarse al catálogo público.
 - Aprendizaje, contacto del instalador, comprobación de ofertas y compartir simulaciones mediante enlaces temporales.
 - PWA y build Android con recursos locales; los flujos principales pueden utilizarse sin conexión después de instalar/precargar los recursos.
 
@@ -40,6 +41,11 @@ La búsqueda modular explora hasta 30 paneles y 5 baterías por combinación. So
 La compatibilidad técnica y la simulación son condiciones obligatorias; el coste no convierte en viable un kit que no cumple. La prioridad de presentación favorece configuraciones de menor tamaño útil, mientras que Pareto conserva intercambios reales entre capacidad física y precio comparable.
 
 ## Navegación principal
+## Landing pública y aplicación
+
+- `/` es la landing pública de presentación. Conserva su fotografía de portada y sus efectos de entrada al desplazarse, animaciones discretas y parallax suave de la imagen principal. Estos efectos se implementan con CSS e `IntersectionObserver`; respetan `prefers-reduced-motion` y no modifican el contenido ni la distribución.
+- `/app/` es la aplicación React. Su pantalla Inicio no muestra la fotografía de portada ni en navegador ni en Android: ambas versiones comparten la misma composición. La fotografía de la landing pública no forma parte de la aplicación offline.
+
 
 En escritorio la barra superior presenta **Inicio**, **Kits**, **Equipos**, **Aprender** e **Instalador**. En la barra inferior se muestran Inicio, Kits, Equipos e Instalador; Aprender permanece accesible desde la navegación superior y los enlaces contextuales. El menú secundario se mantiene disponible también en escritorio y contiene el selector de provincia, la comprobación de una oferta, Mis equipos y la administración de viviendas.
 
@@ -48,7 +54,8 @@ Rutas hash principales:
 | Área | Ruta |
 | --- | --- |
 | Inicio | `/#/` |
-| Necesidades | `/#/necesidades` |
+| Provincia | `/#/necesidades` |
+| Selección de equipos | `/#/hogar?nuevo=kit` |
 | Kits recomendados | `/#/recomendar` |
 | Comprobar un kit | `/#/comprobar` |
 | Resultado del kit | `/#/resultado-kit` |
@@ -58,7 +65,7 @@ Rutas hash principales:
 | Aprender | `/#/aprender` |
 | Instalador | `/#/contacto` |
 
-Las herramientas avanzadas de vivienda (`/hogar`), sistema (`/instalacion`), resultado (`/resultado`) y simulación (`/simulacion`) siguen disponibles.
+La pantalla de selección de equipos se abre en `/hogar?nuevo=kit`; la administración de viviendas y las herramientas avanzadas de casa (`/hogar`), sistema (`/instalacion`), resultado (`/resultado`) y simulación (`/simulacion`) siguen disponibles.
 
 ## Persistencia y privacidad
 
@@ -69,6 +76,12 @@ El esquema actual de estado es v10, con clave `calculadora-solar-cuba:v10`. Las 
 Los enlaces de simulación compartida son un flujo distinto: envían un JSON sólo después del consentimiento del usuario y usan Cloudflare Pages Functions/KV con caducidad de 24 horas. Consulta [docs/temporary-simulation-sharing.md](docs/temporary-simulation-sharing.md).
 
 ## Requisitos y desarrollo
+## Versión de la aplicación
+
+La versión inicial prevista es **0.1.0** (prelanzamiento). Se define en `package.json` y se muestra en el menú secundario de la aplicación. La APK publicada toma su `versionName` de la etiqueta de GitHub (por ejemplo, `v0.1.0`); el workflow genera un `versionCode` creciente para Android. Mantén alineados `package.json` y la etiqueta de cada publicación.
+
+La identidad visual usa `assets/brand/logo.svg` como fuente vectorial única. `bun run dev` y `bun run build` generan los iconos PWA desde esa fuente; `bun run android:setup` genera también los iconos adaptativos nativos de Android. El favicon de la landing y el icono de `/app/` usan el mismo símbolo, sin el logotipo del instalador.
+
 
 - Bun 1.4.5 o la versión fijada por los workflows.
 - Git.
@@ -119,7 +132,7 @@ src/
     simulator/     Simulación temporal y escenarios de red
     catalog/       Fichas técnicas, estaciones, ofertas y paquetes cerrados
     geography/     Provincias cubanas
-    household/     Perfiles, cargas y niveles de cobertura
+    household/     Viviendas, cargas y selección inicial de equipos
     recommender/   Candidatos, comprobaciones, Pareto, precios y alternativas
     persistence/   Estado local v10, saneamiento y migraciones
   app/             Estado compartido, navegación y preparación offline

@@ -1,17 +1,17 @@
 {
   "name": "calculadora-solar-cuba",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Calculadora y simulador energético de instalaciones fotovoltaicas para viviendas en Cuba",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "bunx --bun @capawesome/capacitor-assets@5.0.1 generate --pwa --assetPath assets/brand --pwaManifestPath public/app/manifest.webmanifest --iconBackgroundColor '#0758d5' && vite",
+    "build": "bunx --bun @capawesome/capacitor-assets@5.0.1 generate --pwa --assetPath assets/brand --pwaManifestPath public/app/manifest.webmanifest --iconBackgroundColor '#0758d5' && tsc -b && vite build",
     "preview": "vite preview",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
     "test:watch": "vitest",
     "build:android": "tsc -b && vite build --mode android",
-    "android:setup": "bun add @capacitor/core@8.7.1 @capacitor/android@8.7.1 && bun add -d @capacitor/cli@8.7.1 && bunx cap add android",
+    "android:setup": "bun add @capacitor/core@8.7.1 @capacitor/android@8.7.1 && bun add -d @capacitor/cli@8.7.1 && bunx cap add android && bunx --bun @capawesome/capacitor-assets@5.0.1 generate --android --assetPath assets/brand --androidAdaptiveIconScale 0.92 --iconBackgroundColor '#0758d5' && bunx --bun @capawesome/capacitor-assets@5.0.1 generate --pwa --assetPath assets/brand --pwaManifestPath public/app/manifest.webmanifest --iconBackgroundColor '#0758d5'",
     "android:sync": "bun run build:android && bunx cap sync android",
     "android:debug": "bun run android:sync && cd android && ./gradlew assembleDebug",
     "android:open": "bunx cap open android"

@@ -9,16 +9,15 @@
  * vigila una prueba contra fuerza bruta). El kit devuelto siempre se ha
  * simulado y cumple, se cumpla o no esa suposición.
  *
- * Los niveles representan coberturas de cargas distintas. Cada uno se calcula
- * de forma independiente: un mismo kit puede cubrir varios niveles si supera
- * sus simulaciones. La autonomía sin red es una condición adicional opcional,
- * no una propiedad del nivel de cobertura.
+ * Todas las recomendaciones se calculan con los equipos que la persona
+ * seleccionó en la vivienda. La prueba de 24 h sin red es una evaluación
+ * adicional e independiente, nunca una categoría de consumo.
  */
 
 import type { BatterySpec, DesignParams, PanelSpec } from '../core/types';
 import type { HouseholdProfile } from '../household/types';
 import type { CubanProvince } from '../geography/provinces';
-import { TIER_IDS, householdForTier, type RecommendationTierId } from '../household/tiers';
+import { TIER_IDS, type RecommendationTierId } from '../household/tiers';
 import { applianceVoltageRequirements, checkInverterCompatibility, type TechnicalVerificationStatus } from '../calculator/inverter';
 import { electricalDemand, householdEnergySummary } from '../calculator/loads';
 import { batteryPack } from '../calculator/battery';
@@ -28,7 +27,7 @@ import { effectiveInverterEfficiency } from '../simulator/bridge';
 import { GRID_RETURN_WINDOW_HOURS } from '../simulator/gridScenarios';
 import { createCandidateGenerator, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
 import { pvEnergySizing } from './pvSizing';
-import { assessBlackout, createRequirement, type BlackoutAssessment, type Kit } from './meets';
+import { createRequirement, type Kit } from './meets';
 import { kitPrices, type KitPriceOption } from './kitPrice';
 
 export { electricalCandidates, RECOMMENDER_LIMITS, type Candidate, type CatalogInput } from './candidateGeneration';
@@ -43,8 +42,6 @@ export interface RecommendedKit extends Kit {
   equivalentBatteries: BatterySpec[];
   /** Diagnóstico orientativo de equilibrio; nunca sustituye la simulación obligatoria. */
   batteryBalance?: BatteryBalanceAssessment;
-  /** Prueba independiente de 24 h continuas sin red, siempre calculada. */
-  blackoutAssessment?: BlackoutAssessment;
 }
 
 /** HEURÍSTICA COMERCIAL: capacidad AC útil estándar máxima equivalente a un día de consumo. */
@@ -156,14 +153,14 @@ export function eligibleCatalog(catalog: CatalogInput): CatalogInput {
     completeBattery(station.battery) &&
     completeInverter(station.inverter, station.provisionalSpecs === true) &&
     mpptComplete(station.inverter) &&
-    Array.isArray(station.inverter.acVoltages) && station.inverter.acVoltages.length > 0;
+    Array.isArray(station.inverter.acVoltages);
 
   return {
     panels: catalog.panels.filter(completePanel),
     batteries: catalog.batteries.filter(completeBattery),
     inverters: catalog.inverters.filter((inverter) =>
       completeInverter(inverter) && mpptComplete(inverter) &&
-      Array.isArray(inverter.acVoltages) && inverter.acVoltages.length > 0,
+      Array.isArray(inverter.acVoltages),
     ),
     powerStations: (catalog.powerStations ?? []).filter(completePowerStation),
   };
@@ -411,10 +408,10 @@ export function evaluateCommercialKitOffers(
   params: DesignParams,
   tier: RecommendationTierId,
   offers: readonly CommercialKit[] = COMMERCIAL_KITS,
-  includeAllSelectedAppliances = false,
+  _includeAllSelectedAppliances = false,
   province?: CubanProvince,
 ): CommercialKitEvaluation {
-  const profile = includeAllSelectedAppliances ? household : householdForTier(household, tier);
+  const profile = household;
   const empty: CommercialKitEvaluation = { recommendations: [], simulations: 0 };
   if (applianceVoltageRequirements(profile.appliances).unassignedVoltageCount > 0 ||
       !(householdEnergySummary(profile, params).dailyKwh > 0)) return empty;
@@ -466,7 +463,6 @@ export function evaluateCommercialKitOffers(
       prices: offer.price ? [{ ...offer.price, components: [], sellers: [offer.seller] }] : [],
       equivalentBatteries: [],
       batteryBalance: assessBatteryBalance(profile, params, kit),
-      blackoutAssessment: assessBlackout(profile, params, kit),
     };
     const recommendation = { offer, kit: recommended, tier };
     const metrics = { ...kitParetoMetrics(kit, params), price: offer.price };
@@ -486,7 +482,8 @@ export function evaluateCommercialKitOffers(
   const frontier = unique.filter((candidate, index) => !unique.some((other, otherIndex) =>
     index !== otherIndex && dominatesKitParetoMetrics(other.metrics, candidate.metrics),
   ));
-  return { recommendations: frontier.map(({ recommendation }) => recommendation), simulations };
+  const recommendations = frontier.map(({ recommendation }) => recommendation);
+  return { recommendations, simulations };
 }
 
 export function recommendationKits(recommendation: Recommendation): RecommendedKit[] {
@@ -645,9 +642,9 @@ export interface RecommendOptions {
   includeAllSelectedAppliances?: boolean;
 }
 
-/** El nivel `blackout` siempre exige 24 h sin red; la opción sólo puede añadirla. */
-export function recommendationRequiresBlackout(tier: RecommendationTierId, requested = false): boolean {
-  return tier === 'blackout' || requested;
+/** La prueba de 24 h sólo es obligatoria cuando la persona la solicita expresamente. */
+export function recommendationRequiresBlackout(_tier: RecommendationTierId, requested = false): boolean {
+  return requested;
 }
 
 export function recommend(
@@ -668,9 +665,8 @@ function recommendTier(
   options: RecommendOptions,
   generate: ReturnType<typeof createCandidateGenerator>,
 ): Recommendation {
-  const profile = options.includeAllSelectedAppliances
-    ? household
-    : householdForTier(household, tier);
+  // Cada recomendación se calcula con todos los equipos que la persona dejó seleccionados.
+  const profile = household;
   const included = new Set(profile.appliances.map((a) => a.id));
   const excluded = household.appliances.filter((a) => !included.has(a.id)).map((a) => a.name);
   const none = (reason: string, simulations = 0): Recommendation => ({ tier, kit: null, reason, excluded, simulations });
@@ -730,9 +726,6 @@ function recommendTier(
   const demand = electricalDemand(profile, params);
   const compatibleKits: RecommendedKit[] = best.map(({ kit, powerStatus }) => {
     const batteryBalance = balanceOf(kit);
-    // La prueba de 24 h sin red se calcula para cada opción que llega a la interfaz.
-    // Sólo el nivel blackout la usa como condición obligatoria de selección.
-    const blackoutAssessment = assessBlackout(profile, params, kit);
     const { status: technicalStatus } = checkInverterCompatibility({
       ...kit, ...demand, ...voltageRequirements, params,
     });
@@ -751,7 +744,6 @@ function recommendTier(
       prices,
       equivalentBatteries: (groups.get(batterySignature(kit.battery, catalog.offers ?? [])) ?? []).slice(1),
       batteryBalance,
-      blackoutAssessment,
     };
   });
   return {
@@ -820,7 +812,7 @@ export function createRecommendationSequence(
   };
 }
 
-/** Calcula los tres niveles de cobertura sin imponer diferencias de tamaño entre kits. */
+/** Calcula las recomendaciones para los equipos seleccionados. */
 export function recommendAll(
   household: HouseholdProfile,
   catalog: CatalogInput,

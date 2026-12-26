@@ -62,6 +62,13 @@ describe('Solar Cell Design — tema y navegación', () => {
     host.remove();
   });
 
+  it('muestra el nuevo logotipo de Fotovolt Cuba en el encabezado', async () => {
+    await mountApp();
+    const logo = host.querySelector<HTMLImageElement>('.topbar__mark img');
+    expect(logo?.getAttribute('src')).toBe('/app/icons/fotovolt-cuba-logo.svg');
+    expect(logo?.getAttribute('alt')).toBe('');
+  });
+
   it('usa el tema Claro por defecto, cambia a Negro y persiste en localStorage', async () => {
     await mountApp();
     expect(document.documentElement.dataset.theme).toBe('white');
@@ -102,9 +109,11 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(drawer).toBeTruthy();
     expect(drawer.textContent).toContain('Revisar una oferta');
     expect(drawer.textContent).toContain('Mis equipos');
+    expect(drawer.querySelector('.app-version')?.textContent).toContain('v0.1.0');
     expect(drawer.textContent).toContain('Administrar viviendas guardadas (0)');
     expect(drawer.textContent).toContain('Todavía no tienes viviendas guardadas.');
-    expect(drawer.lastElementChild?.classList.contains('drawer-households')).toBe(true);
+    expect(drawer.querySelector('.drawer-households')).not.toBeNull();
+    expect(drawer.lastElementChild?.classList.contains('app-version')).toBe(true);
     expect(drawer.textContent).not.toContain('Editar vivienda');
     expect(drawer.textContent).not.toContain('Configurar sistema manualmente');
     expect(drawer.textContent).not.toContain('Resultado detallado');
@@ -226,27 +235,30 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(window.location.hash).toBe('#/necesidades');
   });
 
-  it('muestra el progreso solo durante la configuración y permite volver a etapas completadas', async () => {
+  it('muestra cuatro pasos y permite volver de los kits a la selección de equipos', async () => {
     await mountApp('#/');
     expect(host.querySelector('.workflow-progress')).toBeNull();
-    expect(host.querySelector('.home-hero__image')).not.toBeNull();
+    expect(host.querySelector('.home-hero__image')).toBeNull();
 
     await mountApp('#/necesidades');
     let progress = host.querySelector<HTMLElement>('.workflow-progress');
-    expect(progress?.textContent).toContain('Necesidades');
+    expect(progress?.textContent).toContain('Provincia');
     expect(progress?.querySelectorAll('.workflow-progress__segment')).toHaveLength(4);
     expect(progress?.querySelector<HTMLButtonElement>('.workflow-progress__labels button')?.disabled).toBe(false);
 
-    await mountApp('#/recomendar?perfil=comfort');
+    await mountApp('#/recomendar?hogar=h1');
     progress = host.querySelector<HTMLElement>('.workflow-progress');
-    const previousStep = progress?.querySelector<HTMLButtonElement>('.workflow-progress__segment');
-    expect(previousStep).not.toBeNull();
-    expect(previousStep?.disabled).toBe(false);
-    await click(previousStep!);
-    expect(window.location.hash).toBe('#/necesidades');
+    const equipmentStep = progress?.querySelectorAll<HTMLButtonElement>('.workflow-progress__segment')[1];
+    expect(equipmentStep).toBeDefined();
+    expect(equipmentStep?.disabled).toBe(false);
+    await click(equipmentStep!);
+    expect(window.location.hash).toBe('#/hogar?id=h1&nuevo=kit');
 
-    await mountApp('#/resultado?id=inst-mxmf0ime-qroit7');
-    expect(host.querySelector('.workflow-progress')).toBeNull();
+    await mountApp('#/resultado-kit?id=inst-mxmf0ime-qroit7&desde=%2Frecomendar%3Fhogar%3Dh1');
+    progress = host.querySelector<HTMLElement>('.workflow-progress');
+    expect(progress?.textContent).toContain('Etapa 4 de 4');
+    expect(progress?.textContent).toContain('Resultado');
+    expect(progress?.textContent).not.toContain('Comprobar');
   });
 
   it('monta la navegación inferior en el viewport y mantiene sus cuatro destinos', async () => {
@@ -258,7 +270,7 @@ describe('Solar Cell Design — tema y navegación', () => {
     expect(nav?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Instalador');
   });
 
-  it('exige provincia antes de mostrar los niveles y conserva el check del perfil elegido', async () => {
+  it('exige provincia y después abre la selección de equipos con lo esencial marcado', async () => {
     await mountApp('#/necesidades');
     // NeedsWizard se carga con React.lazy; espera a que termine la importación.
     await act(async () => {
@@ -272,17 +284,19 @@ describe('Solar Cell Design — tema y navegación', () => {
     await changeSelect(province, 'camaguey');
     expect(continueButton.disabled).toBe(false);
 
-    let options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
-    expect(options).toHaveLength(3);
-    expect(options[0].getAttribute('aria-pressed')).toBe('true');
-    expect(options[0].querySelector('.needs-option__choice svg')).not.toBeNull();
-    expect(options.slice(1).every((option) => option.querySelector('.needs-option__choice svg') === null)).toBe(true);
+    expect(host.querySelectorAll('.needs-option')).toHaveLength(0);
+    expect(host.textContent).toContain('¿Qué quieres mantener encendido?');
 
-    await click(options[1]);
-    options = [...host.querySelectorAll<HTMLButtonElement>('.needs-option')];
-    expect(options[0].querySelector('.needs-option__choice svg')).toBeNull();
-    expect(options[1].querySelector('.needs-option__choice svg')).not.toBeNull();
-    expect(options[2].querySelector('.needs-option__choice svg')).toBeNull();
+    await click(continueButton);
+    expect(window.location.hash).toBe('#/hogar?nuevo=kit');
+    await mountApp('#/hogar?nuevo=kit');
+    await act(async () => { await vi.dynamicImportSettled(); });
+    const selectedNames = [...host.querySelectorAll<HTMLButtonElement>('.pick[aria-pressed="true"]')]
+      .map((item) => item.textContent?.trim());
+    expect(selectedNames).toEqual(expect.arrayContaining([
+      'Nevera', 'Ventilador', 'Bombillas LED', 'Móviles', 'Router',
+    ]));
+    expect(selectedNames).toHaveLength(5);
   });
 
   it('sincroniza el estado activo en navegación superior e inferior', async () => {

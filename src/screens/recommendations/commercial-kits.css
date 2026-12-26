@@ -11,30 +11,25 @@
 .commercial-kits-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
 .commercial-kit-card {
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
-  gap: .7rem;
-  padding: .75rem;
-  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
-  border-left: 4px solid var(--primary);
-  border-radius: 12px;
-  background: var(--surface-subtle);
-}
-.commercial-kit-card__mark {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 9px;
-  color: var(--primary);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, var(--border));
+  border-radius: 15px;
   background: var(--surface);
+  box-shadow: 0 2px 8px var(--shadow-color);
+  overflow: hidden;
 }
-.commercial-kit-card__body { display: grid; gap: .35rem; min-width: 0; }
+.commercial-kit-card__body { display: grid; gap: .5rem; min-width: 0; padding: .7rem .85rem .85rem; }
 .commercial-kit-card__heading { display: flex; justify-content: space-between; align-items: flex-start; gap: .4rem; }
 .commercial-kit-card__eyebrow { color: var(--primary); font-size: .59rem; font-weight: 800; letter-spacing: .06em; }
 .commercial-kit-card h3 { margin: .08rem 0 0; font-size: .9rem; }
 .commercial-kit-card__tag { flex: none; padding: .16rem .38rem; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: .61rem; font-weight: 700; }
 .commercial-kit-card__seller,.commercial-kit-card__description { margin: 0; color: var(--muted); font-size: .72rem; line-height: 1.35; }
-.commercial-kit-card__parts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; margin: .2rem 0; padding: .5rem 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.commercial-kit-card__components { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.commercial-kit-card__components > summary { padding: .5rem 0; color: var(--accent-text); cursor: pointer; font-size: .72rem; font-weight: 750; }
+.commercial-kit-card__parts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; margin: .2rem 0 .55rem; padding: .35rem 0 0; }
 .commercial-kit-card__parts div { min-width: 0; }
 .commercial-kit-card__parts dt { color: var(--muted); font-size: .62rem; }
 .commercial-kit-card__parts dd { margin: .12rem 0 0; font-size: .68rem; font-weight: 700; overflow-wrap: anywhere; }
@@ -62,4 +57,4 @@
 .commercial-kit-card__price span,.commercial-kit-card__province { color: var(--muted); font-size: .67rem; }
 .commercial-kit-card__price strong { font-size: .82rem; }
 .commercial-kit-card__province { margin: 0; }
-.commercial-kit-card > .commercial-kit-card__body > button { margin-top: .2rem; }
+.commercial-kit-card > .commercial-kit-card__body > button { min-height: 2.9rem; margin-top: .15rem; border-radius: 10px; font-size: .9rem; font-weight: 800; }

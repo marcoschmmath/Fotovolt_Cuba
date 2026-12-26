@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cp, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
@@ -5,6 +6,8 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { offlineFlow } from './build/offlineFlow';
 import { devServiceWorker } from './build/devServiceWorker';
+
+const packageMeta = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 function androidOfflineBundle(): Plugin {
   return {
@@ -48,6 +51,7 @@ export default defineConfig(({ mode }) => {
   const androidBuild = mode === 'android';
 
   return {
+    define: { __APP_VERSION__: JSON.stringify(packageMeta.version) },
     plugins: [
       react(),
       devServiceWorker(),

@@ -1,6 +1,6 @@
 # Contexto técnico — Fotovolt Cuba
 
-Este directorio reúne contratos y mapas de implementación para agentes que trabajen en Fotovolt Cuba. Los documentos se actualizaron el 22-12-2026 contra el código de la rama de trabajo del PR #11, incluyendo el recomendador provincial, el modelo separado de ofertas comerciales y la persistencia v10.
+Este directorio reúne contratos y mapas de implementación para agentes que trabajen en Fotovolt Cuba. Los documentos se actualizaron el 25-12-2026 contra la rama de trabajo del PR #13: flujo de selección editable, recomendador provincial sin certificación automática de autonomía, prueba opcional de 24 h sin red, hasta quince alternativas complementarias, catálogo personalizado, separación de ofertas comerciales y persistencia v10.
 
 Los documentos describen los archivos y flujos implementados en esa revisión. El código de la rama que se esté modificando y sus pruebas siguen siendo la autoridad si una implementación posterior cambia.
 
@@ -36,15 +36,17 @@ Las ofertas versionadas en el repositorio (`OFFERS`) y las ofertas introducidas 
 
 ## Contrato del recomendador
 
-- La provincia debe estar elegida antes de recomendar.
+- El flujo principal es provincia → selección de equipos → kits → comprobación → resultado.
+- Una vivienda nueva empieza con nevera, ventilador, bombillas LED, móviles y router seleccionados; el usuario puede añadir o quitar cualquier equipo.
+- El recomendador recibe la vivienda completa y no filtra cargas por perfiles o etiquetas heredadas.
 - Las fichas candidatas y sus ofertas se filtran a la provincia elegida.
 - Los kits modulares y las estaciones integradas se evalúan como arquitecturas separadas.
 - Los kits modulares exploran hasta 30 paneles y 5 baterías por combinación; son límites de búsqueda/producto.
 - El banco modular se dimensiona con energía nocturna y potencia de descarga, y el tamaño estándar se limita a una jornada de consumo. Esta heurística no se aplica a la capacidad fija de una estación.
-- Todos los niveles superan los 24 escenarios horarios de retorno de red. `blackout` añade 24 horas continuas sin red.
+- Todos los kits deben superar los 24 escenarios horarios de retorno de red. La prueba continua de 24 h sin red sólo se ejecuta cuando la persona la activa expresamente antes de recomendar; no hay una certificación automática de autonomía.
 - La frontera Pareto compara magnitudes físicas y coste sólo si la cesta está completa en una única moneda.
 - USD y CUP se calculan y muestran por separado, nunca se convierten automáticamente.
-- «Otros modelos» es una búsqueda complementaria de hasta seis opciones, no una segunda frontera Pareto.
+- «Otros modelos» es una búsqueda complementaria de hasta quince opciones distintas, si hay suficientes modelos elegibles que superen las comprobaciones; no es una segunda frontera Pareto.
 
 El documento específico es `docs/recommender-decisions.md`. Leerlo antes de cambiar filtros, fórmulas, límites, prioridades o la frontera.
 

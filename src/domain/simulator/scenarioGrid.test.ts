@@ -3,9 +3,9 @@ import { createRequirement } from '../recommender/meets';
 import { DEFAULT_COOKING, type HouseholdProfile } from '../household/types';
 import { systemParams, type SystemConfiguration } from '../system/types';
 import { appliance, battery, inverter, panel } from '../../test/fixtures';
-import * as engine from './engine';
 import { evaluateSystem, worstReturnScenario, simulateEvaluationScenario, POWER_ESTIMATE_UNVERIFIED, SIMULATION_BALANCE_INVALID } from './scenarioGrid';
 import { gridReturnScenarios } from './gridScenarios';
+import * as engine from './engine';
 
 const params = systemParams();
 const household: HouseholdProfile = {

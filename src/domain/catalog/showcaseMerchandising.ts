@@ -26,10 +26,23 @@ interface ShowcaseFeatured {
   description: string;
 }
 
-/** Sube tus fotos a public/images/equipos/ y añade aquí una entrada por ID del catálogo.
- * Usa rutas relativas como `images/equipos/nombre.webp` (sin `/` ni `public/`) y un alt descriptivo.
+/** Fotos reales para el escaparate y las tarjetas del recomendador.
+ * Sube cada archivo a public/images/equipos/ y añade aquí una entrada por ID de equipo.
+ * Usa rutas relativas como `images/equipos/modelo.webp` (sin `/` ni `public/`).
+ * Las tarjetas nunca reutilizan la foto de otro modelo: si falta, muestran un marcador neutro.
  */
 export const SHOWCASE_PHOTOS: Record<string, { src: string; alt: string }> = {};
+
+/**
+ * Fotos de conjuntos modulares batería + inversor apilados físicamente.
+ * La clave es stackedEquipmentPhotoKey(batteryId, inverterId); la foto representa
+ * ambos equipos como un conjunto comercial, sin convertirlos en una estación integrada.
+ */
+export const STACKED_EQUIPMENT_PHOTOS: Record<string, { src: string; alt: string }> = {};
+
+export function stackedEquipmentPhotoKey(batteryId: string, inverterId: string): string {
+  return `${batteryId}::${inverterId}`;
+}
 
 export const SHOWCASE_EXPLANATIONS: Record<ShowcaseKind, { description: string; example: string }> = {
   panel: {

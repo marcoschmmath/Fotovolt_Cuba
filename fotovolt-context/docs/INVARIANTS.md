@@ -1,6 +1,6 @@
 # Invariantes y contratos que deben protegerse
 
-> Los contratos de esta lista describen la implementación de la rama actual del PR #11 a 22-12-2026. Si una decisión cambia, actualiza código, pruebas y documentación en el mismo PR.
+> Los contratos de esta lista describen la implementación de la rama actual del PR #13 a 22-12-2026. Si una decisión cambia, actualiza código, pruebas y documentación en el mismo PR.
 
 ## 1. Núcleo energético
 
@@ -17,17 +17,18 @@ La implementación principal está en `src/domain/recommender/meets.ts` y compar
 
 - Todos los kits recomendados deben superar los 24 escenarios de retorno de red: ventanas de 3 horas con comienzo en cada hora.
 - Cada escenario debe tener balance válido, atender la demanda, no dejar comidas sin atender y recuperar el SOC inicial.
-- El nivel `blackout` añade una simulación continua de 24 horas sin red. En ese escenario se exige atender las cargas y comidas, pero no recuperar el SOC inicial porque no hay recarga de red.
-- Las 24 horas sin red también pueden solicitarse como condición adicional al comprobar otro nivel, pero no se deducen por elegir `essential` o `normal`.
-- La búsqueda y la pantalla de comprobación deben utilizar el mismo constructor/evaluador; no duplicar hora inicial, SOC, reserva o reglas de cocina.
+- La prueba continua de 24 horas sin red es opcional y sólo se ejecuta cuando la persona la activa junto con la selección de equipos, antes de buscar recomendaciones.
+- Si se activa, esa prueba forma parte del requisito de recomendación y sólo se conservan kits que cubran todos los equipos y actividades seleccionados.
+- No se añade una evaluación automática de autonomía ni un distintivo de certificación a los kits que no hayan solicitado esa condición.
+- La recomendación y la comprobación final deben utilizar el mismo constructor/evaluador; no duplicar hora inicial, SOC, reserva o reglas de cocina.
 
-## 3. Niveles de cobertura
+## 3. Selección de cargas
 
-- `essential`: cargas críticas y equipos marcados como esenciales por la noche. Sólo reduce comidas opcionales si existe combustible alternativo y la política lo permite.
-- `normal`: excluye cargas discrecionales.
-- `blackout`: incluye todas las cargas y comidas, y añade 24 h sin red.
-- Los niveles son independientes. No se fuerza un aumento arbitrario porcentual de potencia o almacenamiento entre ellos.
-- El perfil de recomendación no debe modificar la vivienda original guardada.
+- El único conjunto de cargas recomendado es la lista completa de equipos y actividades que la persona dejó seleccionados en su vivienda.
+- Una vivienda nueva marca inicialmente nevera, ventilador, bombillas LED, carga de teléfonos móviles y router.
+- La persona puede añadir o quitar equipos; ninguna etiqueta de consumo ni prioridad interna oculta equipos seleccionados.
+- Los campos históricos `recommendationTier` se conservan sólo para compatibilidad de instalaciones antiguas y no controlan la selección, recomendación o comprobación.
+- El perfil utilizado para simular no debe modificar la vivienda original guardada.
 - Si los componentes no tienen ofertas en la provincia seleccionada, no se debe presentar un kit mezclado con ofertas de otra provincia.
 
 ## 4. Baterías, paneles e inversor
@@ -84,14 +85,14 @@ Este contrato debe permanecer explícito:
 
 - El selector de provincia debe estar accesible desde el menú secundario de móvil y escritorio.
 - El menú secundario también permite revisar una oferta, abrir Mis equipos y administrar viviendas.
-- Los destinos principales de navegación y el progreso de cuatro etapas deben seguir coherentes con `src/App.tsx`.
+- Los destinos principales de navegación y el progreso de cuatro etapas (provincia, equipos, kits, resultado) deben seguir coherentes con `src/App.tsx`. La ruta histórica `/comprobar` debe abrir Resultado como alias, no una pantalla separada.
 - Mantener accesibles Aprender, Equipos, Instalador y las herramientas avanzadas.
 - No prometer sincronización o disponibilidad comercial que el producto no implemente.
 - El build Android incluye los recursos de app y el catálogo/ofertas versionados; los enlaces externos, WhatsApp y compartir mediante KV necesitan conexión.
 
 ## 10. Pruebas que protegen los contratos
 
-- `src/domain/recommender/recommend.test.ts`: simulaciones, niveles y frontera Pareto.
+- `src/domain/recommender/recommend.test.ts`: cargas seleccionadas, simulaciones y frontera Pareto.
 - `src/domain/recommender/kitPrice.test.ts`: vendedores distintos, monedas, estaciones y precio incompleto.
 - `src/domain/recommender/alternatives.test.ts`: búsqueda complementaria y ofertas comerciales.
 - `src/domain/catalog/showcase.test.ts`: filtros por provincia y ofertas.

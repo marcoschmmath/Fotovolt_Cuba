@@ -10,7 +10,6 @@ import { GRID_RETURN_WINDOW_HOURS } from '../domain/simulator/gridScenarios';
 import { nightEssentialKwh } from '../domain/simulator/bridge';
 import { householdEnergySummary } from '../domain/calculator/loads';
 import { electricalDemand } from '../domain/calculator/loads';
-import { TIER_INFO } from '../domain/household/tiers';
 import { cookingActivities } from '../domain/household/types';
 import { applianceVoltageRequirements, checkInverterCompatibility } from '../domain/calculator/inverter';
 import { filterEquipmentByProvince, OFFERS } from '../domain/catalog/showcase';
@@ -84,10 +83,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
   const { evaluation } = useEvaluation(state, installationId, gridHours, !technicalIncompatibility);
   const comparison = useHouseholdComparison(state, household?.id ?? '', gridHours, !technicalIncompatibility);
   const outcome: BehaviorOutcome | null = evaluation ? evaluation.behaviors[behavior] : null;
-  const fullHousehold = system
-    ? state.households.find((candidate) => candidate.id === system.householdProfileId) ?? household
-    : household;
-
   if (active.requestedInstallationMissing) {
     return (
       <div className="stack wizard-page">
@@ -212,10 +207,7 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
   }
 
   const nightKwh = nightEssentialKwh(household, system.params);
-  const excludedAppliances = fullHousehold?.appliances
-    .filter((appliance) => !household.appliances.some((included) => included.id === appliance.id)) ?? [];
   const includedEquipmentCount = household.appliances.reduce((total, appliance) => total + appliance.quantity, 0);
-  const excludedEquipmentCount = excludedAppliances.reduce((total, appliance) => total + appliance.quantity, 0);
   const meals = cookingActivities(household);
   const mealsMandatory = meals.length > 0 &&
     (!household.cooking.hasAlternativeFuel || household.cooking.substitution === 'never');
@@ -264,7 +256,7 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
       : state.batteries.find((b) => b.id === row.system.batteryId)?.nominalKwh) ?? 0) * row.system.batteryCount,
   }));
 
-  const verdict = systemVerdict(outcome, technicalCheck?.status ?? 'partial');
+  const verdict = systemVerdict(outcome, technicalCheck?.status ?? 'partial', system.requireBlackout === true);
 
   const isBlackout = view === 'blackout';
   const selected = isBlackout
@@ -323,7 +315,11 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           <span className="eyebrow verdict__label">RESULTADO DEL SISTEMA</span>
           <p className="verdict__context">{household.name} · {system.name}</p>
           <h1 id="result-verdict-title">{verdict.title}</h1>
-          <p><strong>Evaluación con {gridHours} h de corriente al día.</strong> {verdict.text}</p>
+          <p>
+          {system.requireBlackout
+            ? <><strong>Prueba de 24 horas sin red.</strong> {verdict.text}</>
+            : <><strong>Evaluación con {gridHours} h de corriente al día.</strong> {verdict.text}</>}
+        </p>
         </div>
 
         <div className="result-overview__kit">
@@ -361,14 +357,13 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
           <span className="result-scope-card__icon"><Icon name="info" size={19} /></span>
           <div>
             <span className="eyebrow">ALCANCE DE LA EVALUACIÓN</span>
-            <h2 id="result-scope-title">{system.recommendationTier ? TIER_INFO[system.recommendationTier].label : 'Equipos de la vivienda'}</h2>
+            <h2 id="result-scope-title">Equipos evaluados</h2>
             <p>En la simulación se {includedEquipmentCount === 1 ? 'incluye' : 'incluyen'} {includedEquipmentCount} {includedEquipmentCount === 1 ? 'unidad' : 'unidades'} correspondientes a {household.appliances.length} {household.appliances.length === 1 ? 'tipo de equipo' : 'tipos de equipo'}.</p>
           </div>
         </div>
         <div className="result-scope-card__badges">
           {mealsMandatory && <span className="result-scope-card__badge">Comidas eléctricas incluidas</span>}
-          {system.recommendationTier === 'blackout' && <span className="result-scope-card__badge">También se evalúa un apagón de 24 h</span>}
-          {excludedEquipmentCount > 0 && <span className="result-scope-card__badge result-scope-card__badge--muted">{excludedEquipmentCount} opcionales fuera del cálculo</span>}
+          <span className="result-scope-card__badge">Se incluyen todos los equipos seleccionados</span>
         </div>
         <details className="result-scope-card__details">
           <summary>Ver equipos evaluados ({household.appliances.length})</summary>
@@ -378,17 +373,6 @@ function ResultScreen({ navigate, installationId, analysisSection }: { navigate:
             ))}
           </ul>
         </details>
-        {excludedAppliances.length > 0 && (
-          <details className="result-scope-card__details result-scope-card__details--muted">
-            <summary>Ver equipos opcionales no incluidos ({excludedAppliances.length})</summary>
-            <p>Estos equipos no forman parte de la cobertura indicada.</p>
-            <ul className="result-scope-card__chips">
-              {excludedAppliances.map((appliance) => (
-                <li key={appliance.id}>{appliance.name}{appliance.quantity > 1 ? ` × ${appliance.quantity}` : ''}</li>
-              ))}
-            </ul>
-          </details>
-        )}
       </section>
 
       <section className="result-refine-card" aria-label="Afinar los datos de consumo">

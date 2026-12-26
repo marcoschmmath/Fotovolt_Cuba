@@ -99,7 +99,7 @@ En escritorio el menú lateral se posiciona bajo la cabecera y puede desplazarse
 
 ## Portada de Inicio
 
-El bloque inicial reúne el título, la acción para iniciar o retomar, los tres pasos y «Ya tengo una oferta». Si hay una instalación seleccionada, incluye el acceso al reproductor. «Recomiéndame un kit» aparece inmediatamente después de los pasos si la vivienda seleccionada tiene al menos un equipo registrado. La portada sigue la altura de su contenido, sin reservar una pantalla completa para la simulación. Los datos guardados siguen en ese flujo; después de una línea divisoria, «Equipos y servicios» muestra dos tarjetas equivalentes para Catálogo y Aprende. El contacto tiene un bloque independiente con el logo existente y los canales configurados; «Administrar casas» cierra Inicio en un acordeón discreto. No hay ilustración en la portada; el diagrama interactivo se conserva en Simulación.
+El bloque inicial reúne el título, la acción para iniciar o retomar, los pasos del recorrido y «Ya tengo una oferta». Si hay una instalación seleccionada, incluye el acceso al reproductor. «Recomiéndame un kit» aparece inmediatamente después de los pasos si la vivienda seleccionada tiene al menos un equipo registrado. La portada sigue la altura de su contenido, sin reservar una pantalla completa para la simulación. Los datos guardados siguen en ese flujo; después de una línea divisoria, «Equipos y servicios» muestra dos tarjetas equivalentes para Catálogo y Aprende. El contacto tiene un bloque independiente con el logo existente y los canales configurados; «Administrar casas» cierra Inicio en un acordeón discreto. El inicio de `/app/` no muestra fotografía de portada ni en navegador ni en Android, para mantener ambas versiones iguales. La landing pública `/` conserva su fotografía independiente; el diagrama interactivo se mantiene en Simulación.
 
 ## Contraste, responsive y recursos offline
 
@@ -114,10 +114,10 @@ La experiencia principal de kits tiene cuatro etapas:
 
 | Etapa | Ruta | Propósito |
 | --- | --- | --- |
-| Necesidades | `/necesidades` | Elegir provincia y perfil de cargas. |
-| Kits | `/recomendar` | Comparar kits calculados para esa provincia. |
-| Comprobar | `/comprobar` | Verificar la configuración elegida con las cargas y el sistema. |
-| Resultado | `/resultado-kit` | Consultar los resultados de la comprobación. |
+| Provincia | `/necesidades` | Elegir dónde se necesitan los equipos. |
+| Equipos | `/hogar?nuevo=kit` | Editar la vivienda. Los cinco equipos esenciales aparecen seleccionados al crearla. También se puede activar la prueba opcional de 24 h sin red. |
+| Kits | `/recomendar` | Comparar configuraciones para todos los equipos seleccionados. |
+| Resultado | `/resultado-kit` | Al seleccionar un kit, la comprobación se ejecuta automáticamente y muestra aquí su resultado. `/comprobar` se conserva como alias para enlaces antiguos. |
 
 El progreso aparece sólo en las rutas del flujo y permite volver a etapas anteriores. El usuario puede conservar y administrar varias viviendas desde el menú secundario.
 
@@ -125,14 +125,15 @@ Las herramientas avanzadas siguen disponibles: Mi casa (`/hogar`), Mi sistema (`
 
 ### Kits recomendados
 
-`/recomendar` requiere una provincia seleccionada. La pantalla muestra una opción principal, las opciones no dominadas adicionales del mismo nivel, otros niveles de cobertura cuando corresponden, kits comerciales cerrados y la búsqueda complementaria «Otros modelos».
+`/recomendar` requiere una provincia y una vivienda con equipos seleccionados. Presenta una opción principal y otras configuraciones no dominadas para esa misma selección, kits comerciales cerrados y «Otros modelos». La prueba opcional de 24 h sin red sólo se añade cuando la persona la solicita.
 
 - Las tarjetas de kit muestran la composición física y, cuando existe una cesta completa, un total por moneda.
 - Si un kit combina vendedores, el resumen identifica qué proveedor aporta paneles, batería, inversor o estación.
 - USD y CUP se muestran por separado; no se aplica conversión automática.
 - Los precios no se toman de las fichas técnicas. Una ficha con varias ofertas no recibe un precio único arbitrario en la tarjeta de catálogo: se muestra el número de ofertas y el detalle abre la lista por vendedor.
 - Los paquetes comerciales completos se presentan como una unidad indivisible.
-- «Otros modelos» muestra hasta seis alternativas distintas ordenadas por balance energético orientativo y proximidad al tamaño del kit principal. No representa una segunda frontera Pareto.
+- «Otros modelos» muestra hasta quince alternativas distintas, si existen candidatos compatibles, ordenadas por balance energético orientativo y proximidad al tamaño del kit principal. No representa una segunda frontera Pareto.
+- Al seleccionar una tarjeta, se abre directamente el resultado. La comprobación final mantiene las verificaciones eléctricas y de escenarios; no hay una pantalla de «Comprobar mi kit» entre recomendaciones y resultado.
 
 El resultado es orientativo, no un presupuesto vinculante ni una confirmación de stock. La explicación «Cómo seleccionamos estos kits» detalla las comprobaciones físicas, la simulación, las heurísticas y los límites de búsqueda.
 

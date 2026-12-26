@@ -8,14 +8,14 @@ Antes de modificar la sección de recomendación, leer:
 
 - `README.md`: estado funcional y rutas principales.
 - `DESIGN.md`: navegación, jerarquía visual, temas y comportamiento responsive.
-- `docs/recommender-decisions.md`: contrato del motor, niveles de cobertura, dimensionamiento, Pareto, precios y provincias.
+- `docs/recommender-decisions.md`: contrato del motor, selección de equipos, prueba opcional de 24 h, dimensionamiento, Pareto, precios y provincias.
 - `docs/provinces-and-offers.md`: separación de ficha técnica y oferta comercial.
 - `src/screens/Recommendations.tsx` y `src/screens/recommendations/`: interfaz actual.
 - `src/domain/recommender/`: fuente de verdad del cálculo y de las alternativas.
 
 ## Contratos que no deben perderse
 
-- Los niveles representan coberturas de cargas, no potencias mínimas de inversor.
+- Todas las cargas se toman de la selección editable de la vivienda; no hay perfiles de consumo que filtren equipos.
 - La provincia debe seleccionarse antes de recomendar.
 - Una recomendación se apoya en las fichas técnicas y en ofertas filtradas por provincia.
 - Los precios no son atributos técnicos. El coste se calcula desde ofertas comerciales y USD/CUP permanecen separados.
@@ -23,5 +23,6 @@ Antes de modificar la sección de recomendación, leer:
 - Los paquetes comerciales cerrados no se descomponen.
 - La búsqueda complementaria «Otros modelos» no sustituye la frontera Pareto.
 - La primera opción no debe etiquetarse como la más barata cuando el coste no es comparable.
+- Todos los kits deben superar los 24 escenarios horarios de retorno de red. La prueba continua de 24 h sin red sólo se exige cuando se activa expresamente; no hay certificación automática de autonomía.
 
 El alcance de un cambio de interfaz debe limitarse a la experiencia solicitada. No se debe copiar el algoritmo ni los datos de una maqueta histórica ni modificar el motor eléctrico sin una justificación y pruebas de dominio.

@@ -1,5 +1,5 @@
 import { withCatalogEquipment } from '../catalog/equipmentDefaults';
-import { createQuickHouseholdProfile } from '../household/quickProfiles';
+import { createEssentialHouseholdProfile } from '../household/quickProfiles';
 import { DEMO_BATTERIES, DEMO_INVERTERS, DEMO_PANELS } from '../catalog/demoEquipment';
 import { POWER_STATIONS } from '../catalog/powerStations';
 import type { Offer } from '../catalog/offers';
@@ -189,7 +189,7 @@ describe('estaciones de energía portátiles', () => {
   it('no recomienda la DELTA 2 Max si la reserva nocturna estimada supera su batería útil', () => {
     const station = POWER_STATIONS.find((item) => item.id === 'ecoflow-delta-2-max-us')!;
     const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
-    const essentialHouse = createQuickHouseholdProfile('essential');
+    const essentialHouse = createEssentialHouseholdProfile();
     const energy = householdEnergySummary(essentialHouse, params);
     const pack = batteryPack(station.battery, 1, params);
     const usableAcKwh = pack.usableKwh * pack.dischargeEff * station.inverter.efficiency;
@@ -306,8 +306,8 @@ describe('alternativas de compatibilidad eléctrica', () => {
 });
 
 describe('electricalDemand', () => {
-  it('hace obligatoria la prueba de 24 h en el nivel blackout aunque la opción explícita sea false', () => {
-    expect(recommendationRequiresBlackout('blackout', false)).toBe(true);
+  it('la prueba de 24 h solo es obligatoria cuando se solicita explícitamente', () => {
+    expect(recommendationRequiresBlackout('blackout', false)).toBe(false);
     expect(recommendationRequiresBlackout('normal', false)).toBe(false);
     expect(recommendationRequiresBlackout('essential', true)).toBe(true);
   });
@@ -511,25 +511,18 @@ describe('recommend', () => {
     const { kit } = recommend(house(), catalog, params, 'normal');
     expect(kit).not.toBeNull();
     const household = householdForTier(house(), 'normal');
+    const system = {
+      id: 's', householdProfileId: 'h', name: '', panelId: kit!.panel.id, panelCount: kit!.panelCount,
+      batteryId: kit!.battery.id, batteryCount: kit!.batteryCount, inverterId: kit!.inverter.id,
+      installationType: 'hybrid' as const, params, origin: 'user' as const, createdAt: '', updatedAt: '',
+    };
     const evaluation = evaluateSystem({
       household,
-      system: {
-        id: 's', householdProfileId: 'h', name: '', panelId: kit!.panel.id, panelCount: kit!.panelCount,
-        batteryId: kit!.battery.id, batteryCount: kit!.batteryCount, inverterId: kit!.inverter.id,
-        installationType: 'hybrid', params, origin: 'user', createdAt: '', updatedAt: '',
-      },
+      system,
       panel: kit!.panel, battery: kit!.battery, inverter: kit!.inverter,
     });
     const usual = evaluation.behaviors.usual;
-    const blackout = usual.blackout;
-    expect(kit!.blackoutAssessment).toBeDefined();
-    expect(kit!.blackoutAssessment).toMatchObject({
-      passed: blackout.balanceValid && !hasUnservedEnergy(blackout.unservedKwh) && blackout.cookingMealsUnmet === 0,
-      coverage: blackout.coverage,
-      unservedKwh: blackout.unservedKwh,
-      cookingMealsUnmet: blackout.cookingMealsUnmet,
-      balanceValid: blackout.balanceValid,
-    });
+    expect(Object.hasOwn(kit!, 'blackoutAssessment')).toBe(false);
     expect(hasUnservedEnergy(usual.unservedKwhWorst)).toBe(false);
     expect(usual.balanceValid).toBe(true);
     expect(usual.energySustainable).toBe(true);
@@ -575,13 +568,15 @@ describe('recommend', () => {
     expect(loaded.inverters.filter((i) => i.id.startsWith('ref-')).every((i) => i.isReference)).toBe(true);
     expect(loaded.inverters.find((item) => item.id === 'demo-inv-600')?.isReference).toBe(false);
     // El catálogo de prueba sobrevive a la persistencia y sigue siendo utilizable.
-    const reloadedKit = recommend(createQuickHouseholdProfile('essential'), loaded, params, 'essential').kit;
+    const reloadedKit = recommend(createEssentialHouseholdProfile(), loaded, params, 'essential').kit;
     expect(reloadedKit).not.toBeNull();
     expect(reloadedKit!.inverter.isDemo).toBe(true);
   });
 
-  it('indica qué equipos deja fuera cada nivel', () => {
-    expect(recommend(house(), catalog, params, 'essential').excluded).toHaveLength(1);
+  it('evalúa todos los equipos seleccionados independientemente del identificador histórico', () => {
+    for (const tier of ['essential', 'normal', 'blackout'] as const) {
+      expect(recommend(house(), catalog, params, tier).excluded).toEqual([]);
+    }
   });
 
   it('la búsqueda de ajustes conserva todos los equipos seleccionados en la comprobación', () => {
@@ -602,7 +597,7 @@ describe('recommend', () => {
       includeAllSelectedAppliances: true,
     });
 
-    expect(regularTier.excluded).toEqual(['Aire acondicionado 1', 'Aire acondicionado 2', 'Aire acondicionado 3']);
+    expect(regularTier.excluded).toEqual([]);
     expect(exactCheck.excluded).toEqual([]);
 
     const sequence = createRecommendationSequence(
@@ -776,7 +771,7 @@ describe('recommend', () => {
 
 describe('evaluación de kits comerciales cerrados', () => {
   it('simula cada paquete completo una vez y conserva sólo su frontera de Pareto', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit;
     expect(base).not.toBeNull();
     const offer = (id: string, kit: Kit): CommercialKit => ({
@@ -810,7 +805,7 @@ describe('evaluación de kits comerciales cerrados', () => {
 
 
   it('mantiene ofertas idénticas de vendedores distintos para que se puedan comparar', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit!;
     const makeOffer = (id: string, seller: string): CommercialKit => ({
       id,
@@ -834,7 +829,7 @@ describe('evaluación de kits comerciales cerrados', () => {
   });
 
   it('no recomienda paquetes cerrados sin provincia coincidente', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit!;
     const offer: CommercialKit = {
       id: 'commercial-santiago', type: 'commercial-kit', name: 'Oferta Santiago',
@@ -845,7 +840,7 @@ describe('evaluación de kits comerciales cerrados', () => {
   });
 
   it('no acepta ofertas con un campo FV eléctricamente incompatible', () => {
-    const household = createQuickHouseholdProfile('essential');
+    const household = createEssentialHouseholdProfile();
     const base = recommend(household, catalog, params, 'essential').kit!;
     const invalid = {
       ...base,
@@ -908,7 +903,7 @@ describe('filtro provincial de equipos recomendables', () => {
   });
 
   it('mantiene una recomendación mínima cuando la persona sólo necesita la nevera', () => {
-    const baseHouse = createQuickHouseholdProfile('essential');
+    const baseHouse = createEssentialHouseholdProfile();
     const fridge = baseHouse.appliances.filter((item) => item.name === 'Nevera');
     expect(fridge).toHaveLength(1);
     const fridgeOnly: HouseholdProfile = {
@@ -931,7 +926,7 @@ describe('filtro provincial de equipos recomendables', () => {
   });
 
   it('recomienda un kit modular pequeño para una vivienda que sólo respalda la nevera', () => {
-    const baseHouse = createQuickHouseholdProfile('essential');
+    const baseHouse = createEssentialHouseholdProfile();
     const fridge = baseHouse.appliances.filter((item) => item.name === 'Nevera');
     const fridgeOnly: HouseholdProfile = {
       ...baseHouse,
@@ -956,7 +951,7 @@ describe('filtro provincial de equipos recomendables', () => {
   it('permite el perfil esencial completo con una estación de 2,56 kWh y dos paneles compatibles', () => {
     const station = POWER_STATIONS.find((item) => item.id === 'bluetti-apex-200-us')!;
     const panel = DEMO_PANELS.find((item) => item.id === 'demo-panel-500-ecoflow')!;
-    const essentialHouse = createQuickHouseholdProfile('essential');
+    const essentialHouse = createEssentialHouseholdProfile();
     const energy = householdEnergySummary(essentialHouse, params);
     const pack = batteryPack(station.battery, 1, params);
     const usefulAcKwh = pack.usableKwh * pack.dischargeEff * station.inverter.efficiency;
@@ -974,7 +969,8 @@ describe('filtro provincial de equipos recomendables', () => {
     expect(result.kit?.status).toBe('partial');
   });
 
-  it('no deja vacío el nivel esencial habitual en La Habana cuando hay ofertas QA de equipos convencionales', () => {
+  it('incluye el catálogo provisional de La Habana al recomendar una selección ampliada de cargas', () => {
+    const prepared = withCatalogEquipment(createInitialState());
     const allowed = equipmentIdsWithOffersInProvince('la-habana');
     const testOnly = equipmentIdsWithTestOffersInProvince('la-habana');
     const selected = <T extends { id: string; isDemo?: boolean }>(items: T[]) =>
@@ -982,25 +978,25 @@ describe('filtro provincial de equipos recomendables', () => {
         testOnly.has(item.id) ? { ...item, isDemo: true } : item,
       );
     const habanaCatalog = {
-      panels: selected([...DEMO_PANELS, ...VERIFIED_PANELS]),
-      batteries: selected([...DEMO_BATTERIES, ...VERIFIED_BATTERIES]),
-      inverters: selected([...DEMO_INVERTERS, ...VERIFIED_INVERTERS]),
+      panels: selected(prepared.panels),
+      batteries: selected(prepared.batteries),
+      inverters: selected(prepared.inverters),
+      powerStations: selected(prepared.powerStations),
     };
 
-    const result = recommend(
-      createQuickHouseholdProfile('essential'),
-      habanaCatalog,
-      params,
-      'essential',
-    );
+    // Estos modelos tienen ofertas QA en La Habana y deben llegar al motor,
+    // aunque sean fichas provisionales marcadas como DEMO.
+    expect(habanaCatalog.batteries.some((item) => item.id === 'post-batt-felicity-4-38')).toBe(true);
+    expect(habanaCatalog.inverters.some((item) => item.id === 'post-inv-must-6')).toBe(true);
+    expect(habanaCatalog.powerStations.some((item) => item.id === 'ecoflow-delta-2-max-us')).toBe(true);
 
-    expect(result.kit, result.reason ?? 'No se generó una recomendación aunque la razón fue null').not.toBeNull();
+    // house() contiene nevera, TV y arrocera: más cargas que la selección
+    // esencial inicial. La provincia no se relaja y el catálogo sí se amplía.
+    const result = recommend(house(), habanaCatalog, params, 'essential');
+
+    expect(result.kit, result.reason ?? 'No se generó recomendación con equipos disponibles en La Habana').not.toBeNull();
     expect(result.compatibleKits?.length).toBeGreaterThan(0);
-    expect(result.kit?.powerStation).toBeUndefined();
-    expect(result.kit?.battery.id).toBe('demo-batt-1-2');
-    expect(result.kit?.inverter.id).toBe('demo-inv-1000');
     expect(result.kit?.status).toBe('partial');
     expect(result.compatibleKits?.every((kit) => kit.status === 'partial')).toBe(true);
   });
-
 });

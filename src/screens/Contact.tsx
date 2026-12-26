@@ -46,7 +46,6 @@ export function Contact({ installationId, gridHours, cookingMode }: { installati
       inversor: inverter,
       configuracion_completa: installation,
       parametros_simulacion: installation.params,
-      nivel_recomendado: installation.recommendationTier ?? null,
       evaluar_apagon_24h: installation.requireBlackout ?? false,
     },
     nota: 'Los valores estimados se identifican como tales en los campos de cada equipo. Confirmar fichas y datos reales antes de diseñar o instalar.',

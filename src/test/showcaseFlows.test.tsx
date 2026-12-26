@@ -91,4 +91,52 @@ describe('vitrina pública', () => {
     await click(link('Volver al catálogo'));
     expect(heading()).toContain('próximo apagón');
   });
+
+  it('mantiene la selección en el catálogo y crea una casa antes de comprobar el kit completo', async () => {
+    await render();
+
+    // El catálogo actual no publica inversores modulares con ficha apta para verificación.
+    // Una estación integrada ocupa los espacios de batería e inversor sin descomponerse.
+    const selectedIds = ['ver-panel-trina-500', 'ecoflow-delta-2-us'];
+    for (const id of selectedIds) {
+      const item = SHOWCASE.find((candidate) => candidate.id === id);
+      expect(item).toBeDefined();
+      const add = host.querySelector<HTMLButtonElement>(`button[data-add-kit="${id}"]`);
+      expect(add).not.toBeNull();
+      expect(add?.disabled).toBe(false);
+      await click(add!);
+      expect(window.location.hash).toBe('#/equipos');
+    }
+
+    expect(host.querySelector('.showcase-cart__progress')?.textContent).toBe('3/3');
+    const continueButton = host.querySelector<HTMLButtonElement>('.showcase-cart__footer button');
+    expect(continueButton?.disabled).toBe(false);
+    await click(continueButton!);
+
+    expect(window.location.hash).toContain('#/hogar?nuevo=kit&kitcustom=1');
+    expect(host.textContent).toContain('Comprobar mi kit');
+    expect(host.querySelector('.rec-kit-blackout-option')).toBeNull();
+
+    const checkButton = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes('Comprobar mi kit'));
+    expect(checkButton).toBeDefined();
+    vi.stubGlobal('Worker', class {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      postMessage() {
+        this.onmessage?.({
+          data: { type: 'passed', dailyKwh: 2.4, continuousW: 2200, peakW: 2800, blackoutPassed: false, blackoutRequired: false },
+        } as MessageEvent);
+      }
+      terminate() {}
+    });
+    try {
+      await click(checkButton!);
+      expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
+      expect(host.textContent).toContain('Tu kit es compatible con los equipos seleccionados!');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
 });

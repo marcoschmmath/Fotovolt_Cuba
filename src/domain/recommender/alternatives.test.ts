@@ -31,6 +31,20 @@ const search = (equipment = catalog, omitted?: ReadonlySet<string>, offers: Cata
 };
 
 describe('alternativas de un kit', () => {
+  it('puede mostrar hasta 15 kits adicionales cuando hay suficientes modelos compatibles', () => {
+    const panels = [
+      main.panel,
+      ...Array.from({ length: 16 }, (_, index) => ({
+        ...main.panel,
+        id: `test-more-panel-${index}`,
+        model: `Panel alternativo ${index + 1}`,
+      })),
+    ];
+    const alternatives = search({ ...catalog, panels });
+    expect(alternatives).toHaveLength(15);
+    expect(new Set(alternatives.map(({ kit }) => kit.panel.id)).size).toBe(15);
+  });
+
   it('devuelve variantes únicas del mismo nivel que cumplen todos los escenarios', () => {
     const alternatives = search();
     expect(alternatives.map(({ kit }) => kit.panel.id)).toEqual([alternativePanel.id]);

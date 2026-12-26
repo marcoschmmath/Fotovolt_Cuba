@@ -33,7 +33,7 @@ const fridgeOnly = () => house({
 const key = (kit: Kit | null) => kit
   ? [kit.panel.id, kit.panelCount, kit.battery.id, kit.batteryCount, kit.inverter.id].join('|')
   : null;
-describe('niveles de cobertura independientes de la autonomía', () => {
+describe('compatibilidad interna de la secuencia de recomendaciones', () => {
   it('mantiene los tres niveles de cobertura en el orden definido', () => {
     expect(recommendAll(house(), catalog, params).map(({ tier }) => tier)).toEqual(TIER_IDS);
   }, 60_000);
@@ -49,10 +49,10 @@ describe('niveles de cobertura independientes de la autonomía', () => {
     expect(householdForTier(profile, 'blackout').appliances.map(({ id }) => id))
       .toEqual(profile.appliances.map(({ id }) => id));
   });
-  it('la cobertura completa no exige por sí sola superar 24 h sin red', () => {
+  it('la recomendación no añade una evaluación adicional de autonomía sin red', () => {
     const results = recommendAll(fridgeOnly(), catalog, params);
     expect(results[2].kit).not.toBeNull();
-    expect(results[2].kit!.blackoutAssessment).toBeDefined();
+    expect(Object.hasOwn(results[2].kit!, 'blackoutAssessment')).toBe(false);
   }, 60_000);
   it('la secuencia incremental coincide con el cálculo completo', () => {
     const sequence = createRecommendationSequence(house(), catalog, params);
@@ -61,11 +61,9 @@ describe('niveles de cobertura independientes de la autonomía', () => {
     while (result) { incremental.push(result); result = sequence.next(); }
     expect(incremental).toEqual(recommendAll(house(), catalog, params));
   }, 60_000);
-  it('cada nivel incluye las cargas que le corresponden', () => {
+  it('todos los identificadores históricos conservan la casa completa', () => {
     const profile = house();
     const results = recommendAll(profile, catalog, params);
-    expect(results[0].excluded).toContain('Bomba de agua');
-    expect(results[1].excluded).toContain('Televisión');
-    expect(results[2].excluded).toEqual([]);
+    expect(results.every(({ excluded }) => excluded.length === 0)).toBe(true);
   }, 60_000);
 });

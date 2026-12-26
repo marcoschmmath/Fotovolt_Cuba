@@ -11,6 +11,7 @@ export interface RecommendationWorkerRequest {
   params: DesignParams;
   tiers: readonly RecommendationTierId[];
   province: CubanProvince;
+  requireBlackout?: boolean;
 }
 
 export type RecommendationWorkerResponse =
@@ -24,8 +25,8 @@ const workerScope = self as unknown as {
 };
 
 workerScope.onmessage = (event) => {
-  const { household, catalog, params, tiers, province } = event.data;
-  const sequence = createRecommendationSequence(household, catalog, params, tiers, false, {}, province);
+  const { household, catalog, params, tiers, province, requireBlackout = false } = event.data;
+  const sequence = createRecommendationSequence(household, catalog, params, tiers, requireBlackout, {}, province);
 
   const next = () => {
     try {
