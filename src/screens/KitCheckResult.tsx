@@ -37,10 +37,12 @@ function SelectedKit({
   kit,
   commercialOffer,
   navigate,
+  returnPath,
 }: {
   kit: Kit;
   commercialOffer: CommercialKit | null;
   navigate: (path: string) => void;
+  returnPath: string;
 }) {
   const parts: KitEquipmentLink[] = kit.powerStation
     ? [
@@ -107,7 +109,7 @@ function SelectedKit({
           return (
             <CatalogLink
               key={part.kind}
-              to={equipmentPath(part.id, false, `/resultado-kit?id=${encodeURIComponent(system.id)}`)}
+              to={equipmentPath(part.id, false, returnPath)}
               navigate={navigate}
               className={`kit-check-equipment kit-check-equipment--${tone} kit-check-equipment--link`}
               aria-label={`Ver ficha técnica de ${part.brand} ${part.model}`}
@@ -324,13 +326,15 @@ function KitCheckResultView({
     ...(powerStation ? { powerStation } : {}),
   };
 
+  const resultReturnPath = `/resultado-kit?id=${encodeURIComponent(system.id)}`;
+
   if (!kitCheckResult) {
     return (
       <div className="stack kit-check-result-screen kit-check-result-screen--flat">
         <ScreenHeading label="RESULTADO DEL KIT" icon="check-circle" title="Preparando el resultado de tu kit" />
 
 
-      <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} />
+      <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} returnPath={resultReturnPath} />
         <KitPriceSummary
           kit={kit}
           province={state.province}
@@ -449,7 +453,7 @@ function KitCheckResultView({
         </section>
       )}
 
-      <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} />
+      <SelectedKit kit={kit} commercialOffer={commercialOffer} navigate={navigate} returnPath={resultReturnPath} />
         <KitPriceSummary
           kit={kit}
           province={state.province}
