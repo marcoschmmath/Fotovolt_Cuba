@@ -67,6 +67,30 @@ describe('vitrina pública', () => {
     expect(host.textContent).not.toContain('Kits con este equipo');
   });
 
+  it('abre la ficha técnica de equipos DEMO aunque no estén en la vitrina comercial', async () => {
+    const id = 'demo-panel-500-ecoflow';
+    expect(SHOWCASE.some((item) => item.id === id)).toBe(false);
+
+    await render(`#/equipos?id=${id}`);
+
+    expect(heading()).toContain('Panel QA 500 W');
+    expect(host.textContent).toContain('Características');
+    expect(host.textContent).toContain('Ficha completamente sintética');
+  });
+
+  it('abre la ficha de un equipo recomendado sin mostrar el montador y permite volver al resultado', async () => {
+    const id = 'demo-panel-500-ecoflow';
+    await render(`#/equipos?id=${id}&origen=kit&desde=%2Fresultado-kit%3Fid%3Dinst-demo`);
+
+    expect(host.querySelector('.showcase-cart')).toBeNull();
+    expect(host.textContent).not.toContain('Arma tu kit personalizado');
+    expect(host.textContent).not.toContain('Añadir al kit personalizado');
+    expect(host.textContent).toContain('Consultar este equipo');
+
+    await click(link('Volver al resultado del kit'));
+    expect(window.location.hash).toBe('#/resultado-kit?id=inst-demo');
+  });
+
   it('muestra la foto registrada y vuelve a la ilustración cuando falla', async () => {
     const id = SHOWCASE_FEATURED[0].equipmentId;
     const previous = SHOWCASE_PHOTOS[id];
@@ -133,7 +157,7 @@ describe('vitrina pública', () => {
     try {
       await click(checkButton!);
       expect(window.location.hash).toMatch(/^#\/resultado-kit\?id=/);
-      expect(host.textContent).toContain('Tu kit es compatible con los equipos seleccionados!');
+      expect(host.textContent).toContain('Tu kit es compatible y cubre el consumo estimado de tu hogar!');
     } finally {
       vi.unstubAllGlobals();
     }

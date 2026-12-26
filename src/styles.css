@@ -11,15 +11,15 @@
 :root,
 :root[data-theme="white"] {
   --background: #ffffff;
-  --background-deep: #f5f7fa;
-  --background-elevated: #edf2f8;
+  --background-deep: #edf2f8;
+  --background-elevated: #e7eef7;
   --surface: #ffffff;
-  --surface-raised: #f4f7fc;
-  --surface-subtle: #eef2f7;
-  --border: #cbd5e2;
-  --control-border: #78899f;
+  --surface-raised: #f0f4fa;
+  --surface-subtle: #e7edf5;
+  --border: #b5c2d2;
+  --control-border: #657990;
   --text: #17263c;
-  --muted: #4b5e76;
+  --muted: #40546d;
   --primary: #204bb7;
   --accent-text: #20449f;
   --secondary-control-border: var(--control-border);

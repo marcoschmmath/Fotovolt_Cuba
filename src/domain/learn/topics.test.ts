@@ -28,6 +28,7 @@ describe('ruta de vuelta', () => {
   it('acepta las zonas conocidas, con su consulta', () => {
     for (const path of Object.keys(RETURN_ZONES)) expect(safeReturnPath(path)).toBe(path);
     expect(safeReturnPath('/hogar?id=hogar-abc123&paso=1')).toBe('/hogar?id=hogar-abc123&paso=1');
+    expect(safeReturnPath('/resultado-kit?id=inst-abc123')).toBe('/resultado-kit?id=inst-abc123');
     expect(safeReturnPath('/recomendar?hogar=h1')).toBe('/recomendar?hogar=h1');
   });
 

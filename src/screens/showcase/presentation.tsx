@@ -11,7 +11,15 @@ export const KINDS: Record<ShowcaseKind, { label: string; singular: string; icon
   powerStation: { label: 'Estaciones', singular: 'Estación de energía', icon: 'battery' },
 };
 
-export const equipmentPath = (id: string, explain = false) => `/equipos?id=${encodeURIComponent(id)}${explain ? '&vista=funciona' : ''}`;
+export const equipmentPath = (id: string, explain = false, fromResult?: string) => {
+  const params = new URLSearchParams({ id });
+  if (explain) params.set('vista', 'funciona');
+  if (fromResult) {
+    params.set('origen', 'kit');
+    params.set('desde', fromResult);
+  }
+  return `/equipos?${params.toString()}`;
+};
 export const kitPath = (id: string) => `/equipos?kit=${encodeURIComponent(id)}`;
 
 export function CatalogLink({ to, navigate, ...props }: Omit<ComponentProps<'a'>, 'href' | 'onClick'> & {

@@ -32,6 +32,7 @@ export const RETURN_ZONES: Record<string, string> = {
   '/hogar': 'Mi casa',
   '/instalacion': 'Mi sistema',
   '/recomendar': 'Kits recomendados',
+  '/resultado-kit': 'Resultado del kit',
   '/resultado': 'Resultado',
   '/simulacion': 'Un día con tu sistema',
   '/oferta': 'Revisar una oferta',

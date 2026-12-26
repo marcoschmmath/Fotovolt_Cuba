@@ -202,12 +202,14 @@ function CustomKitCart({
 }
 
 /** Catálogo público: la cesta vive mientras se exploran fichas y modelos. */
-export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit }: {
+export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit, readOnly = false, returnPath }: {
   navigate: (path: string) => void;
   itemId?: string;
   kitId?: string;
   explain?: boolean;
   initialCustomKit?: CustomKitSelection;
+  readOnly?: boolean;
+  returnPath?: string;
 }) {
   const { state, patch, setKitCheckResult, customKitSelection, setCustomKitSelection } = useApp();
   const commercialOffers = [...OFFERS, ...state.offers];
@@ -297,20 +299,36 @@ export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit }:
 
   if (kitId !== undefined || itemId !== undefined) {
     const kit = SHOWCASE_KITS.find((entry) => entry.id === kitId);
-    const item = SHOWCASE.find((entry) => entry.id === itemId);
+    const item = itemId
+      ? (() => {
+          // El estado guardado es la fuente de verdad: una ficha editada debe
+          // mostrar los mismos valores que se usaron al comprobar el kit.
+          const panel = state.panels.find((entry) => entry.id === itemId);
+          if (panel) return { ...panel, kind: 'panel' as const };
+          const battery = state.batteries.find((entry) => entry.id === itemId);
+          if (battery) return { ...battery, kind: 'battery' as const };
+          const inverter = state.inverters.find((entry) => entry.id === itemId);
+          if (inverter) return { ...inverter, kind: 'inverter' as const };
+          const station = state.powerStations.find((entry) => entry.id === itemId);
+          if (station) return { ...station, kind: 'powerStation' as const };
+          return SHOWCASE.find((entry) => entry.id === itemId);
+        })()
+      : undefined;
     if (kit) return <div className="stack showcase"><CustomKitCart {...cartProps} /><KitDetail kit={kit} navigate={navigate} /></div>;
     if (item && kitId === undefined) return (
-      <div className="stack showcase">
-        <CustomKitCart {...cartProps} />
+      <div className={`stack showcase ${readOnly ? 'showcase--kit-equipment' : ''}`}>
+        {!readOnly && <CustomKitCart {...cartProps} />}
         <EquipmentDetail
-          key={`${item.id}-${explain}`}
+          key={`${item.id}-${explain}-${readOnly}`}
           item={item}
           offers={commercialOffers}
           navigate={navigate}
           explain={explain}
-          canAddToKit={canAdd(item)}
+          readOnly={readOnly}
+          returnPath={returnPath}
+          canAddToKit={!readOnly && canAdd(item)}
           isAddedToKit={isSelected(item)}
-          onAddToKit={() => addToCart(item)}
+          onAddToKit={readOnly ? undefined : () => addToCart(item)}
         />
       </div>
     );
