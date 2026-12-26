@@ -828,3 +828,86 @@
     padding-inline: .25rem;
   }
 }
+
+
+/* Ajustes solo para el tema claro: el tema oscuro conserva su contraste actual. */
+:root:not([data-theme="black"]) .kit-check-result-screen--flat > .screen-head.screen-heading {
+  padding: 1rem 1.1rem;
+  border: 1px solid #bdcadd;
+  border-inline-start: 4px solid #204bb7;
+  border-radius: 13px;
+  background: linear-gradient(115deg, #f7f9fd 0%, #eaf0f8 100%);
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat > .kit-check-result--passed {
+  margin-top: .85rem;
+  padding: 1rem;
+  border: 1px solid #75a98d;
+  border-inline-start: 5px solid #147265;
+  border-radius: 13px;
+  background: #e5f4eb;
+  color: #193f32;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-result__headline {
+  color: #125b45;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-result__disclaimer {
+  color: #385b4e;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-result__metrics > div {
+  padding: .62rem .55rem;
+  border: 1px solid #afc2b6;
+  border-radius: 9px;
+  background: #fbfefc;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-result__metrics span {
+  color: #43594e;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-result__metrics strong {
+  color: #183d31;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-selected__items {
+  overflow: hidden;
+  border: 1px solid #b5c3d4;
+  border-radius: 10px;
+  background: #f4f7fb;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-equipment--link {
+  border-color: #c1ccda;
+  background: #f7f9fc;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-equipment--link:nth-child(even) {
+  background: #edf2f8;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-equipment--link:hover {
+  background: #e5edfa;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-equipment__details > small,
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-equipment__caption {
+  color: #40546d;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-price-summary--flat {
+  border-color: #b5c3d4;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-price-summary__head h2 {
+  color: #17263c;
+}
+:root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-contact__identity {
+  border-color: #aebed0;
+  background: #f1f5fa;
+}
+:root:not([data-theme="black"]) .showcase-detail--kit-readonly .showcase-detail__return {
+  color: #173f9b;
+  font-weight: 750;
+}
+:root:not([data-theme="black"]) .showcase-detail--kit-readonly .showcase__product {
+  border-color: #afbed1;
+  background: #ffffff;
+}
+@media (max-width: 440px) {
+  :root:not([data-theme="black"]) .kit-check-result-screen--flat > .kit-check-result--passed {
+    padding: .85rem;
+  }
+  :root:not([data-theme="black"]) .kit-check-result-screen--flat .kit-check-result__metrics > div {
+    padding: .5rem .35rem;
+  }
+}
