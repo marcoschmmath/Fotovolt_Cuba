@@ -67,6 +67,17 @@ describe('vitrina pública', () => {
     expect(host.textContent).not.toContain('Kits con este equipo');
   });
 
+  it('abre la ficha técnica de equipos DEMO aunque no estén en la vitrina comercial', async () => {
+    const id = 'demo-panel-500-ecoflow';
+    expect(SHOWCASE.some((item) => item.id === id)).toBe(false);
+
+    await render(`#/equipos?id=${id}`);
+
+    expect(heading()).toContain('Panel QA 500 W');
+    expect(host.textContent).toContain('Características');
+    expect(host.textContent).toContain('Equipo sintético de demostración');
+  });
+
   it('muestra la foto registrada y vuelve a la ilustración cuando falla', async () => {
     const id = SHOWCASE_FEATURED[0].equipmentId;
     const previous = SHOWCASE_PHOTOS[id];
