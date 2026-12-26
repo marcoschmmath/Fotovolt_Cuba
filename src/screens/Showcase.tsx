@@ -297,7 +297,21 @@ export function Showcase({ navigate, itemId, kitId, explain, initialCustomKit }:
 
   if (kitId !== undefined || itemId !== undefined) {
     const kit = SHOWCASE_KITS.find((entry) => entry.id === kitId);
-    const item = SHOWCASE.find((entry) => entry.id === itemId);
+    const item = itemId
+      ? SHOWCASE.find((entry) => entry.id === itemId)
+        ?? (state.panels.find((entry) => entry.id === itemId)
+          ? { ...state.panels.find((entry) => entry.id === itemId)!, kind: 'panel' as const }
+          : undefined)
+        ?? (state.batteries.find((entry) => entry.id === itemId)
+          ? { ...state.batteries.find((entry) => entry.id === itemId)!, kind: 'battery' as const }
+          : undefined)
+        ?? (state.inverters.find((entry) => entry.id === itemId)
+          ? { ...state.inverters.find((entry) => entry.id === itemId)!, kind: 'inverter' as const }
+          : undefined)
+        ?? (state.powerStations.find((entry) => entry.id === itemId)
+          ? { ...state.powerStations.find((entry) => entry.id === itemId)!, kind: 'powerStation' as const }
+          : undefined)
+      : undefined;
     if (kit) return <div className="stack showcase"><CustomKitCart {...cartProps} /><KitDetail kit={kit} navigate={navigate} /></div>;
     if (item && kitId === undefined) return (
       <div className="stack showcase">
